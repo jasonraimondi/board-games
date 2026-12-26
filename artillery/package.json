@@ -1,0 +1,19 @@
+{
+  "name": "scrap-salvo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "node --test tests/*.test.ts",
+    "build": "tsc --noEmit && vite build --base=./",
+    "pack": "shasum -a 256 -c arcade.sha256 && npm run build && web-pack dist --package-id fun.scrapsalvo.game --name \"Scrap Salvo\" -o scrap-salvo.webapp.zip"
+  },
+  "dependencies": {
+    "@board.fun/web-sdk": "1.0.0-beta.6.1"
+  },
+  "devDependencies": {
+    "@board.fun/web-pack": "1.0.0-beta.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0"
+  }
+}
