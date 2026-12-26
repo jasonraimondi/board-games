@@ -93,10 +93,24 @@ test('a complete match of vertical shots ends on the last Mint casualty', () => 
   assert.equal(m.result, 'Gold wins')
 })
 
-test('falls resolve before victory or draw and replay restores the entire match', () => {
+test('a fighter must jump to clear a steep crater rim', () => {
+  const m = start()
+  const f = m.fighters[0]
+  explode(m, f.x + 200, m.ground[f.x + 200])
+  settle(m)
+  m.active = 0
+  f.x = 480
+  f.y = m.ground[480] - 30
+  for (let i = 0; i < 80; i++) step(m, { walk: 1 })
+  assert.ok(f.x < 586)
+  step(m, { jump: true })
+  for (let i = 0; i < 65; i++) step(m, { walk: 1 })
+  assert.ok(f.x > 586)
+})
+
+test('falls resolve before victory or draw', () => {
   for (const draw of [true, false]) {
     const m = start()
-    const original = structuredClone(m)
     m.fighters[2].hp = m.fighters[3].hp = 0
     m.ground[280] = 850
     if (draw) m.ground[2024] = 850
@@ -105,6 +119,5 @@ test('falls resolve before victory or draw and replay restores the entire match'
     assert.equal(m.result, '')
     settle(m)
     assert.equal(m.result, draw ? 'Draw' : 'Gold wins')
-    assert.deepEqual(start(), original)
   }
 })

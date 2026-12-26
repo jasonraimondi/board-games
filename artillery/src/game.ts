@@ -78,8 +78,10 @@ export function step(m: Match, input: Input) {
       a.angle = input.angle ?? a.angle
       if (!input.fire) {
         const dx = (input.walk ?? 0) * Math.min(180 * dt, m.travel)
-        a.x += dx
-        m.travel -= Math.abs(dx)
+        if (surface(m, a.x + dx) >= a.y + 30 - 3) {
+          a.x += dx
+          m.travel -= Math.abs(dx)
+        }
         if (input.jump && !m.jumped && a.y + 30 >= surface(m, a.x) - 2) {
           a.vy = -455
           m.jumped = true
@@ -113,7 +115,9 @@ export function step(m: Match, input: Input) {
   let falling = false
   for (const f of m.fighters) {
     if (!f.hp) continue
-    f.x += f.vx * dt
+    const nextX = f.x + f.vx * dt
+    if (surface(m, nextX) >= f.y + 30 - 3) f.x = nextX
+    else f.vx = 0
     f.vy += gravity * dt
     f.y += f.vy * dt
     const land = surface(m, f.x) - 30
