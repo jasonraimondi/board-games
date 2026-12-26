@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="ocean" x2="0" y2="1"><stop stop-color="#1cbcce"/><stop offset=".36" stop-color="#087db0"/><stop offset=".8" stop-color="#075489"/><stop offset="1" stop-color="#05346c"/></linearGradient>
+    <linearGradient id="light" x2="0" y2="1"><stop stop-color="#b8fff2" stop-opacity=".3"/><stop offset="1" stop-color="#89ffec" stop-opacity="0"/></linearGradient>
+    <linearGradient id="kelp" x2="0" y2="1"><stop stop-color="#26d5b7"/><stop offset="1" stop-color="#076181"/></linearGradient>
+    <linearGradient id="coral" x2="0" y2="1"><stop stop-color="#ff9383"/><stop offset="1" stop-color="#cf487b"/></linearGradient>
+    <g id="fish" fill="#075488"><path d="M0 0q24-22 49-3l12-8-3 11 3 11-12-8Q24 22 0 0"/></g>
+    <g id="bubbles" fill="#a7fcff" fill-opacity=".1" stroke="#d6ffff" stroke-opacity=".6" stroke-width="2">
+      <circle cx="0" cy="0" r="16"/><circle cx="26" cy="-42" r="8"/><circle cx="17" cy="-70" r="4"/><path d="M-9-4Q-8-9-3-10" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <path id="grass" fill="url(#kelp)" d="M0 0Q-48-15-61-130Q-25-103-12-62Q-37-179 4-223Q-6-152 13-129Q28-98 16-60Q32-113 69-131Q42-86 41-54Q35-15 0 0"/>
+    <path id="branch" stroke="url(#coral)" stroke-width="16" fill="none" stroke-linecap="round" d="M0 0Q-9-45 4-74L1-122M0-72Q-39-74-36-116M-35-93Q-63-95-65-119M0-40Q42-50 42-95M39-70Q67-68 67-99M4-101Q24-110 23-139"/>
+  </defs>
+  <path fill="url(#ocean)" d="M0 0H1600V1000H0Z"/>
+  <path fill="url(#light)" d="M190 0H310L0 610V350ZM380 0H450L145 730H72ZM480 0H760L350 800H160ZM1070 0H1130L950 690H775ZM1370 0H1510L1300 580H1160Z"/>
+  <path fill="#8dfff3" opacity=".23" d="M0 0H1600V49Q1450 15 1320 37T1060 28T785 38T580 27T275 48T0 39Z"/>
+  <path fill="#d5fff5" opacity=".28" d="M0 0H1600V18Q1450 6 1270 18T920 16T580 26T275 22T0 33Z"/>
+  <g opacity=".35"><use href="#fish" transform="translate(68 275) scale(.7)"/><use href="#fish" x="7" y="237"/><use href="#fish" transform="translate(102 207) scale(.5)"/><use href="#fish" x="1490" y="420"/><use href="#fish" transform="translate(1551 389) scale(.68)"/><use href="#fish" transform="translate(1558 457) scale(.5)"/></g>
+  <g opacity=".72"><use href="#bubbles" x="118" y="154"/><use href="#bubbles" x="1505" y="253"/><use href="#bubbles" x="64" y="607"/><use href="#bubbles" x="1544" y="678"/><use href="#bubbles" x="504" y="340"/><use href="#bubbles" x="375" y="922"/></g>
+  <path fill="#074979" d="M0 700Q87 773 209 792Q285 799 393 884T751 932T1100 870Q1217 883 1353 798Q1520 740 1600 700V1000H0"/>
+  <use href="#grass" transform="translate(48 934) scale(1.35)"/><use href="#grass" transform="translate(182 1000) rotate(19) scale(.82)"/>
+  <use href="#grass" transform="translate(1575 900) scale(-1.35 1.35)"/><use href="#grass" transform="translate(1380 988) rotate(-28) scale(.8)"/>
+  <path fill="#063963" d="M0 828Q71 786 148 893Q300 855 450 934Q710 992 915 956Q1138 904 1290 937Q1475 814 1600 817V1000H0"/>
+  <use href="#branch" transform="translate(119 957) rotate(-12) scale(1.1)"/><use href="#branch" transform="translate(1508 925) rotate(16) scale(1.24)"/>
+  <path fill="#052d58" d="M0 891Q93 885 178 961Q308 920 417 1000H1190Q1310 942 1403 956Q1505 872 1600 891V1000H0"/>
+  <use href="#grass" transform="translate(30 1035) rotate(14) scale(.82)"/><use href="#grass" transform="translate(1594 1030) rotate(-17) scale(.93)"/>
+</svg>

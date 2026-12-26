@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#fffbd4"/><stop offset=".46" stop-color="#ffdb9a"/><stop offset="1" stop-color="#ff8c75"/>
+    </linearGradient>
+  </defs>
+  <path fill="#004880" opacity=".45" d="M43 94Q10 72 16 56Q14 46 26 43Q25 30 40 30Q45 17 60 20Q75 17 80 30Q95 30 94 43Q106 46 104 56Q110 72 77 94Q82 110 60 103Q38 110 43 94"/>
+  <path fill="#ff9879" stroke="#fff7c5" stroke-width="3" d="M47 79L42 93Q41 102 60 96Q79 102 78 93L73 79Z"/>
+  <path fill="url(#shell)" stroke="#fff9d5" stroke-width="3" d="M51 91C39 85 19 72 17 60Q13 46 26 43Q25 29 40 29Q45 17 60 18Q75 17 80 29Q95 29 94 43Q107 46 103 60C101 72 81 85 69 91Q60 96 51 91Z"/>
+  <g fill="#f37c6a">
+    <path id="ribs" d="M55 89Q35 69 26 42Q41 62 55 89M58 89Q42 53 40 28Q52 48 58 89"/>
+    <use href="#ribs" transform="translate(120 0) scale(-1 1)"/>
+  </g>
+  <path d="M60 27Q52 39 60 83Q68 39 60 27" fill="#fff8d0"/>
+  <path d="M42 37Q41 43 49 53M78 37Q79 43 71 53" stroke="#fff8d0" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M12 18q1 9 8 10q-7 1-8 10q-1-9-8-10q7-1 8-10M99 78q1 9 8 10q-7 1-8 10q-1-9-8-10q7-1 8-10" fill="#fffac5"/>
+  <g fill="#b2ffff"><circle cx="28" cy="15" r="3"/><circle cx="107" cy="32" r="3.5"/><circle cx="19" cy="86" r="2.5"/></g>
+</svg>

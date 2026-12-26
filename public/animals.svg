@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <g id="eyes" fill="#182849" stroke="none">
+      <ellipse cx="-15" rx="5" ry="7"/><ellipse cx="15" rx="5" ry="7"/>
+      <g fill="white"><circle cx="-16" cy="-3" r="2"/><circle cx="14" cy="-3" r="2"/></g>
+      <path d="M-5 6Q0 12 5 6" fill="none" stroke="#182849" stroke-width="3" stroke-linecap="round"/>
+      <g fill="#ff776e"><ellipse cx="-23" cy="7" rx="6" ry="3"/><ellipse cx="23" cy="7" rx="6" ry="3"/></g>
+    </g>
+    <g id="Clownfish" stroke="#ad4930" stroke-width="3" stroke-linejoin="round" fill="#ff8a29">
+      <path d="M34 60Q4 27 11 62Q4 94 34 68M45 44Q55 10 82 30L86 46M48 70Q58 108 85 87V70"/>
+      <path d="M26 63Q39 25 77 32C122 39 123 92 73 92Q42 91 26 63Z"/>
+      <path d="M44 45Q37 61 47 80M69 33Q53 57 67 90" fill="none" stroke="#fffcef" stroke-width="12"/>
+      <use href="#eyes" transform="translate(86 59) scale(.73)"/>
+    </g>
+    <g id="Octopus" fill="#bf81f1" stroke="#703c9e" stroke-width="3.5" stroke-linejoin="round">
+      <path d="M28 65C11 0 109 0 92 65Q92 80 106 69C121 66 113 99 87 89C86 112 62 108 60 88C56 109 32 113 31 88C7 100-2 69 14 70Q29 79 28 65Z"/>
+      <path d="M34 42Q38 31 49 29" fill="none" stroke="#efbcff" stroke-width="7" stroke-linecap="round"/>
+      <use href="#eyes" x="60" y="54"/>
+    </g>
+    <g id="Turtle" fill="#69ca67" stroke="#257756" stroke-width="3">
+      <path d="M37 48C6 28 0 61 15 73L32 63M83 48C114 28 120 61 105 73L88 63M38 78C3 105 37 119 49 90M82 78C117 105 83 119 71 90"/>
+      <ellipse cx="60" cy="69" rx="36" ry="31" fill="#209c73"/>
+      <path d="M32 66L48 80H72L88 66M48 80L39 93M72 80L81 93" stroke="#a7e775" stroke-width="5" fill="none"/>
+      <ellipse cx="60" cy="38" rx="29" ry="25" fill="#aeeb69"/>
+      <use href="#eyes" transform="translate(60 39) scale(.83)"/>
+    </g>
+    <g id="Starfish" fill="#ffb531" stroke="#db6625" stroke-width="3.5">
+      <path d="M51 21Q60-3 69 21L78 39L101 43Q122 46 105 60L87 74L92 96Q96 115 78 104L60 92L42 104Q24 115 28 96L33 74L15 60Q-2 46 19 43L42 39Z"/>
+      <g fill="#fff09d" stroke="none"><circle cx="60" cy="30" r="5"/><circle cx="91" cy="53" r="4"/><circle cx="29" cy="53" r="4"/><circle cx="41" cy="89" r="4"/><circle cx="79" cy="89" r="4"/></g>
+      <use href="#eyes" x="60" y="61"/>
+    </g>
+    <g id="Crab" fill="#ff5e4c" stroke="#b8333c" stroke-width="3.5" stroke-linejoin="round">
+      <path d="M35 72L21 56M85 72L99 56M35 77Q18 71 12 89M37 84Q21 88 24 101M85 77Q102 71 108 89M83 84Q99 88 96 101" stroke="#e54240" fill="none" stroke-width="7" stroke-linecap="round"/>
+      <path d="M22 61Q-1 56 9 22L21 37L30 22Q48 53 22 61M98 61Q121 56 111 22L99 37L90 22Q72 53 98 61"/>
+      <rect x="24" y="49" width="72" height="46" rx="23"/>
+      <g fill="white"><circle cx="45" cy="51" r="12"/><circle cx="75" cy="51" r="12"/></g>
+      <use href="#eyes" x="60" y="53"/>
+    </g>
+    <g id="Whale" fill="#579df7" stroke="#315da4" stroke-width="3.3" stroke-linejoin="round">
+      <path d="M81 72Q103 73 96 52Q77 54 78 32Q93 31 99 41Q101 29 115 28Q118 49 104 52C116 108 11 118 9 72C3 20 84 19 81 72Z"/>
+      <path d="M16 84Q59 98 96 80Q62 115 16 84" fill="#c5efff" stroke="none"/>
+      <path d="M42 27Q30 8 22 21M48 27Q50 6 65 14" stroke="#32cbe4" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <use href="#eyes" x="44" y="62"/>
+    </g>
+    <g id="Jellyfish" stroke="#bb4084" stroke-width="3.5" fill="#ff8dca">
+      <path d="M29 63Q17 79 31 94M48 62C34 83 60 82 42 104M69 68Q54 85 72 103M88 65Q80 83 94 93" fill="none" stroke="#eb6fb0" stroke-width="10" stroke-linecap="round"/>
+      <path d="M16 58C16-2 104-2 104 58Q104 80 84 67Q72 81 60 67Q48 81 36 67Q16 80 16 58Z"/>
+      <path d="M29 40Q34 29 47 26" stroke="#ffe2ed" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <use href="#eyes" x="60" y="48"/>
+    </g>
+    <g id="Pufferfish" stroke="#b57028" stroke-width="3" fill="#ffcf43" stroke-linejoin="round">
+      <path d="M35 32L37 16L52 23L66 9L74 25L92 21L90 39L107 45L98 59L110 74L90 78L91 98L74 95L62 110L51 97L31 103L31 84L12 78L22 63L10 49L28 44Z"/>
+      <circle cx="60" cy="62" r="39" fill="#ffdf60" stroke="none"/>
+      <ellipse cx="60" cy="76" rx="32" ry="22" fill="#fff8c3" stroke="none"/>
+      <use href="#eyes" x="60" y="55"/>
+      <circle cx="60" cy="64" r="6" fill="#ff9372"/>
+    </g>
+    <g id="Seahorse" fill="#39d8be" stroke="#11898e" stroke-width="3" stroke-linejoin="round">
+      <path d="M49 44L23 45L36 59L20 68L39 74L32 89L60 83" fill="#76e4fa"/>
+      <path d="M45 53Q31 37 42 23L40 10L54 16L67 7L71 18Q90 21 88 38L102 44L98 56L78 55Q71 64 61 60C93 85 72 119 47 105C27 91 51 72 57 88Q48 92 55 96C82 93 22 80 45 53Z"/>
+      <use href="#eyes" transform="translate(65 37) scale(.69)"/>
+    </g>
+    <g id="Penguin" fill="#283d68" stroke="#172c4a" stroke-width="3" stroke-linejoin="round">
+      <path d="M45 90Q19 106 45 108L58 102L75 108Q101 106 75 90" fill="#ffb435"/>
+      <path d="M26 51Q30 13 60 13Q90 13 94 51Q122 83 92 74Q92 102 60 102Q28 102 28 74Q-2 83 26 51Z"/>
+      <path d="M60 38Q38 18 34 50Q25 95 60 95Q95 95 86 50Q82 18 60 38" fill="#fff" stroke="none"/>
+      <use href="#eyes" x="60" y="50"/>
+      <path d="M52 56Q60 51 68 56L60 65Z" stroke="#eb9325" fill="#ffcf36"/>
+    </g>
+  </defs>
+</svg>
