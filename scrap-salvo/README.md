@@ -1,6 +1,6 @@
 # Scrap Salvo
 
-A two-player artillery game for Board Arcade. Run the commands below from `artillery/`. The root app is Reef Pairs.
+A two-player artillery game for Board Arcade. Run the commands below from `scrap-salvo/`.
 
 ```sh
 npm ci
