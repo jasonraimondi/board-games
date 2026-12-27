@@ -32,13 +32,17 @@ class FamilyServerTest {
             val original = scan()
             assertEquals(server.url, original)
             fun call(action: String, token: String? = null, origin: String = "http://127.0.0.1:8766",
-                     url: String = original): HttpURLConnection {
+                     url: String = original, text: String? = null): HttpURLConnection {
                 val connection = URL(url + action).openConnection() as HttpURLConnection
                 if (action.isNotEmpty()) connection.requestMethod = "POST"
                 connection.setRequestProperty("Origin", origin)
                 connection.setRequestProperty("X-Hand", "1")
                 if (token != null) connection.setRequestProperty("Cookie", token)
                 connection.readTimeout = 3000
+                if (text != null) {
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(text.toByteArray()) }
+                }
                 return connection
             }
             assertNull(call("").getHeaderField("Set-Cookie"))
@@ -56,6 +60,14 @@ class FamilyServerTest {
             val first = cookies.first().substringBefore(';')
             assertEquals(200, call("join", first).responseCode)
             assertEquals(403, call("deal", first).responseCode)
+            fun rename(token: String?, text: String) = call("name", token, text = text).responseCode
+            assertEquals(200, rename(first, "Zo\u00eb <b>"))
+            assertTrue(call("join", first).inputStream.reader().readText().contains("\"name\":\"Zo\u00eb <b>\""))
+            assertEquals(422, rename(first, "x".repeat(100_000)))
+            assertEquals(403, rename("family=unknown", "Mallory"))
+            assertEquals(403, call("name", first, origin = "https://example.org", text = "Mallory").responseCode)
+            assertTrue(server.board().contains("Zo\u00eb <b>"))
+            assertFalse(server.board().contains("Mallory"))
             server.play("setup:1000:5:10")
             server.play("deal")
             val hands = cookies.map {

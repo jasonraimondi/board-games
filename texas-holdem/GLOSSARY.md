@@ -43,7 +43,11 @@ The fifth and final **Community card**.
 
 **Seat number**:
 The number from one to six that identifies a **Seat** at a **Table**. Its color is a second cue, not a position around Board.
-_Avoid_: Player name, chair number
+_Avoid_: Chair number
+
+**Name**:
+What a player asks to be called, set on their own phone. It belongs to the **Seat** they hold and ends when they **Leave**. Two players may share a name, so Board always shows it with the **Seat number**.
+_Avoid_: Username, account
 
 **Deal**:
 The start of a **Hand**. Each **Present player** with chips gets two **Hole cards**.

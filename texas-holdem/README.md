@@ -15,14 +15,14 @@ bash build.sh family-test
 bash build.sh family
 ```
 
-The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v8-debug.apk` (version 8). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
+The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v9-debug.apk` (version 9). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
 
 ## Playing a hand
 
-1. Scan the QR code in an ordinary browser. **Done** hides it. Tap **Scan to join** to reopen the same code. A new browser gets a new seat if one is open.
+1. Scan the QR code in an ordinary browser. **Done** hides it. Tap **Scan to join** to reopen the same code. A new browser gets a new seat if one is open. Tap **Add your name** on the phone to set a name of up to 12 characters, and **Rename** to change it at any time. Save it blank to go back to the seat number. Board shows the name with the seat number and color. Latin, Greek and Cyrillic letters, numbers and simple punctuation work; emoji and other scripts are refused because Board’s font cannot draw them. A name lasts as long as the seat: a rescan keeps it, leaving or **Close table** clears it.
 2. Tap a setup field and type its total. The default is 1,000 per player, not 1,000 chips of each color. Board makes change automatically: 10 white ones, 8 red fives, 6 green twenty-fives and 8 black hundreds. Set whole-number blinds (default 5/10) with 1 ≤ small blind < big blind ≤ starting stack ≤ 1,000,000. **Start table** locks settings until **Close table**.
 3. **Deal** includes present seats with chips. D is the dealer button, SB and BB are the automatic small and big blinds. Heads-up, the dealer posts the small blind and acts first before the flop. Hold to peek on your own phone.
-4. Only the highlighted player should tap Board. Anyone at Board can operate the controls. Fold, check or call as offered. **Bet** or **Raise** opens an editor: enter the total for this street, not the extra chips. Tap denominations to add to that total, then check the amount added and remaining stack before confirming. **All-in** commits the rest of that stack. A short all-in may not reopen raising.
+4. On your turn, a frame in your seat color surrounds Board and names you on all four edges, your seat fills with that color, and your phone says **Your turn! Play on Board.** Only that player should tap Board. Anyone at Board can operate the controls. Fold, check or call as offered. **Bet** or **Raise** opens an editor: enter the total for this street, not the extra chips. Tap denominations to add to that total, then check the amount added and remaining stack before confirming. **All-in** commits the rest of that stack. A short all-in may not reopen raising.
 5. Reveal the flop, turn and river separately as betting finishes, even when everyone is all-in. If all but one fold, the hand pays out immediately. Otherwise Board compares the best five of seven at showdown, returns unmatched bets and pays each pot separately. Tied winners split the pot, with odd chips going clockwise from the dealer’s left. **View payouts** shows the breakdown.
 6. Cards stay private unless a live player approves a Show request on their phone after river betting. **End hand** clears cards, not balances. Tap a zero stack between hands to **Refill** to the starting stack or **Stay out**. No automatic refill. **Deal** starts the next hand with a rotating button. Leaving on a phone gives up that seat and stack. Closing the table or exiting loses the whole game.
 
@@ -31,13 +31,13 @@ The first build needs internet for Gradle dependencies. Tests use `agent-browser
 Only after approval, from this directory:
 
 ```sh
-board-connect install build/family-v8-debug.apk --launch
+board-connect install build/family-v9-debug.apk --launch
 ```
 
-1. Put Board and two phones on the same non-isolated home Wi-Fi. Try without internet or mobile data. Scan the single code in two browsers. Check that the seat numbers and colors match Board.
-2. Dismiss the code, check the setup totals, tap **Start table** and **Deal** on Board. Hold **Hold to peek** on each phone. The pairs should differ. Release, switch apps or close the tab; rescan in the same browser profile and check that the same seat and cards return hidden.
-3. Call and check through one hand. Reveal the flop, turn and river separately. New or absent seats at Deal wait until the next hand. A disconnected seat is reserved, but counts as away after four seconds without contact.
-4. Check the payout, then tap a live seat after the river. Only its phone can choose **Show cards** or **Keep private**. Confirm one pair and verify that the other stays private. **End hand** clears cards and pending requests, not seats. Phones can **Leave table** between hands.
+1. Put Board and two phones on the same non-isolated home Wi-Fi. Try without internet or mobile data. Scan the single code in two browsers. Check that the seat numbers and colors match Board. Set the same name on both phones and check that Board still tells them apart by number and color. Rename one, and check that an emoji is refused.
+2. Dismiss the code, check the setup totals, tap **Start table** and **Deal** on Board. Hold **Hold to peek** on each phone. The pairs should differ. Release, switch apps or close the tab; rescan in the same browser profile and check that the same seat, name and cards return hidden.
+3. Call and check through one hand. On each turn, read the frame from every side of the table, and check that only the acting player’s phone says it is their turn. Open **Raise** and check that the frame stays visible. Reveal the flop, turn and river separately. New or absent seats at Deal wait until the next hand. A disconnected seat is reserved, but counts as away after four seconds without contact.
+4. Check the payout, then tap a live seat after the river. Only its phone can choose **Show cards** or **Keep private**. Confirm one pair and verify that the other stays private. **End hand** clears cards and pending requests, not seats. Phones can **Leave table** between hands. Join that seat from another browser and check that the old name is gone.
 5. Play an all-in hand. Check that the winner receives the pot, then try staying out and refilling a busted seat. Tap **Close table** and confirm. Old links must stop working and a fresh code must appear. **Exit** quits the app; restarting also forgets the table.
 
 If the hosting screen reports an error, check that Board has one private IPv4 address. Use **Exit** or wait for the 30-second failure timeout.

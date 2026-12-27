@@ -77,6 +77,8 @@ func _run() -> void:
 	for key in ["digit:1","digit:0","digit:0","digit:0","field:1","digit:5","field:2","digit:1","digit:0","start","deal"]:
 		await _press(key)
 	await _capture("betting")
+	if board._who(4) != "Maximilianna (Seat 4)" or board._who(5) != "Seat 5":
+		_fail("Wrong player names")
 	if board.targets.has("flop"):
 		_fail("Skipped betting")
 	var first := viewport.get_screen_transform() * Vector2(board.targets.fold.get_center())

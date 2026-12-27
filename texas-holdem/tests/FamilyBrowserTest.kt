@@ -37,10 +37,34 @@ class FamilyBrowserTest {
                 assertEquals("true", browser(session, "eval",
                     "document.cookie === '' && localStorage.length === 0 && sessionStorage.length === 0"))
             }
+            fun rename(session: String, name: String) {
+                browser(session, "click", "#rename")
+                browser(session, "fill", "#name", name)
+                browser(session, "press", "Enter")
+            }
+            val markup = "<b>Dad</b>"
+            val named = "document.querySelector('#player').textContent === '$markup' && " +
+                "!document.querySelector('#player *')"
+            rename(a, markup)
+            wait(a, named)
+            wait(a, "document.querySelector('#naming').hidden")
+            rename(a, "Al\uD83C\uDCA1")
+            wait(a, "document.querySelector('#name-error').textContent !== ''")
+            browser(a, "click", "#cancel-name")
+            wait(a, named)
+            wait(b, "document.querySelector('#player').textContent === ''")
+            val turn = "document.body.classList.contains('turn') && " +
+                "document.querySelector('#status').textContent.startsWith('Your turn')"
+            val waiting = "!document.body.classList.contains('turn') && " +
+                "!document.querySelector('#status').textContent.startsWith('Your turn')"
+            wait(a, waiting)
             server.play("setup:100:5:10")
             server.play("deal")
             wait(a, enabled)
             wait(b, enabled)
+            wait(a, turn)
+            wait(b, waiting)
+            wait(a, hidden)
             press(a)
             press(b)
             val read = "document.querySelector('#cards').textContent"
@@ -56,6 +80,7 @@ class FamilyBrowserTest {
             browser(a, "reload")
             wait(a, enabled)
             wait(a, hidden)
+            wait(a, named)
             press(a)
             assertTrue(original == browser(a, "eval", read))
             browser(a, "eval", "window.dispatchEvent(new Event('pointercancel'))")
@@ -65,7 +90,10 @@ class FamilyBrowserTest {
             browser(b, "eval", "window.dispatchEvent(new Event('pagehide'))")
             wait(b, hidden)
             browser(b, "mouse", "up")
-            for (step in listOf("call:1", "check:2", "flop", "check:2", "check:1", "turn",
+            server.play("call:1")
+            wait(b, turn)
+            wait(a, waiting)
+            for (step in listOf("check:2", "flop", "check:2", "check:1", "turn",
                 "check:2", "check:1", "river", "check:2", "check:1", "show1")) server.play(step)
             wait(a, "!document.querySelector('#request').hidden")
             wait(b, "document.querySelector('#request').hidden")

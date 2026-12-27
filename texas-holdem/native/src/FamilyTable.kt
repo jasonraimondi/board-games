@@ -62,6 +62,7 @@ class FamilyTable(
                     val entry = round?.entries?.get(n)
                     val stack = game.stacks.getValue(n)
                     put("number", n)
+                    put("name", seat.name)
                     put("stack", stack)
                     put("mix", mix(stack))
                     put("street", entry?.street ?: 0L)
@@ -79,7 +80,7 @@ class FamilyTable(
         }.toString()
     }
 
-    fun phone(action: String, token: String?, hand: Int = -1, request: Int = -1): Reply {
+    fun phone(action: String, token: String?, hand: Int = -1, request: Int = -1, text: String = ""): Reply {
         val joining = action == "join"
         val seat = seats.identify(token, joining, clock())
             ?: return Reply(if (joining && token == null) 409 else 403)
@@ -87,6 +88,7 @@ class FamilyTable(
         if (joining && token == null) game.reserve(n)
         when (action) {
             "join", "status" -> Unit
+            "name" -> if (!seat.rename(text)) return Reply(422)
             "leave" -> {
                 if (!game.idle || game.hand != hand) return Reply(409)
                 game.forget(n)
@@ -102,6 +104,8 @@ class FamilyTable(
         }
         val view = buildJsonObject {
             put("seat", n)
+            put("name", seat.name)
+            put("turn", game.betting?.actor == n)
             put("hand", game.hand)
             put("playing", game.playing(n))
             put("idle", game.idle)

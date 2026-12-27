@@ -17,6 +17,9 @@ class BoardFlowTest {
             assertTrue(command, table.act(command, table.revision))
         }
         val phones = List(6) { table.phone("join", null).cookie!! }
+        for ((i, name) in listOf("Grandpa J\u00f6hn", "Dad", "Dad", "Maximilianna", "", "\u0416\u0430\u0441\u043c\u0438\u043d").withIndex()) {
+            assertEquals(200, table.phone("name", phones[i], text = name).status)
+        }
         play("setup:1000:5:10")
         play("deal")
         for (command in listOf("raise:4:45", "fold:5", "call:6", "call:1", "fold:2", "call:3",

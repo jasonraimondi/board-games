@@ -75,6 +75,79 @@ class FamilyTableTest {
         assertEquals("1", body(table.phone("join", null))["seat"].toString())
     }
 
+    private fun rename(token: String?, text: String) = table.phone("name", token, text = text).status
+    private fun names() = Json.parseToJsonElement(table.board()).jsonObject["seats"]!!.jsonArray
+        .map { it.jsonObject["name"]?.jsonPrimitive?.content }
+
+    @Test fun onlyTheSeatHolderSetsChangesAndClearsItsName() {
+        val a = join()
+        val b = join()
+        assertEquals(listOf("", ""), names())
+        assertEquals(200, rename(a, "  Dad "))
+        assertEquals(200, rename(b, "Dad"))
+        assertEquals(listOf("Dad", "Dad"), names())
+        assertEquals(200, rename(a, "Papa"))
+        assertEquals("Papa", body(table.phone("status", a))["name"]!!.jsonPrimitive.content)
+        assertEquals(403, rename(null, "Mallory"))
+        assertEquals(403, rename("unknown", "Mallory"))
+        assertEquals(listOf("Papa", "Dad"), names())
+        assertEquals(200, rename(a, "   "))
+        assertEquals(listOf("", "Dad"), names())
+    }
+
+    @Test fun nameLimitsKeepTheOldNameAndEscapeMarkup() {
+        val a = join()
+        assertEquals(200, rename(a, "Christopher1"))
+        for (bad in listOf("Christopher12", "Al\nBo", "Al\u0000", "Al\u202eBo", "Al\u200bBo", "Al\uD83C\uDCA1",
+            "\u6f22\u5b57", "\uFFFD", "Z\u0335\u0321")) {
+            assertEquals(bad, 422, rename(a, bad))
+        }
+        assertEquals(listOf("Christopher1"), names())
+        for ((sent, kept) in listOf("Zoe\u0308" to "Zo\u00eb", "O\u2019Neil" to "O\u2019Neil",
+            "\u0416\u0435\u043d\u044f" to "\u0416\u0435\u043d\u044f", "<b>\"\\</b>" to "<b>\"\\</b>")) {
+            assertEquals(200, rename(a, sent))
+            assertEquals(listOf(kept), names())
+        }
+    }
+
+    @Test fun nameSurvivesRescanButNotAFreedSeat() {
+        val a = join()
+        rename(a, "Grandma")
+        assertTrue(play("setup:100:5:10"))
+        now += 60_000
+        assertEquals("Grandma", body(table.phone("join", a))["name"]!!.jsonPrimitive.content)
+        assertEquals(204, table.phone("leave", a, 0).status)
+        val next = table.phone("join", null)
+        assertEquals("1", body(next)["seat"].toString())
+        assertEquals("", body(next)["name"]!!.jsonPrimitive.content)
+        assertEquals(403, rename(a, "Grandma"))
+        assertEquals(listOf(""), names())
+    }
+
+    @Test fun renamingDoesNotInvalidateABoardAction() {
+        val a = join()
+        join()
+        assertTrue(play("setup:100:5:10"))
+        assertTrue(play("deal"))
+        val revision = table.revision
+        assertEquals(200, rename(a, "Dad"))
+        assertTrue(table.act("call:1", revision))
+    }
+
+    @Test fun onlyTheActingPhoneSeesItsTurn() {
+        val a = join()
+        val b = join()
+        fun turns() = listOf(a, b).map { body(table.phone("status", it))["turn"].toString() }
+        assertTrue(play("setup:100:5:10"))
+        assertEquals(listOf("false", "false"), turns())
+        assertTrue(play("deal"))
+        assertEquals(listOf("true", "false"), turns())
+        assertTrue(play("call:1"))
+        assertEquals(listOf("false", "true"), turns())
+        assertTrue(play("check:2"))
+        assertEquals(listOf("false", "false"), turns())
+    }
+
     @Test fun fullTableResumeAndFreshHand() {
         assertTrue(play("setup:1000:5:10"))
         val tokens = List(6) { join() }

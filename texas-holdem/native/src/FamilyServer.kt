@@ -5,8 +5,11 @@ import com.google.zxing.qrcode.QRCodeWriter
 import io.ktor.http.*
 import io.ktor.server.cio.*
 import io.ktor.server.engine.*
+import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readString
 import symbols.localRequests
 import symbols.nonce
 
@@ -26,10 +29,11 @@ class FamilyServer(host: String, page: String) {
             post("/family/{code}/{action}") {
                 val id = call.parameters["code"]
                 val headers = call.request.headers
+                val text = call.receiveChannel().readRemaining(256).readString()
                 val reply = synchronized(this@FamilyServer) {
                     if (id != code) Reply(404)
                     else table.phone(call.parameters["action"].orEmpty(), call.request.cookies["family"],
-                        headers["X-Hand"]?.toIntOrNull() ?: -1, headers["X-Request"]?.toIntOrNull() ?: -1)
+                        headers["X-Hand"]?.toIntOrNull() ?: -1, headers["X-Request"]?.toIntOrNull() ?: -1, text)
                 }
                 val path = "/family/$id/"
                 reply.cookie?.let {
