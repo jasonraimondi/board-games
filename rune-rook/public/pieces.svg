@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .stone { fill: var(--stone) } .lit { fill: var(--lit) } .shade { fill: var(--shade) } .void { fill: var(--void) }
+    .glow { fill: var(--glow) } .rune { fill: none; stroke: var(--glow); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+    .edge { fill: none; stroke: var(--void); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round }
+    .cut { stroke: var(--void); stroke-width: 3; stroke-linejoin: round }
+  </style>
+  <symbol id="pawn" viewBox="0 0 100 120">
+    <path class="stone cut" d="M20 116l5-13h50l5 13z"/><path class="shade" d="M54 104h20l4 11H56z"/>
+    <path class="stone cut" d="M28 103l7-39q15-12 30 0l7 39z"/><path class="shade" d="M56 58q6 2 9 6l7 38H58z"/>
+    <path class="stone cut" d="M50 20q21 12 17 37-17 12-34 0-4-25 17-37z"/><path class="lit" d="M49 23q-16 13-13 32l5 2q-4-20 8-34z"/><path class="shade" d="M52 23q15 12 13 33l-6 3q5-20-7-36z"/>
+    <path class="void" d="M50 34q11 7 8 20-8 6-16 0-3-13 8-20z"/><circle class="glow" cx="46" cy="48" r="2.4"/><circle class="glow" cx="54" cy="48" r="2.4"/>
+    <path class="lit cut" d="M35 69q15-6 30 0v14q-2 11-15 17-13-6-15-17z"/><path class="shade" d="M51 68q8 0 12 2v13q-1 9-12 15z"/><path class="rune" d="M50 75v16m-7-10l7-6 7 6"/>
+  </symbol>
+  <symbol id="rook" viewBox="0 0 100 120">
+    <path class="stone cut" d="M16 116l5-14h58l5 14z"/><path class="shade" d="M56 103h22l4 12H58z"/>
+    <path class="stone cut" d="M27 102l4-54h38l4 54z"/><path class="lit" d="M33 50h6l-3 51h-7z"/><path class="shade" d="M58 49h10l4 52H60z"/>
+    <path class="stone cut" d="M21 20h13v10h9V20h14v10h9V20h13v23l-9 8H30l-9-8z"/><path class="lit" d="M23 22h4v20l6 7h-3l-7-7z"/><path class="shade" d="M68 32V22h9v20l-7 7H60z"/>
+    <path class="edge" d="M31 62h8m22 6h9M30 80h7m27 8h8"/>
+    <path class="glow cut" d="M37 57l9 4v6h-9zM63 57l-9 4v6h9z"/><path class="void" d="M39 102V86q11-14 22 0v16z"/><path class="rune" d="M45 101V88m5 13V84m5 17V88"/>
+  </symbol>
+  <symbol id="knight" viewBox="0 0 100 120">
+    <path class="stone cut" d="M18 116l5-13h56l5 13z"/><path class="shade" d="M56 104h22l4 11H58z"/>
+    <path class="stone cut" d="M29 103q-1-22 17-37-8 3-13 2l-6 4-10-9q5-23 25-34l2-19 14 15q27 13 24 48-1 17-7 30z"/>
+    <path class="shade" d="M58 26q24 13 22 46-1 16-7 30H61q12-34-3-57z"/><path class="lit" d="M43 31q-17 10-23 31l5 4q5-19 22-29zM46 14l8 10-9 5z"/>
+    <path class="edge" d="M59 32l12 5M63 45l14 5M65 59l15 3M64 74l15 1M60 89l15 1"/>
+    <path class="lit cut" d="M31 48l15-13 10 5-9 18-13 4z"/><circle class="glow" cx="45" cy="45" r="3.6"/><circle class="void" cx="23" cy="61" r="2"/><path class="rune" d="M40 97q1-14 11-24m-13 9l12 5"/>
+  </symbol>
+  <symbol id="bishop" viewBox="0 0 100 120">
+    <path class="stone cut" d="M17 116l5-13h54l5 13z"/><path class="shade" d="M54 104h21l4 11H56z"/>
+    <path class="stone cut" d="M24 103l11-44h28l11 44z"/><path class="shade" d="M54 60h8l11 42H58z"/><path class="lit" d="M37 61h5l-8 41h-8z"/>
+    <path class="stone cut" d="M49 6q24 20 16 44-16 11-32 0-8-24 16-44z"/><path class="lit" d="M48 10Q29 27 35 48l5 2q-6-22 8-40z"/><path class="shade" d="M51 10q19 17 12 38l-6 3q7-22-6-41z"/>
+    <path class="rune" d="M49 14v15m-6-8h12"/><path class="void" d="M37 38q12-7 24 0l-2 12q-10 5-20 0z"/><circle class="glow" cx="44" cy="44" r="2.6"/><circle class="glow" cx="54" cy="44" r="2.6"/>
+    <path class="lit cut" d="M41 54h16l-3 20-5 9-5-9z"/><path class="stone cut" d="M79 36h5v68h-5zM61 68l21-3v9l-19 5z"/><path class="stone cut" d="M72 34q-4-9 3-15l3 8h7l3-8q7 6 2 15l-9 5z"/><circle class="glow cut" cx="81.500" cy="20" r="7"/>
+  </symbol>
+  <symbol id="queen" viewBox="0 0 100 120">
+    <path class="stone cut" d="M14 116l5-13h62l5 13z"/><path class="shade" d="M56 104h24l4 11H58z"/>
+    <path class="stone cut" d="M20 103q21-18 18-44h24q-3 26 18 44z"/><path class="shade" d="M55 60h6q-2 26 17 42H61z"/><path class="lit" d="M40 61h4q2 25-14 41h-8q19-17 18-41z"/>
+    <path class="stone cut" d="M46 66L27 55q-3-9 4-17l13 15h12l13-15q7 8 4 17L54 66l-4 5z"/><path class="shade" d="M57 54l12-13q4 7 2 13L54 64z"/>
+    <path class="stone cut" d="M38 34h24v13l-12 12-12-12z"/><path class="shade" d="M52 36h9v11l-9 9z"/><circle class="glow" cx="45" cy="43" r="2.6"/><circle class="glow" cx="55" cy="43" r="2.6"/>
+    <path class="lit cut" d="M34 34L27 13l13 11L50 5l10 19 13-11-7 21z"/><path class="shade" d="M52 11l7 16 11-10-6 15H52z"/><circle class="glow" cx="50" cy="26" r="4"/><circle class="glow" cx="27" cy="12" r="3"/><circle class="glow" cx="50" cy="5" r="3.500"/><circle class="glow" cx="73" cy="12" r="3"/>
+    <path class="rune" d="M50 76v22m-8-9l8 9 8-9M44 81h12"/>
+  </symbol>
+  <symbol id="king" viewBox="0 0 100 120">
+    <path class="stone cut" d="M13 116l5-13h64l5 13z"/><path class="shade" d="M56 104h25l4 11H58z"/>
+    <path class="stone cut" d="M20 103l3-39q3-12 18-12h18q15 0 18 12l3 39z"/><path class="shade" d="M59 53q15 0 17 12l3 37H62z"/><path class="lit" d="M36 54q-10 2-12 11l-2 37h6l3-36z"/>
+    <path class="stone cut" d="M18 70q0-15 15-16l4 13zM82 70q0-15-15-16l-4 13z"/>
+    <path class="stone cut" d="M36 29h28v15H36z"/><path class="lit cut" d="M36 43q14 6 28 0l-4 18-10 11-10-11z"/><circle class="glow" cx="44" cy="37" r="2.800"/><circle class="glow" cx="56" cy="37" r="2.800"/>
+    <path class="lit cut" d="M33 30L30 11l12 8 8-14 8 14 12-8-3 19z"/><path class="shade" d="M52 11l6 12 9-7-2 12H52z"/><path class="glow" d="M50 14l4 6-4 6-4-6z"/>
+    <path class="lit cut" d="M46 80h8v26l-4 7-4-7zM36 76h28v6H36zM47 66h6v11h-6z"/><path class="rune" d="M50 87v18"/>
+  </symbol>
+  <symbol id="stone" viewBox="0 0 100 120">
+    <path class="stone cut" d="M9 72v15c0 14 18 25 41 25s41-11 41-25V72z"/><path class="shade" d="M52 96c22 0 37-9 37-20v11c0 12-16 22-37 23z"/><path class="edge" d="M22 94v10m16-4v11m24-11v11m16-17v10"/>
+    <ellipse class="stone cut" cx="50" cy="71" rx="41" ry="28"/><path class="lit" d="M13 66c5-12 19-20 37-20 9 0 17 2 23 5-20-3-43 1-60 15z"/><ellipse class="edge" cx="50" cy="71" rx="31" ry="20"/>
+    <path class="rune" d="M50 56v30M37 65l13-9 13 9M39 79l11-8 11 8"/>
+  </symbol>
+  <symbol id="crowned" viewBox="0 0 100 120">
+    <path class="stone cut" d="M9 72v15c0 14 18 25 41 25s41-11 41-25V72z"/><path class="shade" d="M52 96c22 0 37-9 37-20v11c0 12-16 22-37 23z"/><path class="edge" d="M22 94v10m16-4v11m24-11v11m16-17v10"/>
+    <ellipse class="stone cut" cx="50" cy="71" rx="41" ry="28"/><path class="lit" d="M13 66c5-12 19-20 37-20 9 0 17 2 23 5-20-3-43 1-60 15z"/><ellipse class="rune" cx="50" cy="71" rx="32" ry="20"/>
+    <path class="lit cut" d="M27 72L18 28l19 16 13-28 13 28 19-16-9 44q-23 12-46 0z"/><path class="shade" d="M52 26l12 26 14-13-7 32q-9 5-19 6z"/><path class="glow cut" d="M50 48l8 10-8 10-8-10z"/><circle class="glow" cx="18" cy="27" r="4"/><circle class="glow" cx="50" cy="15" r="5"/><circle class="glow" cx="82" cy="27" r="4"/>
+  </symbol>
+</svg>
