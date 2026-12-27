@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101917">
+    <link rel="icon" href="./icon.svg">
+    <title>Rune &amp; Rook · Wizard Chess and Checkers</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Rune <span>&amp;</span> Rook</h1>
+        <div class="mode" role="group" aria-label="Game">
+          <button id="chess">Chess</button>
+          <button id="checkers">Checkers</button>
+        </div>
+        <button class="primary" id="new">New game</button>
+        <button class="secondary" id="help">How to play</button>
+      </header>
+      <section id="board" aria-label="Board">
+        <div id="squares"></div>
+        <div id="pieces" aria-hidden="true"></div>
+      </section>
+      <aside>
+        <section class="army obsidian" aria-label="Obsidian">
+          <h2>Obsidian</h2>
+          <p class="state"></p>
+          <div class="fallen"></div>
+        </section>
+        <section class="army marble" aria-label="Marble">
+          <h2>Marble</h2>
+          <p class="state"></p>
+          <div class="fallen"></div>
+        </section>
+      </aside>
+      <p id="status" class="sr-only" role="status"></p>
+    </main>
+    <dialog aria-labelledby="title">
+      <h2 id="title"></h2>
+      <p id="message"></p>
+      <div id="promotions" role="group" aria-labelledby="title"></div>
+      <button class="primary" id="confirm"></button>
+      <button class="secondary" id="cancel">Keep playing</button>
+    </dialog>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

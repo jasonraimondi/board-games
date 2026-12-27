@@ -1,0 +1,21 @@
+{
+  "name": "rune-rook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build --base=./",
+    "pack": "npm run build && web-pack dist --package-id fun.runeandrook.game --name \"Rune & Rook\" -o rune-rook.webapp.zip",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@board.fun/web-sdk": "1.0.0-beta.6.1",
+    "@fontsource-variable/grenze-gotisch": "^6.0.0",
+    "@fontsource/grenze": "^6.0.0"
+  },
+  "devDependencies": {
+    "@board.fun/web-pack": "1.0.0-beta.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0"
+  }
+}
