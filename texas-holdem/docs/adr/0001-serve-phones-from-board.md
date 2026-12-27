@@ -1,6 +1,6 @@
 # Serve phones from Board on the home network
 
-Guests must be able to scan one table code with an ordinary phone browser and play without internet access, another computer or a phone app. A private Godot app on Board serves the phone page and makes all game decisions. Scanning pairs a browser to a seat at one table. Reconnecting recovers that seat. The game decides which cards and actions that seat may receive. The public view receives only revealed cards.
+Guests must be able to scan one table code with an ordinary phone browser and play without internet access, another computer or a phone app. A private Godot app on Board serves the phone page and makes all game decisions. Scanning pairs a browser to a seat at one table. Reconnecting recovers that seat. The game decides which cards and actions that seat may receive. The public view receives only revealed cards: shared cards, every winner’s two cards once the hand ends, and any other cards whose owner agreed on their phone to show them.
 
 ## Family-only exception
 

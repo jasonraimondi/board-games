@@ -9,7 +9,9 @@ import symbols.nonce
 class FamilyBrowserTest {
     @Test fun twoPhonesPlayAndReset() {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
-        val server = FamilyServer("127.0.0.1", File("../../phone/family.html").readText())
+        val top = "KS KH AS AH 2D 3C 6S 9C TD".split(" ")
+        val server = FamilyServer("127.0.0.1", File("../../phone/family.html").readText(),
+            FamilyTable(game = Holdem { top + (deck() - top.toSet()) }))
         val a = "ha-" + nonce().take(6)
         val b = "hb-" + nonce().take(6)
         fun browser(session: String, vararg command: String): String {
@@ -95,6 +97,8 @@ class FamilyBrowserTest {
             wait(a, waiting)
             for (step in listOf("check:2", "flop", "check:2", "check:1", "turn",
                 "check:2", "check:1", "river", "check:2", "check:1", "show1")) server.play(step)
+            val shown = "document.querySelector('#status').textContent === 'Your cards are shown on Board'"
+            wait(b, "$shown && document.querySelector('#result').innerText.trim() === 'You won 20'")
             wait(a, "!document.querySelector('#request').hidden")
             wait(b, "document.querySelector('#request').hidden")
             browser(a, "click", "#decline")
@@ -103,9 +107,20 @@ class FamilyBrowserTest {
             server.play("show1")
             wait(a, "!document.querySelector('#request').hidden")
             browser(a, "click", "#show")
-            wait(a, "document.querySelector('#status').textContent === 'Shown on Board'")
+            wait(a, shown)
             assertTrue(server.board().contains("\"shown\":[\""))
             server.play("end")
+            val result = "document.querySelector('#result')"
+            wait(a, "$result.hidden")
+            server.play("deal")
+            server.play("fold:2")
+            wait(a, "!$result.hidden && $result.innerText.trim() === 'You won 10' && document.body.classList.contains('won')")
+            wait(b, "!$result.hidden && $result.innerText.trim() === '$markup (Seat 1) won 10' && " +
+                "!document.body.classList.contains('won')")
+            wait(a, waiting)
+            server.play("end")
+            wait(a, "$result.hidden && !document.body.classList.contains('won')")
+            wait(b, "$result.hidden")
             wait(a, "!document.querySelector('#leave').hidden")
             browser(a, "click", "#leave")
             wait(a, "document.querySelector('#seat').textContent === 'You left'")
@@ -118,6 +133,11 @@ class FamilyBrowserTest {
             server.play("setup:100:5:10")
             server.play("deal")
             wait(b, enabled)
+            server.play("remove:2")
+            wait(a, "document.querySelector('#seat').textContent === 'You were removed' && " +
+                "document.querySelector('#peek').disabled")
+            browser(a, "open", server.url)
+            wait(a, "document.querySelector('#seat').textContent === 'Seat 2'")
             press(b)
             server.stop()
             running = false

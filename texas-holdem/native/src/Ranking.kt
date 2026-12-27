@@ -1,13 +1,37 @@
 package family
 
-fun bestFive(cards: List<String>): Int {
-    require(cards.size == 7)
-    var best = 0
-    for (i in 0..5) for (j in i + 1..6) {
-        best = maxOf(best, rank(cards.filterIndexed { k, _ -> k != i && k != j }))
+private const val BASE = 15
+private val RANKS = listOf("Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+    "Jack", "Queen", "King", "Ace")
+
+class BestHand(val score: Int, val cards: List<String>) {
+    val name: String get() {
+        val (category, first, second) = generateSequence(score) { it / BASE }.take(6).map { it % BASE }.toList().reversed()
+        fun one(rank: Int) = RANKS[rank - 2]
+        fun many(rank: Int) = if (rank == 6) "Sixes" else one(rank) + "s"
+        return when (category) {
+            8 -> if (first == 14) "Royal flush" else "Straight flush"
+            7 -> "Four ${many(first)}"
+            6 -> "Full house, ${many(first)} and ${many(second)}"
+            5 -> "Flush"
+            4 -> "Straight"
+            3 -> "Three ${many(first)}"
+            2 -> "Two pair, ${many(first)} and ${many(second)}"
+            1 -> "Pair of ${many(first)}"
+            else -> "${one(first)} high"
+        }
     }
-    return best
 }
+
+fun bestHand(cards: List<String>): BestHand = when (cards.size) {
+    5 -> BestHand(rank(cards), cards)
+    else -> {
+        require(cards.size in 6..7)
+        cards.map { bestHand(cards - it) }.maxBy { it.score }
+    }
+}
+
+fun bestFive(cards: List<String>) = bestHand(cards).score
 
 private fun rank(cards: List<String>): Int {
     val counts = cards.groupingBy { "23456789TJQKA".indexOf(it[0]) + 2 }.eachCount()
@@ -32,6 +56,6 @@ private fun rank(cards: List<String>): Int {
     }
     val kickers = if (straight > 0) listOf(straight) else ranks
     var score = category
-    repeat(5) { score = score * 15 + kickers.getOrElse(it) { 0 } }
+    repeat(5) { score = score * BASE + kickers.getOrElse(it) { 0 } }
     return score
 }

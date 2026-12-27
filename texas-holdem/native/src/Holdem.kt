@@ -53,8 +53,14 @@ class Holdem(initialRevision: Int = 0, private val shuffle: () -> List<String> =
         revision++
     }
 
-    fun forget(seat: Int) {
-        check(idle)
+    fun remove(seat: Int) {
+        if (playing(seat) && action != "end") {
+            betting!!.forfeit(seat)
+            settleIfDone()
+        }
+        holes = holes - seat
+        requests.remove(seat)
+        revealed.remove(seat)
         stacks.remove(seat)
         sittingOut.remove(seat)
         revision++
@@ -63,10 +69,12 @@ class Holdem(initialRevision: Int = 0, private val shuffle: () -> List<String> =
     fun eligible(seat: Int) = (stacks[seat] ?: 0L) > 0
     fun playing(seat: Int) = seat in holes
     fun peek(seat: Int) = holes[seat].orEmpty()
-    fun shown(seat: Int) = if (seat in revealed) peek(seat) else emptyList()
+    private fun won(seat: Int) = seat in betting?.winnings.orEmpty()
+    fun shown(seat: Int) = if (seat in revealed || won(seat)) peek(seat) else emptyList()
+    fun winningHand(seat: Int) = if (won(seat) && playing(seat) && exposed >= 3) bestHand(peek(seat) + community) else null
     fun request(seat: Int) = requests[seat]
-    fun canShow(seat: Int) = exposed == 5 && action == "end" && seat in betting!!.live &&
-        seat !in revealed && seat !in requests
+    fun canShow(seat: Int) = exposed == 5 && action == "end" && playing(seat) && seat in betting!!.live &&
+        shown(seat).isEmpty() && seat !in requests
 
     fun act(command: String, expected: Int, present: List<Int> = emptyList()): Boolean {
         if (expected != revision) return false

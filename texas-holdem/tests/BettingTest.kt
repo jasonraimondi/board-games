@@ -21,6 +21,11 @@ class BettingTest {
                 var moves = 0
                 while (b.actor != 0) {
                     assertTrue(++moves < 200)
+                    if (random.nextInt(12) == 0) {
+                        b.forfeit(b.live.random(random))
+                        assertEquals(initial, stacks.values.sum() + b.pot)
+                        continue
+                    }
                     val choice = b.choices.random(random)
                     val to = if (choice in listOf("bet", "raise")) random.nextLong(b.minTo, b.maxTo + 1) else null
                     assertTrue(b.move(b.actor, choice, to))

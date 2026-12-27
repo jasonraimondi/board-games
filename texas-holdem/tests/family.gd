@@ -49,6 +49,74 @@ func _press(key: String) -> void:
 	board._contacts([])
 	await _frame()
 
+func _results() -> bool:
+	var expected := {
+		"showdown": ["Christopher1 wins 2005"],
+		"fold": ["Maximilianna wins 65"],
+		"preflop-fold": ["Christopher1 wins 25"],
+		"split": ["Maximilianna wins 1003", "Christopher1 wins 1002"],
+		"six-way": ["Grandpa Jöhn +1000", "Dad +1000", "Maximilianna +1000", "Seat 5 +1000", "Жасмин +1000", "Christopher1 +1000"],
+		"side-pots": ["Christopher1 wins 210", "Maximilianna wins side pot 50"],
+		"several-pots": ["Maximilianna wins 260"],
+	}
+	var askable := {"showdown": ["show3"], "side-pots": ["show2"], "several-pots": ["show1", "show2"]}
+	bridge.steps = FileAccess.get_file_as_string("res://build/board-wins.txt").split("\n")
+	for i in bridge.steps.size():
+		bridge.index = i
+		board.joining = false
+		board._refresh()
+		await _frame()
+		var scenario: String = bridge.steps[i].get_slice("\t", 0)
+		if board.view.winners.map(board._win_text) != expected[scenario]:
+			_fail("Wrong winners for " + scenario)
+		await _capture("win-" + scenario)
+		var shows: Array = board.targets.keys().filter(func(key): return key.begins_with("show"))
+		if shows != askable.get(scenario, []):
+			_fail("Wrong Show control for " + scenario)
+		await _press("payouts")
+		await _capture("win-" + scenario + "-payouts")
+		await _press("cancel")
+		if not board.targets.has("end"):
+			_fail("End hand blocked for " + scenario)
+	return true
+
+func _removal() -> bool:
+	bridge.steps = FileAccess.get_file_as_string("res://build/board-remove.txt").split("\n")
+	bridge.index = 0
+	board._refresh()
+	await _frame()
+	await _press("join")
+	await _capture("remove-players")
+	if not board.targets.has("remove:4") or board.targets.has("remove:5"):
+		_fail("Remove must be offered for occupied seats only")
+	await _press("remove:4")
+	await _capture("remove-confirm-hand")
+	if bridge.index != 0:
+		_fail("Removed without confirmation")
+	await _press("cancel")
+	if bridge.index != 0 or board.targets.has("eject"):
+		_fail("Cancel did not close the prompt")
+	await _press("join")
+	await _press("remove:4")
+	bridge.index = 1
+	board._refresh()
+	await _frame()
+	if board.targets.has("eject"):
+		_fail("Prompt survived a changed table")
+	for key in ["join", "remove:1", "eject", "fold", "join", "remove:3", "eject"]:
+		await _press(key)
+	await _capture("remove-winner-gone")
+	await _press("payouts")
+	await _press("cancel")
+	for key in ["end", "join", "remove:2"]:
+		await _press(key)
+	await _capture("remove-confirm-between")
+	await _press("eject")
+	await _capture("remove-empty-table")
+	if bridge.index != bridge.steps.size() - 1:
+		_fail("Removal sequence incomplete")
+	return true
+
 func _run() -> void:
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(1920, 1080)
@@ -120,8 +188,10 @@ func _run() -> void:
 		_fail("Folded seat can show")
 	await _press("payouts")
 	await _press("cancel")
-	await _press("show1")
-	if board.targets.has("show1") or board.view.seats[0].shown.size() != 2:
+	if board.targets.has("show1"):
+		_fail("Winner asked to show")
+	await _press("show3")
+	if board.targets.has("show3") or board.view.seats[2].shown.size() != 2:
 		_fail("Shown seat not updated")
 	await _press("end")
 	await _capture("refill")
@@ -130,6 +200,9 @@ func _run() -> void:
 		await _press(key)
 	if bridge.index != bridge.steps.size() - 1 or not board.joining:
 		_fail("Incomplete sequence or missing reset code")
+		return
+	if not await _results() or not await _removal():
+		_fail("Results or removal did not finish")
 		return
 	print("Family Board controls passed")
 	board._tap(Vector2(1780, 65))

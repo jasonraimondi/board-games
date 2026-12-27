@@ -35,8 +35,9 @@ class PokerGameTest {
         assertEquals(listOf(1, 3), pots.map {
             it.jsonObject["awards"]!!.jsonArray.single().jsonObject["seat"]!!.jsonPrimitive.int
         })
-        assertFalse(table.board().contains("AS"))
-        assertFalse(table.board().contains("KS"))
+        assertTrue(table.board().contains("AS"))
+        assertTrue(table.board().contains("KS"))
+        assertFalse(table.board().contains("QS"))
         assertFalse(table.phone("status", tokens[1]).body.contains("AS"))
         run("end", "sitout:2", "deal")
         assertEquals("1", state()["button"].toString())
@@ -46,7 +47,7 @@ class PokerGameTest {
         assertEquals(listOf(205L, 100L, 95L), balances())
     }
 
-    @Test fun sharedBoardSplitsOddPotWithoutShowingCards() {
+    @Test fun sharedBoardSplitsOddPotWithoutShowingTheFoldedHand() {
         val top = "2C 3H 4C 5H 6C 7H AS KS QS JS TS".split(" ")
         val hand = Holdem { top + (deck() - top.toSet()) }
         (1..3).forEach(hand::reserve)
@@ -58,7 +59,7 @@ class PokerGameTest {
             act("check:1")
         }
         assertEquals(mapOf(3 to 13L, 1 to 12L), hand.betting!!.payouts.single().awards)
-        assertTrue((1..3).all { hand.shown(it).isEmpty() })
+        assertEquals(listOf(1, 3), (1..3).filter { hand.shown(it).isNotEmpty() })
         assertFalse(hand.act("show2", hand.revision))
         assertFalse(hand.act("check:1", hand.revision))
         assertEquals(300L, hand.stacks.values.sum())
@@ -108,7 +109,8 @@ class PokerGameTest {
         assertEquals("end", game.action)
         assertEquals(mapOf(1 to 300L, 2 to 0L, 3 to 0L), game.stacks)
         assertEquals(mapOf(1 to 300L), game.betting!!.payouts.single().awards)
-        assertTrue(game.shown(1).isEmpty())
+        assertEquals(listOf("AS", "AH"), game.shown(1))
+        assertTrue(game.shown(2).isEmpty())
         assertFalse(game.act("river", game.revision))
         play("end", "sitout:3", "refill:2")
         assertFalse(game.act("refill:2", game.revision))

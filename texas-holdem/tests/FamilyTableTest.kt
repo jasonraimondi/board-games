@@ -6,7 +6,8 @@ import kotlinx.serialization.json.*
 
 class FamilyTableTest {
     private var now = 0L
-    private val table = FamilyTable({ now }, Holdem { deck() })
+    private val top = "AS 2S 3S 4S 5S 6S 7H KD 9C".split(" ")
+    private val table = FamilyTable({ now }, Holdem { top + (deck() - top.toSet()) })
     private fun join() = table.phone("join", null).cookie!!
     private fun body(reply: Reply) = Json.parseToJsonElement(reply.body).jsonObject
 
@@ -35,7 +36,7 @@ class FamilyTableTest {
         assertEquals("uncontested", end["result"]!!.jsonPrimitive.content)
         assertEquals("20", end["payouts"]!!.jsonArray.single().jsonObject["amount"].toString())
         assertFalse(table.board().contains("AS"))
-        assertFalse(table.board().contains("3S"))
+        assertTrue(table.board().contains("3S"))
     }
 
     @Test fun absentLateResumeAndPrivateDelivery() {
@@ -67,7 +68,6 @@ class FamilyTableTest {
         assertFalse(table.board().contains("AS"))
         assertEquals(200, table.phone("show", a, 1, id).status)
         assertTrue(table.board().contains("AS"))
-        assertFalse(table.board().contains("3S"))
         assertTrue(play("end"))
         assertFalse(table.board().contains("AS"))
         assertEquals(204, table.phone("leave", a, 2).status)

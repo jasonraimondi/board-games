@@ -24,6 +24,7 @@ class Seat(val number: Int, val token: String = nonce()) {
 
 class Seats {
     private val byToken = mutableMapOf<String, Seat>()
+    private val removed = mutableSetOf<String>()
     val reserved get() = byToken.values.sortedBy { it.number }
 
     fun identify(token: String?, join: Boolean, now: Long): Seat? {
@@ -40,4 +41,11 @@ class Seats {
     }
 
     fun leave(seat: Seat) { byToken.remove(seat.token) }
+
+    fun remove(seat: Seat) {
+        leave(seat)
+        removed.add(seat.token)
+    }
+
+    fun wasRemoved(token: String?) = token in removed
 }

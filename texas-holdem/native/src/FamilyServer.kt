@@ -13,10 +13,9 @@ import kotlinx.io.readString
 import symbols.localRequests
 import symbols.nonce
 
-class FamilyServer(host: String, page: String) {
+class FamilyServer(host: String, page: String, private var table: FamilyTable = FamilyTable()) {
     private val authority = "$host:8766"
     @Volatile private var code = nonce()
-    private var table = FamilyTable()
     val url get() = "http://$authority/family/$code/"
 
     private val server = embeddedServer(CIO, host = host, port = 8766) {

@@ -9,12 +9,23 @@ class FamilyTable(
     private val game: Holdem = Holdem()
 ) {
     private val seats = Seats()
+    private val removedNames = mutableMapOf<Int, String>()
 
     val revision get() = game.revision
 
     fun act(action: String, revision: Int): Boolean {
+        if (action.startsWith("remove:")) return remove(action.substringAfter(':').toIntOrNull(), revision)
         val now = clock()
         return game.act(action, revision, seats.reserved.filter { it.present(now) }.map { it.number })
+    }
+
+    private fun remove(number: Int?, revision: Int): Boolean {
+        val seat = seats.reserved.find { it.number == number } ?: return false
+        if (revision != game.revision) return false
+        if (game.playing(seat.number)) removedNames[seat.number] = seat.name
+        game.remove(seat.number)
+        seats.remove(seat)
+        return true
     }
 
     fun board(): String {
@@ -50,6 +61,7 @@ class FamilyTable(
                     }
                 }
             }
+            put("winners", winners(onBoard = true))
             put("action", game.action)
             put("dealCount", reserved.count { it.present(now) && game.eligible(it.number) })
             if (round != null && round.payouts.isNotEmpty()) {
@@ -59,7 +71,7 @@ class FamilyTable(
             putJsonArray("seats") {
                 for (seat in reserved) addJsonObject {
                     val n = seat.number
-                    val entry = round?.entries?.get(n)
+                    val entry = if (game.playing(n)) round?.entries?.get(n) else null
                     val stack = game.stacks.getValue(n)
                     put("number", n)
                     put("name", seat.name)
@@ -82,16 +94,19 @@ class FamilyTable(
 
     fun phone(action: String, token: String?, hand: Int = -1, request: Int = -1, text: String = ""): Reply {
         val joining = action == "join"
-        val seat = seats.identify(token, joining, clock())
-            ?: return Reply(if (joining && token == null) 409 else 403)
+        val removed = seats.wasRemoved(token)
+        if (removed && !joining) return Reply(410)
+        val newcomer = joining && (token == null || removed)
+        val seat = seats.identify(token.takeUnless { removed }, joining, clock())
+            ?: return Reply(if (newcomer) 409 else 403)
         val n = seat.number
-        if (joining && token == null) game.reserve(n)
+        if (newcomer) game.reserve(n)
         when (action) {
             "join", "status" -> Unit
             "name" -> if (!seat.rename(text)) return Reply(422)
             "leave" -> {
                 if (!game.idle || game.hand != hand) return Reply(409)
-                game.forget(n)
+                game.remove(n)
                 seats.leave(seat)
                 return Reply(204)
             }
@@ -109,10 +124,26 @@ class FamilyTable(
             put("hand", game.hand)
             put("playing", game.playing(n))
             put("idle", game.idle)
+            put("winners", if (game.playing(n)) winners(onBoard = false) else JsonArray(emptyList()))
             put("request", game.request(n) ?: 0)
             put("shown", game.shown(n).isNotEmpty())
         }
-        return Reply(200, view.toString(), if (joining && token == null) seat.token else null)
+        return Reply(200, view.toString(), if (newcomer) seat.token else null)
+    }
+
+    private fun winners(onBoard: Boolean) = buildJsonArray {
+        val round = game.betting ?: return@buildJsonArray
+        for ((n, amount) in round.winnings) addJsonObject {
+            put("seat", n)
+            put("name", if (game.playing(n)) seats.reserved.first { it.number == n }.name else removedNames.getValue(n))
+            put("amount", amount)
+            put("main", n in round.payouts.first().awards)
+            if (onBoard) {
+                val best = game.winningHand(n)
+                put("hand", best?.name.orEmpty())
+                put("best", strings(best?.cards.orEmpty()))
+            }
+        }
     }
 
     private fun mix(amount: Long) = JsonArray(chipMix(amount).map { JsonPrimitive(it) })

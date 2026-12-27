@@ -24,6 +24,9 @@ class Betting(
     val live get() = seats.filterNot { entries.getValue(it).folded }
     private val able get() = live.filter { stacks.getValue(it) > 0 }
     val payouts = mutableListOf<Payout>()
+    val winnings: Map<Int, Long> get() = buildMap {
+        for (pot in payouts) for ((seat, amount) in pot.awards) put(seat, getOrDefault(seat, 0L) + amount)
+    }
     val pot get() = if (payouts.isEmpty()) entries.values.sumOf { it.total } else 0L
     var actor = 0
         private set
@@ -61,17 +64,18 @@ class Betting(
         }
     }
 
+    private fun mustAct(n: Int): Boolean {
+        val entry = entries.getValue(n)
+        return n in able && (entry.street < target || (able.size > 1 && entry.actedAt == null))
+    }
+
     private fun advance(previous: Int) {
-        val ready = able
-        actor = after(previous).firstOrNull { n ->
-            val entry = entries.getValue(n)
-            n in ready && (entry.street < target || (ready.size > 1 && entry.actedAt == null))
-        } ?: 0
+        actor = after(previous).firstOrNull(::mustAct) ?: 0
         if (actor != 0) return
         val leaders = entries.keys.sortedByDescending { entries.getValue(it).street }
         val first = entries.getValue(leaders[0])
         val unmatched = first.street - entries.getValue(leaders[1]).street
-        if (unmatched > 0) {
+        if (unmatched > 0 && !first.folded) {
             commit(leaders[0], -unmatched)
             first.refund += unmatched
         }
@@ -97,6 +101,11 @@ class Betting(
         return true
     }
 
+    fun forfeit(seat: Int) {
+        entries.getValue(seat).folded = true
+        if (actor != 0 && !mustAct(actor)) advance(actor)
+    }
+
     fun nextStreet() {
         check(actor == 0 && payouts.isEmpty())
         entries.values.forEach { it.street = 0; it.actedAt = null }
@@ -110,9 +119,11 @@ class Betting(
         val chips = pot
         var previous = 0L
         val order = after(button).filter { it in live }
-        for (level in live.map { entries.getValue(it).total }.distinct().sorted()) {
+        val levels = live.map { entries.getValue(it).total }.distinct().sorted()
+        for (level in levels) {
             val eligible = order.filter { entries.getValue(it).total >= level }
-            val amount = entries.values.sumOf { it.total.coerceIn(previous, level) - previous }
+            val cap = if (level == levels.last()) Long.MAX_VALUE else level
+            val amount = entries.values.sumOf { it.total.coerceIn(previous, cap) - previous }
             previous = level
             val winners = if (eligible.size == 1) eligible else {
                 val best = eligible.maxOf { scores.getValue(it) }

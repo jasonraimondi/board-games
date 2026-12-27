@@ -25,12 +25,12 @@ class BoardFlowTest {
         for (command in listOf("raise:4:45", "fold:5", "call:6", "call:1", "fold:2", "call:3",
             "flop", "bet:3:25", "call:4", "fold:6", "call:1", "turn", "check:3", "check:4",
             "check:1", "river", "allin:3", "call:4", "call:1")) play(command)
-        assertFalse(table.board().contains("AS"))
-        play("show1")
-        val request = Json.parseToJsonElement(table.phone("status", phones.first()).body)
+        assertFalse(table.board().contains("QS"))
+        play("show3")
+        val request = Json.parseToJsonElement(table.phone("status", phones[2]).body)
             .jsonObject.getValue("request").jsonPrimitive.int
-        assertEquals(200, table.phone("show", phones.first(), 1, request).status)
-        assertTrue(table.board().contains("AS"))
+        assertEquals(200, table.phone("show", phones[2], 1, request).status)
+        assertTrue(table.board().contains("QS"))
         for (command in listOf("end", "sitout:4", "refill:3", "deal", "fold:6", "fold:1", "fold:2", "fold:3", "end")) play(command)
         steps.add("close\t" + table.board())
         steps.add("done\t" + FamilyTable().board())

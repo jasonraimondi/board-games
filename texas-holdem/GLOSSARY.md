@@ -79,18 +79,25 @@ A wager of the entire remaining **Stack**. A player with no chips left in a live
 A separate pot for chips wagered beyond an all-in player’s contribution. Only live players who covered that pot can win it.
 
 **Showdown**:
-The comparison of live hands after river betting. The best five-card hand wins each pot, with ties split. A showdown does not require players to **Show**.
+The comparison of live hands after river betting. The best five-card hand wins each pot, with ties split. Every **Winner**’s cards are turned over; other players choose whether to **Show**.
+
+**Winner**:
+A player who receives chips from at least one pot, including when everyone else folded. A returned unmatched bet does not make a winner. Board turns over their **Hole cards** when the **Hand** ends.
 
 **Refill**:
 Restoring a busted player’s **Stack** to the starting amount between hands. A player who stays out keeps their seat without receiving cards.
 
 **Show**:
-A player's choice after the **River** to make their **Hole cards** visible to the **Table**. A request on Board needs confirmation on that player's phone.
+A losing player's choice after the **River** to make their **Hole cards** visible to the **Table**. A **Winner**'s cards are turned over without asking. A request on Board needs confirmation on that player's phone.
 _Avoid_: Peek, showdown
 
 **Leave**:
 A player's choice on their phone to give up a **Seat** between hands. Closing a tab is not a choice to **Leave**.
 _Avoid_: Disconnect, close the table
+
+**Remove**:
+A confirmed choice on Board to take a player out of the game. Their **Seat** opens and their **Stack** leaves with them. During a **Hand** they fold and their bets stay in the pot.
+_Avoid_: Kick, leave
 
 **Present player**:
 A player whose phone is connected to the **Table**. An absent player keeps their **Seat** but gets no new cards.

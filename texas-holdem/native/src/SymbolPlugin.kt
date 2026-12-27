@@ -143,7 +143,7 @@ class SymbolPlugin(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun openFamily(page: String): Boolean {
-        if (BuildConfig.VERSION_CODE != 9 || page.isBlank()) return false
+        if (BuildConfig.VERSION_CODE < 9 || page.isBlank()) return false
         return try {
             family = FamilyServer(privateAddress(), page)
             family!!.start()
