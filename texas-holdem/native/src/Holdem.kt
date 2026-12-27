@@ -1,0 +1,154 @@
+package family
+
+import java.security.SecureRandom
+
+fun deck() = "SHDC".flatMap { suit -> "A23456789TJQK".map { rank -> "$rank$suit" } }
+
+data class Rules(val start: Long = 1000, val small: Long = 5, val big: Long = 10)
+
+fun chipMix(total: Long): List<Long> {
+    val black = maxOf(0L, (total - 200) / 100)
+    val green = maxOf(0L, (total - black * 100 - 50) / 25)
+    val rest = total - black * 100 - green * 25
+    val red = maxOf(0L, (rest - 10) / 5)
+    return listOf(rest - red * 5, red, green, black)
+}
+
+class Holdem(initialRevision: Int = 0, private val shuffle: () -> List<String> = { deck().shuffled(SecureRandom()) }) {
+    var revision = initialRevision
+        private set
+    var hand = 0
+        private set
+    var rules: Rules? = null
+        private set
+    var betting: Betting? = null
+        private set
+    val stacks = mutableMapOf<Int, Long>()
+    val sittingOut = mutableSetOf<Int>()
+    private var button = 0
+    private var previousBig = 0
+    private var holes = emptyMap<Int, List<String>>()
+    private var board = emptyList<String>()
+    private var exposed = 0
+    private val requests = mutableMapOf<Int, Int>()
+    private val revealed = mutableSetOf<Int>()
+    private var serial = 0
+
+    val idle get() = betting == null
+    val community get() = board.take(exposed)
+    val action: String get() {
+        if (rules == null) return "setup"
+        val round = betting ?: return "deal"
+        return when {
+            round.payouts.isNotEmpty() -> "end"
+            round.actor != 0 -> "betting"
+            exposed == 0 -> "flop"
+            exposed == 3 -> "turn"
+            else -> "river"
+        }
+    }
+
+    fun reserve(seat: Int) {
+        stacks[seat] = rules?.start ?: 0L
+        revision++
+    }
+
+    fun forget(seat: Int) {
+        check(idle)
+        stacks.remove(seat)
+        sittingOut.remove(seat)
+        revision++
+    }
+
+    fun eligible(seat: Int) = (stacks[seat] ?: 0L) > 0
+    fun playing(seat: Int) = seat in holes
+    fun peek(seat: Int) = holes[seat].orEmpty()
+    fun shown(seat: Int) = if (seat in revealed) peek(seat) else emptyList()
+    fun request(seat: Int) = requests[seat]
+    fun canShow(seat: Int) = exposed == 5 && action == "end" && seat in betting!!.live &&
+        seat !in revealed && seat !in requests
+
+    fun act(command: String, expected: Int, present: List<Int> = emptyList()): Boolean {
+        if (expected != revision) return false
+        val parts = command.split(':')
+        val verb = parts.first()
+        val seat = parts.getOrNull(1)?.toIntOrNull()
+        when {
+            verb == "setup" -> {
+                if (rules != null || parts.size != 4) return false
+                val (start, small, big) = parts.drop(1).map { it.toLongOrNull() ?: return false }
+                if (start !in 2L..1_000_000L || big !in 2..start || small !in 1 until big) return false
+                rules = Rules(start, small, big)
+                stacks.keys.forEach { stacks[it] = start }
+            }
+            verb == "refill" || verb == "sitout" -> {
+                if (parts.size != 2 || !idle || seat == null || stacks[seat] != 0L) return false
+                val start = rules?.start ?: return false
+                if (verb == "refill") {
+                    stacks[seat] = start
+                    sittingOut.remove(seat)
+                } else if (!sittingOut.add(seat)) return false
+            }
+            command.startsWith("show") -> {
+                val n = command.removePrefix("show").toIntOrNull() ?: return false
+                if (!canShow(n)) return false
+                requests[n] = ++serial
+            }
+            action == "betting" -> {
+                if (seat == null || parts.size !in 2..3) return false
+                val to = if (parts.size == 3) parts[2].toLongOrNull() ?: return false else null
+                if (!betting!!.move(seat, verb, to)) return false
+                settleIfDone()
+            }
+            command != action -> return false
+            command == "deal" -> {
+                val seats = present.filter(::eligible).distinct().sorted()
+                if (seats.size !in 2..6) return false
+                deal(seats, rules!!)
+            }
+            command == "end" -> {
+                betting = null
+                holes = emptyMap()
+                board = emptyList()
+                exposed = 0
+                requests.clear()
+                revealed.clear()
+                hand++
+            }
+            else -> {
+                exposed = if (exposed == 0) 3 else exposed + 1
+                betting!!.nextStreet()
+                settleIfDone()
+            }
+        }
+        revision++
+        return true
+    }
+
+    private fun deal(seats: List<Int>, config: Rules) {
+        val cards = shuffle()
+        holes = seats.zip(cards.chunked(2)).toMap()
+        board = cards.drop(2 * seats.size).take(5)
+        button = if (seats.size == 2 && previousBig in seats) previousBig
+            else seats.firstOrNull { it > button } ?: seats.first()
+        val round = Betting(stacks, seats, button, config.small, config.big)
+        betting = round
+        previousBig = round.bigBlind
+        hand++
+    }
+
+    private fun settleIfDone() {
+        val round = betting!!
+        if (round.actor != 0) return
+        if (round.live.size == 1) round.pay(emptyMap())
+        else if (exposed == 5) round.pay(round.live.associateWith { bestFive(peek(it) + community) })
+    }
+
+    fun reply(seat: Int, expected: Int, request: Int, show: Boolean): Boolean {
+        if (expected != hand || requests[seat] != request) return false
+        requests.remove(seat)
+        if (show) revealed.add(seat)
+        revision++
+        return true
+    }
+}

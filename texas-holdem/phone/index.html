@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Symbol table</title>
+  <style>
+    body {
+      background: #08392e;
+      color: white;
+      font: 1.1rem system-ui, sans-serif;
+      text-align: center;
+      margin: 0;
+    }
+    main { padding: 6vh 1rem; }
+    h1 { font-size: 2.5rem; }
+    output { display: block; font: min(32vw, 24vh) / 1.4 sans-serif; height: 1.4em; }
+    button {
+      background: white;
+      color: #08392e;
+      border: 0;
+      border-radius: 1rem;
+      padding: 1.4rem 2rem;
+      font: bold 1.25rem system-ui, sans-serif;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #leave { color: white; background: transparent; font: inherit; text-decoration: underline; }
+    button:disabled { opacity: .55; }
+    button:active { background: #acdfc9; }
+  </style>
+</head>
+<body>
+  <main>
+    <p>Symbol table</p>
+    <h1>Joining…</h1>
+    <output></output>
+    <button disabled>Hold to peek</button>
+    <p id="status" role="status">Release to hide</p>
+    <button id="leave" hidden>Leave table</button>
+  </main>
+  <script>
+    const title = document.querySelector("h1");
+    const peek = document.querySelector("button");
+    const leave = document.querySelector("#leave");
+    const symbol = document.querySelector("output");
+    const statusLine = document.querySelector("#status");
+    const colors = ["#ffd890", "#9fd9ff", "#ffb6c9", "#bcf599", "#e4b5ff", "#96f9e8"];
+    let hold;
+
+    function hide() {
+      symbol.textContent = "";
+      hold?.abort();
+      hold = undefined;
+    }
+
+    async function join() {
+      try {
+        const response = await fetch("join", { method: "POST" });
+        if (!response.ok) {
+          title.textContent = response.status === 409 ? "Table full" : "Table closed";
+          statusLine.textContent = "Scan the current table code to try again.";
+          return;
+        }
+        const seat = await response.text();
+        title.textContent = "Seat " + seat;
+        title.style.color = colors[seat - 1];
+        peek.disabled = false;
+        leave.hidden = false;
+      } catch {
+        title.textContent = "Cannot connect";
+        statusLine.textContent = "Check Wi-Fi and reload.";
+      }
+    }
+
+    leave.addEventListener("click", async () => {
+      hide();
+      peek.disabled = true;
+      leave.disabled = true;
+      try {
+        const response = await fetch("leave", { method: "POST" });
+        if (!response.ok) throw new Error();
+        title.textContent = "You left";
+        peek.hidden = true;
+        leave.hidden = true;
+        statusLine.textContent = "Scan again to join.";
+      } catch {
+        statusLine.textContent = "Cannot confirm Leave. Reload to reconnect.";
+      }
+    });
+
+    async function reveal() {
+      if (hold) return;
+      statusLine.textContent = "Release to hide";
+      const controller = new AbortController();
+      hold = controller;
+      async function refresh() {
+        if (hold !== controller) return;
+        const timer = setTimeout(() => controller.abort(), 1200);
+        try {
+          const response = await fetch("peek", { method: "POST", signal: controller.signal });
+          if (!response.ok) throw new Error();
+          const value = await response.text();
+          if (hold !== controller) return;
+          symbol.textContent = value;
+          setTimeout(refresh, 500);
+        } catch {
+          if (hold !== controller) return;
+          hide();
+          statusLine.textContent = "Connection lost. Reload to reconnect.";
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      await refresh();
+    }
+
+    peek.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      peek.setPointerCapture(event.pointerId);
+      reveal();
+    });
+    peek.addEventListener("keydown", event => {
+      if (event.code === "Space" || event.code === "Enter") {
+        event.preventDefault();
+        if (!event.repeat) reveal();
+      }
+    });
+    peek.addEventListener("contextmenu", event => event.preventDefault());
+    peek.addEventListener("lostpointercapture", hide);
+    peek.addEventListener("blur", hide);
+    for (const event of ["pointerup", "pointercancel", "keyup", "blur", "pagehide", "offline"]) {
+      window.addEventListener(event, hide);
+    }
+    document.addEventListener("visibilitychange", hide);
+    join();
+  </script>
+</body>
+</html>

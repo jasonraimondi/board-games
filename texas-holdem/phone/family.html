@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#062d24">
+  <title>Texas Hold’em · Your seat</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: #fff9e9; background: radial-gradient(ellipse at 50% 30%, #155843, #062d24 75%); font: 1rem system-ui, sans-serif; text-align: center; }
+    main { max-width: 28rem; margin: auto; padding: clamp(1rem, 4vh, 3rem) 1.25rem; }
+    header { font: bold 1.3rem Georgia, serif; color: #eacc89; }
+    h1 { margin: .5rem 0 0; font-size: 2.2rem; }
+    #status { min-height: 1.5em; margin: .6rem 0 1.3rem; }
+    #cards { display: flex; justify-content: center; gap: 4%; margin: 1.25rem 0; }
+    .card { width: min(44%, 22vh); aspect-ratio: 5 / 7; border-radius: .7rem; background: #fffdf5; padding: .4rem; box-shadow: 0 .4rem 1rem #001d1680; }
+    .back { height: 100%; border-radius: .4rem; border: 3px double #ebce86; background: repeating-linear-gradient(45deg,#f9ca7626 0 1px,transparent 1px 10px),repeating-linear-gradient(-45deg,#f9ca7626 0 1px,#193d59 1px 10px); }
+    .face { height: 100%; display: grid; grid-template-rows: 1fr 1.5fr 1fr; padding: .15rem .35rem; font: bold min(8vw, 5.4vh, 2.5rem)/1 Georgia, serif; color: #15252a; text-align: left; }
+    .red { color: #b02538; }
+    .face b { font-size: 1.8em; text-align: center; align-self: center; }
+    .face span:last-child { transform: rotate(180deg); }
+    #cards, #peek { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    button { border-radius: 1rem; border: 1px solid #95bbaa; background: #103f34; color: inherit; font: bold 1.05rem system-ui; padding: .9rem; }
+    #peek, #show { background: #f1d38e; color: #162f28; border-color: #f1d38e; }
+    #peek { width: 96%; touch-action: none; padding: 1.15rem; font-size: 1.25rem; }
+    #peek:active { background: #fff3ce; }
+    button:disabled { opacity: .46; }
+    #request { margin: 1rem 0; border: 1px solid #8caa93; border-radius: 1rem; padding: 1rem .4rem; }
+    #request p { margin: 0 0 1rem; }
+    #leave { margin-top: .75rem; border: 0; background: none; font-weight: 500; text-decoration: underline; }
+    footer { margin: 1rem auto; font-size: .9rem; line-height: 1.5; color: #e1e9d9; }
+    @media (max-height: 500px) { #cards { margin: .4rem; } .card { width: 18vh; } .face { font-size: 4vh; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>Texas Hold’em</header>
+    <h1 id="seat">Joining…</h1>
+    <p id="status" role="status">Finding your seat</p>
+    <div id="cards"></div>
+    <button id="peek" disabled>Hold to peek</button>
+    <section id="request" hidden>
+      <p>Show your two cards to everyone on Board?</p>
+      <button id="decline">Keep private</button>
+      <button id="show">Show cards</button>
+    </section>
+    <button id="leave" hidden>Leave table</button>
+    <footer>Trusted family Wi-Fi only · Unencrypted HTTP<br>Others on the network could read your cards.</footer>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const cards = byId('cards'), peek = byId('peek'), title = byId('seat');
+    const message = byId('status'), request = byId('request'), leave = byId('leave');
+    const colors = ['#ffd890', '#9fd9ff', '#ffb6c9', '#bcf599', '#e4b5ff', '#96f9e8'];
+    const suits = { S: '♠', H: '♥', D: '♦', C: '♣' };
+    let view, hold, timer, stopped = false, sequence = 0;
+
+    function hide() {
+      hold = null;
+      cards.innerHTML = '<div class="card"><div class="back"></div></div>'.repeat(2);
+    }
+
+    function face(card) {
+      const suit = suits[card[1]];
+      const rank = card[0] === 'T' ? '10' : card[0];
+      const frame = document.createElement('div');
+      frame.className = 'card';
+      const front = document.createElement('div');
+      front.className = 'face' + ('HD'.includes(card[1]) ? ' red' : '');
+      for (const tag of ['span', 'b', 'span']) {
+        const mark = document.createElement(tag);
+        mark.textContent = tag === 'b' ? suit : rank + suit;
+        front.append(mark);
+      }
+      frame.append(front);
+      return frame;
+    }
+
+    async function post(action) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 1200);
+      try {
+        const response = await fetch(action, { method: 'POST', signal: controller.signal,
+          cache: 'no-store', headers: { 'X-Hand': String(view?.hand ?? -1), 'X-Request': String(view?.request ?? -1) } });
+        if (!response.ok) throw response.status;
+        return response.status === 204 ? null : await response.json();
+      } finally { clearTimeout(timeout); }
+    }
+
+    function disable() {
+      hide();
+      peek.disabled = true;
+      request.hidden = leave.hidden = true;
+    }
+
+    function stop(text) {
+      stopped = true;
+      disable();
+      title.textContent = text;
+      message.textContent = 'Scan the current table code to join.';
+    }
+
+    async function sync(action = 'status') {
+      if (stopped) return;
+      const current = ++sequence;
+      clearTimeout(timer);
+      if (action !== 'status') disable();
+      try {
+        const state = await post(action);
+        if (current !== sequence) return;
+        if (!state) return stop('You left');
+        if (state.hand !== view?.hand || !state.playing) hide();
+        view = state;
+        title.textContent = 'Seat ' + state.seat;
+        title.style.color = colors[state.seat - 1];
+        message.textContent = state.idle ? 'Waiting for the deal' : !state.playing ? 'You’re in next hand' :
+          state.shown ? 'Shown on Board' : 'Release to hide your cards';
+        peek.disabled = !state.playing;
+        leave.hidden = !state.idle;
+        request.hidden = !state.request;
+      } catch (error) {
+        if (current !== sequence) return;
+        disable();
+        if (error === 403 || error === 404) return stop('Table closed');
+        if (error === 409 && action === 'join') return stop('Table full');
+        message.textContent = 'Reconnecting…';
+      }
+      timer = setTimeout(() => sync(view ? 'status' : 'join'), 700);
+    }
+
+    function reveal() {
+      if (hold || peek.disabled) return;
+      const attempt = hold = {};
+      async function refresh() {
+        if (attempt !== hold) return;
+        try {
+          const pair = await post('peek');
+          if (attempt !== hold) return;
+          cards.replaceChildren(...pair.map(face));
+          setTimeout(refresh, 400);
+        } catch {
+          if (attempt === hold) disable();
+        }
+      }
+      refresh();
+    }
+
+    peek.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      peek.setPointerCapture(event.pointerId);
+      reveal();
+    });
+    peek.addEventListener('keydown', event => {
+      if (event.code === 'Space' || event.code === 'Enter') {
+        event.preventDefault();
+        if (!event.repeat) reveal();
+      }
+    });
+    peek.addEventListener('contextmenu', event => event.preventDefault());
+    peek.addEventListener('lostpointercapture', hide);
+    peek.addEventListener('blur', hide);
+    for (const event of ['pointerup', 'pointercancel', 'keyup', 'blur', 'offline', 'pagehide']) window.addEventListener(event, hide);
+    document.addEventListener('visibilitychange', hide);
+    for (const action of ['show', 'decline', 'leave']) byId(action).addEventListener('click', () => sync(action));
+    sync('join');
+  </script>
+</body>
+</html>
