@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#062d24">
+  <title>Texas Hold’em · Your seat</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: #fff9e9; background: radial-gradient(ellipse at 50% 30%, #155843, #062d24 75%); font: 1rem system-ui, sans-serif; text-align: center; }
+    main { max-width: 28rem; margin: auto; padding: clamp(1rem, 4vh, 3rem) 1.25rem; }
+    header { font: bold 1.3rem Georgia, serif; color: #eacc89; }
+    [hidden] { display: none !important; }
+    h1 { margin: .5rem 0 0; font-size: 2.2rem; color: var(--seat); }
+    #identity { display: flex; justify-content: center; align-items: center; gap: .75rem; margin-top: .4rem; }
+    #player { font-size: 1.45rem; font-weight: bold; overflow-wrap: anywhere; }
+    #player:empty { display: none; }
+    #rename { padding: .7rem 1rem; font-size: .95rem; }
+    #naming { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .6rem 0; }
+    #naming label, #name, #name-error { grid-column: 1 / -1; margin: 0; }
+    #name { width: 100%; padding: .8rem; border: 2px solid #95bbaa; border-radius: .8rem; background: #fffdf5; color: #15252a; font: bold 1.3rem system-ui; text-align: center; }
+    #name-error { color: #ffc3b3; }
+    #name-error:empty { display: none; }
+    #status { display: grid; align-content: center; min-height: 4.2rem; margin: .7rem 0 1rem; border-radius: 1rem; }
+    .turn #status { background: var(--seat); color: #0a3029; font-size: 1.45rem; font-weight: 800; }
+    .turn::before { content: ""; position: fixed; inset: 0; border: .6rem solid var(--seat); pointer-events: none; }
+    #cards { display: flex; justify-content: center; gap: 4%; margin: 1.25rem 0; }
+    .card { width: min(44%, 22vh); aspect-ratio: 5 / 7; border-radius: .7rem; background: #fffdf5; padding: .4rem; box-shadow: 0 .4rem 1rem #001d1680; }
+    .back { height: 100%; border-radius: .4rem; border: 3px double #ebce86; background: repeating-linear-gradient(45deg,#f9ca7626 0 1px,transparent 1px 10px),repeating-linear-gradient(-45deg,#f9ca7626 0 1px,#193d59 1px 10px); }
+    .face { height: 100%; display: grid; grid-template-rows: 1fr 1.5fr 1fr; padding: .15rem .35rem; font: bold min(8vw, 5.4vh, 2.5rem)/1 Georgia, serif; color: #15252a; text-align: left; }
+    .red { color: #b02538; }
+    .face b { font-size: 1.8em; text-align: center; align-self: center; }
+    .face span:last-child { transform: rotate(180deg); }
+    #cards, #peek { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    button { border-radius: 1rem; border: 1px solid #95bbaa; background: #103f34; color: inherit; font: bold 1.05rem system-ui; padding: .9rem; }
+    #peek, #show, #save { background: #f1d38e; color: #162f28; border-color: #f1d38e; }
+    #peek { width: 96%; touch-action: none; padding: 1.15rem; font-size: 1.25rem; }
+    #peek:active { background: #fff3ce; }
+    button:disabled { opacity: .46; }
+    #request { margin: 1rem 0; border: 1px solid #8caa93; border-radius: 1rem; padding: 1rem .4rem; }
+    #request p { margin: 0 0 1rem; }
+    #leave { margin-top: .75rem; border: 0; background: none; font-weight: 500; text-decoration: underline; }
+    footer { margin: 1rem auto; font-size: .9rem; line-height: 1.5; color: #e1e9d9; }
+    @media (max-height: 500px) { #cards { margin: .4rem; } .card { width: 18vh; } .face { font-size: 4vh; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>Texas Hold’em</header>
+    <h1 id="seat">Joining…</h1>
+    <div id="identity">
+      <span id="player"></span>
+      <button id="rename" hidden>Add your name</button>
+    </div>
+    <form id="naming" hidden novalidate>
+      <label for="name">Your name on Board · up to 12 characters</label>
+      <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="name-error">
+      <p id="name-error" role="alert"></p>
+      <button type="button" id="cancel-name">Cancel</button>
+      <button id="save">Save name</button>
+    </form>
+    <p id="status" role="status">Finding your seat</p>
+    <div id="cards"></div>
+    <button id="peek" disabled>Hold to peek</button>
+    <section id="request" hidden>
+      <p>Show your two cards to everyone on Board?</p>
+      <button id="decline">Keep private</button>
+      <button id="show">Show cards</button>
+    </section>
+    <button id="leave" hidden>Leave table</button>
+    <footer>Trusted family Wi-Fi only · Unencrypted HTTP<br>Others on the network could read your cards.</footer>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const cards = byId('cards'), peek = byId('peek'), title = byId('seat');
+    const message = byId('status'), request = byId('request'), leave = byId('leave');
+    const player = byId('player'), rename = byId('rename'), naming = byId('naming');
+    const nameField = byId('name'), nameError = byId('name-error');
+    const allowedName = /^[ -~\u00a1-\u00ac\u00ae-\u017f\u01a0\u01a1\u01af\u01b0\u0386\u0388-\u038a\u038c\u038e-\u03a1\u03a3-\u03ce\u0400-\u0481\u048a-\u0513\u1ea0-\u1ef9\u2018\u2019]{0,12}$/;
+    const colors = ['#ffd890', '#9fd9ff', '#ffb6c9', '#bcf599', '#e4b5ff', '#96f9e8'];
+    const suits = { S: '♠', H: '♥', D: '♦', C: '♣' };
+    const badName = 'Use up to 12 letters, numbers or simple punctuation. No emoji.';
+    let view, hold, timer, stopped = false, sequence = 0;
+
+    function hide() {
+      hold = null;
+      cards.innerHTML = '<div class="card"><div class="back"></div></div>'.repeat(2);
+    }
+
+    function face(card) {
+      const suit = suits[card[1]];
+      const rank = card[0] === 'T' ? '10' : card[0];
+      const frame = document.createElement('div');
+      frame.className = 'card';
+      const front = document.createElement('div');
+      front.className = 'face' + ('HD'.includes(card[1]) ? ' red' : '');
+      for (const tag of ['span', 'b', 'span']) {
+        const mark = document.createElement(tag);
+        mark.textContent = tag === 'b' ? suit : rank + suit;
+        front.append(mark);
+      }
+      frame.append(front);
+      return frame;
+    }
+
+    async function post(action, body) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 1200);
+      try {
+        const response = await fetch(action, { method: 'POST', body, signal: controller.signal,
+          cache: 'no-store', headers: { 'X-Hand': String(view?.hand ?? -1), 'X-Request': String(view?.request ?? -1) } });
+        if (!response.ok) throw response.status;
+        return response.status === 204 ? null : await response.json();
+      } finally { clearTimeout(timeout); }
+    }
+
+    function disable() {
+      hide();
+      peek.disabled = true;
+      request.hidden = leave.hidden = true;
+      document.body.classList.remove('turn');
+    }
+
+    function edit(open) {
+      naming.hidden = !open;
+      byId('identity').hidden = open;
+      nameError.textContent = '';
+    }
+
+    function stop(text) {
+      stopped = true;
+      disable();
+      naming.hidden = byId('identity').hidden = true;
+      title.textContent = text;
+      message.textContent = 'Scan the current table code to join.';
+    }
+
+    async function sync(action = 'status', body) {
+      if (stopped) return;
+      const current = ++sequence;
+      clearTimeout(timer);
+      if (action !== 'status' && action !== 'name') disable();
+      try {
+        const state = await post(action, body);
+        if (current !== sequence) return;
+        if (!state) return stop('You left');
+        if (state.hand !== view?.hand || !state.playing) hide();
+        view = state;
+        title.textContent = 'Seat ' + state.seat;
+        document.body.style.setProperty('--seat', colors[state.seat - 1]);
+        document.body.classList.toggle('turn', state.turn);
+        player.textContent = state.name;
+        rename.textContent = state.name ? 'Rename' : 'Add your name';
+        rename.hidden = false;
+        if (action === 'name') {
+          edit(false);
+          rename.focus();
+        }
+        message.textContent = state.turn ? 'Your turn! Play on Board.' : state.idle ? 'Waiting for the deal' : !state.playing ? 'You’re in next hand' :
+          state.shown ? 'Shown on Board' : 'Release to hide your cards';
+        peek.disabled = !state.playing;
+        leave.hidden = !state.idle;
+        request.hidden = !state.request;
+      } catch (error) {
+        if (current !== sequence) return;
+        if (error === 403 || error === 404) return stop('Table closed');
+        if (error === 409 && action === 'join') return stop('Table full');
+        if (action === 'name') nameError.textContent = error === 422 ? badName : 'Not saved. Try again.';
+        else {
+          disable();
+          message.textContent = 'Reconnecting…';
+        }
+      }
+      timer = setTimeout(() => sync(view ? 'status' : 'join'), 700);
+    }
+
+    function reveal() {
+      if (hold || peek.disabled) return;
+      const attempt = hold = {};
+      async function refresh() {
+        if (attempt !== hold) return;
+        try {
+          const pair = await post('peek');
+          if (attempt !== hold) return;
+          cards.replaceChildren(...pair.map(face));
+          setTimeout(refresh, 400);
+        } catch {
+          if (attempt === hold) disable();
+        }
+      }
+      refresh();
+    }
+
+    peek.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      peek.setPointerCapture(event.pointerId);
+      reveal();
+    });
+    peek.addEventListener('keydown', event => {
+      if (event.code === 'Space' || event.code === 'Enter') {
+        event.preventDefault();
+        if (!event.repeat) reveal();
+      }
+    });
+    peek.addEventListener('contextmenu', event => event.preventDefault());
+    peek.addEventListener('lostpointercapture', hide);
+    peek.addEventListener('blur', hide);
+    for (const event of ['pointerup', 'pointercancel', 'keyup', 'blur', 'offline', 'pagehide']) window.addEventListener(event, hide);
+    document.addEventListener('visibilitychange', hide);
+    rename.addEventListener('click', () => {
+      edit(true);
+      nameField.value = view.name;
+      nameField.focus();
+    });
+    byId('cancel-name').addEventListener('click', () => edit(false));
+    naming.addEventListener('submit', event => {
+      event.preventDefault();
+      const name = nameField.value.normalize('NFC').trim();
+      if (allowedName.test(name)) sync('name', name);
+      else nameError.textContent = badName;
+    });
+    for (const action of ['show', 'decline', 'leave']) byId(action).addEventListener('click', () => sync(action));
+    sync('join');
+  </script>
+</body>
+</html>

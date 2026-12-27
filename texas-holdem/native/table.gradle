@@ -1,0 +1,19 @@
+android {
+    sourceSets {
+        main.java.srcDir '../../native/src'
+        test.java.srcDir '../../tests'
+    }
+    testOptions.unitTests.all {
+        systemProperty 'sun.net.http.allowRestrictedHeaders', 'true'
+    }
+    androidResources.noCompress += ['pck', 'sparsepck']
+}
+
+dependencies {
+    implementation 'io.ktor:ktor-server-cio-jvm:3.3.3'
+    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.squareup.okhttp3:okhttp-tls:4.12.0'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+}
