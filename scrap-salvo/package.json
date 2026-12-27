@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 0.0.0.0",
     "test": "node --test tests/*.test.ts",
     "build": "tsc --noEmit && vite build --base=./",
     "pack": "shasum -a 256 -c arcade.sha256 && npm run build && web-pack dist --package-id fun.scrapsalvo.game --name \"Scrap Salvo\" -o scrap-salvo.webapp.zip"
