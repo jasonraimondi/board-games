@@ -30,6 +30,8 @@ func _frame() -> void:
 		seen.append(key)
 
 func _capture(name: String) -> void:
+	board._settle()
+	await _frame()
 	if not output.is_empty():
 		await RenderingServer.frame_post_draw
 		var image := viewport.get_texture().get_image()
@@ -65,6 +67,7 @@ func _results() -> bool:
 		bridge.index = i
 		board.joining = false
 		board._refresh()
+		board._settle()
 		await _frame()
 		var scenario: String = bridge.steps[i].get_slice("\t", 0)
 		if board.view.winners.map(board._win_text) != expected[scenario]:
@@ -117,6 +120,93 @@ func _removal() -> bool:
 		_fail("Removal sequence incomplete")
 	return true
 
+func _audible() -> bool:
+	return board.sound.players.values().any(func(player): return player.playing)
+
+func _step(index: int) -> void:
+	bridge.index = index
+	board.next_refresh = 0
+	await _frame()
+
+func _liveliness() -> bool:
+	bridge = load("res://tests/board_fixture.gd").new()
+	board.plugin = bridge
+	board.modal = ""
+	board.joining = false
+	if not board.sound.on:
+		_fail("Sound must start on")
+	await _step(1)
+	board._settle()
+	board.sound.hush()
+	await _step(2)
+	if not board.motion.running() or not _audible():
+		_fail("Deal is not animated and heard")
+	board.block_until = 0
+	board._tap(board.targets.raise.get_center())
+	if board.modal != "raise" or board.motion.running():
+		_fail("A tap during the deal must act at once and settle the table")
+	board.modal = ""
+	await _frame()
+	board.sound.hush()
+
+	var draws := [0]
+	var count := func(): draws[0] += 1
+	board.draw.connect(count)
+	board.overlay.draw.connect(count)
+	for i in 30:
+		board.next_refresh = 0
+		await process_frame
+	if draws[0] or _audible():
+		_fail("Drew %d times or made a sound with nothing new" % draws[0])
+	board.draw.disconnect(count)
+	board.overlay.draw.disconnect(count)
+
+	await _step(3)
+	board.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	if board.motion.running() or _audible():
+		_fail("Motion or sound outlived a pause")
+	board.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await _step(5)
+	if board.motion.running() or _audible():
+		_fail("Changes during a pause were replayed")
+	await _step(6)
+	if not board.motion.running() or not _audible():
+		_fail("Still quiet after the first poll since resume")
+	board.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	board.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await _step(6)
+	await _step(7)
+	if not board.motion.running():
+		_fail("An unchanged poll after resume must end the quiet")
+
+	await _press("sound")
+	await _step(8)
+	if not board.motion.running() or _audible():
+		_fail("Mute must stop sound and keep motion")
+	var relaunched = load("res://sound.gd").new()
+	root.add_child(relaunched)
+	if relaunched.on:
+		_fail("Mute was forgotten")
+	relaunched.queue_free()
+	await _press("sound")
+	if not _audible():
+		_fail("Turning sound on must be heard")
+
+	await _step(20)
+	await _step(21)
+	if board.targets.has("payouts") or not board.targets.has("end"):
+		_fail("The result showed before the last chips were in")
+	await create_timer(board.motion.length + 0.2).timeout
+	await _frame()
+	if board.motion.running() or not board.targets.has("payouts"):
+		_fail("The result did not follow")
+	await _step(20)
+	await _step(21)
+	await _step(31)
+	if board.motion.running():
+		_fail("Motion outlived the table")
+	return true
+
 func _run() -> void:
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(1920, 1080)
@@ -125,6 +215,7 @@ func _run() -> void:
 	root.add_child(container)
 	container.add_child(viewport)
 	bridge = load("res://tests/board_fixture.gd").new()
+	DirAccess.remove_absolute("user://sound.cfg")
 	board = load("res://family.tscn").instantiate()
 	viewport.add_child(board)
 	board.plugin = bridge
@@ -201,7 +292,7 @@ func _run() -> void:
 	if bridge.index != bridge.steps.size() - 1 or not board.joining:
 		_fail("Incomplete sequence or missing reset code")
 		return
-	if not await _results() or not await _removal():
+	if not await _results() or not await _removal() or not await _liveliness():
 		_fail("Results or removal did not finish")
 		return
 	print("Family Board controls passed")

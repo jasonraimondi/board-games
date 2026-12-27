@@ -23,7 +23,7 @@ export/android/shutdown_adb_on_exit = false
 EOF
 "$godot" --headless --import
 if [ "${1:-}" = family ]; then
-    "$godot" --headless --export-debug Family "$PWD/build/family-v10-debug.apk"
+    "$godot" --headless --export-debug Family "$PWD/build/family-v11-debug.apk"
     exit
 fi
 if [ "${1:-}" = test ] || [ "${1:-}" = family-test ]; then
@@ -39,7 +39,8 @@ if [ "${1:-}" = test ] || [ "${1:-}" = family-test ]; then
         filters=(--tests 'family.*')
     fi
     (cd android/build && TEST_BROWSERS=1 AGENT_BROWSER_DEFAULT_TIMEOUT=5500 ./gradlew testStandardDebugUnitTest --rerun --console plain "${filters[@]}")
-    output=$("$godot" --headless --script res://tests/family.gd --quit-after 600)
+    "$godot" --headless --script res://tests/motion.gd
+    output=$("$godot" --headless --script res://tests/family.gd --quit-after 3000)
     echo "$output" | grep "Family Board controls passed"
     exit
 fi

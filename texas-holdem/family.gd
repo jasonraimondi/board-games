@@ -1,5 +1,7 @@
 extends Node2D
 
+const Motion := preload("res://motion.gd")
+const Sound := preload("res://sound.gd")
 const GOLD := Color("f1cf83")
 const CREAM := Color("fffbed")
 const INK := Color("0a3029")
@@ -11,10 +13,12 @@ const CHIPS := [1, 5, 25, 100]
 const PAINT := ["eeeae0", "b72e43", "117957", "1c2230"]
 const COLORS := ["ffd890", "9fd9ff", "ffb6c9", "bcf599", "e4b5ff", "96f9e8"]
 const EXIT := Rect2(1681, 58, 175, 82)
-const JOIN := Rect2(1021, 58, 315, 82)
+const SOUND := Rect2(1021, 58, 82, 82)
+const JOIN := Rect2(1122, 58, 214, 82)
 const POPUP := Rect2(180, 148, 1560, 872)
 const CLOSE := Rect2(1361, 58, 295, 82)
 const FRAME := 52
+const POT := Vector2(1618, 525)
 const RESULT_FELT := Transform2D(Vector2(0.9, 0), Vector2(0, 0.9), Vector2(96, 50))
 const RESULT_SIDES := [[Vector2(665, 1036), Vector2(1000, 180)], [Vector2(12, 620), Vector2(880, 126)],
 	[Vector2(520, 8), Vector2(960, 144)], [Vector2(1908, 620), Vector2(880, 126)]]
@@ -37,8 +41,16 @@ var replace_digits := true
 var amount := 0
 var selected_seat := 0
 var base := Transform2D.IDENTITY
+var motion := Motion.new()
+var sound := Sound.new()
+var overlay := Node2D.new()
+var pen: CanvasItem = self
+var resumed := false
 
 func _ready() -> void:
+	add_child(sound)
+	add_child(overlay)
+	overlay.draw.connect(_draw_motion)
 	get_tree().create_timer(30.0, true, false, true).timeout.connect(_exit_if_failed)
 	if not Board.is_on_device:
 		return
@@ -73,18 +85,41 @@ func _read_code() -> void:
 	var pixels: PackedByteArray = plugin.familyQr()
 	code = ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_L8, pixels))
 
-func _process(_delta: float) -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_settle()
+		sound.hush()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		resumed = true
+
+func _settle() -> void:
+	motion.finish()
+	queue_redraw()
+	overlay.queue_redraw()
+
+func _process(delta: float) -> void:
+	if motion.running():
+		if motion.advance(delta):
+			queue_redraw()
+		overlay.queue_redraw()
+		for cue in motion.due:
+			sound.play(cue)
 	if plugin and Time.get_ticks_msec() >= next_refresh:
 		_refresh()
 
 func _refresh() -> void:
 	next_refresh = Time.get_ticks_msec() + 200
 	var snapshot: String = plugin.familyBoard()
+	var known := {} if resumed else view
+	resumed = false
 	if snapshot == previous:
 		return
 	var incoming: Dictionary = JSON.parse_string(snapshot)
 	if not view.is_empty() and incoming.revision != view.revision and modal != "payouts":
 		modal = ""
+	if incoming.revision != view.get("revision"):
+		motion.play(known, incoming)
+		overlay.queue_redraw()
 	previous = snapshot
 	view = incoming
 	targets.clear()
@@ -148,6 +183,10 @@ func _tap(point: Vector2) -> void:
 		queue_redraw()
 
 func _activate(key: String) -> void:
+	if key == "sound":
+		sound.toggle()
+		return
+	_settle()
 	var value := int(key.get_slice(":", 1))
 	match key.get_slice(":", 0):
 		"join", "done":
@@ -218,16 +257,16 @@ func _box(rect: Rect2, color: Color, radius := 22, border := Color.TRANSPARENT) 
 	if border.a > 0:
 		style.set_border_width_all(2)
 		style.border_color = border
-	draw_style_box(style, rect)
+	pen.draw_style_box(style, rect)
 
 func _text(x: float, y: float, width: float, message: String, size: int, color := CREAM, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
 	var font := ThemeDB.fallback_font
 	while size > 17 and font.get_string_size(message, align, -1, size).x > width:
 		size -= 1
-	draw_string(font, Vector2(x, y), message, align, width, size, color)
+	pen.draw_string(font, Vector2(x, y), message, align, width, size, color)
 
 func _place(pos := Vector2.ZERO, angle := 0.0, zoom := 1.0) -> void:
-	draw_set_transform_matrix(base * Transform2D(angle, Vector2.ONE * zoom, 0, pos))
+	pen.draw_set_transform_matrix(base * Transform2D(angle, Vector2.ONE * zoom, 0, pos))
 
 func _button(key: String, rect: Rect2, caption: String, fill := INK, size := 34) -> void:
 	if not key.is_empty():
@@ -239,13 +278,13 @@ func _button(key: String, rect: Rect2, caption: String, fill := INK, size := 34)
 func _chip(pos: Vector2, index: int, radius: int) -> void:
 	var color := Color(PAINT[index])
 	var edge := INK if index == 0 else CREAM
-	draw_circle(pos + Vector2(0, 4), radius, Color("02161390"))
-	draw_circle(pos, radius, color)
-	draw_arc(pos, radius - 1, 0, TAU, 60, CREAM, 2, true)
+	pen.draw_circle(pos + Vector2(0, 4), radius, Color("02161390"))
+	pen.draw_circle(pos, radius, color)
+	pen.draw_arc(pos, radius - 1, 0, TAU, 60, CREAM, 2, true)
 	for i in 8:
 		var angle := i * TAU / 8
-		draw_arc(pos, radius * .86, angle - .13, angle + .13, 5, edge, radius * .19, true)
-	draw_arc(pos, radius * .68, 0, TAU, 48, edge, 1.4, true)
+		pen.draw_arc(pos, radius * .86, angle - .13, angle + .13, 5, edge, radius * .19, true)
+	pen.draw_arc(pos, radius * .68, 0, TAU, 48, edge, 1.4, true)
 	_text(pos.x - radius * .65, pos.y + radius * .2, radius * 1.3, str(CHIPS[index]), int(radius * .66), edge)
 
 func _mix(x: float, y: float, counts: Array, gap: float, radius: int, color := CREAM) -> void:
@@ -256,17 +295,17 @@ func _mix(x: float, y: float, counts: Array, gap: float, radius: int, color := C
 func _pip(pos: Vector2, suit: String, r: float, color: Color) -> void:
 	_place(pos, 0, r)
 	if suit == "D":
-		draw_colored_polygon(PackedVector2Array([Vector2(0,-1), Vector2(.77,0), Vector2(0,1), Vector2(-.77,0)]), color)
+		pen.draw_colored_polygon(PackedVector2Array([Vector2(0,-1), Vector2(.77,0), Vector2(0,1), Vector2(-.77,0)]), color)
 	elif suit == "C":
 		for offset in [Vector2(0,-.48), Vector2(-.45,.15), Vector2(.45,.15)]:
-			draw_circle(offset, .49, color)
+			pen.draw_circle(offset, .49, color)
 	else:
 		var direction := 1 if suit == "H" else -1
 		for x in [-.4,.4]:
-			draw_circle(Vector2(x, -.32 * direction), .52, color)
-		draw_colored_polygon(PackedVector2Array([Vector2(-.84,-.05 * direction), Vector2(.84,-.05 * direction), Vector2(0,direction)]), color)
+			pen.draw_circle(Vector2(x, -.32 * direction), .52, color)
+		pen.draw_colored_polygon(PackedVector2Array([Vector2(-.84,-.05 * direction), Vector2(.84,-.05 * direction), Vector2(0,direction)]), color)
 	if suit in ["S", "C"]:
-		draw_colored_polygon(PackedVector2Array([Vector2(0,0), Vector2(.32,1), Vector2(-.32,1)]), color)
+		pen.draw_colored_polygon(PackedVector2Array([Vector2(0,0), Vector2(.32,1), Vector2(-.32,1)]), color)
 	_place()
 
 func _card(rect: Rect2, card: String, ranked := false, counts := false, edge := GOLD) -> void:
@@ -288,6 +327,12 @@ func _card(rect: Rect2, card: String, ranked := false, counts := false, edge := 
 	_pip(rect.get_center(), suit, w * .31, color)
 	if ranked and not counts:
 		_box(rect, Color(INK, 0.45), 15)
+
+func _back(rect: Rect2) -> void:
+	_box(Rect2(rect.position + Vector2(0, 5), rect.size), Color("041f1a80"), 15)
+	_box(rect, CREAM, 15)
+	_box(rect.grow(-rect.size.x * .07), RED, 10, GOLD)
+	_pip(rect.get_center(), "D", rect.size.x * .2, GOLD)
 
 func _keypad(x: int, y: int, w: int, h: int) -> void:
 	for i in 12:
@@ -329,6 +374,19 @@ func _win(number: int) -> Dictionary:
 		if win.seat == number:
 			return win
 	return {}
+
+func _hole_rect(n: int, i: int) -> Rect2:
+	return Rect2(_seat_rect(n).position + Vector2(368 + i * (101 if _win(n).is_empty() else 105), 38), Vector2(94, 132))
+
+func _hole_card(n: int, i: int) -> void:
+	var card: String = _seat(n).shown[i]
+	var best: Array = _win(n).get("best", [])
+	_card(_hole_rect(n, i), card, not best.is_empty(), card in best, INK)
+
+func _hole(n: int) -> void:
+	if not _flying("show", n):
+		_hole_card(n, 0)
+		_hole_card(n, 1)
 
 func _seat_box(n: int) -> void:
 	var rect := _seat_rect(n)
@@ -391,15 +449,12 @@ func _seat_box(n: int) -> void:
 		_text(x + 22, y + 107, 240, "Won  %d" % won, 42, INK, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(x + 22, y + 143, 330, "Stack  %d" % seat.stack, 27, INK, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(x + 22, y + 185, 336, win.hand, 32, INK, HORIZONTAL_ALIGNMENT_LEFT)
-		for i in 2:
-			var card: String = seat.shown[i]
-			_card(Rect2(x + 368 + i * 105, y + 38, 94, 132), card, not win.best.is_empty(), card in win.best, INK)
+		_hole(n)
 		return
 	_text(x + 22, y + 113, 325 if shown else 280, "Stack  %d" % seat.stack, 38, ink, HORIZONTAL_ALIGNMENT_LEFT)
 	if shown:
 		_text(x + 22, y + 175, 240, "Shown", 29, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-		for i in 2:
-			_card(Rect2(x + 368 + i * 101, y + 38, 94, 132), seat.shown[i])
+		_hole(n)
 		return
 	var bet := "Bet  %d" % seat.street
 	if view.action == "deal":
@@ -410,6 +465,22 @@ func _seat_box(n: int) -> void:
 	_mix(x + 48, y + 166, seat.mix, 111, 24, ink)
 	if view.action == "end":
 		_box(rect, Color(INK, 0.35), 22)
+
+func _shared_rect(i: int) -> Rect2:
+	return Rect2(466 + i * 202, 420, 180, 211)
+
+func _shared_card(i: int) -> void:
+	var card: String = view.community[i]
+	var ranked: bool = view.winners.any(func(win): return not win.best.is_empty())
+	var users: Array = view.winners.filter(func(win): return card in win.best)
+	var rect := _shared_rect(i)
+	_card(rect, card, ranked, not users.is_empty())
+	if view.winners.size() > 1:
+		for j in users.size():
+			var spot := Vector2(rect.position.x + 20 + j * 28, 611)
+			pen.draw_circle(spot, 16, INK, true, -1, true)
+			pen.draw_circle(spot, 14, Color(COLORS[int(users[j].seat) - 1]), true, -1, true)
+			_text(spot.x - 14, spot.y + 7, 28, str(int(users[j].seat)), 20, INK)
 
 func _felt() -> void:
 	_box(Rect2(60,146,1800,724), Color("0c4638"), 46, Color("508169"))
@@ -434,18 +505,11 @@ func _felt() -> void:
 	if view.winners.size() == 1 and not view.winners[0].hand.is_empty():
 		headline = "%s   ·   %s" % [view.winners[0].hand, headline]
 	_text(455, 408, 1010, headline, 37, GOLD)
-	var ranked: bool = view.winners.any(func(win): return not win.best.is_empty())
 	for i in 5:
-		var card: String = view.community[i] if i < view.community.size() else ""
-		var users: Array = view.winners.filter(func(win): return card in win.best)
-		var rect := Rect2(466 + i * 202, 420, 180, 211)
-		_card(rect, card, ranked, not users.is_empty())
-		if view.winners.size() > 1:
-			for j in users.size():
-				var spot := Vector2(rect.position.x + 20 + j * 28, 611)
-				draw_circle(spot, 16, INK, true, -1, true)
-				draw_circle(spot, 14, Color(COLORS[int(users[j].seat) - 1]), true, -1, true)
-				_text(spot.x - 14, spot.y + 7, 28, str(int(users[j].seat)), 20, INK)
+		if i >= view.community.size() or _flying("card", i):
+			_card(_shared_rect(i), "")
+		else:
+			_shared_card(i)
 	if view.action == "end":
 		_button("payouts", Rect2(1490, 463, 345, 124), "View payouts", INK, 33)
 	elif view.action == "deal":
@@ -471,7 +535,7 @@ func _list(x: float, y: float, width: float, items: Array, size: int) -> void:
 	_text(x, y - 21, width, "   ·   ".join(items.slice(0, 3)), 28, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(x, y + 16, width, "   ·   ".join(items.slice(3)), 28, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 
-func _turn_frame() -> void:
+func _turn_frame(shown := 1.0) -> void:
 	var actor := _seat(int(view.actor))
 	var caption := _turn(actor)
 	if not actor.name.is_empty():
@@ -480,8 +544,8 @@ func _turn_frame() -> void:
 	for side in 4:
 		var length := 1920 if side % 2 == 0 else 1080
 		var center: Vector2 = [Vector2(960, 1080), Vector2(0, 540), Vector2(960, 0), Vector2(1920, 540)][side]
-		_place(center, side * PI / 2)
-		draw_rect(Rect2(-length / 2.0, -FRAME, length, FRAME), color)
+		_place(center + Vector2.DOWN.rotated(side * PI / 2) * FRAME * (1 - shown), side * PI / 2)
+		pen.draw_rect(Rect2(-length / 2.0, -FRAME, length, FRAME), color)
 		_text(-length / 2.0 + FRAME, -13, length - 2 * FRAME, caption, 40, INK)
 	_place()
 
@@ -508,6 +572,10 @@ func _win_cell(rect: Rect2, win: Dictionary, size: int) -> void:
 	_text(x, y + size * 0.36, width, _win_text(win), size, INK, HORIZONTAL_ALIGNMENT_LEFT)
 
 func _result() -> void:
+	if _flying("hold"):
+		_text(1021, 38, 835, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, GOLD)
+		_result_felt(motion.held)
+		return
 	var count: int = view.winners.size()
 	var rows := mini(count, 2)
 	var columns := ceili(count / 2.0)
@@ -528,10 +596,16 @@ func _result() -> void:
 		hint = "Winning cards are shown. Tap another live seat to ask for theirs."
 	_text(165, 1067, 1000, hint, 27, INK)
 	_text(1021, 38, 835, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, INK)
+	_result_felt(view)
+
+func _result_felt(shown: Dictionary) -> void:
+	var truth := view
 	_button("end", Rect2(1195, 884, 575, 134), ACTIONS.end, INK, 47)
 	base = RESULT_FELT
 	_place()
+	view = shown
 	_felt()
+	view = truth
 	base = Transform2D.IDENTITY
 	_place()
 
@@ -667,6 +741,107 @@ func _join() -> void:
 		_button("remove:%d" % n, Rect2(1520, y + 6, 168, 82), "Remove", INK, 30)
 	_button("done", Rect2(722, 896, 476, 102), "Done", GOLD)
 
+func _speaker() -> void:
+	var middle := SOUND.get_center()
+	draw_colored_polygon(PackedVector2Array([middle + Vector2(-26, -8), middle + Vector2(-15, -8), middle + Vector2(-1, -21),
+		middle + Vector2(-1, 21), middle + Vector2(-15, 8), middle + Vector2(-26, 8)]), CREAM)
+	if sound.on:
+		for reach in [12, 22]:
+			draw_arc(middle + Vector2(2, 0), reach, -.8, .8, 24, CREAM, 4, true)
+	else:
+		draw_line(middle + Vector2(9, -9), middle + Vector2(27, 9), CREAM, 4, true)
+		draw_line(middle + Vector2(9, 9), middle + Vector2(27, -9), CREAM, 4, true)
+
+func _covered() -> bool:
+	return joining or not modal.is_empty()
+
+func _flying(kind: String, spot := 0) -> bool:
+	return not _covered() and motion.pending(kind, spot)
+
+func _draw_motion() -> void:
+	if not motion.running() or _covered():
+		return
+	var truth := view
+	pen = overlay
+	for event in motion.events:
+		var p: float = motion.progress(event)
+		if motion.clock < event.at or p >= 1:
+			continue
+		base = RESULT_FELT if truth.action == "end" else Transform2D.IDENTITY
+		view = motion.held if motion.pending("hold") else truth
+		_place()
+		_draw_event(event, p)
+	base = Transform2D.IDENTITY
+	view = truth
+	pen = self
+
+func _draw_event(event: Dictionary, p: float) -> void:
+	var n: int = event.spot
+	match event.kind:
+		"deal":
+			var way := ease(p, .4)
+			var goal := _seat_rect(n).get_center() + Vector2(38 if event.second else -38, 0)
+			base = Transform2D((1 - way) * -.6, Vector2.ONE * minf(1, (1 - p) * 5), 0, _dealer().lerp(goal, way))
+			_place()
+			_back(Rect2(-32, -45, 64, 90))
+		"card":
+			_turning(_shared_rect(n), p, _dealer(), _shared_card.bind(n))
+		"show":
+			for i in 2:
+				var rect := _hole_rect(n, i)
+				_turning(rect, p, rect.get_center(), _hole_card.bind(n, i))
+		"bet":
+			_stack(_seat_rect(n).get_center(), POT, p, event.amount)
+		"refund":
+			_stack(POT, _seat_rect(n).get_center(), p, event.amount)
+		"award":
+			_stack(POT, _seat_rect(n).position + Vector2(240, 104), p, event.amount)
+		"act":
+			_ring(n, p)
+			_turn_frame(ease(p, .3))
+		"win":
+			_ring(n, fmod(p * 2, 1))
+
+func _dealer() -> Vector2:
+	var seat := _seat_rect(int(view.button))
+	return Vector2(seat.get_center().x, seat.end.y if view.button <= 3 else seat.position.y)
+
+func _turning(rect: Rect2, p: float, from: Vector2, face: Callable) -> void:
+	var way := ease(minf(p / .55, 1), .4)
+	var flip := maxf(0, (p - .55) / .45)
+	var middle := rect.get_center()
+	var zoom := 1.0 if from == middle else lerpf(.4, 1, way)
+	var home := base
+	base = home * Transform2D(0, Vector2(maxf(.02, absf(cos(flip * PI))) * zoom, zoom), 0, from.lerp(middle, way)) * Transform2D(0, -middle)
+	_place()
+	if flip > .5:
+		face.call()
+	else:
+		_back(rect)
+	base = home
+	_place()
+
+func _stack(from: Vector2, to: Vector2, p: float, amount: int) -> void:
+	_place(from.lerp(to, ease(p, -1.8)), 0, minf(1, minf(p * 8, (1 - p) * 6)))
+	var left := amount
+	var height := 0
+	for i in [3, 2, 1, 0]:
+		while left >= CHIPS[i] and height < 5:
+			_chip(Vector2(0, -9 * height), i, 34)
+			left -= CHIPS[i]
+			height += 1
+	_box(Rect2(-62, 40, 124, 42), INK, 21, GOLD)
+	_text(-56, 71, 112, str(amount), 29, GOLD)
+	_place()
+
+func _ring(n: int, p: float) -> void:
+	var style := StyleBoxFlat.new()
+	style.draw_center = false
+	style.set_corner_radius_all(32)
+	style.set_border_width_all(6)
+	style.border_color = Color(CREAM, 1 - p)
+	pen.draw_style_box(style, _seat_rect(n).grow(6 + 12 * p))
+
 func _draw() -> void:
 	targets.clear()
 	draw_rect(Rect2(0,0,1920,1080), BASE)
@@ -681,6 +856,8 @@ func _draw() -> void:
 		_text(0, 500, 1920, failure, 48)
 		_text(0, 590, 1920, "Automatic exit after 30 seconds", 33, MUTED)
 		return
+	_button("sound", SOUND, "")
+	_speaker()
 	_button("join", JOIN, "Hide" if joining else "Join · Players")
 	_button("close", CLOSE, "Close table")
 	if view.action == "setup":
@@ -688,7 +865,7 @@ func _draw() -> void:
 	elif not ended:
 		_felt()
 		_actions()
-	var covered := joining or not modal.is_empty()
+	var covered := _covered()
 	if covered:
 		targets.clear()
 		targets["exit"] = EXIT
@@ -696,7 +873,10 @@ func _draw() -> void:
 		if not joining:
 			draw_rect(Rect2(1011, 50, 660, 94) if ended else Rect2(1011, 0, 660, 144), Color("021711b0"))
 	if view.action == "betting":
-		_turn_frame()
+		if not _flying("act", int(view.actor)):
+			_turn_frame()
+		elif motion.events[-1].from:
+			draw_rect(Rect2(0, 0, 1920, 1080).grow(-FRAME / 2.0), Color(COLORS[motion.events[-1].from - 1]), false, FRAME)
 	if not covered:
 		return
 	if joining:

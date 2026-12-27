@@ -15,7 +15,7 @@ bash build.sh family-test
 bash build.sh family
 ```
 
-The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v10-debug.apk` (version 10). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
+The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v11-debug.apk` (version 11). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
 
 ## Playing a hand
 
@@ -27,19 +27,26 @@ The first build needs internet for Gradle dependencies. Tests use `agent-browser
    Until **End hand**, the winner’s color fills Board’s border, with their seat number, name and total in large text on all four sides. One total covers every pot they won. A split pot or different side-pot winners get one colored bar each, and a player who won only a side pot is marked as such. Returned unmatched bets never count as winnings. The winner’s phone says **You won** and the amount; other phones in the hand say who won.
 6. Board turns over every winner’s two cards when the hand ends, even when everyone else folded. From the flop on, it names the hand and marks the five cards that count; with several winners, seat numbers on the shared cards show who uses which. Nobody else’s cards appear unless that live player approves a Show request on their own phone after river betting. **End hand** clears cards, not balances. Tap a zero stack between hands to **Refill** to the starting stack or **Stay out**. No automatic refill. **Deal** starts the next hand with a rotating button. Leaving on a phone gives up that seat and stack. To remove someone from Board at any time, even if their phone is gone, tap **Join · Players**, then **Remove** beside their name, and confirm. During a hand they fold: chips already bet stay in the pot and the rest of their stack leaves the game. Their phone says **You were removed**; scanning again joins as a new player. If anything at the table changes while the prompt is open, it closes and removes nobody. Closing the table or exiting loses the whole game.
 
+### Motion and sound
+
+Cards, bets and winnings move between the seats and the pot, and each action has a short sound. Motion only shows a change that already happened: any button works at once and ends it. A result waits until the last chips or card arrive, less than half a second for one card. Nothing is replayed after a pause, when Board misses part of a hand, or when a new table opens.
+
+The speaker button beside **Join · Players** turns sound off and on. Board remembers the choice. `sound.gd` makes the sounds when the app starts, so there are no audio files. `motion.gd` decides what moves and when; `family.gd` draws it.
+
 ## Family hardware check
 
 Only after approval, from this directory:
 
 ```sh
-board-connect install build/family-v10-debug.apk --launch
+board-connect install build/family-v11-debug.apk --launch
 ```
 
 1. Put Board and two phones on the same non-isolated home Wi-Fi. Try without internet or mobile data. Scan the single code in two browsers. Check that the seat numbers and colors match Board. Set the same name on both phones and check that Board still tells them apart by number and color. Rename one, and check that an emoji is refused.
 2. Dismiss the code, check the setup totals, tap **Start table** and **Deal** on Board. Hold **Hold to peek** on each phone. The pairs should differ. Release, switch apps or close the tab; rescan in the same browser profile and check that the same seat, name and cards return hidden.
 3. Call and check through one hand. On each turn, read the frame from every side of the table, and check that only the acting player’s phone says it is their turn. Open **Raise** and check that the frame stays visible. Reveal the flop, turn and river separately. New or absent seats at Deal wait until the next hand. A disconnected seat is reserved, but counts as away after four seconds without contact.
 4. Check that the winner, amount and winning cards read from every side, then tap a losing live seat after the river. Only its phone can choose **Show cards** or **Keep private**. Confirm one pair and verify that the other stays private. **End hand** clears cards and pending requests, not seats. Phones can **Leave table** between hands. Join that seat from another browser and check that the old name is gone.
-5. Play an all-in hand. Check that the winner receives the pot, then try staying out and refilling a busted seat. Tap **Close table** and confirm. Old links must stop working and a fresh code must appear. **Exit** quits the app; restarting also forgets the table.
+5. Listen to a full hand at the volume you play at. Every sound should be clear but not harsh, and motion should stay smooth. Tap the speaker button and check that Board goes silent, then restart the app and check that it stays silent.
+6. Play an all-in hand. Check that the winner receives the pot, then try staying out and refilling a busted seat. Tap **Close table** and confirm. Old links must stop working and a fresh code must appear. **Exit** quits the app; restarting also forgets the table.
 
 If the hosting screen reports an error, check that Board has one private IPv4 address. Use **Exit** or wait for the 30-second failure timeout.
 
