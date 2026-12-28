@@ -574,7 +574,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "You and your opponent show each other your hands, then shuffle all the Trainer cards from your hands into your decks.",
-        "built": false
+        "built": true
     },
     "81": {
         "number": "81",
@@ -589,7 +589,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Trade 1 of the other cards in your hand for up to 2 basic Energy cards from your discard pile.",
-        "built": false
+        "built": true
     },
     "84": {
         "number": "84",
@@ -604,7 +604,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Attach PlusPower to your Active Pokémon. At the end of your turn, discard PlusPower. If this Pokémon's attack does damage to the Defending Pokémon (after applying Weakness and Resistance), the attack does 10 more damage to the Defending Pokémon.",
-        "built": false
+        "built": true
     },
     "90": {
         "number": "90",
@@ -619,7 +619,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Discard 1 Energy card attached to 1 of your own Pokémon in order to remove up to 4 damage counters from that Pokémon.",
-        "built": false
+        "built": true
     },
     "91": {
         "number": "91",
@@ -634,7 +634,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Draw 2 cards.",
-        "built": false
+        "built": true
     },
     "92": {
         "number": "92",
@@ -649,7 +649,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Choose 1 Energy card attached to 1 of your opponent's Pokémon and discard it.",
-        "built": false
+        "built": true
     },
     "93": {
         "number": "93",
@@ -664,7 +664,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Choose 1 of your opponent's Benched Pokémon and switch it with his or her Active Pokémon.",
-        "built": false
+        "built": true
     },
     "94": {
         "number": "94",
@@ -679,7 +679,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Remove up to 2 damage counters from 1 of your Pokémon.",
-        "built": false
+        "built": true
     },
     "95": {
         "number": "95",
@@ -694,7 +694,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "Switch 1 of your own Benched Pokémon with your Active Pokémon.",
-        "built": false
+        "built": true
     },
     "98": {
         "number": "98",

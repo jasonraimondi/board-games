@@ -171,8 +171,10 @@ class GameTest {
             b.side(b.pokemon(2, "46")))
         }
         val (grass, starmie, gyarados, _, bulbasaur) = table.side(0).hand
+        val (potion, bill, switch) = table.side(0).hand.takeLast(3)
         assertEquals(
             listOf("play:$grass:1", "play:$grass:3", "play:$grass:4", "play:$starmie:3", "play:$gyarados:4", "play:$bulbasaur",
+                "play:$potion:1", "play:$potion:3", "play:$potion:4", "play:$bill", "play:$switch:3", "play:$switch:4",
                 "attack:0", "retreat:3:Grass", "retreat:3:Water", "retreat:4:Grass", "retreat:4:Water", "end").sorted(),
             table.keys(0).sorted())
     }

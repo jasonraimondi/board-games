@@ -17,7 +17,7 @@ class Dice(seed: Long) : Chance {
     override fun shuffle(cards: List<Int>) = cards.shuffled(random)
 }
 
-class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? = null) : Engine {
+class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State? = null) : Engine {
     override val cards = decks.flatten()
     private val owned = listOf(cards.indices.take(decks[0].size), cards.indices.drop(decks[0].size))
     override var state = from ?: State(List(2) { Side(emptyList()) })
@@ -64,6 +64,8 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
         Step.KnockOuts -> knockOuts()
         is Step.TakePrize -> askPrize(step.player)
         is Step.Replace -> askReplacement(step.player)
+        is Step.SuperPotion -> healWithSuperPotion(step.pokemon)
+        Step.ShuffleTrainers -> shuffleTrainers()
     }
 
     private fun carryOut(ask: Ask, picks: List<Option>) {
@@ -93,7 +95,7 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
                 state = state.copy(queue = state.queue.drop(1))
                 next(waiting.copy(lured = (picks.single() as PickPokemon).id))
             }
-            Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass -> error("${ask.kind} is never opened")
+            Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass -> answerTrainer(ask, picks)
         }
     }
 
@@ -153,7 +155,7 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
         val own = listOfNotNull(side.active) + side.bench
         val def = cards[card]
         return when {
-            def.kind == CardKind.Trainer -> emptyList()
+            def.kind == CardKind.Trainer -> trainerPlays(state.player, card)
             def.kind == CardKind.Energy -> if (side.energyTurn == state.turn) emptyList() else own.map { Play(card, it.id) }
             isBasic(card) -> if (side.bench.size < BENCH) listOf(Play(card)) else emptyList()
             else -> own.filter { canEvolve(it) && top(it).name == def.evolvesFrom }.map { Play(card, it.id) }
@@ -165,7 +167,7 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
 
     private fun act(player: Int, action: Option) {
         when (action) {
-            is Play -> play(player, action)
+            is Play -> if (cards[action.card].kind == CardKind.Trainer) return playTrainer(player, action) else play(player, action)
             is Retreat -> retreat(player, action)
             is Attack -> return next(Step.Strike(action.index), Step.KnockOuts, *endOfTurn(player))
             EndTurn -> return next(*endOfTurn(player))
@@ -205,13 +207,13 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
         switchActive(player, retreat.target)
     }
 
-    private fun discardEnergy(player: Int, pokemon: Int, paid: List<Int>) {
+    internal fun discardEnergy(player: Int, pokemon: Int, paid: List<Int>) {
         for (card in paid) happen(Happening.Discard, player, pokemon, cards[card].number)
         change(player, pokemon) { copy(energy = energy - paid.toSet()) }
         change(player) { copy(discard = discard + paid) }
     }
 
-    private fun switchActive(player: Int, target: Int) {
+    internal fun switchActive(player: Int, target: Int) {
         val benched = side(player).active!!.withoutEffects()
         change(player) {
             copy(active = bench.first { it.id == target }, bench = bench.map { if (it.id == target) benched else it })
@@ -251,7 +253,7 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
         }
         val defender = side(1 - state.player).active!!
         val shielded = defender.shieldUntil != null && state.turn <= defender.shieldUntil
-        val dealt = attackDamage(base, top(attacker), top(defender), shielded)
+        val dealt = attackDamage(base, top(attacker), top(defender), attacker.plusPower.size, shielded)
         hurt(1 - state.player, defender, dealt, "attack")
         for (effect in rules.effects) apply(effect, attack.name, dealt, step.lured)
     }
@@ -286,7 +288,7 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
         hurt(state.player, attacker, attackDamage(amount, top(attacker), top(attacker)), "self")
     }
 
-    private fun heal(player: Int, pokemon: InPlay, most: Int) {
+    internal fun heal(player: Int, pokemon: InPlay, most: Int) {
         val amount = minOf(most, pokemon.damage)
         if (amount == 0) return
         change(player, pokemon.id) { copy(damage = damage - amount) }
@@ -294,6 +296,7 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
     }
 
     private fun betweenTurns() {
+        discardPlusPower(state.player)
         for (player in 0..1) side(player).active?.takeIf { it.poisoned }?.let { hurt(player, it, POISON_DAMAGE, "poison") }
         val active = side(state.player).active!!
         if (active.condition == Condition.Paralyzed) {
@@ -362,7 +365,7 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
         state = state.copy(phase = Phase.Over, queue = emptyList(), result = Result(player, reasons))
     }
 
-    private fun draw(player: Int, count: Int) {
+    internal fun draw(player: Int, count: Int) {
         if (count == 0) return
         change(player) { copy(deck = deck.drop(count), hand = hand + deck.take(count)) }
         happen(Happening.Draw, player, amount = count)
@@ -381,35 +384,35 @@ class Game(decks: List<List<CardDef>>, private val chance: Chance, from: State? 
         return pokemon
     }
 
-    private fun announceActive(player: Int) {
+    internal fun announceActive(player: Int) {
         val active = side(player).active!!
         happen(Happening.Active, player, active.id, top(active).number)
     }
 
-    private fun InPlay.withoutEffects() = copy(condition = null, poisoned = false, shieldUntil = null)
+    internal fun InPlay.withoutEffects() = copy(condition = null, poisoned = false, shieldUntil = null)
     private fun isBasic(card: Int) = cards[card].kind == CardKind.Pokemon && cards[card].stage == 0
     private fun top(pokemon: InPlay) = cards[pokemon.stack.last()]
-    private fun side(player: Int) = state.sides[player]
+    internal fun side(player: Int) = state.sides[player]
 
-    private fun change(player: Int, edit: Side.() -> Side) {
+    internal fun change(player: Int, edit: Side.() -> Side) {
         state = state.copy(sides = state.sides.mapIndexed { i, side -> if (i == player) side.edit() else side })
     }
 
-    private fun change(player: Int, pokemon: Int, edit: InPlay.() -> InPlay) {
+    internal fun change(player: Int, pokemon: Int, edit: InPlay.() -> InPlay) {
         fun InPlay.edited() = if (id == pokemon) edit() else this
         change(player) { copy(active = active?.edited(), bench = bench.map { it.edited() }) }
     }
 
-    private fun next(vararg steps: Step) {
+    internal fun next(vararg steps: Step) {
         state = state.copy(queue = steps.toList() + state.queue)
     }
 
-    private fun ask(player: Int, kind: Kind, options: List<Option>, min: Int = 1, max: Int = 1, shown: List<Int> = emptyList()) {
+    internal fun ask(player: Int, kind: Kind, options: List<Option>, min: Int = 1, max: Int = 1, shown: List<Int> = emptyList()) {
         state = state.copy(asks = state.asks + Ask(state.nextAsk, player, kind, options, min, max, shown), nextAsk = state.nextAsk + 1)
     }
 
-    private fun happen(kind: Happening, player: Int, pokemon: Int? = null, card: String? = null, amount: Int? = null, text: String = "",
-                       coins: List<Boolean> = emptyList()) {
+    internal fun happen(kind: Happening, player: Int, pokemon: Int? = null, card: String? = null, amount: Int? = null, text: String = "",
+                        coins: List<Boolean> = emptyList()) {
         val event = Event(state.nextEvent, kind, player, pokemon, card, amount, coins, text)
         state = state.copy(events = (state.events + event).takeLast(EVENTS_KEPT), nextEvent = state.nextEvent + 1)
     }

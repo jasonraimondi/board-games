@@ -28,9 +28,4 @@ class CardsTest {
         assertEquals(withText.toSet(), ATTACKS.keys)
         assertTrue(BOOK.cards.values.all { card -> card.attacks.all { it.built } })
     }
-
-    @Test fun trainersOfTheNextBuildAreMarked() {
-        assertEquals(BOOK.cards.values.filter { it.kind == CardKind.Trainer }.map { it.name }.toSet(),
-            BOOK.cards.values.filter { !it.built }.map { it.name }.toSet())
-    }
 }

@@ -30,8 +30,12 @@ class Half(private val player: Int) {
     fun pokemon(id: Int, stack: String, energy: String = "", damage: Int = 0) =
         InPlay(id, take(stack), take(energy), damage = damage)
 
-    fun side(active: InPlay, vararg bench: InPlay, hand: String = "", prizes: Int = 6, deck: Int = 20): Side {
+    fun side(active: InPlay, vararg bench: InPlay, hand: String = "", prizes: Int = 6, deck: Int = 20, discard: String? = null): Side {
         val held = take(hand)
+        if (discard != null) {
+            val gone = take(discard)
+            return Side(left.drop(prizes), held, List(6) { left.take(prizes).getOrNull(it) }, gone, active, bench.toList())
+        }
         val drawn = left.take(deck)
         val aside = left.drop(deck).take(prizes)
         return Side(drawn, held, List(6) { aside.getOrNull(it) }, left.drop(deck + prizes), active, bench.toList())

@@ -5,8 +5,6 @@ import kotlinx.serialization.json.*
 
 val json = Json { encodeDefaults = true }
 
-val UNBUILT_TRAINERS = setOf("Lass", "Energy Retrieval", "PlusPower", "Super Potion", "Bill", "Energy Removal",
-    "Gust of Wind", "Potion", "Switch")
 val DECKS = listOf("Overgrowth", "Brushfire")
 
 enum class CardKind { Pokemon, Trainer, Energy }
@@ -70,7 +68,7 @@ class CardBook(cardsJson: String, decksJson: String) {
             resistance = card.objects("resistances").firstOrNull()?.let { Energy.valueOf(it.text("type")) },
             retreat = card["convertedRetreatCost"]?.jsonPrimitive?.int ?: 0,
             text = card["rules"]?.jsonArray.orEmpty().joinToString(" ") { it.jsonPrimitive.content },
-            built = name !in UNBUILT_TRAINERS
+            built = true
         )
     }
 

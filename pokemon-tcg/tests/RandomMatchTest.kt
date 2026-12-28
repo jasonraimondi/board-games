@@ -7,6 +7,8 @@ import org.junit.Test
 class RandomMatchTest {
     private val attacked = mutableSetOf<Pair<String, String>>()
     private val told = mutableSetOf<Pair<Happening, String>>()
+    private val trainersPlayed = mutableSetOf<String>()
+    private val questions = mutableSetOf<Kind>()
 
     private fun check(state: State) {
         assertWholeDecks(state)
@@ -42,6 +44,9 @@ class RandomMatchTest {
                 val card = game.cards[state.sides[ask.player].active!!.stack.last()]
                 attacked += card.number to card.attacks[key.removePrefix("attack:").toInt()].name
             }
+            questions += ask.kind
+            ask.options.filterIsInstance<Play>().filter { it.key in picks }.map { game.cards[it.card] }
+                .filter { it.kind == CardKind.Trainer }.mapTo(trainersPlayed) { it.name }
             assertTrue(game.answer(ask.id, ask.player, picks))
             told += game.state.events.filter { it.n >= state.nextEvent }.map { it.kind to it.text }
             assertEquals(state.step + 1, game.state.step)
@@ -68,6 +73,8 @@ class RandomMatchTest {
             Happening.Cure to "Paralyzed", Happening.Coins to "Confused", Happening.Damage to "self",
             Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to "", Happening.SuddenDeath to ""))
             assertTrue("$seen", seen in told)
+        assertEquals(BOOK.cards.values.filter { it.kind == CardKind.Trainer }.map { it.name }.toSet(), trainersPlayed)
+        assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass)))
     }
 
     @Test fun randomSuddenDeathMatchesEnd() {

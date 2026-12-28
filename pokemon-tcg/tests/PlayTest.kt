@@ -38,11 +38,6 @@ class PlayTest : Phones() {
         says(session, "status", "Tap a glowing Pokémon on Board, or here")
     }
 
-    private fun comingLater(session: String) {
-        wait(session, "document.querySelector('#dock p')?.textContent === 'Coming in the next build'")
-        assertEquals("0", browser(session, "eval", "document.querySelectorAll('#dock .main').length"))
-    }
-
     private fun takePrizeAndReplace(winner: String, prize: Int, loser: String, place: String) = together(
         { tap(winner, "Prize $prize") },
         {
@@ -91,8 +86,8 @@ class PlayTest : Phones() {
         }
     }
 
-    // Each player's cards in the order they come: seven in hand, the bonus card for Ash, six Prizes, then one a turn.
-    private val planned get() = Script(true, tops = listOf(
+    // The first player, Horn Hazard three times and Poison Sting. Each player's cards in the order they come: seven in hand, the bonus card for Ash, six Prizes, then one a turn.
+    private val planned get() = Script(true, true, true, true, false, tops = listOf(
         "65 35 44 102 102 6 91" + " 102" + " 99 99 90 64 30 94" + " 99 102 33 102 69 99 99 99",
         "98 98 99 24 75 94 81",
         "55 55 46 68 69 99 98" + " 98 98 99 94 84 93" + " 28 99 66 12 98 99 98"
@@ -123,9 +118,8 @@ class PlayTest : Phones() {
         title(b, "Ash’s turn")
         assertEquals(listOf(45, 47), board().table!!.sides.map { it.deck })
         tapCard(a, "Bill")
-        comingLater(a)
-        shot("04-trainer-not-built")
-        tap(a, "Back")
+        shot("04-trainer")
+        tap(a, "Cancel")
         aim(a, "Water Energy")
         shot("05-aiming")
         aimOnBoard(pokemon(0, "Staryu"))
@@ -133,9 +127,6 @@ class PlayTest : Phones() {
         answerOnBoard(0, "attack:0")
         title(b, "Your turn")
         assertEquals(20, active(1).left)
-        tapCard(a, "Bill")
-        comingLater(a)
-        tap(a, "Back")
 
         aim(b, "Grass Energy")
         tapTarget(b, "Active")
@@ -229,7 +220,6 @@ class PlayTest : Phones() {
         shot("10-aim-after-reload")
         aimOnBoard(pokemon(1, "Ninetales"))
         wait(b, "view.table.sides[1].energyUsed")
-        assertTrue("Coming in the next build" in table.words())
         tap(b, "End turn")
 
         title(a, "Your turn")
@@ -302,6 +292,7 @@ class PlayTest : Phones() {
                         wait(session, "performance.now() > guardedUntil")
                         browser(session, "find", "first", "#question .pokemon", "click")
                     }
+                Kind.Lure -> answerOnBoard(ask.player, ask.options.first().key)
                 Kind.Menu -> takeAction(session, ask, onBoard)
                 else -> error("${ask.kind} is not in this build")
             }
@@ -320,7 +311,7 @@ class PlayTest : Phones() {
     private fun takeAction(session: String, ask: Ask, onBoard: Boolean) {
         val plays = ask.options.filterIsInstance<Play>()
         val play = plays.find { DEALT[it.card].kind == CardKind.Pokemon }
-            ?: plays.find { it.target == state.sides[ask.player].active!!.id }
+            ?: plays.find { DEALT[it.card].kind == CardKind.Energy && it.target == state.sides[ask.player].active!!.id }
         val attack = ask.options.filterIsInstance<Attack>().lastOrNull()
         when {
             play != null && play.target == null -> {

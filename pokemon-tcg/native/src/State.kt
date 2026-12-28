@@ -74,6 +74,8 @@ sealed interface Step {
     data object KnockOuts : Step
     data class TakePrize(val player: Int) : Step
     data class Replace(val player: Int) : Step
+    data class SuperPotion(val pokemon: Int) : Step
+    data object ShuffleTrainers : Step
 }
 
 @Serializable

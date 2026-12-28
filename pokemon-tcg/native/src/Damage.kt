@@ -3,10 +3,11 @@ package pokemon
 const val COUNTER = 10
 const val POISON_DAMAGE = 10
 const val CONFUSION_DAMAGE = 20
+private const val PLUS_POWER = 10
 
-fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, shielded: Boolean = false): Int {
+fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, plusPowers: Int = 0, shielded: Boolean = false): Int {
     val afterWeakness = if (defender.weakness == attacker.type) base * 2 else base
-    return if (shielded) 0 else afterWeakness
+    return if (shielded || afterWeakness == 0) 0 else afterWeakness + PLUS_POWER * plusPowers
 }
 
 fun canPay(cost: List<Energy>, attached: List<Energy>) = attached.size >= cost.size &&
