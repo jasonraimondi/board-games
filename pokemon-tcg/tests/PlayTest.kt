@@ -63,7 +63,7 @@ class PlayTest : Phones() {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
         val left = chances.toMutableList()
         server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(), ::picture) {
-            Match(BOOK, newGame = { decks -> Game(decks, left.removeAt(0)).also(games::add) })
+            Match(BOOK, newGame = { decks, _ -> Game(decks, left.removeAt(0)).also(games::add) })
         }
         server.start()
         table = LiveTable(server)

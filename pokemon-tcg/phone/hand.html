@@ -445,6 +445,8 @@
       }
       if (state.table?.result && !view?.table?.result) reading = looking = null;
       if (!state.table?.result && view?.table?.result) reading = looking = null;
+      if (!state.table) reading = looking = null;
+      picked = picked.filter(key => state.ask?.options.some(option => option.key === key));
       if (reading?.pokemon && !state.table.sides.some(({ active, bench }) => [active, ...bench].some(pokemon => pokemon?.id === reading.pokemon))) reading = null;
       if (reading?.from != null && ![...state.hand.map(({ id }) => id), ...(state.ask?.options ?? []).map(({ from }) => from)].includes(reading.from)) reading = null;
       view = state;

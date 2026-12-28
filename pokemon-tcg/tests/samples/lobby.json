@@ -18,7 +18,8 @@
         "table": null,
         "asks": [],
         "aim": null,
-        "events": []
+        "events": [],
+        "notice": null
     },
     "phones": [
         {

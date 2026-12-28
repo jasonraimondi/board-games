@@ -84,7 +84,7 @@ class SamplesTest {
     private class Sent(val board: String, val phones: List<String>)
 
     private fun sent(state: State, aimer: Int? = null, card: Int? = null): Sent {
-        val match = Match(BOOK, { 0L }, { Rehearsal(listOf(state), marked) })
+        val match = Match(BOOK, { 0L }, { _, _ -> Rehearsal(listOf(state), marked) })
         val tokens = List(2) { match.phone("join", null).cookie!! }
         assertTrue(match.act("start"))
         if (aimer != null) assertEquals(200, match.phone("aim", tokens[aimer], "${state.asks.single().id} $card").status)

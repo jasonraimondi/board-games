@@ -8,17 +8,31 @@ class Reply(val status: Int, val body: String = "", val cookie: String? = null)
 class Match(
     private val book: CardBook,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
-    private val newGame: (List<List<CardDef>>) -> Engine = { Game(it, Dice(SecureRandom().nextLong())) }
+    private val newGame: (List<List<CardDef>>, Long) -> Engine = { decks, seed -> Game(decks, Dice(seed)) },
+    saved: Save? = null
 ) {
-    private val seats = Seats()
-    private var decks = DECKS
+    val code = saved?.code ?: nonce()
+    var notice: Notice? = null
+    private val seats = if (saved == null) Seats() else Seats(saved.names, saved.seats, saved.released)
+    private var decks = saved?.decks ?: DECKS
     private var game: Engine? = null
+    private var record: SavedGame? = null
     private var aim: Aim? = null
     private var aims = 0
 
+    init {
+        val old = saved?.game
+        if (old != null) when {
+            saved.version != ENGINE_VERSION -> notice = Notice.OtherVersion
+            !resume(old) -> notice = Notice.Damaged
+        }
+    }
+
+    fun save() = Save(ENGINE_VERSION, code, decks, seats.names, seats.saved(), seats.released, record)
+
     fun board(): String {
         dropLostAim()
-        return json.encodeToString(boardView(players(), game, aim))
+        return json.encodeToString(boardView(players(), game, aim, notice))
     }
 
     fun act(command: String): Boolean {
@@ -72,10 +86,27 @@ class Match(
     }
 
     private fun deal() {
-        game = newGame(decks.map(book::deck))
+        val seed = SecureRandom().nextLong()
+        val dealt = newGame(decks.map(book::deck), seed)
+        game = dealt
+        record = SavedGame(seed, emptyList(), dealt.state.fingerprint())
         aim = null
+        notice = null
         // Ask IDs start again with a new game, so an old answer could pass for a resend of a new one.
         seats.forgetAnswers()
+    }
+
+    private fun resume(old: SavedGame): Boolean {
+        val replay = try {
+            newGame(decks.map(book::deck), old.seed).takeIf { game ->
+                old.answers.all { game.answer(it.ask, it.player, it.picks) } && game.state.fingerprint() == old.check
+            }
+        } catch (_: Exception) {
+            null
+        }
+        game = replay
+        record = old.takeIf { replay != null }
+        return replay != null
     }
 
     private fun answer(seat: Seat, text: String): Int {
@@ -118,9 +149,13 @@ class Match(
     private fun openAsk(id: Int?) = game?.state?.asks?.find { it.id == id }
 
     private fun accept(ask: Ask, picks: List<String>): Boolean {
-        val accepted = game!!.answer(ask.id, ask.player, picks)
-        if (accepted) aim = null
-        return accepted
+        val engine = game!!
+        if (!engine.answer(ask.id, ask.player, picks)) return false
+        aim = null
+        record = record!!.let {
+            it.copy(answers = it.answers + Answer(ask.id, ask.player, picks), check = engine.state.fingerprint())
+        }
+        return true
     }
 
     private fun dropLostAim() {

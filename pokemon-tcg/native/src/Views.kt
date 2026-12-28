@@ -9,8 +9,11 @@ data class BoardView(
     val table: TableView?,
     val asks: List<AskView>,
     val aim: AimView?,
-    val events: List<Event>
+    val events: List<Event>,
+    val notice: Notice? = null
 )
+
+enum class Notice { OtherVersion, Damaged, Unsaved }
 
 @Serializable
 data class PhoneView(
@@ -94,7 +97,7 @@ fun Ask.onPhone() = options.filter { it !is Attack && it !is Retreat && kind != 
 
 fun Ask.targets(card: Int) = options.filterIsInstance<Play>().filter { it.card == card }.mapNotNull { it.target }
 
-fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?): BoardView {
+fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?, notice: Notice? = null): BoardView {
     val state = game?.state
     return BoardView(
         step = state?.step ?: 0,
@@ -102,7 +105,8 @@ fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?): BoardView {
         table = game?.let { tableView(it, null) },
         asks = state?.asks.orEmpty().map { it.view(game!!.cards, it.onBoard(), emptyList()) },
         aim = aim?.view(state!!, private = false),
-        events = state?.events.orEmpty()
+        events = state?.events.orEmpty(),
+        notice = notice
     )
 }
 

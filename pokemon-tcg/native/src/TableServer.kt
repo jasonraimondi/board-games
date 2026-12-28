@@ -10,7 +10,9 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.readRemaining
+import java.io.IOException
 import kotlinx.io.readString
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
 class TableServer(
@@ -19,13 +21,14 @@ class TableServer(
     private val book: CardBook,
     port: Int = 8767,
     image: (String) -> ByteArray? = { null },
-    private val newMatch: () -> Match = { Match(book) }
+    private val saveFile: SaveFile? = null,
+    private val newMatch: (Save?) -> Match = { Match(book, saved = it) }
 ) {
     private val authority = "$host:$port"
-    @Volatile private var code = nonce()
-    private var match = newMatch()
+    @Volatile private var match = open()
+    private var kept: Save? = null
     private val faces = json.encodeToString(book.cards)
-    val url get() = "http://$authority/table/$code/"
+    val url get() = "http://$authority/table/${match.code}/"
 
     private val server = embeddedServer(CIO, host = host, port = port) {
         localRequests(authority)
@@ -43,7 +46,7 @@ class TableServer(
             }
             get("/table/{code}/") {
                 call.response.header("Cache-Control", "no-store")
-                if (call.parameters["code"] != code) call.respond(HttpStatusCode.NotFound)
+                if (call.parameters["code"] != match.code) call.respond(HttpStatusCode.NotFound)
                 else call.respondText(page, ContentType.Text.Html)
             }
             post("/table/{code}/{action}") {
@@ -51,8 +54,8 @@ class TableServer(
                 val id = call.parameters["code"]
                 val text = call.receiveChannel().readRemaining(256).readString()
                 val reply = synchronized(this@TableServer) {
-                    if (id != code) Reply(404)
-                    else match.phone(call.parameters["action"].orEmpty(), call.request.cookies["seat"], text)
+                    if (id != match.code) Reply(404)
+                    else match.phone(call.parameters["action"].orEmpty(), call.request.cookies["seat"], text).also { keep() }
                 }
                 reply.cookie?.let {
                     call.response.cookies.append(Cookie("seat", it, path = "/table/$id/", httpOnly = true,
@@ -64,12 +67,33 @@ class TableServer(
         }
     }
 
+    init { keep() }
+
+    private fun open(): Match = try {
+        newMatch(saveFile?.read()?.let { json.decodeFromString<Save>(it) })
+    } catch (_: Exception) {
+        // The exception quotes the save, which holds the seed and the seat tokens, so it is not logged.
+        newMatch(null).apply { notice = Notice.Damaged }
+    }
+
+    private fun keep() {
+        val save = match.save()
+        if (saveFile == null || save == kept) return
+        try {
+            saveFile.write(json.encodeToString(save))
+            kept = save
+            if (match.notice == Notice.Unsaved) match.notice = null
+        } catch (_: IOException) {
+            match.notice = Notice.Unsaved
+        }
+    }
+
     @Synchronized fun board() = match.board()
 
     @Synchronized fun act(command: String): Boolean {
-        if (command != "close") return match.act(command)
-        code = nonce()
-        match = newMatch()
+        if (command != "close") return match.act(command).also { keep() }
+        match = newMatch(null)
+        keep()
         return true
     }
 

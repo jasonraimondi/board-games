@@ -76,7 +76,7 @@ class MatchTest {
     private val deals = mutableListOf<List<State>>()
     private fun playing(vararg names: String): Pair<Match, List<String>> {
         val states = names.map { name -> (MOMENTS + PHONE_MOMENTS).first { it.name == name }.state!! }
-        val table = Match(BOOK, { now }, { deals += states; Rehearsal(states) })
+        val table = Match(BOOK, { now }, { _, _ -> deals += states; Rehearsal(states) })
         val tokens = List(2) { table.phone("join", null).cookie!! }
         assertTrue(table.act("start"))
         return table to tokens
@@ -116,7 +116,7 @@ class MatchTest {
         val received = mutableListOf<List<String>>()
         val state = MOMENTS.first { it.name == "setup" }.state!!
         val engine = Rehearsal(listOf(state))
-        val table = Match(BOOK, { now }, { object : Engine by engine {
+        val table = Match(BOOK, { now }, { _, _ -> object : Engine by engine {
             override val state get() = engine.state
             override fun answer(ask: Int, player: Int, picks: List<String>) = engine.answer(ask, player, picks).also { received += picks }
         } })

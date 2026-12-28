@@ -1,6 +1,7 @@
 package `fun`.boardtable.pokemon
 
 import android.util.Log
+import java.io.File
 import java.io.FileNotFoundException
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -9,6 +10,7 @@ import org.godotengine.godot.Godot
 import org.godotengine.godot.plugin.GodotPlugin
 import org.godotengine.godot.plugin.UsedByGodot
 import pokemon.CardBook
+import pokemon.SaveFile
 import pokemon.TableServer
 import pokemon.json
 
@@ -22,7 +24,8 @@ class TablePlugin(godot: Godot) : GodotPlugin(godot) {
     fun openTable(page: String, cards: String, decks: String): Boolean = try {
         val book = CardBook(cards, decks)
         faces = json.encodeToString(book.cards)
-        server = TableServer(privateAddress(), page, book, image = ::image)
+        server = TableServer(privateAddress(), page, book, image = ::image,
+            saveFile = SaveFile(File(activity!!.filesDir, "match.json")))
         server!!.start()
         true
     } catch (e: Exception) {

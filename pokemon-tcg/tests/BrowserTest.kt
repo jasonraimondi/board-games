@@ -2,6 +2,7 @@ package pokemon
 
 import java.io.File
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -68,7 +69,7 @@ class BrowserTest : Phones() {
         val states = listOf("mulligan", "bonus", "setup", "turn", "trade", "retrieve", "energy", "lure", "knockout", "lass", "coin", "result")
             .map { name -> (MOMENTS + PHONE_MOMENTS).first { it.name == name }.state!! }
         val server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(),
-            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { Rehearsal(states) }) }
+            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }) }
         fun board() = json.decodeFromString<BoardView>(server.board())
         val (a, b, spare) = List(3) { "m$it-" + nonce().take(6) }
         server.start()
@@ -222,6 +223,96 @@ class BrowserTest : Phones() {
         } finally {
             server.stop()
             for (session in listOf(a, b, spare)) browser(session, "close")
+        }
+    }
+
+    @Test fun phonesCarryOnAfterTheAppIsClosedAndOpened() {
+        assumeTrue(System.getenv("TEST_BROWSERS") == "1")
+        val states = listOf("setup", "turn", "knockout").map { name -> MOMENTS.first { it.name == name }.state!! }
+        val file = File.createTempFile("match", ".json").also { it.delete() }
+        val port = freePort()
+        fun launch() = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, port, ::picture, SaveFile(file)) {
+            Match(BOOK, newGame = { _, _ -> Rehearsal(states) }, saved = it)
+        }.also { it.start() }
+        var server = launch()
+        fun board() = json.decodeFromString<BoardView>(server.board())
+        val (a, b, spare) = List(3) { "r$it-" + nonce().take(6) }
+        try {
+            for ((session, name) in listOf(a to "Ash", b to "Misty")) {
+                browser(session, "open", server.url)
+                wait(session, "!document.querySelector('#rename').closest('[hidden]')")
+                browser(session, "click", "#rename")
+                browser(session, "fill", "#name", name)
+                tap(session, "Save name")
+                says(session, "player", name)
+            }
+            val url = server.url
+            assertTrue(server.act("start"))
+            title(a, "Choose your Bench")
+            tapCard(a, "Magikarp")
+            tap(a, "Put on Bench")
+
+            server.stop()
+            for (session in listOf(a, b)) says(session, "status", "Reconnecting…")
+            capture(a, "app-closed")
+            server = launch()
+            assertEquals(url, server.url)
+            says(a, "status", "Tap Basic Pokémon, or leave it empty")
+            title(b, "Choose your Active Pokémon")
+
+            server.stop()
+            tap(a, "Ready · 1 on Bench")
+            says(a, "status", "No answer. Sending again…")
+            server = launch()
+            title(a, "Waiting for Misty")
+            assertEquals(1, board().step - states.first().step)
+            tapCard(b, "Charmander")
+            tap(b, "Make Active")
+            title(a, "Your turn")
+
+            tapCard(a, "Water Energy")
+            says(a, "status", "Tap a glowing Pokémon on Board, or here")
+            server.stop()
+            says(a, "status", "Reconnecting…")
+            server = launch()
+            says(a, "status", "Tap a glowing Pokémon on Board, or here")
+            wait(a, "view.aim && !sending")
+            assertEquals(listOf(1, 3, 4), board().aim!!.targets)
+            tap(a, "Cancel")
+
+            assertTrue(server.act("release 1"))
+            title(b, "Seat moved")
+            server.stop()
+            server = launch()
+            browser(spare, "open", server.url)
+            title(spare, "Ash’s turn")
+            browser(b, "reload")
+            title(b, "Seat moved")
+
+            tap(a, "Table")
+            browser(a, "find", "text", "Vulpix", "click")
+            title(a, "Vulpix")
+            server.stop()
+            file.writeText(json.encodeToString(json.decodeFromString<Save>(file.readText()).copy(version = ENGINE_VERSION - 1)))
+            server = launch()
+            for (session in listOf(a, spare)) says(session, "status", "Tap Start on Board")
+            says(a, "seat", "Player 1")
+            says(spare, "player", "Misty")
+            capture(a, "after-update")
+            assertEquals(Notice.OtherVersion, board().notice)
+            assertTrue(server.act("start"))
+            title(a, "Choose your Bench")
+            title(spare, "Choose your Active Pokémon")
+
+            server.stop()
+            file.writeText("{")
+            server = launch()
+            for (session in listOf(a, spare)) title(session, "Table closed")
+            assertEquals(Notice.Damaged, board().notice)
+        } finally {
+            server.stop()
+            for (session in listOf(a, b, spare)) browser(session, "close")
+            file.delete()
         }
     }
 }

@@ -23,15 +23,16 @@ interface Chance { fun flip(): Boolean; fun shuffle(cards: List<Int>): List<Int>
 class Dice(seed: Long) : Chance
 class CardBook(cardsJson: String, decksJson: String) { val cards: Map<String, CardDef>; fun deck(name: String): List<CardDef> }
 
-fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?): BoardView
+fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?, notice: Notice? = null): BoardView
 fun phoneView(player: Int, players: List<PlayerView>, game: Engine?, aim: Aim?): PhoneView
 
-class Match(book: CardBook, clock: () -> Long, newGame: (List<List<CardDef>>) -> Engine) {
+class Match(book: CardBook, clock: () -> Long, newGame: (List<List<CardDef>>, Long) -> Engine, saved: Save? = null) {
+    val code: String; var notice: Notice?; fun save(): Save
     fun board(): String
     fun act(command: String): Boolean
     fun phone(action: String, token: String?, text: String = ""): Reply
 }
-class TableServer(host: String, page: String, book: CardBook, port: Int = 8767, image: (String) -> ByteArray?, newMatch: () -> Match) {
+class TableServer(host: String, page: String, book: CardBook, port: Int = 8767, image: (String) -> ByteArray?, saveFile: SaveFile?, newMatch: (Save?) -> Match) {
     val url: String; fun board(): String; fun act(command: String): Boolean; fun qr(): ByteArray; fun start(); fun stop()
 }
 ```
@@ -97,6 +98,22 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 ## Aiming
 
 `aim` is not part of the engine and is never saved. `Match` keeps at most one `Aim`. Its ID comes from a counter and changes with every accepted `aim` request, so a tap meant for an earlier card is refused. It is cleared by a new aim, a cancel, any accepted answer, or 4 seconds without contact from that phone. Board sees `aim.targets` but never which card is aimed (`from` is null). The other phone sees no aim. A card can be aimed only if an open `Menu` offers it with a target.
+
+## Saving
+
+`Save.kt` holds the save: engine version, table code, decks by side, names, seat tokens with their last accepted answer, released tokens, and for a match its seed and every accepted answer in order. `TableServer` writes `match.json` in the app's private folder after each change and before the reply. On start it replays the answers. `check` is a fingerprint of the last `State`, so a replay that ends elsewhere is refused. The save and any exception from reading it hold secrets: never log or send them.
+
+`ENGINE_VERSION` must go up with every change to the rules, the card data or the fields of `State`. `VersionTest` plays 400 fixed matches and fails if they differ from the line for this version in `tests/engine-versions.txt`. Raise the constant, then add the line with `WRITE_SAMPLES=1 bash build.sh jvm --tests pokemon.VersionTest`.
+
+`BoardView.notice` is null or:
+
+| Notice | Meaning | Table |
+|---|---|---|
+| `OtherVersion` | The app was updated, so the saved match cannot go on | Lobby. Code, seats, names and decks are kept; `start` begins a new match |
+| `Damaged` | The saved match could not be opened | The same lobby, or an empty one with a new code if nothing could be read |
+| `Unsaved` | The last change could not be written. The match goes on and saving is tried again at the next request | Any |
+
+`start` and `close` clear it.
 
 ## Commands from Board
 
@@ -165,5 +182,5 @@ Phones poll `status` every 400 ms and count as away after 4 seconds without cont
 
 - **2a** tests `Game` directly with a scripted `Chance`.
 - **2b** uses the fixture: set `bridge.moment`, then read `bridge.sent` for the commands. `BOARD_CAPTURES=<folder>` saves one picture per moment, but only without `--headless`.
-- **2c** passes `Match(BOOK, clock, { Rehearsal(states) })`. `Rehearsal` in `Moments.kt` is an `Engine` that checks answers like the real one and moves to the next state when all asks of the current one are answered. `PHONE_CAPTURES=<folder>` saves phone pictures.
+- **2c** passes `Match(BOOK, clock, { _, _ -> Rehearsal(states) })`. `Rehearsal` in `Moments.kt` is an `Engine` that checks answers like the real one and moves to the next state when all asks of the current one are answered. `PHONE_CAPTURES=<folder>` saves phone pictures.
 - After adding a view field, run `WRITE_SAMPLES=1 bash build.sh jvm` and read the diff.

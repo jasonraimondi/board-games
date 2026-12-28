@@ -84,7 +84,7 @@ class ServerTest {
     @Test fun twoPhonesAnsweringAtTheSameMomentBothCount() {
         val pool = Executors.newFixedThreadPool(4)
         val states = listOf("knockout", "result").map { name -> MOMENTS.first { it.name == name }.state!! }
-        val server = TableServer("127.0.0.1", "hand", BOOK, freePort()) { Match(BOOK, newGame = { Rehearsal(states) }) }
+        val server = TableServer("127.0.0.1", "hand", BOOK, freePort()) { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }) }
         server.start()
         try {
             fun post(action: String, cookie: String?, text: String = ""): HttpURLConnection {
