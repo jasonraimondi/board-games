@@ -1,6 +1,6 @@
 # Texas Hold’em
 
-Two to six people share a table on Board. Each player has a phone for private cards.
+Two to six people share a table on Board. Each player has a phone for private cards and for betting.
 
 ## Language
 

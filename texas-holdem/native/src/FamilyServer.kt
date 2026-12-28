@@ -32,7 +32,8 @@ class FamilyServer(host: String, page: String, private var table: FamilyTable = 
                 val reply = synchronized(this@FamilyServer) {
                     if (id != code) Reply(404)
                     else table.phone(call.parameters["action"].orEmpty(), call.request.cookies["family"],
-                        headers["X-Hand"]?.toIntOrNull() ?: -1, headers["X-Request"]?.toIntOrNull() ?: -1, text)
+                        headers["X-Hand"]?.toIntOrNull() ?: -1, headers["X-Request"]?.toIntOrNull() ?: -1, text,
+                        headers["X-Revision"]?.toIntOrNull() ?: -1)
                 }
                 val path = "/family/$id/"
                 reply.cookie?.let {

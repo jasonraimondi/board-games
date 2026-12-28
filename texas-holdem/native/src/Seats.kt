@@ -9,6 +9,7 @@ private val NAME = Regex("[ -~\\u00a1-\\u00ac\\u00ae-\\u017f\\u01a0\\u01a1\\u01a
 
 class Seat(val number: Int, val token: String = nonce()) {
     var lastSeen = 0L
+    var accepted: Pair<Int, String>? = null
     var name = ""
         private set
 

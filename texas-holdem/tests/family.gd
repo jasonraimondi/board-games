@@ -310,6 +310,29 @@ func _liveliness() -> bool:
 		_fail("Motion outlived the table")
 	return true
 
+func _phone_action() -> bool:
+	bridge = load("res://tests/board_fixture.gd").new()
+	board.plugin = bridge
+	board.joining = false
+	await _step(2)
+	await _press("raise")
+	board._settle()
+	board.sound.hush()
+	if not board.targets.has("commit"):
+		_fail("No raise panel to close")
+	await _step(3)
+	if board.targets.has("commit") or not board.targets.has("fold"):
+		_fail("The raise panel outlived the turn")
+	if not board.motion.pending("bet", 4) or not _audible():
+		_fail("A bet from a phone is not animated and heard")
+	board._tap(board.targets.fold.get_center())
+	if bridge.index != 3:
+		_fail("A late tap acted for the next player")
+	await _press("fold")
+	if bridge.index != 4:
+		_fail("Board could not act after a phone")
+	return true
+
 func _run() -> void:
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(1920, 1080)
@@ -398,7 +421,7 @@ func _run() -> void:
 	if bridge.index != bridge.steps.size() - 1 or not board.joining:
 		_fail("Incomplete sequence or missing reset code")
 		return
-	if not await _results() or not await _removal() or not await _evening() or not await _liveliness():
+	if not await _results() or not await _removal() or not await _evening() or not await _liveliness() or not await _phone_action():
 		_fail("Results or removal did not finish")
 		return
 	print("Family Board controls passed")

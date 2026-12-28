@@ -7,8 +7,8 @@
   <title>Texas Hold’em · Your seat</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; color: #fff9e9; background: radial-gradient(ellipse at 50% 30%, #155843, #062d24 75%); font: 1rem system-ui, sans-serif; text-align: center; }
-    main { max-width: 28rem; margin: auto; padding: clamp(1rem, 4vh, 3rem) 1.25rem; }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; color: #fff9e9; background: radial-gradient(ellipse at 50% 30%, #155843, #062d24 75%); font: 1rem system-ui, sans-serif; text-align: center; }
+    main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 28rem; margin: auto; padding: clamp(1rem, 4vh, 3rem) 1.25rem; }
     header { font: bold 1.3rem Georgia, serif; color: #eacc89; }
     [hidden] { display: none !important; }
     h1 { margin: .5rem 0 0; font-size: 2.2rem; color: var(--seat); }
@@ -29,33 +29,87 @@
     .won #result { border-color: var(--seat); background: var(--seat); color: #0a3029; }
     .won #result p:first-child { font-size: 2.2rem; font-weight: 800; line-height: 1.15; }
     .turn::before { content: ""; position: fixed; inset: 0; border: .6rem solid var(--seat); pointer-events: none; }
-    #cards { display: flex; justify-content: center; gap: 4%; margin: 1.25rem 0; }
-    .card { width: min(44%, 22vh); aspect-ratio: 5 / 7; border-radius: .7rem; background: #fffdf5; padding: .4rem; box-shadow: 0 .4rem 1rem #001d1680; }
+    #facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .8rem; margin: 0 0 .6rem; }
+    dt { font-size: .85rem; color: #c9dccf; }
+    dd { margin: 0; font-size: 1.2rem; font-weight: bold; font-variant-numeric: tabular-nums; }
+    #community { display: flex; justify-content: center; gap: .4rem; }
+    #community span { display: grid; place-items: center; width: 3.1rem; height: 2.6rem; border-radius: .4rem; border: 1px solid #5d8d79; font: bold 1.35rem Georgia, serif; }
+    #community .dealt { background: #fffdf5; color: #15252a; }
+    #community .red { color: #b02538; }
+    #cards { display: flex; flex: 1 1 0; justify-content: center; gap: 4%; min-height: 5.5rem; max-height: 15rem; margin: 1.25rem 0; }
+    .card { container-type: size; max-width: 48%; aspect-ratio: 5 / 7; border-radius: .7rem; background: #fffdf5; padding: .4rem; box-shadow: 0 .4rem 1rem #001d1680; }
     .back { height: 100%; border-radius: .4rem; border: 3px double #ebce86; background: repeating-linear-gradient(45deg,#f9ca7626 0 1px,transparent 1px 10px),repeating-linear-gradient(-45deg,#f9ca7626 0 1px,#193d59 1px 10px); }
-    .face { height: 100%; display: grid; grid-template-rows: 1fr 1.5fr 1fr; padding: .15rem .35rem; font: bold min(8vw, 5.4vh, 2.5rem)/1 Georgia, serif; color: #15252a; text-align: left; }
+    .face { height: 100%; display: grid; grid-template-rows: 1fr 1.5fr 1fr; padding: .15rem .35rem; font: bold 19cqh/1 Georgia, serif; color: #15252a; text-align: left; }
     .red { color: #b02538; }
     .face b { font-size: 1.8em; text-align: center; align-self: center; }
     .face span:last-child { transform: rotate(180deg); }
     #cards, #peek { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     button { border-radius: 1rem; border: 1px solid #95bbaa; background: #103f34; color: inherit; font: bold 1.05rem system-ui; padding: .9rem; }
-    #peek, #show, #save { background: #f1d38e; color: #162f28; border-color: #f1d38e; }
-    #peek { width: 96%; touch-action: none; padding: 1.15rem; font-size: 1.25rem; }
+    #peek, #show, #save, .main { background: #f1d38e; color: #162f28; border-color: #f1d38e; }
+    #dock { position: sticky; bottom: .8rem; margin-top: auto; padding: .6rem; border-radius: 1.3rem; background: #0a3529; }
+    #dock p { margin: 0; }
+    #peek { width: 100%; touch-action: none; padding: .95rem; font-size: 1.25rem; }
+    #notice { padding: .2rem 0 .7rem; font-weight: bold; color: #ffd0c2; }
+    #notice:empty { display: none; }
+    #play { touch-action: manipulation; }
+    #play button { min-height: 3.25rem; padding: .4rem; }
+    #moves, #sizing, #asking { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .8rem; }
+    #moves button:last-child:nth-child(odd), #sizing .wide, #asking p { grid-column: 1 / -1; }
+    .fold { background: #803b3d; border-color: #d99a95; }
+    .sending #play { opacity: .46; }
+    #total { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: .5rem; align-items: end; }
+    #total small, #total label { display: block; font-size: .85rem; font-weight: bold; }
+    #amount { width: 100%; height: 3.25rem; padding: 0; border: 2px solid #95bbaa; border-radius: .8rem; background: #fffdf5; color: #15252a; font: bold 1.7rem system-ui; text-align: center; }
+    .illegal { color: #ffc3b3; }
+    #chips { display: flex; justify-content: space-between; }
+    #chips button { width: 3.6rem; height: 3.6rem; padding: 0; border: .35rem dashed #fffbed; border-radius: 50%; font-size: 1rem; }
+    #question { font-size: 1.25rem; font-weight: bold; }
     #peek:active { background: #fff3ce; }
     button:disabled { opacity: .46; }
     #request { margin: 1rem 0; border: 1px solid #8caa93; border-radius: 1rem; padding: 1rem .4rem; }
     #request p { margin: 0 0 1rem; }
     #leave { margin-top: .75rem; border: 0; background: none; font-weight: 500; text-decoration: underline; }
     footer { margin: 1rem auto; font-size: .9rem; line-height: 1.5; color: #e1e9d9; }
-    @media (max-height: 500px) { #cards { margin: .4rem; } .card { width: 18vh; } .face { font-size: 4vh; } }
+    .playing main { padding-block: .9rem; }
+    .playing header { display: none; }
+    .playing #who { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 .75rem; }
+    .playing h1 { margin: 0; font-size: 1.6rem; }
+    .playing #identity { margin: 0; }
+    .playing #player { font-size: 1.2rem; }
+    .playing #rename { min-height: 2.75rem; padding: .3rem .8rem; }
+    .playing #status { min-height: 2.8rem; margin: .4rem 0 .6rem; }
+    .playing #cards { margin: .7rem 0; }
+    @media (max-height: 760px) { .playing footer { display: none; } }
+    @media (max-height: 700px) {
+      .playing main { padding-block: .7rem; }
+      .playing #cards { margin: .4rem 0; }
+      #play button, #amount { min-height: 2.9rem; height: 2.9rem; }
+      #play #chips button { width: 3.3rem; height: 3.3rem; border-width: .3rem; }
+      #moves, #sizing, #asking { gap: .4rem; margin-bottom: .6rem; }
+      #peek { padding: .7rem; }
+    }
+    @media (max-height: 620px) {
+      .playing #status { min-height: 2.3rem; }
+      #community span { height: 2rem; }
+      #cards { min-height: 4.4rem; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      .playing main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, auto) 1fr; column-gap: 1.25rem; max-width: 56rem; }
+      .playing main > * { grid-column: 1; }
+      .playing #dock { grid-column: 2; grid-row: 1 / -1; align-self: end; }
+      .playing #cards { min-height: 6.5rem; margin: .4rem 0; }
+    }
   </style>
 </head>
 <body>
   <main>
     <header>Texas Hold’em</header>
-    <h1 id="seat">Joining…</h1>
-    <div id="identity">
-      <span id="player"></span>
-      <button id="rename" hidden>Add your name</button>
+    <div id="who">
+      <h1 id="seat">Joining…</h1>
+      <div id="identity">
+        <span id="player"></span>
+        <button id="rename" hidden>Add your name</button>
+      </div>
     </div>
     <form id="naming" hidden novalidate>
       <label for="name">Your name on Board · up to 12 characters</label>
@@ -66,13 +120,48 @@
     </form>
     <div id="result" role="status" hidden></div>
     <p id="status" role="status">Finding your seat</p>
+    <dl id="facts" hidden>
+      <div><dt>Your stack</dt><dd id="stack"></dd></div>
+      <div id="price"><dt>To call</dt><dd id="call"></dd></div>
+      <div><dt>Pot</dt><dd id="pot"></dd></div>
+      <div><dt>Blinds</dt><dd id="blinds"></dd></div>
+    </dl>
+    <div id="community" role="group" aria-label="Shared cards" hidden></div>
     <div id="cards"></div>
-    <button id="peek" disabled>Hold to peek</button>
     <section id="request" hidden>
       <p>Show your two cards to everyone on Board?</p>
       <button id="decline">Keep private</button>
       <button id="show">Show cards</button>
     </section>
+    <div id="dock">
+      <p id="notice" role="alert"></p>
+      <div id="play" hidden>
+        <div id="moves"></div>
+        <form id="sizing" hidden novalidate>
+          <div id="total" class="wide">
+            <button type="button" id="min"><small>Min</small><span></span></button>
+            <label><span id="size-title"></span><input id="amount" inputmode="numeric" maxlength="8" autocomplete="off" enterkeyhint="done" aria-describedby="range"></label>
+            <button type="button" id="max"><small>Max</small><span></span></button>
+          </div>
+          <p id="range" class="wide"></p>
+          <div id="chips" class="wide">
+            <button type="button" value="1" style="background:#5c5a50">+1</button>
+            <button type="button" value="5" style="background:#b72e43">+5</button>
+            <button type="button" value="25" style="background:#117957">+25</button>
+            <button type="button" value="100" style="background:#1c2230">+100</button>
+          </div>
+          <button type="button" class="cancel">Cancel</button>
+          <button id="commit" class="main"></button>
+        </form>
+        <div id="asking" role="group" aria-labelledby="question" hidden>
+          <p id="question"></p>
+          <p id="detail"></p>
+          <button class="cancel">Cancel</button>
+          <button id="agree"></button>
+        </div>
+      </div>
+      <button id="peek" disabled>Hold to peek</button>
+    </div>
     <button id="leave" hidden>Leave table</button>
     <footer>Trusted family Wi-Fi only · Unencrypted HTTP<br>Others on the network could read your cards.</footer>
   </main>
@@ -86,7 +175,11 @@
     const colors = ['#ffd890', '#9fd9ff', '#ffb6c9', '#bcf599', '#e4b5ff', '#96f9e8'];
     const suits = { S: '♠', H: '♥', D: '♦', C: '♣' };
     const badName = 'Use up to 12 letters, numbers or simple punctuation. No emoji.';
+    const play = byId('play'), moves = byId('moves'), sizing = byId('sizing'), asking = byId('asking');
+    const notice = byId('notice'), amount = byId('amount');
+    const TAP_GUARD = 450, RESEND_FOR = 6000;
     let view, hold, timer, stopped = false, sequence = 0;
+    let panel = moves, raising, agreed, sending = false, guardedUntil = 0, noticeTimer;
 
     function hide() {
       hold = null;
@@ -114,7 +207,8 @@
       const timeout = setTimeout(() => controller.abort(), 1200);
       try {
         const response = await fetch(action, { method: 'POST', body, signal: controller.signal,
-          cache: 'no-store', headers: { 'X-Hand': String(view?.hand ?? -1), 'X-Request': String(view?.request ?? -1) } });
+          cache: 'no-store', headers: { 'X-Hand': String(view?.hand ?? -1), 'X-Request': String(view?.request ?? -1),
+          'X-Revision': String(view?.revision ?? -1) } });
         if (!response.ok) throw response.status;
         return response.status === 204 ? null : await response.json();
       } finally { clearTimeout(timeout); }
@@ -123,15 +217,113 @@
     function disable() {
       hide();
       peek.disabled = true;
-      request.hidden = leave.hidden = result.hidden = true;
+      request.hidden = leave.hidden = result.hidden = play.hidden = true;
       document.body.classList.remove('turn', 'won', 'placed');
     }
 
-    function standing({ over, out, asking, playing, place, tied }) {
+    function standing({ over, out, asking, playing, place, tied, choices }) {
       const rank = (tied ? 'tied ' : '') + (['', '1st', '2nd', '3rd'][place] ?? place + 'th');
       if (over) return place === 1 ? (tied ? 'You share first place!' : 'You won the game night!') : `You finished ${rank}`;
       if (out) return place ? `You are out · ${rank}` : 'You are out';
-      return asking && !playing ? 'You have no chips. Choose at Board: refill or go out.' : '';
+      if (asking && !playing) return 'You have no chips. Refill or go out.';
+      if (choices.includes('sitout')) return 'You have no chips. Refill or stay out.';
+      return choices[0] === 'refill' ? 'You are staying out' : '';
+    }
+
+    function say(text) {
+      clearTimeout(noticeTimer);
+      notice.textContent = text;
+      noticeTimer = setTimeout(() => { notice.textContent = ''; }, 6000);
+    }
+
+    function showPanel(next) {
+      panel = next;
+      guardedUntil = performance.now() + TAP_GUARD;
+      for (const part of [moves, sizing, asking]) part.hidden = part !== next;
+    }
+
+    function ask(question, detail, caption, command) {
+      byId('question').textContent = question;
+      byId('detail').textContent = detail;
+      byId('agree').textContent = caption;
+      byId('agree').className = ['fold', 'out'].includes(command) ? 'fold' : 'main';
+      agreed = command;
+      showPanel(asking);
+      asking.querySelector('.cancel').focus();
+    }
+
+    function askAllIn(caption, command) {
+      const total = view.street + view.stack;
+      ask('All-in?', `Add all ${view.stack} chips now, for a total of ${total} this street.`, caption, command);
+    }
+
+    function act(command) {
+      showPanel(moves);
+      say('');
+      sending = true;
+      document.body.classList.add('sending');
+      message.textContent = 'Sending…';
+      sync('act', command);
+    }
+
+    function choose(choice) {
+      if (choice === 'allin') askAllIn('All-in', choice);
+      else if (choice === 'call' && view.call === view.stack) askAllIn('Call all-in', choice);
+      else if (choice === 'fold' && !view.call) ask('Fold for free?', 'You can check and stay in the hand.', 'Fold', choice);
+      else if (choice === 'out') ask('Go out?', 'Your game night ends and you cannot come back.', 'Go out', choice);
+      else if (choice === 'bet' || choice === 'raise') {
+        raising = choice;
+        byId('size-title').textContent = choice === 'raise' ? 'Raise to' : 'Bet';
+        byId('min').lastElementChild.textContent = view.minTo;
+        byId('max').lastElementChild.textContent = view.maxTo;
+        size(view.minTo);
+        showPanel(sizing);
+      } else act(choice);
+    }
+
+    function size(total) {
+      amount.value = total;
+      const legal = /^\d+$/.test(amount.value) && total >= view.minTo && total <= view.maxTo;
+      const added = total - view.street;
+      byId('range').textContent = legal ? `Add ${added} now · ${view.stack - added} left` : `Enter a total from ${view.minTo} to ${view.maxTo}`;
+      byId('range').classList.toggle('illegal', !legal);
+      const commit = byId('commit');
+      commit.disabled = !legal;
+      commit.textContent = total === view.maxTo ? `All-in to ${total}` : `${byId('size-title').textContent} ${amount.value}`;
+      for (const chip of byId('chips').children) chip.disabled = !(Number(total) + Number(chip.value) <= view.maxTo);
+    }
+
+    function showMoves({ choices, call, stack, start }) {
+      const callsAllIn = call > 0 && call === stack;
+      const captions = { fold: 'Fold', check: 'Check', call: callsAllIn ? `Call all-in ${call}` : `Call ${call}`, bet: 'Bet',
+        raise: 'Raise', allin: 'All-in', refill: `Refill ${start}`, sitout: 'Stay out', out: 'Go out' };
+      const offered = choices.filter(choice => choice !== 'allin' || !callsAllIn);
+      play.hidden = !offered.length;
+      if (offered.map(choice => captions[choice]).join() === [...moves.children].map(button => button.textContent).join()) return;
+      moves.replaceChildren(...offered.map(choice => {
+        const button = document.createElement('button');
+        button.value = choice;
+        button.textContent = captions[choice];
+        button.className = ['fold', 'out'].includes(choice) ? 'fold' : ['check', 'call', 'refill'].includes(choice) ? 'main' : '';
+        return button;
+      }));
+    }
+
+    function showTable({ playing, turn, stack, call, pot, small, big, choices, community }) {
+      document.body.classList.toggle('playing', playing);
+      byId('facts').hidden = !playing && !stack && !choices.length;
+      byId('price').hidden = !turn;
+      const facts = { stack, call, pot, blinds: `${small} / ${big}` };
+      for (const id in facts) byId(id).textContent = facts[id];
+      byId('community').hidden = !playing;
+      byId('community').replaceChildren(...Array.from({ length: 5 }, (_, i) => {
+        const card = community[i], slot = document.createElement('span');
+        if (card) {
+          slot.textContent = (card[0] === 'T' ? '10' : card[0]) + suits[card[1]];
+          slot.className = 'dealt' + ('HD'.includes(card[1]) ? ' red' : '');
+        }
+        return slot;
+      }));
     }
 
     function showResult({ seat, winners }) {
@@ -160,22 +352,30 @@
       'Scan the current table code to join.') {
       stopped = true;
       disable();
-      naming.hidden = byId('identity').hidden = true;
+      document.body.classList.remove('playing', 'sending');
+      naming.hidden = byId('identity').hidden = byId('facts').hidden = byId('community').hidden = true;
       title.textContent = text;
       message.textContent = next;
     }
 
-    async function sync(action = 'status', body) {
+    async function sync(action = 'status', body, since = performance.now()) {
       if (stopped) return;
       const current = ++sequence;
       clearTimeout(timer);
-      if (action !== 'status' && action !== 'name') disable();
+      if (!['status', 'name', 'act'].includes(action)) disable();
       try {
         const state = await post(action, body);
         if (current !== sequence) return;
         if (!state) return stop('You left');
         if (state.hand !== view?.hand || !state.playing) hide();
+        if (state.revision !== view?.revision) {
+          if (panel !== moves) say(view.turn && !state.turn ? 'Your turn is over.' : 'The table changed. Choose again.');
+          showPanel(moves);
+        }
+        finishSending();
         view = state;
+        showTable(state);
+        showMoves(state);
         title.textContent = 'Seat ' + state.seat;
         document.body.style.setProperty('--seat', colors[state.seat - 1]);
         document.body.classList.toggle('turn', state.turn);
@@ -190,7 +390,8 @@
         const placed = Boolean(state.out || state.over);
         document.body.classList.toggle('placed', placed);
         cards.hidden = peek.hidden = placed && !state.playing;
-        message.textContent = state.turn ? 'Your turn! Play on Board.' : standing(state) || (state.idle ? 'Waiting for the deal' : !state.playing ? 'You’re in next hand' :
+        byId('dock').hidden = peek.hidden && !state.choices.length;
+        message.textContent = state.turn ? `Your turn! ${state.call ? `${state.call} to call` : 'Free to check'}` : standing(state) || (state.idle ? 'Waiting for the deal' : !state.playing ? 'You’re in next hand' :
           state.shown ? 'Your cards are shown on Board' : 'Release to hide your cards');
         peek.disabled = !state.playing;
         leave.hidden = !state.idle;
@@ -202,13 +403,31 @@
         if (error === 423) return stop('Game night has started', 'Nobody can join it now. Scan again for the next one.');
         if (error === 403 || error === 404) return stop('Table closed');
         if (error === 409 && action === 'join') return stop('Table full');
+        if (action === 'act') {
+          if (typeof error !== 'number' && performance.now() - since < RESEND_FOR) {
+            message.textContent = 'No answer. Sending again…';
+            timer = setTimeout(() => sync(action, body, since), 300);
+            return;
+          }
+          finishSending();
+          if (error === 409 || error === 422) {
+            say(error === 409 ? 'Not counted. The table changed before your tap arrived.' : 'Not counted. Board does not allow that now.');
+            return sync();
+          }
+          say('No answer from Board. Look at the table before you try again.');
+        }
         if (action === 'name') nameError.textContent = error === 422 ? badName : 'Not saved. Try again.';
         else {
           disable();
           message.textContent = 'Reconnecting…';
         }
       }
-      timer = setTimeout(() => sync(view ? 'status' : 'join'), 700);
+      timer = setTimeout(() => sync(view ? 'status' : 'join'), 400);
+    }
+
+    function finishSending() {
+      sending = false;
+      document.body.classList.remove('sending');
     }
 
     function reveal() {
@@ -244,6 +463,31 @@
     peek.addEventListener('blur', hide);
     for (const event of ['pointerup', 'pointercancel', 'keyup', 'blur', 'offline', 'pagehide']) window.addEventListener(event, hide);
     document.addEventListener('visibilitychange', hide);
+    play.addEventListener('click', event => {
+      if (sending || performance.now() < guardedUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
+    moves.addEventListener('click', event => { if (event.target.value) choose(event.target.value); });
+    for (const cancel of play.querySelectorAll('.cancel')) cancel.addEventListener('click', () => showPanel(moves));
+    byId('agree').addEventListener('click', () => act(agreed));
+    byId('min').addEventListener('click', () => size(view.minTo));
+    byId('max').addEventListener('click', () => size(view.maxTo));
+    byId('chips').addEventListener('click', event => { if (event.target.value) size(Number(amount.value) + Number(event.target.value)); });
+    amount.addEventListener('input', () => size(/^\d+$/.test(amount.value) ? Number(amount.value) : amount.value));
+    amount.addEventListener('focus', () => amount.select());
+    amount.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      amount.blur();
+    });
+    sizing.addEventListener('submit', event => {
+      event.preventDefault();
+      const command = `${raising}:${amount.value}`;
+      if (Number(amount.value) === view.maxTo) askAllIn('All-in', command);
+      else act(command);
+    });
     rename.addEventListener('click', () => {
       edit(true);
       nameField.value = view.name;

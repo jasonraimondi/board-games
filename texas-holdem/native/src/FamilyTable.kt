@@ -5,6 +5,7 @@ import kotlinx.serialization.json.*
 class Reply(val status: Int, val body: String = "", val cookie: String? = null)
 
 private const val LONGEST_POLL = 2000L
+private val PHONE_MOVES = setOf("fold", "check", "call", "bet", "raise", "allin", "refill", "sitout", "out")
 
 class FamilyTable(
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
@@ -104,7 +105,7 @@ class FamilyTable(
         }.toString()
     }
 
-    fun phone(action: String, token: String?, hand: Int = -1, request: Int = -1, text: String = ""): Reply {
+    fun phone(action: String, token: String?, hand: Int = -1, request: Int = -1, text: String = "", revision: Int = -1): Reply {
         val joining = action == "join"
         val removed = seats.wasRemoved(token)
         if (removed && !joining) return Reply(410)
@@ -129,12 +130,30 @@ class FamilyTable(
                 return Reply(200, strings(game.peek(n)).toString())
             }
             "show", "decline" -> if (!game.reply(n, hand, request, action == "show")) return Reply(409)
+            "act" -> {
+                val refusal = move(seat, text, revision)
+                if (refusal != null) return Reply(refusal)
+            }
             else -> return Reply(403)
         }
+        val round = game.betting
+        val acting = round?.actor == n
         val view = buildJsonObject {
             put("seat", n)
             put("name", seat.name)
-            put("turn", game.betting?.actor == n)
+            put("revision", this@FamilyTable.revision)
+            put("turn", acting)
+            put("choices", strings(if (acting) round!!.choices else game.chipChoices(n)))
+            put("stack", game.stacks.getValue(n))
+            put("street", if (game.playing(n)) round!!.entries.getValue(n).street else 0L)
+            put("call", if (acting) round!!.call else 0L)
+            put("minTo", if (acting) round!!.minTo else 0L)
+            put("maxTo", if (acting) round!!.maxTo else 0L)
+            put("pot", round?.pot ?: 0L)
+            put("small", game.blinds.small)
+            put("big", game.blinds.big)
+            put("start", (game.rules ?: Rules()).start)
+            put("community", strings(game.community))
             put("hand", game.hand)
             put("playing", game.playing(n))
             put("idle", game.idle)
@@ -152,6 +171,18 @@ class FamilyTable(
             }
         }
         return Reply(200, view.toString(), if (newcomer) seat.token else null)
+    }
+
+    private fun move(seat: Seat, text: String, expected: Int): Int? {
+        val parts = text.split(':', limit = 2)
+        if (parts[0] !in PHONE_MOVES) return 403
+        val sent = expected to text
+        if (seat.accepted == sent) return null
+        if (expected != revision) return 409
+        val command = (listOf(parts[0], seat.number) + parts.drop(1)).joinToString(":")
+        if (!act(command, expected)) return 422
+        seat.accepted = sent
+        return null
     }
 
     private fun nightView(night: Night) = buildJsonObject {

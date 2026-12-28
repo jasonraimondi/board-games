@@ -85,6 +85,13 @@ class Holdem(initialRevision: Int = 0, private val shuffle: () -> List<String> =
     fun canShow(seat: Int) = exposed == 5 && action == "end" && playing(seat) && seat in betting!!.live &&
         shown(seat).isEmpty() && seat !in requests
 
+    fun chipChoices(seat: Int): List<String> = when {
+        rules == null || !idle || stacks[seat] != 0L -> emptyList()
+        night != null -> if (seat in night!!.asking) listOf("refill", "out") else emptyList()
+        seat in sittingOut -> listOf("refill")
+        else -> listOf("refill", "sitout")
+    }
+
     fun act(command: String, expected: Int, present: List<Int> = emptyList()): Boolean {
         if (expected != revision) return false
         val parts = command.split(':')

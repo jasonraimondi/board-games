@@ -23,7 +23,7 @@ export/android/shutdown_adb_on_exit = false
 EOF
 "$godot" --headless --import
 if [ "${1:-}" = family ]; then
-    "$godot" --headless --export-debug Family "$PWD/build/family-v12-debug.apk"
+    "$godot" --headless --export-debug Family "$PWD/build/family-v13-debug.apk"
     exit
 fi
 if [ "${1:-}" = test ] || [ "${1:-}" = family-test ]; then

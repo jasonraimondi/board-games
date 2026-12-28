@@ -77,6 +77,29 @@ class FamilyServerTest {
             }
             assertEquals(6, hands.toSet().size)
             assertTrue(hands.all { it.length == 11 })
+            fun raise(token: String?, origin: String = "http://127.0.0.1:8766", revision: Int = 8) =
+                call("act", token, origin).apply {
+                    setRequestProperty("X-Revision", "$revision")
+                    doOutput = true
+                    outputStream.use { it.write("raise:40".toByteArray()) }
+                }.responseCode
+            val actor = cookies.map { it.substringBefore(';') }.single {
+                call("status", it).inputStream.reader().readText().contains("\"turn\":true")
+            }
+            assertTrue(server.board().contains("\"revision\":8,"))
+            assertEquals(403, raise(actor, origin = "https://example.org"))
+            assertEquals(403, raise("family=unknown"))
+            assertEquals(403, raise(null))
+            assertEquals(422, raise((cookies.map { it.substringBefore(';') } - actor).first()))
+            assertEquals(409, raise(actor, revision = 7))
+            assertEquals(404, (URL(original + "act").openConnection() as HttpURLConnection).responseCode)
+            assertTrue(server.board().contains("\"pot\":15,"))
+            val taps = CyclicBarrier(7)
+            val replies = List(6) { pool.submit<Int> { taps.await(); raise(actor) } }
+            val onBoard = pool.submit<Boolean> { taps.await(); server.act("raise:4:40", 8) }.get()
+            assertEquals(setOf(if (onBoard) 409 else 200), replies.map { it.get() }.toSet())
+            assertTrue(server.board().contains("\"pot\":55,"))
+            assertTrue(server.board().contains("\"revision\":9,"))
             assertFalse(server.act("close", 0))
             server.play("close")
             assertNotEquals(original, scan())

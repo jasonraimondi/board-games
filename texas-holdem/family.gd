@@ -123,6 +123,8 @@ func _refresh() -> void:
 	if not view.is_empty() and incoming.revision != view.revision and modal != "payouts":
 		modal = ""
 	if incoming.revision != view.get("revision"):
+		if incoming.action != "setup":
+			block_until = maxi(block_until, Time.get_ticks_msec() + 450)
 		motion.play(known, incoming)
 		overlay.queue_redraw()
 	previous = snapshot
