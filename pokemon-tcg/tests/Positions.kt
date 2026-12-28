@@ -1,0 +1,68 @@
+package pokemon
+
+import org.junit.Assert.*
+
+class Script(private vararg val flips: Boolean, tops: List<String> = emptyList()) : Chance {
+    private val hands = tops.toMutableList()
+    private var flipped = 0
+
+    override fun flip() = flips[flipped++]
+
+    override fun shuffle(cards: List<Int>): List<Int> {
+        val left = cards.toMutableList()
+        val top = hands.removeAt(0).split(" ").map { number -> left.first { DEALT[it].number == number }.also { left.remove(it) } }
+        return top + left
+    }
+
+    fun assertUsedUp() {
+        assertTrue(hands.isEmpty())
+        assertEquals(flips.size, flipped)
+    }
+}
+
+class Half(private val player: Int) {
+    private val left = DEALT.indices.filter { it / 60 == player }.toMutableList()
+
+    fun take(numbers: String) = numbers.split(" ").filter { it.isNotEmpty() }.map { number ->
+        left.first { DEALT[it].number == number }.also { left.remove(it) }
+    }
+
+    fun pokemon(id: Int, stack: String, energy: String = "", damage: Int = 0) =
+        InPlay(id, take(stack), take(energy), damage = damage)
+
+    fun side(active: InPlay, vararg bench: InPlay, hand: String = "", prizes: Int = 6, deck: Int = 20): Side {
+        val held = take(hand)
+        val drawn = left.take(deck)
+        val aside = left.drop(deck).take(prizes)
+        return Side(drawn, held, List(6) { aside.getOrNull(it) }, left.drop(deck + prizes), active, bench.toList())
+    }
+}
+
+class Table(turn: Int, player: Int, chance: Chance = Script(), sides: (Half, Half) -> List<Side>) {
+    val game = Game(DECKS.map(BOOK::deck), chance, State(
+        sides(Half(0), Half(1)), turn, player, Phase.Turn, listOf(Step.OpenMenu), nextPokemon = 100
+    ))
+    val state get() = game.state
+
+    fun side(player: Int) = state.sides[player]
+    fun active(player: Int) = side(player).active!!
+    fun kinds() = state.asks.map { it.player to it.kind }
+    fun keys(player: Int) = state.asks.single { it.player == player }.options.map { it.key }
+    fun choose(player: Int, vararg picks: String) =
+        assertTrue(game.answer(state.asks.single { it.player == player }.id, player, picks.toList()))
+    fun inHand(player: Int, number: String) = side(player).hand.first { DEALT[it].number == number }
+    fun plays(player: Int, number: String) = keys(player).filter { it.startsWith("play:${inHand(player, number)}") }
+        .map { it.removePrefix("play:${inHand(player, number)}").removePrefix(":") }
+    fun play(player: Int, number: String, target: Int? = null) =
+        choose(player, "play:${inHand(player, number)}" + if (target == null) "" else ":$target")
+}
+
+fun numbers(cards: List<Int>) = cards.map { DEALT[it].number }
+
+fun assertWholeDecks(state: State) {
+    for ((player, side) in state.sides.withIndex()) {
+        val inPlay = (side.bench + listOfNotNull(side.active)).flatMap { it.stack + it.energy + it.plusPower }
+        val all = side.deck + side.hand + side.prizes.filterNotNull() + side.discard + inPlay
+        assertEquals(List(60) { it + 60 * player }, all.sorted())
+    }
+}

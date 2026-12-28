@@ -62,7 +62,18 @@ data class Side(
     val energyTurn: Int? = null
 )
 
-sealed interface Step
+sealed interface Step {
+    data object CheckHands : Step
+    data class DealPrizes(val count: Int) : Step
+    data object ChooseFirst : Step
+    data class StartTurn(val player: Int) : Step
+    data object OpenMenu : Step
+    data class Strike(val attack: Int) : Step
+    data object BetweenTurns : Step
+    data object KnockOuts : Step
+    data class TakePrize(val player: Int) : Step
+    data class Replace(val player: Int) : Step
+}
 
 @Serializable
 data class Result(val winner: Int, val reasons: List<Reason>)
