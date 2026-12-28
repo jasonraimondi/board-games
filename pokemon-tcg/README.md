@@ -7,7 +7,7 @@ Reference notes on the original English Pokémon Trading Card Game: how it plays
 | [RULES.md](RULES.md) | Components, card anatomy, setup, turn structure, combat, special conditions, and edge cases |
 | [CARDS.md](CARDS.md) | Checklist, evolution lines, full stats and text for every card, and the preconstructed deck lists |
 | [cards.json](cards.json) | The same cards as structured data, with links to card images |
-| [decks.json](decks.json) | The Two-Player Starter Set and four theme decks as structured data |
+| [decks.json](decks.json) | The two 30-card Starter Set decks and four theme decks as structured data, with the bonus Machamp under `extras` |
 
 ## Downloads
 

@@ -1,41 +1,20 @@
 [
   {
-    "name": "2-Player Starter Set",
+    "name": "2-Player Starter Set: First Deck",
     "types": [
-      "Fire",
       "Fighting",
       "Colorless"
     ],
     "cards": [
-      {
-        "number": "8",
-        "name": "Machamp",
-        "count": 1
-      },
-      {
-        "number": "24",
-        "name": "Charmeleon",
-        "count": 2
-      },
       {
         "number": "26",
         "name": "Dratini",
         "count": 1
       },
       {
-        "number": "28",
-        "name": "Growlithe",
-        "count": 1
-      },
-      {
         "number": "34",
         "name": "Machoke",
         "count": 2
-      },
-      {
-        "number": "46",
-        "name": "Charmander",
-        "count": 4
       },
       {
         "number": "47",
@@ -48,28 +27,13 @@
         "count": 4
       },
       {
-        "number": "60",
-        "name": "Ponyta",
-        "count": 4
-      },
-      {
         "number": "61",
         "name": "Rattata",
         "count": 2
       },
       {
-        "number": "81",
-        "name": "Energy Retrieval",
-        "count": 1
-      },
-      {
         "number": "87",
         "name": "Pokédex",
-        "count": 1
-      },
-      {
-        "number": "91",
-        "name": "Bill",
         "count": 1
       },
       {
@@ -78,24 +42,69 @@
         "count": 1
       },
       {
-        "number": "93",
-        "name": "Gust of Wind",
-        "count": 1
-      },
-      {
         "number": "94",
         "name": "Potion",
-        "count": 2
-      },
-      {
-        "number": "95",
-        "name": "Switch",
         "count": 2
       },
       {
         "number": "97",
         "name": "Fighting Energy",
         "count": 14
+      }
+    ],
+    "extras": [
+      {
+        "number": "8",
+        "name": "Machamp",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "2-Player Starter Set: Second Deck",
+    "types": [
+      "Fire"
+    ],
+    "cards": [
+      {
+        "number": "24",
+        "name": "Charmeleon",
+        "count": 2
+      },
+      {
+        "number": "28",
+        "name": "Growlithe",
+        "count": 1
+      },
+      {
+        "number": "46",
+        "name": "Charmander",
+        "count": 4
+      },
+      {
+        "number": "60",
+        "name": "Ponyta",
+        "count": 4
+      },
+      {
+        "number": "81",
+        "name": "Energy Retrieval",
+        "count": 1
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 1
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 1
+      },
+      {
+        "number": "95",
+        "name": "Switch",
+        "count": 2
       },
       {
         "number": "98",

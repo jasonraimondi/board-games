@@ -11,7 +11,7 @@ This document covers the original English game that Wizards of the Coast publish
 You win as soon as any one of these happens:
 
 1. You take your last Prize.
-2. Your opponent's Active Pokémon is Knocked Out and they have no Benched Pokémon to replace it.
+2. Your opponent has no Pokémon to put in the Active spot, whether their Active Pokémon was Knocked Out or left play another way, such as Scoop Up. (The rulebook covers only Knock Outs. The rest is a later Wizards ruling.)
 3. Your opponent's deck is empty at the start of their turn, so they cannot draw.
 
 Running out of cards because an effect told you to draw does not lose the game. You draw as many as you can and play on.
@@ -139,9 +139,9 @@ Optional, and only once per turn. Attacking ends your turn. The player who goes 
 
 ### 4. End of turn
 
-Resolve Poison, Sleep, and Paralysis for both Active Pokémon, then your opponent's turn begins.
+In this order: Poison damage on both Active Pokémon; Sleep flips; then Paralysis ends on the Active Pokémon of the player whose turn just ended, if it was Paralyzed before that turn. Then your opponent's turn begins. The 1999 rulebooks give no order; this one is from the 2003 Wizards rulebook.
 
-During your opponent's turn you do nothing except replace your Active Pokémon if it is Knocked Out.
+During your opponent's turn you do nothing except replace your Active Pokémon if it is Knocked Out, or make a choice a card gives you, such as with Pidgey's Whirlwind.
 
 ## Evolving
 
@@ -164,7 +164,7 @@ Benched Pokémon can evolve too.
 1. Discard Energy attached to your Active Pokémon to cover its Retreat Cost. Any type counts.
 2. Switch it with one of your Benched Pokémon.
 
-You may still attack that turn with the new Active Pokémon. The retreating Pokémon keeps its damage, its Evolution cards, and its remaining Energy. Special conditions and lasting attack effects go away, however it reached the Bench.
+You may still attack that turn with the new Active Pokémon. The retreating Pokémon keeps its damage, its Evolution cards, and its remaining Energy. Special conditions and lasting attack effects go away, however it reached the Bench, unless the card says otherwise, as with Farfetch'd's Leek Slap.
 
 An Asleep or Paralyzed Pokémon cannot retreat. A Confused one has to flip for it (see below).
 
@@ -185,7 +185,7 @@ For example, Hitmonchan's Special Punch costs two Fighting and one Colorless. Th
 3. Pay anything it requires, such as discarding Energy.
 4. Apply effects that might cancel or change it, such as Sandshrew's Sand-attack.
 5. If the attacker is Confused, flip for it.
-6. Do the damage, then the other effects, then Knock Out any Pokémon with damage equal to or above its HP.
+6. Do the damage, then the other effects. A Pokémon with damage equal to or above its HP is Knocked Out at once, but discard it, take Prizes, and replace it only after all effects are done. (Wizards clarified this timing in 2000.)
 
 Because costs are paid in step 3, an attack that fails in step 4 or 5 has still used up its discarded Energy.
 
@@ -195,7 +195,7 @@ Because costs are paid in step 3, an attack that fails in step 4 or 5 has still 
 2. Apply effects on the attacker that change its base damage. If the result is 0, stop here.
 3. **Weakness:** double it if the Defending Pokémon is weak to the attacker's type.
 4. **Resistance:** subtract 30 if the Defending Pokémon resists the attacker's type.
-5. Apply Trainers attached to the attacker, such as PlusPower (+10).
+5. If the attack still does damage, apply Trainers attached to the attacker, such as PlusPower (+10).
 6. Apply Trainers attached to the defender, such as Defender (−20).
 7. Apply effects from the defender's last attack, such as Onix's Harden, and any Pokémon Powers.
 8. Put 1 damage counter on the Defending Pokémon for each 10 damage left.
@@ -210,13 +210,13 @@ Everything printed under the picture except a Pokémon Power is an attack agains
 
 ## Knock Outs and Prizes
 
-A Pokémon is Knocked Out the moment its damage equals or exceeds its HP.
+A Pokémon is Knocked Out the moment its damage equals or exceeds its HP. During an attack, the steps below wait until all of its effects are done.
 
 1. Its owner discards it with everything attached to it.
 2. The opponent takes one of **their own** Prizes into their hand. This happens even if the owner caused the Knock Out.
 3. If it was the Active Pokémon, its owner moves up a Benched Pokémon. If they have none, they lose.
 
-If both Active Pokémon are Knocked Out together, the player whose turn it is takes their Prize and replaces their Pokémon last.
+If both Active Pokémon are Knocked Out together, the player whose turn it is takes their Prize and replaces their Pokémon last. When both are Knocked Out between turns, the player about to take a turn goes first (from the 2003 Wizards rulebook).
 
 Clefairy Doll does not count as a Knocked Out Pokémon, so no Prize is taken for it.
 
@@ -231,7 +231,7 @@ Only an Active Pokémon can have these. Moving to the Bench or evolving removes 
 | Paralyzed | Card turned sideways | Cannot attack or retreat | After its owner's next turn |
 | Poisoned | Poison marker | Takes 10 damage after **each** player's turn, ignoring Weakness and Resistance | Only by evolving, reaching the Bench, or a card effect |
 
-**Confused and attacking:** flip a coin. On heads the attack works. On tails the Pokémon does 20 damage to itself instead, even if the attack normally does no damage. Weakness, Resistance, and other modifiers apply to this damage.
+**Confused and attacking:** flip a coin. On heads the attack works. On tails the Pokémon does 20 damage to itself instead, even if the attack normally does no damage. Weakness, Resistance, and other modifiers apply to this damage, and Defender reduces it by 20. **House rule:** PlusPower does not add to it. No official source settles this.
 
 **Confused and retreating:** pay the Retreat Cost first, then flip. On tails the retreat fails, the Energy is gone, and that Pokémon cannot try again this turn.
 
@@ -255,6 +255,8 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 ## Edge cases
 
 - **Impossible instructions:** do as much as you can and carry on.
+- **Costs:** a cost must be paid in full before a card has any effect. If you cannot pay it, you cannot play the card. (A later Wizards ruling.)
+- **Trainers that would do nothing (house rule):** you may play one anyway, unless its text forbids it, as with Revive when your Bench is full. Wizards allowed this for some cards, such as Potion, but no source settles it for all of them. Item Finder is an exception: Wizards ruled in 2001 that it needs a Trainer in your discard pile.
 - **Both players win at once:** a player who meets two win conditions beats a player who meets one. Otherwise, play Sudden Death.
 - **Sudden Death:** a whole new game, including setup and coin flip, with 1 Prize each. Repeat until someone wins.
 
@@ -263,8 +265,9 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 The Two-Player Starter Set teaches a shorter version:
 
 - 30-card decks and 3 Prizes.
+- Each player sets up only an Active Pokémon. Benched Pokémon are played during turns.
 - Pokémon Powers, special conditions, Weakness, Resistance, and Stage 2 evolution are left out.
-- An empty deck is not listed as a way to lose.
+- An empty deck does not lose the game.
 
 Combining the two starter decks makes one 60-card deck.
 
