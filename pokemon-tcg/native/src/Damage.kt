@@ -1,9 +1,13 @@
 package pokemon
 
+const val COUNTER = 10
 const val POISON_DAMAGE = 10
+const val CONFUSION_DAMAGE = 20
 
-fun attackDamage(base: Int, attacker: CardDef, defender: CardDef) =
-    if (defender.weakness == attacker.type) base * 2 else base
+fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, shielded: Boolean = false): Int {
+    val afterWeakness = if (defender.weakness == attacker.type) base * 2 else base
+    return if (shielded) 0 else afterWeakness
+}
 
 fun canPay(cost: List<Energy>, attached: List<Energy>) = attached.size >= cost.size &&
     cost.filter { it != Energy.Colorless }.all { type -> attached.count { it == type } >= cost.count { it == type } }

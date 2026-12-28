@@ -5,6 +5,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RandomMatchTest {
+    private val attacked = mutableSetOf<Pair<String, String>>()
+    private val told = mutableSetOf<Pair<Happening, String>>()
+
     private fun check(state: State) {
         assertWholeDecks(state)
         if (state.result != null) {
@@ -35,7 +38,12 @@ class RandomMatchTest {
                 eager && ask.kind == Kind.Menu && keys.size > 1 -> listOf(keys[random.nextInt(keys.size - 1)])
                 else -> keys.shuffled(random).take(ask.min + random.nextInt(most - ask.min + 1))
             }
+            picks.singleOrNull()?.takeIf { it.startsWith("attack:") }?.let { key ->
+                val card = game.cards[state.sides[ask.player].active!!.stack.last()]
+                attacked += card.number to card.attacks[key.removePrefix("attack:").toInt()].name
+            }
             assertTrue(game.answer(ask.id, ask.player, picks))
+            told += game.state.events.filter { it.n >= state.nextEvent }.map { it.kind to it.text }
             assertEquals(state.step + 1, game.state.step)
             check(game.state)
         }
@@ -55,6 +63,11 @@ class RandomMatchTest {
         println("Random matches: ${results.groupingBy { it }.eachCount()}")
         assertEquals(setOf(0, 1), results.map { it.winner }.toSet())
         assertEquals(Reason.values().toSet(), results.flatMap { it.reasons }.toSet())
+        assertEquals(BOOK.cards.values.flatMap { card -> card.attacks.map { card.number to it.name } }.toSet(), attacked)
+        for (seen in listOf(Happening.Inflict to "Poisoned", Happening.Inflict to "Confused", Happening.Inflict to "Paralyzed",
+            Happening.Cure to "Paralyzed", Happening.Coins to "Confused", Happening.Damage to "self",
+            Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to "", Happening.SuddenDeath to ""))
+            assertTrue("$seen", seen in told)
     }
 
     @Test fun randomSuddenDeathMatchesEnd() {

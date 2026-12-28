@@ -55,7 +55,7 @@
                 ],
                 "damage": "",
                 "text": "If your opponent has any Benched Pokémon, choose 1 of them and switch it with his or her Active Pokémon.",
-                "built": false
+                "built": true
             },
             {
                 "name": "Fire Blast",
@@ -94,7 +94,7 @@
                 ],
                 "damage": "30×",
                 "text": "Flip 2 coins. This attack does 30 damage times the number of heads.",
-                "built": false
+                "built": true
             },
             {
                 "name": "Poison Sting",
@@ -272,7 +272,7 @@
                 ],
                 "damage": "",
                 "text": "Flip a coin. If heads, prevent all damage done to Kakuna during your opponent's next turn. (Any other effects of attacks still happen.)",
-                "built": false
+                "built": true
             },
             {
                 "name": "Poisonpowder",
@@ -316,7 +316,7 @@
                 ],
                 "damage": "10×",
                 "text": "Does 10 damage times the number of damage counters on Magikarp.",
-                "built": false
+                "built": true
             }
         ],
         "weakness": "Lightning",
@@ -428,7 +428,7 @@
                 ],
                 "damage": "",
                 "text": "Discard 1 Water Energy card attached to Starmie in order to use this attack. Remove all damage counters from Starmie.",
-                "built": false
+                "built": true
             },
             {
                 "name": "Star Freeze",

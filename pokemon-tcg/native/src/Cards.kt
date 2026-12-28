@@ -5,7 +5,6 @@ import kotlinx.serialization.json.*
 
 val json = Json { encodeDefaults = true }
 
-val UNBUILT_ATTACKS = setOf("Lure", "Stiffen", "Recover", "Twineedle", "Flail")
 val UNBUILT_TRAINERS = setOf("Lass", "Energy Retrieval", "PlusPower", "Super Potion", "Bill", "Energy Removal",
     "Gust of Wind", "Potion", "Switch")
 val DECKS = listOf("Overgrowth", "Brushfire")
@@ -63,8 +62,9 @@ class CardBook(cardsJson: String, decksJson: String) {
             },
             evolvesFrom = card["evolvesFrom"]?.jsonPrimitive?.content,
             attacks = card.objects("attacks").map {
-                AttackInfo(it.text("name"), it.energies("cost"), it.text("damage"),
-                    it["text"]?.jsonPrimitive?.content.orEmpty(), it.text("name") !in UNBUILT_ATTACKS)
+                val text = it["text"]?.jsonPrimitive?.content.orEmpty()
+                AttackInfo(it.text("name"), it.energies("cost"), it.text("damage"), text,
+                    built = text.isEmpty() || (card.text("number") to it.text("name")) in ATTACKS)
             },
             weakness = card.objects("weaknesses").firstOrNull()?.let { Energy.valueOf(it.text("type")) },
             resistance = card.objects("resistances").firstOrNull()?.let { Energy.valueOf(it.text("type")) },

@@ -177,7 +177,7 @@ class GameTest {
             table.keys(0).sorted())
     }
 
-    @Test fun attacksNeedTheirEnergyAndMustBeBuilt() {
+    @Test fun attacksNeedTheirEnergy() {
         fun attacks(stack: String, energy: String) = Table(5, 0) { a, b ->
             listOf(a.side(a.pokemon(1, stack, energy)), b.side(b.pokemon(2, "46")))
         }.keys(0).filter { it.startsWith("attack") }
@@ -185,9 +185,10 @@ class GameTest {
         assertEquals(emptyList<String>(), attacks("44 30", "102 102 102"))
         assertEquals(emptyList<String>(), attacks("44 30", "99 102"))
         assertEquals(listOf("attack:0", "attack:1"), attacks("44 30", "99 99 99"))
-        assertEquals(listOf("attack:1"), attacks("69 33", "99 99"))
+        assertEquals(listOf("attack:0", "attack:1"), attacks("69 33", "99 99"))
+        assertEquals(listOf("attack:0"), attacks("69 33", "99 102"))
         assertEquals(listOf("attack:1"), attacks("65 64", "102 99 99"))
-        assertEquals(emptyList<String>(), attacks("69 33 17", "102 99 99"))
+        assertEquals(listOf("attack:0"), attacks("69 33 17", "102 99 99"))
     }
 
     @Test fun aFullBenchTakesNoMoreBasics() {

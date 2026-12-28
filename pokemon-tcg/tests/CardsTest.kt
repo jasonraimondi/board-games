@@ -22,9 +22,14 @@ class CardsTest {
         assertEquals(Energy.Grass, BOOK.cards.getValue("99").type)
     }
 
-    @Test fun effectsOfTheNextBuildAreMarked() {
-        val unbuilt = BOOK.cards.values.flatMap { card -> card.attacks.filter { !it.built }.map { it.name } }
-        assertEquals(setOf("Lure", "Stiffen", "Recover", "Twineedle", "Flail"), unbuilt.toSet())
+    @Test fun everyAttackWithTextHasItsEffect() {
+        val withText = BOOK.cards.values.flatMap { card -> card.attacks.filter { it.text.isNotEmpty() }.map { card.number to it.name } }
+        assertEquals(21, withText.size)
+        assertEquals(withText.toSet(), ATTACKS.keys)
+        assertTrue(BOOK.cards.values.all { card -> card.attacks.all { it.built } })
+    }
+
+    @Test fun trainersOfTheNextBuildAreMarked() {
         assertEquals(BOOK.cards.values.filter { it.kind == CardKind.Trainer }.map { it.name }.toSet(),
             BOOK.cards.values.filter { !it.built }.map { it.name }.toSet())
     }

@@ -69,6 +69,7 @@ sealed interface Step {
     data class StartTurn(val player: Int) : Step
     data object OpenMenu : Step
     data class Strike(val attack: Int) : Step
+    data class Resolve(val attack: Int, val lured: Int? = null) : Step
     data object BetweenTurns : Step
     data object KnockOuts : Step
     data class TakePrize(val player: Int) : Step
