@@ -1,6 +1,6 @@
 # Twin Isle: Board, Pieces, and Rules
 
-These rules were written from memory. Check them against a rulebook before treating them as a spec.
+These rules follow the 2016 edition of the tile-drafting game this one is based on. The three-player setup comes from the later editions: all 48 tiles in columns of four, with the unclaimed tile dropped each round.
 
 ## Overview
 
@@ -19,12 +19,12 @@ There is no central board, only a shared drafting area and one personal grid per
 
 | Terrain | Squares | Squares with stars | Total stars |
 |---|---|---|---|
-| Field | 26 | 5 × 1★ | 5 |
-| Forest | 22 | 6 × 1★ | 6 |
-| Water | 18 | 6 × 1★ | 6 |
+| Dunes | 26 | 5 × 1★ | 5 |
+| Palms | 22 | 6 × 1★ | 6 |
+| Lagoon | 18 | 6 × 1★ | 6 |
 | Meadow | 14 | 2 × 1★, 2 × 2★ | 6 |
-| Marsh | 10 | 2 × 1★, 2 × 2★ | 6 |
-| Mine | 6 | 1 × 1★, 3 × 2★, 1 × 3★ | 10 |
+| Mangrove | 10 | 2 × 1★, 2 × 2★ | 6 |
+| Volcano | 6 | 1 × 1★, 3 × 2★, 1 × 3★ | 10 |
 
 Common terrain is easy to connect but has few stars. Rare terrain is the reverse.
 
@@ -34,52 +34,52 @@ Each number is one tile. A range means that many identical tiles.
 
 | Tile | One square | Other square |
 |---|---|---|
-| 1–2 | Field | Field |
-| 3–6 | Forest | Forest |
-| 7–9 | Water | Water |
+| 1–2 | Dunes | Dunes |
+| 3–6 | Palms | Palms |
+| 7–9 | Lagoon | Lagoon |
 | 10–11 | Meadow | Meadow |
-| 12 | Marsh | Marsh |
-| 13 | Field | Forest |
-| 14 | Field | Water |
-| 15 | Field | Meadow |
-| 16 | Field | Marsh |
-| 17 | Forest | Water |
-| 18 | Forest | Meadow |
-| 19 | Field 1★ | Forest |
-| 20 | Field 1★ | Water |
-| 21 | Field 1★ | Meadow |
-| 22 | Field 1★ | Marsh |
-| 23 | Field 1★ | Mine |
-| 24–27 | Forest 1★ | Field |
-| 28 | Forest 1★ | Water |
-| 29 | Forest 1★ | Meadow |
-| 30–31 | Water 1★ | Field |
-| 32–35 | Water 1★ | Forest |
-| 36 | Field | Meadow 1★ |
-| 37 | Water | Meadow 1★ |
-| 38 | Field | Marsh 1★ |
-| 39 | Meadow | Marsh 1★ |
-| 40 | Mine 1★ | Field |
-| 41 | Field | Meadow 2★ |
-| 42 | Water | Meadow 2★ |
-| 43 | Field | Marsh 2★ |
-| 44 | Meadow | Marsh 2★ |
-| 45 | Mine 2★ | Field |
-| 46–47 | Marsh | Mine 2★ |
-| 48 | Field | Mine 3★ |
+| 12 | Mangrove | Mangrove |
+| 13 | Dunes | Palms |
+| 14 | Dunes | Lagoon |
+| 15 | Dunes | Meadow |
+| 16 | Dunes | Mangrove |
+| 17 | Palms | Lagoon |
+| 18 | Palms | Meadow |
+| 19 | Dunes 1★ | Palms |
+| 20 | Dunes 1★ | Lagoon |
+| 21 | Dunes 1★ | Meadow |
+| 22 | Dunes 1★ | Mangrove |
+| 23 | Dunes 1★ | Volcano |
+| 24–27 | Palms 1★ | Dunes |
+| 28 | Palms 1★ | Lagoon |
+| 29 | Palms 1★ | Meadow |
+| 30–31 | Lagoon 1★ | Dunes |
+| 32–35 | Lagoon 1★ | Palms |
+| 36 | Dunes | Meadow 1★ |
+| 37 | Lagoon | Meadow 1★ |
+| 38 | Dunes | Mangrove 1★ |
+| 39 | Meadow | Mangrove 1★ |
+| 40 | Volcano 1★ | Dunes |
+| 41 | Dunes | Meadow 2★ |
+| 42 | Lagoon | Meadow 2★ |
+| 43 | Dunes | Mangrove 2★ |
+| 44 | Meadow | Mangrove 2★ |
+| 45 | Volcano 2★ | Dunes |
+| 46–47 | Mangrove | Volcano 2★ |
+| 48 | Dunes | Volcano 3★ |
 
 ## Setup
 
 | Players | Tiles used | Pawns each | Tiles per column | Tiles each |
 |---|---|---|---|---|
 | 2 | 24 random | 2 | 4 | 12 |
-| 3 | 36 random | 1 | 3 | 12 |
+| 3 | All 48 | 1 | 4 | 12 |
 | 4 | All 48 | 1 | 4 | 12 |
 
 1. Each player places their start tile and home marker in front of them.
 2. Shuffle the tiles number side up and remove any unused ones unseen.
 3. Draw one column of tiles, sort them by number (lowest at the top), then flip them to show the terrain.
-4. Draw pawns at random. In that order, each pawn claims an unclaimed tile.
+4. Draw pawns at random. In that order, each pawn claims an unclaimed tile. With two players, all four pawns are drawn one at a time, so each player ends up with two tiles. With three players, one tile stays unclaimed.
 5. Deal, sort, and flip a second column beside the first.
 
 ## Turn structure
@@ -88,6 +88,8 @@ Pawns act from the top of the current column to the bottom, so whoever claimed t
 
 1. **Place** the tile your pawn is on into your island.
 2. **Claim** any unoccupied tile in the next column by moving your pawn onto it.
+
+With three players, the unclaimed tile in the current column is skipped and leaves the game.
 
 After every pawn has acted, the next column becomes the current one and a new column is dealt. In the final round there is nothing left to claim, so players only place.
 
@@ -110,15 +112,15 @@ A region is a group of same-terrain squares connected by edges. Each region scor
 - Separate regions of the same terrain are scored separately.
 - The start tile and empty spaces score nothing.
 
-**Example:** 6 connected forest squares with 2 stars score 12. A separate 3-square forest with 1 star scores 3. A 7-square field with no stars scores 0.
+**Example:** 6 connected palms squares with 2 stars score 12. A separate 3-square palms region with 1 star scores 3. A 7-square dunes region with no stars scores 0.
 
 ## Winning
 
-The highest total wins. Break ties by largest single region, then by most total stars. If players are still tied, they share the win.
+The highest total wins. Break ties by the region with the most squares, then by most total stars. If players are still tied, they share the win.
 
 ## Optional variants
 
-- **Centered home:** +10 points if your start tile is in the exact center of your finished 5×5.
+- **Centered home:** +10 points if your start tile is in the exact center of your finished 5×5. Gaps do not matter, but the island must reach exactly two squares from the start tile on all four sides, or three in the 7×7 game.
 - **Complete island:** +5 points if you filled the grid and discarded nothing.
 - **Large two-player game:** Use all 48 tiles and build 7×7 islands.
 - **Match play:** Play three games and add the scores.
