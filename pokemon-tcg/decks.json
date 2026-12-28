@@ -1,0 +1,488 @@
+[
+  {
+    "name": "2-Player Starter Set",
+    "types": [
+      "Fire",
+      "Fighting",
+      "Colorless"
+    ],
+    "cards": [
+      {
+        "number": "8",
+        "name": "Machamp",
+        "count": 1
+      },
+      {
+        "number": "24",
+        "name": "Charmeleon",
+        "count": 2
+      },
+      {
+        "number": "26",
+        "name": "Dratini",
+        "count": 1
+      },
+      {
+        "number": "28",
+        "name": "Growlithe",
+        "count": 1
+      },
+      {
+        "number": "34",
+        "name": "Machoke",
+        "count": 2
+      },
+      {
+        "number": "46",
+        "name": "Charmander",
+        "count": 4
+      },
+      {
+        "number": "47",
+        "name": "Diglett",
+        "count": 3
+      },
+      {
+        "number": "52",
+        "name": "Machop",
+        "count": 4
+      },
+      {
+        "number": "60",
+        "name": "Ponyta",
+        "count": 4
+      },
+      {
+        "number": "61",
+        "name": "Rattata",
+        "count": 2
+      },
+      {
+        "number": "81",
+        "name": "Energy Retrieval",
+        "count": 1
+      },
+      {
+        "number": "87",
+        "name": "Pokédex",
+        "count": 1
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 1
+      },
+      {
+        "number": "92",
+        "name": "Energy Removal",
+        "count": 1
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 1
+      },
+      {
+        "number": "94",
+        "name": "Potion",
+        "count": 2
+      },
+      {
+        "number": "95",
+        "name": "Switch",
+        "count": 2
+      },
+      {
+        "number": "97",
+        "name": "Fighting Energy",
+        "count": 14
+      },
+      {
+        "number": "98",
+        "name": "Fire Energy",
+        "count": 14
+      }
+    ]
+  },
+  {
+    "name": "Overgrowth",
+    "types": [
+      "Water",
+      "Grass"
+    ],
+    "cards": [
+      {
+        "number": "6",
+        "name": "Gyarados",
+        "count": 1
+      },
+      {
+        "number": "17",
+        "name": "Beedrill",
+        "count": 1
+      },
+      {
+        "number": "30",
+        "name": "Ivysaur",
+        "count": 2
+      },
+      {
+        "number": "33",
+        "name": "Kakuna",
+        "count": 2
+      },
+      {
+        "number": "35",
+        "name": "Magikarp",
+        "count": 2
+      },
+      {
+        "number": "44",
+        "name": "Bulbasaur",
+        "count": 4
+      },
+      {
+        "number": "64",
+        "name": "Starmie",
+        "count": 3
+      },
+      {
+        "number": "65",
+        "name": "Staryu",
+        "count": 4
+      },
+      {
+        "number": "69",
+        "name": "Weedle",
+        "count": 4
+      },
+      {
+        "number": "90",
+        "name": "Super Potion",
+        "count": 2
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 2
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 2
+      },
+      {
+        "number": "94",
+        "name": "Potion",
+        "count": 1
+      },
+      {
+        "number": "95",
+        "name": "Switch",
+        "count": 2
+      },
+      {
+        "number": "99",
+        "name": "Grass Energy",
+        "count": 16
+      },
+      {
+        "number": "102",
+        "name": "Water Energy",
+        "count": 12
+      }
+    ]
+  },
+  {
+    "name": "Zap!",
+    "types": [
+      "Lightning",
+      "Psychic"
+    ],
+    "cards": [
+      {
+        "number": "10",
+        "name": "Mewtwo",
+        "count": 1
+      },
+      {
+        "number": "29",
+        "name": "Haunter",
+        "count": 2
+      },
+      {
+        "number": "31",
+        "name": "Jynx",
+        "count": 2
+      },
+      {
+        "number": "32",
+        "name": "Kadabra",
+        "count": 1
+      },
+      {
+        "number": "43",
+        "name": "Abra",
+        "count": 3
+      },
+      {
+        "number": "49",
+        "name": "Drowzee",
+        "count": 2
+      },
+      {
+        "number": "50",
+        "name": "Gastly",
+        "count": 3
+      },
+      {
+        "number": "53",
+        "name": "Magnemite",
+        "count": 3
+      },
+      {
+        "number": "58",
+        "name": "Pikachu",
+        "count": 4
+      },
+      {
+        "number": "71",
+        "name": "Computer Search",
+        "count": 1
+      },
+      {
+        "number": "80",
+        "name": "Defender",
+        "count": 1
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 1
+      },
+      {
+        "number": "90",
+        "name": "Super Potion",
+        "count": 1
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 2
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 2
+      },
+      {
+        "number": "94",
+        "name": "Potion",
+        "count": 1
+      },
+      {
+        "number": "95",
+        "name": "Switch",
+        "count": 2
+      },
+      {
+        "number": "100",
+        "name": "Lightning Energy",
+        "count": 12
+      },
+      {
+        "number": "101",
+        "name": "Psychic Energy",
+        "count": 16
+      }
+    ]
+  },
+  {
+    "name": "Brushfire",
+    "types": [
+      "Fire",
+      "Grass"
+    ],
+    "cards": [
+      {
+        "number": "12",
+        "name": "Ninetales",
+        "count": 1
+      },
+      {
+        "number": "23",
+        "name": "Arcanine",
+        "count": 1
+      },
+      {
+        "number": "24",
+        "name": "Charmeleon",
+        "count": 2
+      },
+      {
+        "number": "28",
+        "name": "Growlithe",
+        "count": 2
+      },
+      {
+        "number": "46",
+        "name": "Charmander",
+        "count": 4
+      },
+      {
+        "number": "55",
+        "name": "Nidoran ♂",
+        "count": 4
+      },
+      {
+        "number": "66",
+        "name": "Tangela",
+        "count": 2
+      },
+      {
+        "number": "68",
+        "name": "Vulpix",
+        "count": 2
+      },
+      {
+        "number": "69",
+        "name": "Weedle",
+        "count": 4
+      },
+      {
+        "number": "75",
+        "name": "Lass",
+        "count": 1
+      },
+      {
+        "number": "81",
+        "name": "Energy Retrieval",
+        "count": 2
+      },
+      {
+        "number": "84",
+        "name": "PlusPower",
+        "count": 1
+      },
+      {
+        "number": "92",
+        "name": "Energy Removal",
+        "count": 1
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 1
+      },
+      {
+        "number": "94",
+        "name": "Potion",
+        "count": 3
+      },
+      {
+        "number": "95",
+        "name": "Switch",
+        "count": 1
+      },
+      {
+        "number": "98",
+        "name": "Fire Energy",
+        "count": 18
+      },
+      {
+        "number": "99",
+        "name": "Grass Energy",
+        "count": 10
+      }
+    ]
+  },
+  {
+    "name": "Blackout",
+    "types": [
+      "Water",
+      "Fighting"
+    ],
+    "cards": [
+      {
+        "number": "7",
+        "name": "Hitmonchan",
+        "count": 1
+      },
+      {
+        "number": "27",
+        "name": "Farfetch'd",
+        "count": 2
+      },
+      {
+        "number": "34",
+        "name": "Machoke",
+        "count": 2
+      },
+      {
+        "number": "42",
+        "name": "Wartortle",
+        "count": 2
+      },
+      {
+        "number": "52",
+        "name": "Machop",
+        "count": 4
+      },
+      {
+        "number": "56",
+        "name": "Onix",
+        "count": 3
+      },
+      {
+        "number": "62",
+        "name": "Sandshrew",
+        "count": 3
+      },
+      {
+        "number": "63",
+        "name": "Squirtle",
+        "count": 4
+      },
+      {
+        "number": "65",
+        "name": "Staryu",
+        "count": 3
+      },
+      {
+        "number": "79",
+        "name": "Super Energy Removal",
+        "count": 1
+      },
+      {
+        "number": "84",
+        "name": "PlusPower",
+        "count": 1
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 1
+      },
+      {
+        "number": "92",
+        "name": "Energy Removal",
+        "count": 4
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 1
+      },
+      {
+        "number": "97",
+        "name": "Fighting Energy",
+        "count": 16
+      },
+      {
+        "number": "102",
+        "name": "Water Energy",
+        "count": 12
+      }
+    ]
+  }
+]
