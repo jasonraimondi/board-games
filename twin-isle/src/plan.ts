@@ -119,7 +119,8 @@ function withPreview(plan: Plan, seat: Seat, preview: Preview | undefined): Plan
 const seatOf = (held: Press | Drag) =>
   held.kind === 'drag' ? held.seat : held.target.kind === 'slot' ? undefined : held.target.seat
 
-const isTileHeld = (plan: Plan, seat: Seat) =>
+/** Whether a finger is on the seat's tile, before or during a drag. */
+export const isTileHeld = (plan: Plan, seat: Seat) =>
   [...plan.touches.values()].some(held =>
     seatOf(held) === seat && (held.kind === 'drag' || held.target.kind === 'tile'))
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  cellToTable, centerStrips, contains, draftSlots, firstSquareCenter, isTurned, menuButtons, newGamePanels, seatAreas, seats, squareSize, tableToCell,
+  cellToTable, contains, controls, draftSlots, firstSquareCenter, isTurned, seatAreas, seats, squareSize, tableToCell,
   type IslandFrame, type Rect,
 } from '../src/layout.ts'
 
@@ -12,13 +12,27 @@ const overlap = (a: Rect, b: Rect) =>
 
 const settingsButton = box(1824, 16, 80, 80)
 
-const tappable: readonly (readonly [string, Rect])[] = [
-  ...seats.flatMap(seat => (['island', 'well', 'rotate', 'done'] as const)
+type Named = readonly (readonly [string, Rect])[]
+const bothSides = (...names: (keyof typeof controls)[]): Named =>
+  names.flatMap(name => [[`north ${name}`, controls[name].north], [`south ${name}`, controls[name].south]] as const)
+
+const playing: Named = [
+  ...seats.flatMap(seat => (['island', 'well', 'rotate', 'done', 'badge'] as const)
     .map(area => [`${area} ${seat}`, seatAreas[seat][area]] as const)),
   ...draftSlots.current.map((area, index) => [`current ${index}`, area] as const),
   ...draftSlots.next.map((area, index) => [`next ${index}`, area] as const),
-  ['north menu', menuButtons.north],
-  ['south menu', menuButtons.south],
+  ...bothSides('newGame', 'sound'),
+]
+const screens: readonly Named[] = [
+  playing,
+  [
+    ...seats.map(seat => [`seat ${seat}`, seatAreas[seat].island] as const),
+    ...bothSides('five', 'seven', 'centered', 'complete', 'start', 'sound', 'title'),
+  ],
+  [
+    ...seats.flatMap(seat => (['island', 'tray', 'badge'] as const).map(area => [`${area} ${seat}`, seatAreas[seat][area]] as const)),
+    ...bothSides('result', 'again', 'change', 'sound'),
+  ],
 ]
 
 test('trays and islands sit in the four corners', () => {
@@ -41,20 +55,26 @@ test('each tray runs from the center line out to its player', () => {
   ])
 })
 
+test('each large pawn sits between its tray and its player', () => {
+  assert.deepEqual(seatAreas.map(({ badge }) => badge), [box(120, 24, 88, 88), box(1712, 24, 88, 88), box(120, 968, 88, 88), box(1712, 968, 88, 88)])
+})
+
 test('the draft and the center strips fill the middle', () => {
   assert.deepEqual(draftSlots.current.map(({ x, y }) => [x, y]), [[768, 244], [768, 412], [768, 580], [768, 748]])
   assert.deepEqual(draftSlots.next.map(({ x, y }) => [x, y]), [[976, 244], [976, 412], [976, 580], [976, 748]])
   for (const { width, height } of [...draftSlots.current, ...draftSlots.next]) assert.deepEqual([width, height], [176, 88])
-  assert.deepEqual(centerStrips, { north: box(768, 24, 384, 196), south: box(768, 860, 384, 196) })
+  assert.deepEqual(controls.strip, { north: box(768, 24, 384, 196), south: box(768, 860, 384, 196) })
 })
 
 test('no tappable area overlaps another, the settings button or the table edge', () => {
-  assert.equal(tappable.length, 26)
-  for (const [index, [name, area]] of tappable.entries()) {
-    assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1920 && area.y + area.height <= 1080, name)
-    assert.equal(overlap(area, settingsButton), false, `${name} and settings`)
-    for (const [other, otherArea] of tappable.slice(index + 1)) {
-      assert.equal(overlap(area, otherArea), false, `${name} and ${other}`)
+  assert.deepEqual(screens.map(areas => areas.length), [32, 18, 20])
+  for (const areas of screens) {
+    for (const [index, [name, area]] of areas.entries()) {
+      assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1920 && area.y + area.height <= 1080, name)
+      assert.equal(overlap(area, settingsButton), false, `${name} and settings`)
+      for (const [other, otherArea] of areas.slice(index + 1)) {
+        assert.equal(overlap(area, otherArea), false, `${name} and ${other}`)
+      }
     }
   }
   for (const { tray } of seatAreas) assert.equal(overlap(tray, settingsButton), false)
@@ -122,14 +142,11 @@ test('a drag held by its second square draws the first square one step back, fro
   assert.deepEqual(firstSquareCenter({ seat: 1, size: 7, held: 1, turn: 1, x: 400, y: 200 }), { x: 400, y: 256 })
 })
 
-test('the new-game buttons stay apart, inside their panel and clear of the Menu buttons', () => {
-  for (const { panel, choices, close } of [newGamePanels.north, newGamePanels.south]) {
-    const buttons = [...choices, close]
-    assert.equal(buttons.length, 5)
-    for (const [index, button] of buttons.entries()) {
-      assert.ok(button.y >= panel.y && button.y + button.height <= panel.y + panel.height)
-      for (const other of buttons.slice(index + 1)) assert.equal(overlap(button, other), false)
-    }
-    assert.equal(overlap(panel, menuButtons.north) || overlap(panel, menuButtons.south), false)
+test('the new-game question keeps its answers inside it, apart, and away from the button that opens it', () => {
+  for (const side of ['north', 'south'] as const) {
+    const [question, keep, end] = [controls.question[side], controls.keep[side], controls.end[side]]
+    for (const { y, height } of [keep, end]) assert.ok(y >= question.y && y + height <= question.y + question.height)
+    assert.equal(overlap(keep, end), false)
+    assert.equal(overlap(question, controls.newGame.north) || overlap(question, controls.newGame.south), false)
   }
 })

@@ -1,0 +1,51 @@
+import type { App } from './app.ts'
+import { cellOf, score } from './island.ts'
+import { turnOf } from './match.ts'
+import type { Cell, Match, Player, Seat } from './types.ts'
+
+export type Change =
+  | { readonly kind: 'claimed'; readonly seat: Seat; readonly slot: number }
+  | { readonly kind: 'placed'; readonly seat: Seat; readonly cells: readonly Cell[]; readonly points: number }
+  | { readonly kind: 'discarded'; readonly seat: Seat }
+  /** A new next column was dealt. After the opening, the old one also moved over to become the current one. */
+  | { readonly kind: 'dealt'; readonly hasMoved: boolean }
+  | { readonly kind: 'turn'; readonly seat: Seat }
+  | { readonly kind: 'over' }
+
+type Moment = Pick<App, 'match' | 'plan'>
+
+export function changesBetween(before: Moment, after: Moment): readonly Change[] {
+  if (!after.match) return []
+  if (!before.match || before.match.phase.kind === 'over') return after.match === before.match ? [] : turnChange(after.match)
+  return [
+    ...claimChange(before, after),
+    ...after.match.players.flatMap((player, index) => playerChange(before.match?.players[index], player)),
+    ...columnChange(before.match, after.match),
+    ...(before.match.phase === after.match.phase ? [] : turnChange(after.match)),
+  ]
+}
+
+function claimChange(before: Moment, { plan: { claim } }: Moment): readonly Change[] {
+  const previous = before.plan.claim
+  if (!claim || (claim.seat === previous?.seat && claim.slot === previous.slot)) return []
+  return [{ kind: 'claimed', ...claim }]
+}
+
+function playerChange(before: Player | undefined, { seat, island, discards }: Player): readonly Change[] {
+  if (!before) return []
+  if (discards > before.discards) return [{ kind: 'discarded', seat }]
+  if (island === before.island) return []
+  const cells = [...island.squares.keys()].filter(key => !before.island.squares.has(key)).map(cellOf)
+  return [{ kind: 'placed', seat, cells, points: score(island) - score(before.island) }]
+}
+
+function columnChange(before: Match, after: Match): readonly Change[] {
+  if (after.phase.kind !== 'playing') return []
+  if (before.phase.kind === 'opening') return [{ kind: 'dealt', hasMoved: false }]
+  return before.current === after.current ? [] : [{ kind: 'dealt', hasMoved: true }]
+}
+
+function turnChange(match: Match): readonly Change[] {
+  const turn = turnOf(match)
+  return [turn ? { kind: 'turn', seat: turn.seat } : { kind: 'over' }]
+}

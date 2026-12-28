@@ -3,7 +3,7 @@ import type { Cell, Island, Seat, Turn } from './types.ts'
 
 export type Point = { readonly x: number; readonly y: number }
 export type Rect = Point & { readonly width: number; readonly height: number }
-export type SeatAreas = Readonly<Record<'tray' | 'island' | 'name' | 'well' | 'rotate' | 'done', Rect>>
+export type SeatAreas = Readonly<Record<'tray' | 'island' | 'name' | 'well' | 'rotate' | 'done' | 'badge', Rect>>
 export type Side = 'north' | 'south'
 export type IslandFrame = {
   readonly seat: Seat
@@ -19,13 +19,14 @@ const rect = (x: number, y: number, width: number, height: number): Rect => ({ x
 const turnAround = ({ x, y, width, height }: Rect) =>
   rect(table.width - x - width, table.height - y - height, width, height)
 
-const southAreas = (trayX: number, islandX: number): SeatAreas => ({
+const southAreas = (trayX: number, islandX: number, badgeX: number): SeatAreas => ({
   tray: rect(trayX, 552, 192, 408),
   island: rect(islandX, 552, 504, 504),
   name: rect(trayX, 552, 192, 40),
   well: rect(trayX + 16, 608, 160, 160),
   rotate: rect(trayX + 8, 784, 176, 72),
   done: rect(trayX + 8, 872, 176, 88),
+  badge: rect(badgeX, 968, 88, 88),
 })
 
 const northAreas = (opposite: SeatAreas): SeatAreas => ({
@@ -35,10 +36,11 @@ const northAreas = (opposite: SeatAreas): SeatAreas => ({
   well: turnAround(opposite.well),
   rotate: turnAround(opposite.rotate),
   done: turnAround(opposite.done),
+  badge: turnAround(opposite.badge),
 })
 
-const southWest = southAreas(24, 240)
-const southEast = southAreas(1704, 1176)
+const southWest = southAreas(24, 240, 120)
+const southEast = southAreas(1704, 1176, 1712)
 
 /** Seats run north-west, north-east, south-west, south-east. */
 export const seatAreas = [northAreas(southEast), northAreas(southWest), southWest, southEast] as const
@@ -46,25 +48,27 @@ export const seatAreas = [northAreas(southEast), northAreas(southWest), southWes
 const column = (x: number) => [244, 412, 580, 748].map(y => rect(x, y, 176, 88))
 export const draftSlots = { current: column(768), next: column(976) } as const
 
-const southStrip = rect(768, 860, 384, 196)
-const southMenu = rect(872, 976, 176, 72)
-export const centerStrips = { north: turnAround(southStrip), south: southStrip } as const
-export const menuButtons = { north: turnAround(southMenu), south: southMenu } as const
+const facing = (south: Rect): Readonly<Record<Side, Rect>> => ({ north: turnAround(south), south })
 
-const southPanel = {
-  panel: rect(768, 244, 384, 592),
-  choices: [308, 412, 516, 620].map(y => rect(792, y, 336, 88)),
-  close: rect(792, 732, 336, 80),
-}
-export const newGamePanels = {
-  north: {
-    panel: turnAround(southPanel.panel),
-    choices: southPanel.choices.map(turnAround),
-    close: turnAround(southPanel.close),
-  },
-  south: southPanel,
+export const sides: readonly Side[] = ['north', 'south']
+export const controls = {
+  strip: facing(rect(768, 860, 384, 196)),
+  sound: facing(rect(768, 976, 72, 72)),
+  newGame: facing(rect(872, 976, 176, 72)),
+  question: facing(rect(768, 344, 384, 392)),
+  keep: facing(rect(792, 508, 336, 88)),
+  end: facing(rect(792, 620, 336, 88)),
+  roundNote: { north: rect(976, 244, 176, 280), south: rect(976, 556, 176, 280) },
+  title: facing(rect(768, 552, 384, 96)),
+  five: facing(rect(768, 664, 186, 80)),
+  seven: facing(rect(966, 664, 186, 80)),
+  centered: facing(rect(768, 760, 384, 80)),
+  complete: facing(rect(768, 856, 384, 80)),
+  start: facing(rect(856, 960, 296, 88)),
+  result: facing(rect(768, 548, 384, 288)),
+  again: facing(rect(852, 976, 144, 72)),
+  change: facing(rect(1008, 976, 144, 72)),
 } as const
-export const resultAreas = { north: rect(768, 244, 384, 288), south: rect(768, 548, 384, 288) } as const
 
 export const isTurned = (seat: Seat) => seat < 2
 

@@ -9,5 +9,6 @@ Games for [Board](https://board.fun). Each folder is a separate app with its own
 | Rune & Rook | [`rune-rook/`](rune-rook/) | Wizard chess and checkers for two players |
 | Scrap Salvo | [`scrap-salvo/`](scrap-salvo/) | A two-player artillery game for Board Arcade Pieces |
 | Texas Hold'em | [`texas-holdem/`](texas-holdem/) | A play-chip poker table for two to six people, with private cards on phones |
+| Twin Isle | [`twin-isle/`](twin-isle/) | A tile-drafting island game for two to four players on one screen |
 
 Run each game's commands from its folder. Reef Pairs, Rune & Rook and Scrap Salvo use the Web SDK and start with `npm ci`. Texas Hold'em uses the Godot SDK and builds with `build.sh`. Each README says which Piece Set Model the game needs.

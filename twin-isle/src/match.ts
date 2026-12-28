@@ -6,8 +6,16 @@ const columnSize = 4
 /** `tile` is the one to place. It is absent in the opening, when the seat only claims. */
 export type ActiveTurn = { readonly seat: Seat; readonly tile?: Tile }
 export type BonusOptions = { readonly centered?: boolean; readonly complete?: boolean }
+/** `score` is the total: `land` plus the bonuses that are switched on. */
+export type PlayerScore = {
+  readonly seat: Seat
+  readonly score: number
+  readonly land: number
+  readonly centered: number
+  readonly complete: number
+}
 export type Result = {
-  readonly scores: readonly { readonly seat: Seat; readonly score: number }[]
+  readonly scores: readonly PlayerScore[]
   readonly winners: readonly Seat[]
 }
 
@@ -93,17 +101,21 @@ function takeTurn(
 export function result(match: Match, { centered = false, complete = false }: BonusOptions = {}): Result {
   const standings = match.players.map(({ seat, island }) => {
     const earned = bonuses(island)
+    const land = score(island)
+    const bonus = { centered: centered ? earned.centered : 0, complete: complete ? earned.complete : 0 }
     const found = regions(island)
     return {
       seat,
-      score: score(island) + (centered ? earned.centered : 0) + (complete ? earned.complete : 0),
+      score: land + bonus.centered + bonus.complete,
+      land,
+      ...bonus,
       largest: Math.max(0, ...found.map(region => region.squares)),
       stars: found.reduce((total, region) => total + region.stars, 0),
     }
   })
   const [best] = [...standings].sort((a, b) => b.score - a.score || b.largest - a.largest || b.stars - a.stars)
   return {
-    scores: standings.map(({ seat, score }) => ({ seat, score })),
+    scores: standings.map(({ largest: _largest, stars: _stars, ...score }) => score),
     winners: standings
       .filter(({ score, largest, stars }) => score === best?.score && largest === best.largest && stars === best.stars)
       .map(({ seat }) => seat),

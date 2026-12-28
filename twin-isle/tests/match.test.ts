@@ -177,6 +177,11 @@ test('a tile with no legal placement is discarded and the pawn still claims', ()
   assertTurn(after, 1, 2)
 })
 
+const totals = (match: Match, options?: Parameters<typeof result>[1]) => {
+  const { scores, winners } = result(match, options)
+  return { scores: scores.map(({ seat, score }) => ({ seat, score })), winners }
+}
+
 const finished = (...islands: Island[]): Match => ({
   phase: { kind: 'over' },
   players: islands.map((built, index): Player => {
@@ -196,8 +201,17 @@ test('bonuses count only when switched on', () => {
   assert.equal(scoreWith({ centered: true, complete: true }), 53)
 })
 
+test('the final scores show the land and each bonus apart', () => {
+  const match = finished(full, island('S P1 P1'))
+  const without = { seat: 1, score: 4, land: 4, centered: 0, complete: 0 }
+  assert.deepEqual(result(match).scores, [{ seat: 0, score: 38, land: 38, centered: 0, complete: 0 }, without])
+  assert.deepEqual(result(match, { centered: true }).scores, [{ seat: 0, score: 48, land: 38, centered: 10, complete: 0 }, without])
+  assert.deepEqual(result(match, { complete: true }).scores, [{ seat: 0, score: 43, land: 38, centered: 0, complete: 5 }, without])
+  assert.deepEqual(result(match, { centered: true, complete: true }).scores, [{ seat: 0, score: 53, land: 38, centered: 10, complete: 5 }, without])
+})
+
 test('the highest score wins even with a smaller region', () => {
-  const { scores, winners } = result(finished(island('S P0 P0 P0 P1'), island('S V3 V2')))
+  const { scores, winners } = totals(finished(island('S P0 P0 P0 P1'), island('S V3 V2')))
   assert.deepEqual(scores, [{ seat: 0, score: 4 }, { seat: 1, score: 10 }])
   assert.deepEqual(winners, [1])
 })
@@ -207,19 +221,19 @@ test('a lower score loses even with the same largest region and stars', () => {
 })
 
 test('a tie goes to the largest region, before total stars', () => {
-  const { scores, winners } = result(finished(island('S P1 P1 P1 P0'), island('S P1 P1 P0\n-- P0 P0 P0')))
+  const { scores, winners } = totals(finished(island('S P1 P1 P1 P0'), island('S P1 P1 P0\n-- P0 P0 P0')))
   assert.deepEqual(scores, [{ seat: 0, score: 12 }, { seat: 1, score: 12 }])
   assert.deepEqual(winners, [1])
 })
 
 test('the largest region counts even when it has no stars', () => {
-  const { scores, winners } = result(finished(island('S P1 P1'), island('S P1 P1 D0\n-- -- D0 D0')))
+  const { scores, winners } = totals(finished(island('S P1 P1'), island('S P1 P1 D0\n-- -- D0 D0')))
   assert.deepEqual(scores, [{ seat: 0, score: 4 }, { seat: 1, score: 4 }])
   assert.deepEqual(winners, [1])
 })
 
 test('a tie on the largest region goes to total stars across the island', () => {
-  const { scores, winners } = result(finished(island('S P1 P0 P0 P0'), island('S D0 D0 D0 D0\nP1 P1 -- -- --')))
+  const { scores, winners } = totals(finished(island('S P1 P0 P0 P0'), island('S D0 D0 D0 D0\nP1 P1 -- -- --')))
   assert.deepEqual(scores, [{ seat: 0, score: 4 }, { seat: 1, score: 4 }])
   assert.deepEqual(winners, [1])
 })
@@ -294,11 +308,11 @@ test('two players on 5×5 islands play 6 columns', () => {
       -- P0 L1 L0 L0
     `),
   ])
-  assert.deepEqual(result(match), {
+  assert.deepEqual(totals(match), {
     scores: [{ seat: 0, score: 30 }, { seat: 1, score: 45 }],
     winners: [1],
   })
-  assert.deepEqual(result(match, { centered: true, complete: true }), {
+  assert.deepEqual(totals(match, { centered: true, complete: true }), {
     scores: [{ seat: 0, score: 30 }, { seat: 1, score: 55 }],
     winners: [1],
   })
@@ -345,11 +359,11 @@ test('two players on 7×7 islands play 12 columns, and the centered bonus turns 
       -- P0 P0 D0 G1 G0 D1
     `, 7),
   ])
-  assert.deepEqual(result(match), {
+  assert.deepEqual(totals(match), {
     scores: [{ seat: 0, score: 102 }, { seat: 1, score: 109 }],
     winners: [1],
   })
-  assert.deepEqual(result(match, { centered: true, complete: true }), {
+  assert.deepEqual(totals(match, { centered: true, complete: true }), {
     scores: [{ seat: 0, score: 112 }, { seat: 1, score: 109 }],
     winners: [0],
   })
@@ -399,11 +413,11 @@ test('three players play 12 columns and drop one tile from each', () => {
       M0 P0 P0 L1 G0
     `),
   ])
-  assert.deepEqual(result(match), {
+  assert.deepEqual(totals(match), {
     scores: [{ seat: 0, score: 44 }, { seat: 1, score: 50 }, { seat: 2, score: 47 }],
     winners: [1],
   })
-  assert.deepEqual(result(match, { centered: true, complete: true }), {
+  assert.deepEqual(totals(match, { centered: true, complete: true }), {
     scores: [{ seat: 0, score: 44 }, { seat: 1, score: 65 }, { seat: 2, score: 62 }],
     winners: [1],
   })
@@ -460,11 +474,11 @@ test('four players play 12 columns', () => {
       P0 P0 P1 D0 --
     `),
   ])
-  assert.deepEqual(result(match), {
+  assert.deepEqual(totals(match), {
     scores: [{ seat: 0, score: 45 }, { seat: 1, score: 25 }, { seat: 2, score: 44 }, { seat: 3, score: 36 }],
     winners: [0],
   })
-  assert.deepEqual(result(match, { centered: true, complete: true }), {
+  assert.deepEqual(totals(match, { centered: true, complete: true }), {
     scores: [{ seat: 0, score: 55 }, { seat: 1, score: 35 }, { seat: 2, score: 44 }, { seat: 3, score: 46 }],
     winners: [0],
   })

@@ -1,24 +1,33 @@
 import type { App } from './app.ts'
-import { gameChoices } from './deal.ts'
-import { bounds, cellsOf, isLegal, legalPlacements, score } from './island.ts'
+import type { Change } from './changes.ts'
+import { seatNames, trayGuide, turnGuide, type Target, type TrayGuide, type TurnGuide } from './guide.ts'
+import { bounds, cellOf, cellsOf, createIsland, isLegal, keyOf, legalPlacements, score } from './island.ts'
 import {
-  centerStrips, draftSlots, firstSquareCenter, isTurned, newGamePanels, resultAreas, seatAreas, seats, squareSize,
+  cellToTable, controls, draftSlots, firstSquareCenter, isTurned, seatAreas, seats, sides, squareSize,
   type Point, type Rect, type Side,
 } from './layout.ts'
 import { result, tileToPlace } from './match.ts'
-import { dragOf, moveOf, readyMove } from './plan.ts'
-import { turnState } from './table.ts'
+import * as motion from './motion.ts'
+import { dragOf, isTileHeld, moveOf } from './plan.ts'
+import {
+  choicesOf, cornerMarkup, finalTrayMarkup, noteMarkup, pawn, resultMarkup, soundMarkup, stripMarkup, titleMarkup,
+} from './screens.ts'
+import { canStart } from './setup.ts'
 import type { Cell, Island, Match, Placement, Player, Seat, Slot, Square, Tile } from './types.ts'
 
-export type Scene = Pick<App, 'match' | 'plan' | 'menu'>
+export type Scene = Pick<App, 'setup' | 'match' | 'plan' | 'isAgain' | 'asking' | 'isMuted'>
 
-const seatNames = ['Coral', 'Amber', 'Indigo', 'Plum'] as const
-const outerStars = [{ x: 22, y: 23 }, { x: 22, y: 77 }, { x: 46, y: 50 }] as const
+const outerStars = [{ x: 22, y: 23 }, { x: 22, y: 77 }] as const
 const cornerStars = [{ x: 20, y: 21 }, { x: 80, y: 21 }, { x: 20, y: 79 }] as const
 
-/** A draft tile's pawn covers the inner edge of both squares, so three stars can use the corners only on an island. */
-const starsMarkup = (stars: Square['stars'], isDraft: boolean) =>
-  (stars === 3 && !isDraft ? cornerStars : outerStars).slice(0, stars).map(({ x, y }) => `<use href="#star" x="${x}" y="${y}"/>`).join('')
+const draftStars = [{ x: 18, y: 17 }, { x: 18, y: 50 }, { x: 18, y: 83 }] as const
+
+/** A draft tile's pawn covers the inner edge of both squares, so three stars shrink to fit one column at the outer edge. */
+function starsMarkup(stars: Square['stars'], isDraft: boolean) {
+  const spots = stars < 3 ? outerStars : isDraft ? draftStars : cornerStars
+  const size = stars === 3 && isDraft ? 0.8 : 1
+  return spots.slice(0, stars).map(({ x, y }) => `<use href="#star" transform="translate(${x} ${y}) scale(${size})"/>`).join('')
+}
 
 function squareMarkup({ terrain, stars }: Square, { x, y }: Point, size: number, draftSide?: 'left' | 'right') {
   const scale = size / 100
@@ -53,9 +62,6 @@ const draftTile = ({ squares: [first, second] }: Tile) =>
   `<svg class="tile" viewBox="0 0 176 88" aria-hidden="true">${
     squareMarkup(first, { x: 0, y: 0 }, 88, 'left')}${squareMarkup(second, { x: 88, y: 0 }, 88, 'right')}</svg>`
 
-const pawn = (seat: Seat, state = '') =>
-  `<svg class="pawn ${state}" data-seat="${seat}" viewBox="0 0 56 56" aria-hidden="true"><use href="#pawn-${seat}"/></svg>`
-
 function previewMarkup(tile: Tile, placement: Placement, size: number, fits: boolean) {
   const outline = outlineOf(placement, size)
   const marks = fits
@@ -76,12 +82,12 @@ function chartMarkup(island: Island, preview: string) {
     ...Array.from({ length: rows + 1 }, (_, i) => `M${west * size} ${(north + i) * size}h${columns * size}`),
   ].join('')
   const land = [...island.squares].map(([key, square]) => {
-    const [x, y] = key.split(',')
-    return squareMarkup(square, cornerOf({ x: Number(x), y: Number(y) }, size), size)
+    return `<g data-cell="${key}">${squareMarkup(square, cornerOf(cellOf(key), size), size)}</g>`
   }).join('')
   return `<rect class="shallows" x="${west * size}" y="${north * size}" width="${columns * size}" height="${rows * size}"/>
     <path class="grid" d="${lines}"/>${land}
-    <use href="#harbor" width="${size}" height="${size}"/>${preview}`
+    <use href="#harbor" width="${size}" height="${size}"/>
+    <rect class="shade" x="-1008" y="-1008" width="2016" height="2016"/>${preview}`
 }
 
 function slidePosition(island: Island) {
@@ -91,22 +97,19 @@ function slidePosition(island: Island) {
 }
 
 function trayMarkup(
-  { match, player, tile, isOut, isActive, isReady }: {
-    match: Match; player: Player; tile: Tile | undefined; isOut: boolean; isActive: boolean; isReady: boolean
+  { player, tile, isOut, isStuck, isActive, turn, guide }: {
+    player: Player; tile: Tile | undefined; isOut: boolean; isStuck: boolean; isActive: boolean; turn: TurnGuide; guide: TrayGuide
   },
 ) {
   const { seat, island } = player
-  const isStuck = tile !== undefined && legalPlacements(island, tile).length === 0
-  const caption = match.phase.kind === 'over' ? ''
-    : isStuck ? 'No room'
-    : isActive ? 'Your turn'
-    : tile ? 'Plan ahead'
-    : match.phase.kind === 'opening' ? 'Waiting' : 'Placed'
-  const well = tile && !isOut ? wellTile(tile) : '<div class="tile empty"></div>'
-  return `<header>${pawn(seat)}<h2>${seatNames[seat]}</h2><output aria-label="Score">${score(island)}</output></header>
-    <div class="well">${well}<p>${caption}</p></div>
-    <button class="rotate" ${isOut ? '' : 'disabled'}><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#turn"/></svg>Rotate</button>
-    <button class="done" ${isReady ? '' : 'disabled'}>${isStuck ? 'Discard' : 'Done'}</button>`
+  const { heading, say, missing, target } = guide
+  const lit = (name: Target) => target === name ? 'lit' : ''
+  const done = missing === undefined ? isStuck ? 'Discard' : 'Done'
+    : `${isActive ? '' : pawn(turn.seat)}<span>${missing}</span>`
+  return `<header>${isActive ? '' : pawn(seat)}<h2>${heading}</h2><output aria-label="Score">${score(island)}</output></header>
+    <div class="well ${lit('tile')}">${tile && !isOut ? wellTile(tile) : ''}<p>${say}</p></div>
+    <button class="rotate ${lit('rotate')}" ${isOut ? '' : 'disabled'}><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#turn"/></svg>Rotate</button>
+    <button class="done ${lit('done')}" ${missing === undefined ? '' : 'disabled'}>${done}</button>`
 }
 
 function slotMarkup(slot: Slot, { state, claim }: { state: string; claim: Seat | undefined }) {
@@ -124,35 +127,6 @@ function slotState({ phase, current }: Match, column: 'current' | 'next', index:
   if (index < phase.slot) return 'gone'
   if (index > phase.slot) return current[index]?.claimedBy === undefined ? 'unclaimed' : 'taken'
   return hasClaim ? 'leaving' : 'active'
-}
-
-function roundOf({ players, deck, next }: Match) {
-  const isShort = players.length === 2 && players[0]?.island.size === 5
-  const total = isShort ? 6 : 12
-  return { round: total - deck.length / 4 - (next.length > 0 ? 1 : 0), total }
-}
-
-function stripMarkup(match: Match, side: keyof typeof centerStrips) {
-  const { round, total } = roundOf(match)
-  const isOpening = match.phase.kind === 'opening'
-  const hasNext = match.next.length > 0
-  const labels = [match.phase.kind === 'over' ? '' : isOpening ? 'Claim one' : 'Place now', hasNext ? 'Claim next' : '']
-  const facing = side === 'north' ? labels.reverse() : labels
-  const title = match.phase.kind === 'over' ? 'Game over'
-    : !hasNext && !isOpening ? 'Last round' : `Round ${round} of ${total}`
-  return `<div class="labels">${facing.map(label => `<span>${label}</span>`).join('')}</div>
-    <p>${title}</p><button class="menu">Menu</button>`
-}
-
-function resultMarkup(match: Match) {
-  const { scores, winners } = result(match)
-  const verdict = winners.length > 1 ? 'Shared win' : 'Wins'
-  const rows = scores.map(({ seat, score }) =>
-    `<tr>
-      <td>${pawn(seat)}</td><th scope="row">${seatNames[seat]}</th>
-      <td>${winners.includes(seat) ? verdict : ''}</td><td class="score">${score}</td>
-    </tr>`).join('')
-  return `<table>${rows}</table>`
 }
 
 const dots = (count: number) => Array.from({ length: count }, () => '<i></i>').join('')
@@ -183,11 +157,13 @@ export function createView(root: HTMLElement) {
     window.innerHTML = '<svg viewBox="0 0 504 504"><rect class="deep" width="504" height="504"/><rect width="504" height="504" fill="url(#soundings)"/><g class="chart"></g></svg>'
     const tray = add('section', 'tray', areas.tray)
     tray.setAttribute('aria-label', seatNames[seat])
-    for (const element of [window, tray]) {
+    const badge = add('div', 'badge', areas.badge)
+    badge.innerHTML = pawn(seat)
+    for (const element of [window, tray, badge]) {
       element.dataset.seat = String(seat)
       element.classList.toggle('turned', isTurned(seat))
     }
-    return { seat, window, tray, chart: window.querySelector<SVGGElement>('.chart')! }
+    return { seat, window, tray, badge, chart: window.querySelector<SVGGElement>('.chart')! }
   })
 
   function addMarks({ x, width, outerX }: { x: number; width: number; outerX: number }) {
@@ -209,54 +185,98 @@ export function createView(root: HTMLElement) {
   const columns = (['current', 'next'] as const).map(name =>
     ({ name, slots: draftSlots[name].map(area => add('button', 'slot', area)) }))
 
-  const strips = (['north', 'south'] as const).map(side => {
-    const strip = add('section', 'strip', centerStrips[side])
-    strip.setAttribute('aria-label', `Round, ${side} side`)
-    strip.classList.toggle('turned', side === 'north')
-    return { side, strip }
-  })
-
-  const sides: readonly Side[] = ['north', 'south']
-  function addFacing(tag: string, className: string, area: Rect, side: Side) {
-    const element = add(tag, className, area)
-    element.classList.toggle('turned', side === 'north')
-    return element
+  function addFacing(tag: string, className: string, area: Readonly<Record<Side, Rect>>, label?: string) {
+    return sides.map(side => {
+      const element = add(tag, className, area[side])
+      element.classList.toggle('turned', side === 'north')
+      if (label) element.setAttribute('aria-label', label)
+      return element
+    })
+  }
+  function addButtons(className: string, area: Readonly<Record<Side, Rect>>, text: string) {
+    const buttons = addFacing('button', className, area)
+    for (const button of buttons) button.textContent = text
+    return buttons
   }
 
-  const results = sides.map(side => addFacing('section', 'result', resultAreas[side], side))
-  for (const element of results) element.setAttribute('aria-label', 'Final scores')
-
-  const panels = sides.map(side => {
-    const { panel, choices, close } = newGamePanels[side]
-    const heading = addFacing('section', 'panel', panel, side)
-    heading.innerHTML = '<h2>New game</h2>'
-    const buttons = [...choices, close].map((area, index) => {
-      const button = addFacing('button', 'choice', area, side)
-      button.textContent = gameChoices[index]?.label ?? 'Close'
-      return button
-    })
-    return { side, elements: [heading, ...buttons] }
+  const seatButtons = seats.map(seat => {
+    const button = add('button', 'corner', seatAreas[seat].island)
+    button.dataset.seat = String(seat)
+    button.classList.toggle('turned', isTurned(seat))
+    return button
   })
+  const notes = addFacing('section', 'note', controls.roundNote)
+  const strips = addFacing('section', 'strip', controls.strip, 'Round')
+  const results = addFacing('section', 'result', controls.result, 'Final scores')
+  const titles = addFacing('header', 'title', controls.title)
+  const choices = {
+    five: addFacing('button', 'choice', controls.five),
+    seven: addFacing('button', 'choice', controls.seven),
+    centered: addFacing('button', 'choice', controls.centered),
+    complete: addFacing('button', 'choice', controls.complete),
+  }
+  const startButtons = addButtons('start', controls.start, 'Start')
+  const newGameButtons = addButtons('plain', controls.newGame, 'New game')
+  const endButtons = [...addButtons('plain', controls.again, 'Play again'), ...addButtons('plain', controls.change, 'Start screen')]
+  const soundButtons = addFacing('button', 'plain sound', controls.sound)
+  const questions = addFacing('section', 'question', controls.question)
+  for (const question of questions) question.innerHTML = '<h2>Start a new game?</h2><p>This game will be lost.</p>'
+  const keepButtons = addButtons('answer', controls.keep, 'Keep playing')
+  const leaveButtons = addButtons('answer', controls.end, 'End this game')
 
   const floating = seats.map(seat => {
     const tile = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     tile.classList.add('drag')
     tile.setAttribute('aria-hidden', 'true')
     root.append(tile)
-    return { seat, tile }
+    const points = document.createElement('div')
+    points.className = 'points'
+    points.classList.toggle('turned', isTurned(seat))
+    root.append(points)
+    return { seat, tile, points }
   })
 
-  return function render({ match, plan, menu }: Scene) {
-    const turn = turnState(match)
-    const active = turn.active?.seat
-    const isReady = readyMove(plan, turn) !== undefined
+  const herald = add('div', 'herald', { x: 916, y: 496, width: 88, height: 88 })
 
-    for (const { seat, window, tray, chart } of corners) {
+  const show = (elements: readonly HTMLElement[], isShown: boolean) => {
+    for (const element of elements) element.hidden = !isShown
+  }
+
+  function renderStart(setup: Scene['setup']) {
+    for (const { seat, window, chart } of corners) {
+      const isSeated = setup.seats.includes(seat)
+      const button = seatButtons[seat]!
+      const island = createIsland(setup.size)
+      window.hidden = false
+      window.classList.remove('active', 'waiting', 'lit')
+      button.classList.toggle('seated', isSeated)
+      button.setAttribute('aria-pressed', String(isSeated))
+      fill(button, cornerMarkup(seat, isSeated))
+      fill(chart, isSeated ? chartMarkup(island, '') : '')
+      chart.style.transform = slidePosition(island)
+    }
+    for (const title of titles) fill(title, titleMarkup(setup))
+    for (const { name, markup, isChosen, isOpen } of choicesOf(setup)) {
+      for (const button of choices[name]) {
+        fill(button, markup)
+        button.setAttribute('aria-pressed', String(isChosen))
+        button.toggleAttribute('disabled', !isOpen)
+      }
+    }
+    for (const button of startButtons) button.toggleAttribute('disabled', !canStart(setup))
+  }
+
+  function renderSeats({ match, plan, isAgain }: Scene & { match: Match }, turn: TurnGuide | undefined, bonuses: Scene['setup']['bonuses']) {
+    const winners = turn ? [] : result(match, bonuses).winners
+    for (const { seat, window, tray, badge, chart } of corners) {
       const player = match.players.find(player => player.seat === seat)
-      const { tile: floatingTile } = floating[seat]!
-      window.hidden = tray.hidden = !player
-      floatingTile.style.display = 'none'
+      window.hidden = tray.hidden = badge.hidden = !player
       if (!player) continue
+      const isLit = seat === turn?.seat || winners.includes(seat)
+      for (const element of [window, tray, badge]) {
+        element.classList.toggle('active', isLit)
+        element.classList.toggle('waiting', turn !== undefined && !isLit)
+      }
       const { island } = player
       const { placement } = moveOf(plan, seat)
       const tile = tileToPlace(match, seat)
@@ -265,19 +285,21 @@ export function createView(root: HTMLElement) {
       const preview = tile && placement
         ? previewMarkup(tile, placement, size, isLegal(island, tile, placement)) : ''
 
-      window.classList.toggle('active', seat === active)
-      tray.classList.toggle('active', seat === active)
+      window.classList.toggle('lit', turn?.seat === seat && turn.target === 'island')
+      if (isTileHeld(plan, seat)) motion.holdStill(chart)
       fill(chart, chartMarkup(island, preview))
       chart.style.transform = slidePosition(island)
-      fill(tray, trayMarkup({
-        match, player, tile,
+      fill(tray, turn ? trayMarkup({
+        player, tile, turn,
         isOut: drag !== undefined || placement !== undefined,
-        isActive: seat === active,
-        isReady: seat === active && isReady,
-      }))
+        isStuck: tile !== undefined && legalPlacements(island, tile).length === 0,
+        isActive: seat === turn.seat,
+        guide: trayGuide({ match, plan, isAgain }, seat),
+      }) : finalTrayMarkup(match, bonuses, seat))
 
       const isSnapped = placement !== undefined
       if (!drag || !tile || isSnapped) continue
+      const { tile: floatingTile } = floating[seat]!
       const lifted: Placement = { at: { x: 0, y: 0 }, turn: drag.turn }
       const center = firstSquareCenter({ ...drag, size: island.size })
       fill(floatingTile, `${tileMarkup(tile, lifted, size)}<rect class="edge" ${outlineOf(lifted, size)}/>`)
@@ -286,7 +308,10 @@ export function createView(root: HTMLElement) {
       floatingTile.style.transform =
         `translate(${center.x - size / 2}px, ${center.y - size / 2}px) rotate(${isTurned(seat) ? 180 : 0}deg)`
     }
+  }
 
+  function renderDraft(match: Match, plan: Scene['plan'], turn: TurnGuide | undefined) {
+    const active = turn?.seat
     const claim = active === undefined ? undefined : moveOf(plan, active).claim
     const claimColumn = match.phase.kind === 'opening' ? 'current' : 'next'
     for (const { name, slots } of columns) {
@@ -296,22 +321,98 @@ export function createView(root: HTMLElement) {
         if (!slot) continue
         const state = slotState(match, name, index, claim !== undefined)
         button.dataset.state = state
+        button.classList.toggle('lit', turn?.target === 'slots' && name === claimColumn && slot.claimedBy === undefined)
         const isClaim = name === claimColumn && index === claim
         const owner = slot.claimedBy === undefined ? 'open' : `claimed by ${seatNames[slot.claimedBy]}`
         button.setAttribute('aria-label', `${describe(slot.tile)}, ${owner}`)
         fill(button, slotMarkup(slot, { state, claim: isClaim ? active : undefined }))
       }
     }
-    const isOver = match.phase.kind === 'over'
-    for (const mark of [...currentMarks, ...middleMarks]) mark.hidden = isOver
-    for (const mark of nextMarks) mark.hidden = match.next.length === 0
-    for (const element of results) {
-      element.hidden = !isOver
-      if (isOver) fill(element, resultMarkup(match))
+  }
+
+  function animate(change: Change, match: Match, slidFrom: readonly string[]) {
+    switch (change.kind) {
+      case 'placed': return animatePlacing(change, match, slidFrom[change.seat] ?? '')
+      case 'turn': return announce(change.seat)
+      case 'dealt':
+        for (const { name, slots } of columns) {
+          for (const slot of slots) {
+            if (name === 'next') motion.appear(slot, change.hasMoved ? 200 : 0)
+            else if (change.hasMoved) motion.moveOver(slot, draftSlots.next[0]!.x - draftSlots.current[0]!.x)
+          }
+        }
+        return
+      case 'over':
+        for (const element of [...results, ...strips]) motion.appear(element, 200)
+        return
+      case 'claimed':
+      case 'discarded': return
     }
-    for (const { side, elements } of panels) {
-      for (const element of elements) element.hidden = side !== menu
+  }
+
+  function announce(seat: Seat) {
+    const { badge } = corners[seat]!
+    const { x, y } = seatAreas[seat].badge
+    herald.innerHTML = pawn(seat)
+    herald.classList.toggle('turned', isTurned(seat))
+    motion.fly(herald, { x: x - 916, y: y - 496 })
+    motion.land(badge)
+  }
+
+  function animatePlacing(
+    { seat, cells: [first, second], points }: Extract<Change, { kind: 'placed' }>, match: Match, slidFrom: string,
+  ) {
+    const island = match.players.find(player => player.seat === seat)?.island
+    if (!island || !first || !second) return
+    const { chart } = corners[seat]!
+    const size = squareSize(island.size)
+    const middle = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }
+    for (const cell of [first, second]) {
+      const square = chart.querySelector<SVGGElement>(`[data-cell="${keyOf(cell)}"]`)
+      if (square) motion.settle(square, { x: (middle.x + 0.5) * size, y: (middle.y + 0.5) * size })
     }
-    for (const { side, strip } of strips) fill(strip, stripMarkup(match, side))
+    if (slidFrom !== chart.style.transform) motion.slide(chart, slidFrom, chart.style.transform)
+    if (points === 0) return
+    const { x, y } = cellToTable({ seat, size: island.size, bounds: bounds(island) }, middle)
+    const label = floating[seat]!.points
+    label.textContent = `+${points}`
+    label.style.left = `${x - 60}px`
+    label.style.top = `${y - 32}px`
+    motion.rise(label, isTurned(seat) ? 64 : -64)
+  }
+
+  return function render(scene: Scene, changes: readonly Change[] = []) {
+    const { setup, match, plan, asking, isMuted } = scene
+    const isOver = match?.phase.kind === 'over'
+    const isPlaying = match !== undefined && !isOver
+    const slidFrom = corners.map(({ chart }) => chart.style.transform)
+
+    show([...seatButtons, ...titles, ...Object.values(choices).flat(), ...startButtons], !match)
+    show([...currentMarks, ...middleMarks, ...newGameButtons], isPlaying)
+    show(nextMarks, isPlaying && match.next.length > 0)
+    show(strips, match !== undefined)
+    show(notes, isPlaying && match.next.length === 0)
+    show([...results, ...endButtons], isOver)
+    for (const elements of [questions, keepButtons, leaveButtons]) {
+      for (const [index, element] of elements.entries()) element.hidden = sides[index] !== asking
+    }
+    for (const button of soundButtons) {
+      fill(button, soundMarkup(isMuted))
+      button.setAttribute('aria-label', isMuted ? 'Turn sound on' : 'Turn sound off')
+    }
+    for (const { tile } of floating) tile.style.display = 'none'
+
+    if (!match) {
+      for (const { tray, badge } of corners) tray.hidden = badge.hidden = true
+      for (const { slots } of columns) show(slots, false)
+      return renderStart(setup)
+    }
+    const turn = turnGuide({ ...scene, match })
+    renderSeats({ ...scene, match }, turn, setup.bonuses)
+    renderDraft(match, plan, turn)
+    for (const note of notes) fill(note, noteMarkup(match))
+    for (const [index, strip] of strips.entries()) fill(strip, stripMarkup(match, setup.bonuses, turn, sides[index] === 'north'))
+    if (isOver) for (const element of results) fill(element, resultMarkup(match, setup.bonuses))
+    for (const change of changes) animate(change, match, slidFrom)
   }
 }

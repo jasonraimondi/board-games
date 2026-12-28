@@ -2,7 +2,8 @@ import { bounds, createIsland, legalPlacements, place, score } from './island.ts
 import { createPlan, type Plan } from './plan.ts'
 import { tiles } from './tiles.ts'
 import type { Island, Match, Placement, Player, Seat, Slot, Tile } from './types.ts'
-import type { Scene } from './view.ts'
+
+type Scene = { readonly match: Match; readonly plan: Plan }
 
 function tile(number: number): Tile {
   const found = tiles[number - 1]
@@ -102,6 +103,12 @@ const last: Match = {
   deck: [],
 }
 
+const shared: Match = {
+  phase: { kind: 'over' },
+  players: [player(0, [19, 3, 28]), player(1, [19, 3, 28]), player(2, [19, 3, 28]), player(3, [19, 3, 28])],
+  current: [], next: [], deck: [],
+}
+
 const opening: Match = {
   phase: { kind: 'opening', pawns: [3, 0] },
   players: [player(0, []), player(1, []), player(2, []), player(3, [])],
@@ -116,6 +123,7 @@ export const fixtures: Readonly<Record<string, Scene>> = {
   four: waiting,
   seven: { match: seven, plan: planWith([[0, firstLegal(seven, 0, 43)]]) },
   last: { ...waiting, match: last },
+  shared: { ...waiting, match: shared },
   opening: { match: opening, plan: planWith([], { seat: 3, slot: 1 }) },
   legal: {
     match: four,

@@ -1,10 +1,14 @@
 # Twin Isle
 
-A tile-drafting island game for two to four players on one screen. It opens on a two-player game. Either Menu button starts a new one with two, three or four players, or with 7×7 islands for two. [`RULES.md`](RULES.md) has the full rules.
+A tile-drafting island game for two to four players on one screen. Tap a corner to sit there, choose the island size and the bonuses, then tap **Start**. Both long sides have the same controls. [`RULES.md`](RULES.md) has the full rules.
+
+The lit corner with the large pawn is the player to act. Its tray names the next step, and the thing to touch has a pulsing gold ring. The banner on each side says who the table is waiting for. Waiting players can already place their own tile. `src/guide.ts` holds all of these words.
+
+The speaker button turns the sound off and on. `src/sound.ts` makes the sounds, so there are no audio files. A browser plays them only after the first touch.
 
 ## Browser
 
-Use Node 24 or newer. Run `npm ci`, then `npm run dev` and open the local URL Vite prints. `npm test` checks the rules, the touch handling and the layout. Add `?fixture=four` to the URL to open a fixed position from `src/fixtures.ts`. `npm run build` produces a static site in `dist/` with relative asset URLs.
+Use Node 24 or newer. Run `npm ci`, then `npm run dev` and open the local URL Vite prints. `npm test` checks the rules, the touch handling, the layout and the words for each step. Add `?fixture=four` to the URL to open a fixed position from `src/fixtures.ts`. `npm run build` produces a static site in `dist/` with relative asset URLs.
 
 ## Board
 

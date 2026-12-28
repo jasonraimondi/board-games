@@ -90,6 +90,9 @@
       <g id="pawn-2" class="pawn-shape"><path d="M28 4L53 49H3Z"/><path class="inlay" d="M28 23L38 41H18Z"/></g>
       <g id="pawn-3" class="pawn-shape"><path d="M28 2L54 28 28 54 2 28Z"/><path class="inlay" d="M28 18L38 28 28 38 18 28Z"/></g>
       <g id="turn" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M25 10A11 11 0 1 0 27 18"/><path d="M26 3V11H18"/></g>
+      <g id="speaker"><path d="M4 12H10L17 6V26L10 20H4Z" fill="currentColor"/></g>
+      <g id="loud"><use href="#speaker"/><path d="M21 11Q25 16 21 21M25 7Q32 16 25 25" fill="none" stroke="currentColor" stroke-width="2.6"/></g>
+      <g id="silent"><use href="#speaker"/><path d="M21 12L29 20M29 12L21 20" stroke="currentColor" stroke-width="2.8"/></g>
     </svg>
     <main></main>
     <script type="module" src="./src/main.ts"></script>
