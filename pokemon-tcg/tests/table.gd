@@ -242,6 +242,13 @@ func _news() -> void:
 	bridge.happen(rematch, [["Mulligan", 1], ["First", 1], ["Turn", 1, {"amount": 1}]])
 	if _events(old, rematch) != []:
 		_fail("A rematch replays %s" % [_events(old, rematch)])
+	if _events({}, rematch) != []:
+		_fail("A restart early in a match replays %s" % [_events({}, rematch)])
+	var short := old.duplicate(true)
+	short.events = old.events.slice(0, 1)
+	short.events[0].n = 1
+	if _events(short, rematch) != []:
+		_fail("A rematch after a short match replays %s" % [_events(short, rematch)])
 	var later := rematch.duplicate(true)
 	bridge.happen(later, [["Bench", 1, {"pokemon": 3, "card": "46"}]])
 	if _events(rematch, later) != ["Bench"]:
@@ -255,7 +262,7 @@ func _restart() -> void:
 		_fail("Waking up replays what happened meanwhile")
 	var last: Dictionary = JSON.parse_string(bridge.tableBoard()).events.back()
 	bridge.change = func(state):
-		state.events = range(9, 39).map(func(n): return last.merged({"n": n}, true))
+		state.events = range(1, 31).map(func(n): return last.merged({"n": n}, true))
 	var running: Node = board
 	board = running.duplicate()
 	board.set_script(running.get_script())
@@ -270,6 +277,63 @@ func _restart() -> void:
 		_fail("After an app restart the next step does not play alone")
 	board.free()
 	board = running
+
+const WAITING := {
+	"menu": [["Menu", 0]], "both-active": [["Active", 0], ["Active", 1]], "one-active": [["Active", 1]], "bench": [["Bench", 0]],
+	"mulligan": [["Mulligan", 1]], "bonus": [["Bonus", 0]], "prize": [["Prize", 0]], "replace": [["Replace", 1]],
+	"prize-and-replace": [["Prize", 0], ["Replace", 1]], "lure": [["Lure", 0]], "lass": [["Lass", 0], ["Lass", 1]], "lass-one": [["Lass", 1]],
+	"trade": [["Trade", 0]], "retrieve": [["Retrieve", 0]], "energy": [["Energy", 0]]}
+
+func _waiting(suffix: String) -> void:
+	var headlines := {"Menu": "Your turn", "Active": "Choose your Active", "Bench": "Choose your Bench", "Mulligan": "Look at your phone",
+		"Bonus": "Choose extra cards", "Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure",
+		"Lass": "Look at your phone", "Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Energy": "Choose an Energy"}
+	for name in WAITING:
+		var setup: bool = name in ["both-active", "one-active", "bench", "mulligan", "bonus"]
+		await _show("setup" if setup else "turn", func(state):
+			var menu: Dictionary = state.asks[0]
+			state.asks = WAITING[name].map(func(ask): return menu if ask[0] == "Menu" else {"id": 70 + ask[1], "player": ask[1], "kind": ask[0],
+				"min": 1, "max": 1, "shown": [], "options": _options(ask[0], ask[1])}))
+		await _save_state(name + suffix)
+		var kinds := {}
+		for ask in WAITING[name]:
+			kinds[1 - int(ask[1]) if bridge.swapped else int(ask[1])] = ask[0]
+		var turn := 1 if bridge.swapped else 0
+		for player in 2:
+			var words: Array = board.upright[player]
+			var other: String = board._who(1 - player)
+			var expected: String = headlines[kinds[player]] if kinds.has(player) else "%s's turn" % other if name == "menu" else "Wait for %s" % other
+			if expected not in words:
+				_fail("%s: player %d does not read '%s'" % [name, player, expected])
+			if ("Wait" in words) != (not kinds.has(player) and name != "menu"):
+				_fail("%s: player %d does not see who Board waits for" % [name, player])
+			if (("Your turn" if player == turn else "%s's turn" % other) in words) == setup:
+				_fail("%s: player %d cannot tell whose turn it is" % [name, player])
+			if board._acts(player) != kinds.has(player):
+				_fail("%s: the wrong half is lit" % name)
+
+func _options(kind: String, player: int) -> Array:
+	var blank := {"from": null, "card": null, "pokemon": null, "energy": [], "number": null, "effect": true}
+	match kind:
+		"Prize": return range(6).map(func(n): return blank.merged({"key": "prize:%d" % n, "number": n}, true))
+		"Replace": return [[3, 4], [5, 6]][player].map(func(id): return blank.merged({"key": "pokemon:%d" % id, "pokemon": id}, true))
+		"Lure": return [5, 6].map(func(id): return blank.merged({"key": "pokemon:%d" % id, "pokemon": id}, true))
+		"Energy": return ["Grass", "Water"].map(func(type): return blank.merged({"key": "energy:1:" + type, "pokemon": 1, "energy": [type]}, true))
+	return []
+
+func _save_state(name: String) -> void:
+	if output.is_empty():
+		return
+	await RenderingServer.frame_post_draw
+	_save("state-" + name)
+
+func _light() -> void:
+	for i in 1000:
+		var point: Vector2 = board._along(i / 1000.0)
+		for half in [board.NEAR, board.FAR]:
+			var spot := Rect2(half * point - Vector2(6, 6), Vector2(12, 12))
+			if not SCREEN.encloses(spot) or spot.intersects(SYSTEM_BUTTON):
+				_fail("The moving light leaves the frame at %s" % point)
 
 func _notices() -> void:
 	var notices := {"OtherVersion": "The game was updated, so the saved match cannot go on.", "Damaged": "The saved match could not be opened.",
@@ -296,7 +360,7 @@ func _times() -> void:
 	bridge.happen(state, [["Attack", 0, {"pokemon": 1, "text": "Twineedle"}], ["Coins", 0, {"coins": [true, false], "text": "Twineedle"}],
 		["Damage", 1, {"pokemon": 2, "amount": 30, "text": "attack"}], ["Turn", 1, {"amount": 2}], ["Draw", 1, {"amount": 1}]])
 	var times: Array = board.Motion.schedule(state.events).map(func(entry): return [entry.event.kind, snappedf(entry.at, .01), snappedf(entry.land, .01)])
-	if times != [["Attack", 0.0, 0.0], ["Coins", 0.9, 2.95], ["Damage", 2.95, 3.09], ["Turn", 3.65, 3.65], ["Draw", 4.05, 4.45]]:
+	if times != [["Attack", 0.0, 0.0], ["Coins", 0.9, 2.95], ["Damage", 2.95, 3.09], ["Turn", 3.65, 3.65], ["Draw", 4.4, 4.8]]:
 		_fail("An attack with two coins runs at %s" % [times])
 
 func _begin(happenings: Array, moment := "turn") -> void:
@@ -321,6 +385,7 @@ func _coin_words() -> Array:
 func _attack_in_order() -> void:
 	await _begin([["Attack", 0, {"pokemon": 1, "text": "Vine Whip"}], ["Coins", 0, {"coins": [true, false], "text": "Vine Whip"}],
 		["Damage", 1, {"pokemon": 2, "amount": 20, "text": "attack"}], ["Turn", 1, {"amount": 6}]])
+	board.motion.rate = 1.0
 	await _pass(0.4)
 	for words in board.upright:
 		if not "attacks with" in words or not "Vine Whip" in words:
@@ -354,6 +419,7 @@ func _buttons_in_motion() -> void:
 		if skipped:
 			await _tap_half(0, 1290, 78)
 		else:
+			board.block_until = 0
 			await _pass(5)
 		if board.motion.running():
 			_fail("A tap or the end did not stop the motion")
@@ -368,6 +434,12 @@ func _buttons_in_motion() -> void:
 	await _tap_half(0, 1860, 481)
 	if board.modal != "menu" or not board.targets.has("back"):
 		_fail("The menu does not open during motion")
+	await _begin([["Win", 0]], "result")
+	await _frame()
+	bridge.sent.clear()
+	await _tap_half(0, 1320, 280)
+	if not bridge.sent.is_empty():
+		_fail("Rematch works before the win has been shown")
 	await _begin([["Trainer", 0, {"card": "91"}], ["Trainer", 0, {"card": "94"}], ["Trainer", 0, {"card": "91"}]])
 	await _pass(4.05)
 	if board.motion.running():
@@ -467,7 +539,7 @@ func _every_pokemon() -> void:
 		if "Coming in the next build" in board.words:
 			later.append(face.name)
 	later.sort()
-	if later != ["Beedrill", "Kakuna", "Magikarp", "Ninetales", "Starmie"]:
+	if later != []:
 		_fail("Attacks of the next build are on %s" % [later])
 
 func _menu() -> void:
@@ -548,6 +620,11 @@ func _run() -> void:
 	_news()
 	await _restart()
 	await _notices()
+	_light()
+	await _waiting("")
+	bridge.swapped = true
+	await _waiting("-swapped")
+	bridge.swapped = false
 	_times()
 	await _attack_in_order()
 	await _buttons_in_motion()

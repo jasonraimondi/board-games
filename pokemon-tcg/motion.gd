@@ -5,8 +5,8 @@ const MOST := 4.0
 const HURRY := 2.0
 const FLIP := 0.85
 const COIN_REST := 0.35
-const FOLLOW := {"Turn Draw": 0.4, "Discard Discard": 0.12, "Retrieve Retrieve": 0.12}
-const TIMES := {"First": 1.1, "Turn": 0.8, "Draw": 0.4, "Bench": 0.45, "Attach": 0.45, "Evolve": 0.7, "Trainer": 1.8, "Active": 0.55,
+const FOLLOW := {"Turn Draw": 0.75, "Discard Discard": 0.12, "Retrieve Retrieve": 0.12}
+const TIMES := {"First": 1.1, "Turn": 1.2, "Draw": 0.4, "Bench": 0.45, "Attach": 0.45, "Evolve": 0.7, "Trainer": 1.8, "Active": 0.55,
 	"Attack": 0.9, "Damage": 0.7, "Heal": 0.7, "Inflict": 0.8, "Shield": 0.8, "Discard": 0.3, "KnockOut": 0.9, "Prize": 0.5,
 	"Retrieve": 0.4, "SuddenDeath": 1.6, "Win": 1.4}
 # The part of the time after which the table shows the event as done. The others show it from the start.

@@ -54,9 +54,13 @@ const PROMPTS := {
 }
 const NOTICES := {"OtherVersion": "The game was updated, so the saved match cannot go on.", "Damaged": "The saved match could not be opened.",
 	"Unsaved": "Saving failed. The table keeps trying."}
-const WAITS := {"Mulligan": "looking at your hand", "Bonus": "extra cards", "Active": "opening Pokémon", "Bench": "opening Bench",
-	"Prize": "taking a Prize", "Replace": "new Active", "Lure": "Lure", "Energy": "choosing an Energy",
-	"Trade": "Energy Retrieval", "Retrieve": "Energy Retrieval", "Lass": "looking at your hand"}
+const HEADLINES := {"Mulligan": "Look at your phone", "Bonus": "Choose extra cards", "Active": "Choose your Active", "Bench": "Choose your Bench",
+	"Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure", "Energy": "Choose an Energy",
+	"Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Lass": "Look at your phone"}
+const WAITS := {"Mulligan": "%s is looking at your hand.", "Bonus": "%s chooses extra cards.", "Active": "%s chooses an Active Pokémon.",
+	"Bench": "%s chooses Pokémon for the Bench.", "Prize": "%s takes a Prize.", "Replace": "%s chooses a new Active.",
+	"Lure": "%s chooses from your Bench.", "Energy": "%s chooses an Energy.", "Trade": "%s chooses a card to trade.",
+	"Retrieve": "%s takes back Energy.", "Lass": "%s is looking at your hand."}
 
 var plugin: Object
 # What the table draws. While motion runs it is behind `latest`.
@@ -78,10 +82,13 @@ var pictures := {}
 var base := Transform2D.IDENTITY
 var motion := Motion.new()
 var sound := Sound.new()
+var light := Node2D.new()
 var resumed := false
 
 func _ready() -> void:
 	add_child(sound)
+	add_child(light)
+	light.draw.connect(_shine)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	get_tree().create_timer(30.0, true, false, true).timeout.connect(_exit_if_failed)
 	if not Board.is_on_device:
@@ -138,8 +145,10 @@ func _show_view() -> void:
 		view = latest.merged({"table": motion.table, "events": motion.past, "asks": [], "aim": null}, true)
 	targets.clear()
 	queue_redraw()
+	light.queue_redraw()
 
 func _process(delta: float) -> void:
+	light.queue_redraw()
 	if motion.running():
 		_advance(delta)
 	if plugin and Time.get_ticks_msec() >= next_refresh:
@@ -394,11 +403,14 @@ func _half(player: int) -> void:
 	_place(FAR if player else NEAR)
 	var side: Dictionary = view.table.sides[player]
 	var over: bool = view.table.result != null
-	var turn: bool = view.table.player != null and int(view.table.player) == player and not over
-	draw_rect(Rect2(0, 0, 1920, 540), INK if _ask(player) or motion.running() and turn else BASE)
-	if turn:
-		draw_rect(Rect2(6, 6, 1908, 528), Color(COLORS[player]), false, 12)
-	_name_area(player, side, turn)
+	var turn := _has_turn(player)
+	var color := Color(COLORS[player])
+	var changing := _playing("Turn")
+	var flash := .5 * (1 - motion.progress(changing)) if turn and changing else 0.0
+	draw_rect(Rect2(0, 0, 1920, 540), INK.lerp(color, .1 + flash) if _acts(player) else BASE)
+	if _acts(player):
+		draw_rect(Rect2(6, 6, 1908, 528), color.darkened(.22), false, 12)
+	_name_area(player, side)
 	_active(side)
 	if over:
 		_result(player)
@@ -430,34 +442,96 @@ func _speaker(center: Vector2) -> void:
 		draw_line(center + Vector2(8, -9), center + Vector2(26, 9), RED.lightened(.3), 5, true)
 		draw_line(center + Vector2(8, 9), center + Vector2(26, -9), RED.lightened(.3), 5, true)
 
-func _name_area(player: int, side: Dictionary, turn: bool) -> void:
-	var color := INK if turn else CREAM
-	_box(NAME, Color(COLORS[player]) if turn else SHADE, 18)
-	var x := NAME.position.x + 24
-	var width := NAME.size.x - 48
-	_text(x, 92, width, _who(player), 50, INK if turn else Color(COLORS[player]), HORIZONTAL_ALIGNMENT_LEFT)
-	var headline := ""
-	var detail := ""
+func _has_turn(player: int) -> bool:
+	return view.table.player != null and int(view.table.player) == player and view.table.result == null
+
+func _acts(player: int) -> bool:
+	return _has_turn(player) if motion.running() else _ask(player) != null
+
+func _awaited(player: int) -> Variant:
+	var ask: Variant = _ask(1 - player)
+	return ask if ask and ask.kind != "Menu" and _ask(player) == null else null
+
+func _name_area(player: int, side: Dictionary) -> void:
+	var acts := _acts(player)
 	var other := 1 - player
-	var waiting: Variant = _ask(other)
+	var own := Color(COLORS[player])
+	var color := INK if acts else CREAM
+	var ask: Variant = _ask(player)
+	var headline := "Your turn"
+	var lead := own
+	var detail := ""
 	if view.table.result:
 		headline = "Match over"
-	elif turn:
-		headline = "Your turn"
-	elif view.table.phase == "Setup":
-		headline = "Setup"
-	else:
+	elif ask and ask.kind != "Menu":
+		headline = HEADLINES[ask.kind]
+	elif _awaited(player):
+		headline = "Wait for %s" % _who(other)
+		lead = Color(COLORS[other])
+	elif not _has_turn(player):
 		headline = "%s's turn" % _who(other)
-	if _ask(player) == null and waiting and waiting.kind != "Menu":
-		detail = "Waiting for %s: %s" % [_who(other), WAITS[waiting.kind]]
-	elif turn:
+		lead = Color(COLORS[other])
+	else:
 		detail = "Energy this turn: %s" % ("used" if side.energyUsed else "not used yet")
-	_text(x, 144, width, headline, 38, color, HORIZONTAL_ALIGNMENT_LEFT)
-	_paragraph(x, 186, width, detail, 28, 2, color)
+	_box(NAME, own if acts else SHADE, 18)
+	var x := NAME.position.x + 24
+	var width := NAME.size.x - 48
+	var chip := _turn_chip(player) if ask and ask.kind != "Menu" or _awaited(player) else ""
+	_text(x, 80, width - (206 if chip else 0), _who(player), 38, INK if acts else own, HORIZONTAL_ALIGNMENT_LEFT)
+	if chip:
+		var whose: Variant = view.table.player
+		_box(Rect2(338, 48, 194, 44), INK if acts else SHADE if whose == null else Color(COLORS[int(whose)]), 22, MUTED if whose == null else Color.TRANSPARENT)
+		_text(348, 80, 174, chip, 26, INK if not acts and whose != null else CREAM if whose == null else Color(COLORS[int(whose)]))
+	var size := 66
+	var font := ThemeDB.fallback_font
+	while size > 46 and font.get_string_size(headline, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 2
+	var wraps := font.get_string_size(headline, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width
+	_paragraph(x, 146 if wraps else 158, width, headline, size, 2, INK if acts else lead)
+	if detail:
+		_text(x, 208, width, detail, 28, color, HORIZONTAL_ALIGNMENT_LEFT)
 	var away: bool = not view.players[player].present
 	if view.get("notice") == "Unsaved":
-		_text(x + 170, 266, width - 170, "Not saved, retrying", 28, RED if turn else GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(x, 266, 165, "Phone away" if away else "%d in hand" % side.hand, 28, RED if away and turn else GOLD if away else color, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(x + 170, 266, width - 170, "Not saved, retrying", 28, RED if acts else GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(x, 266, 165, "Phone away" if away else "%d in hand" % side.hand, 28, RED if away and acts else GOLD if away else color, HORIZONTAL_ALIGNMENT_LEFT)
+
+func _turn_chip(player: int) -> String:
+	if view.table.player == null:
+		return "Setup"
+	return "Your turn" if _has_turn(player) else "%s's turn" % _who(1 - player)
+
+func _shine() -> void:
+	if view.is_empty() or view.table == null or not modal.is_empty():
+		return
+	var seconds := Time.get_ticks_msec() / 1000.0
+	for player in 2:
+		if not _acts(player):
+			continue
+		light.draw_set_transform_matrix(FAR if player else NEAR)
+		var color := Color(COLORS[player])
+		for start in [0.0, .5]:
+			for i in 40:
+				light.draw_circle(_along(start + seconds / 7 - i * .0014), 6, Color(CREAM, 1 - i / 40.0), true, -1, true)
+		if motion.running():
+			continue
+		var breath := fposmod(seconds / 1.3, 1)
+		var halo := StyleBoxFlat.new()
+		halo.draw_center = false
+		halo.border_color = Color(color, 1 - breath)
+		halo.set_border_width_all(6)
+		halo.set_corner_radius_all(24)
+		light.draw_style_box(halo, NAME.grow(2 + 9 * breath))
+
+# A point on the frame of one half, for 0 to 1 of the way around.
+static func _along(part: float) -> Vector2:
+	var way := fposmod(part, 1) * 4872
+	if way < 1908:
+		return Vector2(6 + way, 6)
+	if way < 2436:
+		return Vector2(1914, 6 + way - 1908)
+	if way < 4344:
+		return Vector2(1914 - (way - 2436), 534)
+	return Vector2(6, 534 - (way - 4344))
 
 func _active(side: Dictionary) -> void:
 	if side.active == null:
@@ -596,13 +670,15 @@ func _actions(player: int, side: Dictionary, turn: bool) -> void:
 	elif ask and ask.kind != "Menu":
 		var words: Array = PROMPTS[ask.kind]
 		_prompt(words[0], words[1].replace("%s", _who(1 - player)))
+	elif _awaited(player):
+		_prompt("Wait", WAITS[_awaited(player).kind] % _who(1 - player), Color(COLORS[1 - player]))
 	elif side.active and side.active.card != null:
 		_moves(player, faces[side.active.card], turn)
 
-func _prompt(title: String, detail: String) -> void:
-	_box(ACTIONS, SHADE, 18, GLOW)
-	_text(1106, 88, 370, title, 38, GLOW, HORIZONTAL_ALIGNMENT_LEFT)
-	_paragraph(1106, 142, 370, detail, 32, 4)
+func _prompt(title: String, detail: String, color := GLOW) -> void:
+	_box(ACTIONS, SHADE, 18, color)
+	_text(1106, 90, 370, title, 40, color, HORIZONTAL_ALIGNMENT_LEFT)
+	_paragraph(1106, 146, 370, detail, 34, 4)
 
 func _retreat() -> void:
 	if payment == null:
@@ -994,8 +1070,9 @@ func _banner(own: String, other: String, color: Color, part: float) -> void:
 	var shown := minf(1, minf(part, 1 - part) * 6)
 	for half in 2:
 		_place(FAR if half else NEAR)
-		_box(Rect2(560, 126, 940, 128), Color(color, shown), 30)
-		_text(590, 214, 880, own if half == player else other, 68, Color(INK, shown))
+		var size := Vector2(1840 * smoothstep(0, 1, minf(1, part * 5)), 200)
+		_box(Rect2(Vector2(960, 190) - size / 2, size), Color(color, shown), 36)
+		_text(100, 232, 1720, own if half == player else other, 120, Color(INK, shown * minf(1, part * 5)))
 
 func _trainer(event: Dictionary, part: float) -> void:
 	var player := int(event.player)
