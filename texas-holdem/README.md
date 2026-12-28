@@ -15,17 +15,31 @@ bash build.sh family-test
 bash build.sh family
 ```
 
-The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v11-debug.apk` (version 11). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
+The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v12-debug.apk` (version 12). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
 
 ## Playing a hand
 
 1. Scan the QR code in an ordinary browser. **Done** hides it. Tap **Join · Players** to reopen the same code and the list of players. A new browser gets a new seat if one is open. Tap **Add your name** on the phone to set a name of up to 12 characters, and **Rename** to change it at any time. Save it blank to go back to the seat number. Board shows the name with the seat number and color. Latin, Greek and Cyrillic letters, numbers and simple punctuation work; emoji and other scripts are refused because Board’s font cannot draw them. A name lasts as long as the seat: a rescan keeps it, leaving or **Close table** clears it.
-2. Tap a setup field and type its total. The default is 1,000 per player, not 1,000 chips of each color. Board makes change automatically: 10 white ones, 8 red fives, 6 green twenty-fives and 8 black hundreds. Set whole-number blinds (default 5/10) with 1 ≤ small blind < big blind ≤ starting stack ≤ 1,000,000. **Start table** locks settings until **Close table**.
+2. Choose **Game night** (see below) or **Casual table**. Tap a setup field and type its total. The default is 1,000 per player, not 1,000 chips of each color. Board makes change automatically: 10 white ones, 8 red fives, 6 green twenty-fives and 8 black hundreds. Set whole-number blinds (default 5/10) with 1 ≤ small blind < big blind ≤ starting stack ≤ 1,000,000. **Start table** locks settings until **Close table**.
 3. **Deal** includes present seats with chips. D is the dealer button, SB and BB are the automatic small and big blinds. Heads-up, the dealer posts the small blind and acts first before the flop. Hold to peek on your own phone.
 4. On your turn, a frame in your seat color surrounds Board and names you on all four edges, your seat fills with that color, and your phone says **Your turn! Play on Board.** Only that player should tap Board. Anyone at Board can operate the controls. Fold, check or call as offered. **Bet** or **Raise** opens an editor: enter the total for this street, not the extra chips. Tap denominations to add to that total, then check the amount added and remaining stack before confirming. **All-in** commits the rest of that stack. A short all-in may not reopen raising.
 5. Reveal the flop, turn and river separately as betting finishes, even when everyone is all-in. If all but one fold, the hand pays out immediately. Otherwise Board compares the best five of seven at showdown, returns unmatched bets and pays each pot separately. Tied winners split the pot, with odd chips going clockwise from the dealer’s left. **View payouts** shows the breakdown.
    Until **End hand**, the winner’s color fills Board’s border, with their seat number, name and total in large text on all four sides. One total covers every pot they won. A split pot or different side-pot winners get one colored bar each, and a player who won only a side pot is marked as such. Returned unmatched bets never count as winnings. The winner’s phone says **You won** and the amount; other phones in the hand say who won.
 6. Board turns over every winner’s two cards when the hand ends, even when everyone else folded. From the flop on, it names the hand and marks the five cards that count; with several winners, seat numbers on the shared cards show who uses which. Nobody else’s cards appear unless that live player approves a Show request on their own phone after river betting. **End hand** clears cards, not balances. Tap a zero stack between hands to **Refill** to the starting stack or **Stay out**. No automatic refill. **Deal** starts the next hand with a rotating button. Leaving on a phone gives up that seat and stack. To remove someone from Board at any time, even if their phone is gone, tap **Join · Players**, then **Remove** beside their name, and confirm. During a hand they fold: chips already bet stay in the pot and the rest of their stack leaves the game. Their phone says **You were removed**; scanning again joins as a new player. If anything at the table changes while the prompt is open, it closes and removes nobody. Closing the table or exiting loses the whole game.
+
+### Game night
+
+A game night has an end and a final ranking. The casual table has neither: its blinds never change and refills are unlimited. Everything above applies to both, except:
+
+- **Players.** Everyone seated at the first deal plays. Nobody can join after that, because a late full stack would be unfair and a player who is out could come back with fresh chips. A rescan on the same phone still recovers its seat.
+- **Blinds** go up after a number of minutes chosen at setup (1 to 120, default 15). The levels are the starting blinds times 1, 2, 3, 5, 8, 12, 20, 30, 50, 80, 120 and so on. From 5/10 that is 10/20, 15/30, 25/50, 40/80, 60/120, 100/200. They stop rising once one big blind is worth every chip that six players could hold. New blinds always start with the next hand. If a hand outlasts several levels, the next hand uses the level the clock has reached.
+- **The clock** runs from **Deal** to **End hand**. It waits before the first deal, between hands, and while the app is paused or Board sleeps, so a break costs nothing. Board counts only the time between its own refreshes, and ignores any gap over two seconds.
+- **Away players** are dealt in and pay blinds. Anyone at Board can act for them. Otherwise a player could wait for the others to go out, and the night might never end.
+- **Refill.** A player with no chips gets one refill of the starting stack, or goes out. **Deal** waits for the choice, and anyone at Board can make it. With the refill used, the next loss of all chips means out.
+- **Ranking** follows the order in which players went out. Players who lose their last chips in the same hand rank by the chips they started it with, even if they decline the refill later. Equal chips share the place. Board shows no place while an open choice could still change it. Leaving or being removed counts as going out at that moment, and removes those chips.
+- **The end** comes when one player is left. Between hands, **Stop game night** ends it early after a confirmation: players still in rank by their chips, and a player with an open refill choice counts as out. **New game night** keeps the players and settings and opens the table to newcomers until its first deal.
+
+In simulated six-player nights with the default settings, half ended within about three hours, and nine in ten within about four. With 10 minutes per level, half ended within about two hours and twenty minutes.
 
 ### Motion and sound
 
@@ -38,7 +52,7 @@ The speaker button beside **Join · Players** turns sound off and on. Board reme
 Only after approval, from this directory:
 
 ```sh
-board-connect install build/family-v11-debug.apk --launch
+board-connect install build/family-v12-debug.apk --launch
 ```
 
 1. Put Board and two phones on the same non-isolated home Wi-Fi. Try without internet or mobile data. Scan the single code in two browsers. Check that the seat numbers and colors match Board. Set the same name on both phones and check that Board still tells them apart by number and color. Rename one, and check that an emoji is refused.
@@ -47,6 +61,7 @@ board-connect install build/family-v11-debug.apk --launch
 4. Check that the winner, amount and winning cards read from every side, then tap a losing live seat after the river. Only its phone can choose **Show cards** or **Keep private**. Confirm one pair and verify that the other stays private. **End hand** clears cards and pending requests, not seats. Phones can **Leave table** between hands. Join that seat from another browser and check that the old name is gone.
 5. Listen to a full hand at the volume you play at. Every sound should be clear but not harsh, and motion should stay smooth. Tap the speaker button and check that Board goes silent, then restart the app and check that it stays silent.
 6. Play an all-in hand. Check that the winner receives the pot, then try staying out and refilling a busted seat. Tap **Close table** and confirm. Old links must stop working and a fresh code must appear. **Exit** quits the app; restarting also forgets the table.
+7. Start a game night with 1 minute per level. Check that new blinds are announced with the next hand, that the clock stands still between hands and while Board sleeps, and that the final ranking reads from every side. Check that no button or text sits under Board’s own settings button at the top right.
 
 If the hosting screen reports an error, check that Board has one private IPv4 address. Use **Exit** or wait for the 30-second failure timeout.
 

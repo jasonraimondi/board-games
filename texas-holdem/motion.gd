@@ -8,6 +8,7 @@ const CHIPS := 0.36
 const POT_STEP := 0.22
 const ACT := 0.4
 const WIN := 0.9
+const LEVEL := 2.0
 const LATE := 0.25
 
 var due := []
@@ -17,7 +18,33 @@ var length := 0.0
 var clock := 0.0
 
 static func between(before: Dictionary, after: Dictionary) -> Array:
-	if before.is_empty() or after.action in ["setup", "deal"]:
+	var found := _table(before, after)
+	if before.get("night") and after.get("night"):
+		return _night(before, after, found) + found
+	return found
+
+static func _night(before: Dictionary, after: Dictionary, table: Array) -> Array:
+	var found := []
+	if after.night.over and after.action == "over":
+		if before.action != "over":
+			found.append({"kind": "champion", "spot": 0, "at": 0.0, "time": WIN, "sound": "win"})
+		return found
+	if after.night.raised and before.hand != after.hand and not table.is_empty():
+		found.append({"kind": "level", "spot": 0, "at": 0.0, "time": LEVEL, "sound": "level"})
+	var at := 0.0
+	for event in table:
+		at = maxf(at, event.at + event.time)
+	var known: Array = before.night.places.map(func(entry): return entry.seat)
+	for entry in after.night.places:
+		if entry.out and entry.seat not in known:
+			var event := {"kind": "out", "spot": int(entry.seat), "at": at, "time": ACT}
+			if found.is_empty() or found[-1].kind != "out":
+				event.sound = "out"
+			found.append(event)
+	return found
+
+static func _table(before: Dictionary, after: Dictionary) -> Array:
+	if before.is_empty() or after.action in ["setup", "deal", "over"]:
 		return []
 	var fresh: bool = before.hand != after.hand
 	if fresh and (after.action == "end" or not after.community.is_empty()):

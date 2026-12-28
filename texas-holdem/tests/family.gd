@@ -1,5 +1,7 @@
 extends SceneTree
 
+const SYSTEM_BUTTON := Rect2(1824, 16, 80, 80)
+
 var board
 var bridge
 var viewport: SubViewport
@@ -24,6 +26,8 @@ func _frame() -> void:
 			_fail("Small target: " + key)
 		if not Rect2(0, 0, 1920, 1080).encloses(area):
 			_fail("Offscreen: " + key)
+		if area.intersects(SYSTEM_BUTTON.grow(8)):
+			_fail("Under the Board OS button: " + key)
 		for other in seen:
 			if board.targets[other].intersects(area):
 				_fail("Overlap: " + key + " / " + other)
@@ -119,6 +123,105 @@ func _removal() -> bool:
 	if bridge.index != bridge.steps.size() - 1:
 		_fail("Removal sequence incomplete")
 	return true
+
+func _show(index: int) -> void:
+	bridge.index = index
+	board.modal = ""
+	board.joining = false
+	board._refresh()
+	board._settle()
+	await _frame()
+
+func _evening() -> bool:
+	bridge = load("res://tests/board_fixture.gd").new()
+	bridge.steps = FileAccess.get_file_as_string("res://build/board-night.txt").split("\n")
+	board.plugin = bridge
+	await _show(0)
+	board.settings = [1000, 5, 10]
+	await _press("casual")
+	await _capture("night-setup-casual")
+	await _press("night")
+	await _capture("night-setup")
+	for key in ["field:3", "clear"]:
+		await _press(key)
+	if board.targets.has("start"):
+		_fail("Accepted no minutes")
+	for key in ["digit:1", "digit:5", "start"]:
+		await _press(key)
+	await _capture("night-before-first-deal")
+	if board.targets.has("halt"):
+		_fail("Offered to stop a night that has not started")
+	await _press("deal")
+	await _capture("night-hand")
+	await _press("join")
+	await _capture("night-players")
+	await _press("done")
+	if board.targets.has("halt"):
+		_fail("Offered to stop during a hand")
+	await _show(3)
+	await _capture("night-level-due")
+	await _show(10)
+	await _capture("night-level-ready")
+	await _press("deal")
+	board.motion.advance(0.7)
+	if not output.is_empty():
+		board.overlay.queue_redraw()
+		await _frame()
+		await RenderingServer.frame_post_draw
+		viewport.get_texture().get_image().save_png(output.path_join("night-level.png"))
+	if not board.motion.pending("level"):
+		_fail("New blinds were not announced")
+	board.block_until = 0
+	board._tap(board.targets.fold.get_center())
+	if board.motion.pending("level") or bridge.index != 12:
+		_fail("The announcement blocked a tap")
+	await _show(27)
+	await _capture("night-two-knocked-out")
+	await _press("end")
+	await _capture("night-refill")
+	if board.targets.has("deal") or not board.targets.has("cash:3") or not board.targets.has("cash:6"):
+		_fail("Deal must wait for every refill choice")
+	await _press("choose:3")
+	await _capture("night-refill-choice")
+	for key in ["refill", "cash:6", "out"]:
+		await _press(key)
+	await _capture("night-player-out")
+	if board.targets.has("cash:6"):
+		_fail("Offered chips to a player who is out")
+	await _press("halt")
+	await _capture("night-stop-prompt")
+	if bridge.index != 30:
+		_fail("Stopped without confirmation")
+	await _press("cancel")
+	await _press("deal")
+	await _show(39)
+	await _capture("night-out-in-hand")
+	await _show(46)
+	await _capture("night-left")
+	await _press("join")
+	await _capture("night-players-left")
+	await _press("remove:4")
+	await _capture("night-remove")
+	await _press("cancel")
+	await _show(53)
+	await _press("choose:1")
+	await _press("out")
+	await _capture("night-final")
+	if board.targets.has("deal"):
+		_fail("Deal offered after the night")
+	await _press("close")
+	await _capture("night-final-close")
+	await _press("cancel")
+	await _press("again")
+	await _capture("night-again")
+	bridge = load("res://tests/board_fixture.gd").new()
+	bridge.steps = FileAccess.get_file_as_string("res://build/board-stop.txt").split("\n")
+	board.plugin = bridge
+	await _show(0)
+	await _press("halt")
+	await _press("stop")
+	await _capture("night-final-tie")
+	return bridge.failure.is_empty()
 
 func _audible() -> bool:
 	return board.sound.players.values().any(func(player): return player.playing)
@@ -218,6 +321,9 @@ func _run() -> void:
 	DirAccess.remove_absolute("user://sound.cfg")
 	board = load("res://family.tscn").instantiate()
 	viewport.add_child(board)
+	var system := Node2D.new()
+	system.draw.connect(func(): system.draw_rect(SYSTEM_BUTTON, Color.MAGENTA, false, 3))
+	viewport.add_child(system)
 	board.plugin = bridge
 	board._read_code()
 	board._refresh()
@@ -292,7 +398,7 @@ func _run() -> void:
 	if bridge.index != bridge.steps.size() - 1 or not board.joining:
 		_fail("Incomplete sequence or missing reset code")
 		return
-	if not await _results() or not await _removal() or not await _liveliness():
+	if not await _results() or not await _removal() or not await _evening() or not await _liveliness():
 		_fail("Results or removal did not finish")
 		return
 	print("Family Board controls passed")

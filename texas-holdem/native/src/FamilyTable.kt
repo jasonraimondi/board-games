@@ -4,31 +4,42 @@ import kotlinx.serialization.json.*
 
 class Reply(val status: Int, val body: String = "", val cookie: String? = null)
 
+private const val LONGEST_POLL = 2000L
+
 class FamilyTable(
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val game: Holdem = Holdem()
 ) {
     private val seats = Seats()
     private val removedNames = mutableMapOf<Int, String>()
+    private var polled = clock()
 
     val revision get() = game.revision
 
     fun act(action: String, revision: Int): Boolean {
+        tick()
         if (action.startsWith("remove:")) return remove(action.substringAfter(':').toIntOrNull(), revision)
         val now = clock()
-        return game.act(action, revision, seats.reserved.filter { it.present(now) }.map { it.number })
+        return game.act(action, revision, seats.reserved.filter { game.night != null || it.present(now) }.map { it.number })
+    }
+
+    private fun tick() {
+        val now = clock()
+        if (now - polled <= LONGEST_POLL) game.elapse(now - polled)
+        polled = now
     }
 
     private fun remove(number: Int?, revision: Int): Boolean {
         val seat = seats.reserved.find { it.number == number } ?: return false
         if (revision != game.revision) return false
-        if (game.playing(seat.number)) removedNames[seat.number] = seat.name
+        if (game.playing(seat.number) || game.night != null) removedNames[seat.number] = seat.name
         game.remove(seat.number)
         seats.remove(seat)
         return true
     }
 
     fun board(): String {
+        tick()
         val now = clock()
         val rules = game.rules ?: Rules()
         val round = game.betting
@@ -38,8 +49,8 @@ class FamilyTable(
             put("revision", revision)
             put("hand", game.hand)
             put("start", rules.start)
-            put("small", rules.small)
-            put("big", rules.big)
+            put("small", game.blinds.small)
+            put("big", game.blinds.big)
             put("button", round?.button ?: 0)
             put("smallBlind", round?.smallBlind ?: 0)
             put("bigBlind", round?.bigBlind ?: 0)
@@ -63,11 +74,12 @@ class FamilyTable(
             }
             put("winners", winners(onBoard = true))
             put("action", game.action)
-            put("dealCount", reserved.count { it.present(now) && game.eligible(it.number) })
+            put("dealCount", reserved.count { (game.night != null || it.present(now)) && game.eligible(it.number) })
             if (round != null && round.payouts.isNotEmpty()) {
                 put("result", if (round.live.size == 1) "uncontested" else "showdown")
             }
             put("community", strings(game.community))
+            game.night?.let { put("night", nightView(it)) }
             putJsonArray("seats") {
                 for (seat in reserved) addJsonObject {
                     val n = seat.number
@@ -97,6 +109,7 @@ class FamilyTable(
         val removed = seats.wasRemoved(token)
         if (removed && !joining) return Reply(410)
         val newcomer = joining && (token == null || removed)
+        if (newcomer && game.night?.started == true) return Reply(423)
         val seat = seats.identify(token.takeUnless { removed }, joining, clock())
             ?: return Reply(if (newcomer) 409 else 403)
         val n = seat.number
@@ -106,6 +119,7 @@ class FamilyTable(
             "name" -> if (!seat.rename(text)) return Reply(422)
             "leave" -> {
                 if (!game.idle || game.hand != hand) return Reply(409)
+                if (game.night != null) removedNames[n] = seat.name
                 game.remove(n)
                 seats.leave(seat)
                 return Reply(204)
@@ -127,9 +141,39 @@ class FamilyTable(
             put("winners", if (game.playing(n)) winners(onBoard = false) else JsonArray(emptyList()))
             put("request", game.request(n) ?: 0)
             put("shown", game.shown(n).isNotEmpty())
+            game.night?.let { night ->
+                val place = night.places.find { it.seat == n }
+                put("night", night.started)
+                put("asking", n in night.asking)
+                put("out", place?.out ?: false)
+                put("place", place?.place ?: 0)
+                put("tied", place?.tied ?: false)
+                put("over", game.action == "over")
+            }
         }
         return Reply(200, view.toString(), if (newcomer) seat.token else null)
     }
+
+    private fun nightView(night: Night) = buildJsonObject {
+        put("started", night.started)
+        put("over", night.over)
+        put("raised", night.raised)
+        put("next", JsonArray(night.next?.let { listOf(JsonPrimitive(it.small), JsonPrimitive(it.big)) }.orEmpty()))
+        put("wait", night.minutesLeft)
+        put("asking", JsonArray(night.asking.sorted().map { JsonPrimitive(it) }))
+        putJsonArray("places") {
+            for (place in night.places) addJsonObject {
+                put("seat", place.seat)
+                put("name", nameOf(place.seat))
+                put("place", place.place)
+                put("tied", place.tied)
+                put("chips", place.chips)
+                put("out", place.out)
+            }
+        }
+    }
+
+    private fun nameOf(n: Int) = seats.reserved.find { it.number == n }?.name ?: removedNames.getValue(n)
 
     private fun winners(onBoard: Boolean) = buildJsonArray {
         val round = game.betting ?: return@buildJsonArray

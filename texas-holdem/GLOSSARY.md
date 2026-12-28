@@ -85,7 +85,7 @@ The comparison of live hands after river betting. The best five-card hand wins e
 A player who receives chips from at least one pot, including when everyone else folded. A returned unmatched bet does not make a winner. Board turns over their **Hole cards** when the **Hand** ends.
 
 **Refill**:
-Restoring a busted player’s **Stack** to the starting amount between hands. A player who stays out keeps their seat without receiving cards.
+Restoring a busted player’s **Stack** to the starting amount between hands. At a **Casual table** refills are unlimited, and a player who stays out keeps their seat without receiving cards. On a **Game night** each player has one.
 
 **Show**:
 A losing player's choice after the **River** to make their **Hole cards** visible to the **Table**. A **Winner**'s cards are turned over without asking. A request on Board needs confirmation on that player's phone.
@@ -109,3 +109,26 @@ _Avoid_: Close table, reset
 **Close table**:
 The end of the **Table**. All **Seats**, cards and the **Table code** expire together.
 _Avoid_: End hand, leave
+
+**Casual table**:
+Play without an end: fixed **Blinds**, unlimited **Refills**, and players may join at any time.
+_Avoid_: Cash game
+
+**Game night**:
+Play with an end: **Blinds** rise by **Level**, each player has one **Refill**, and the last player with chips wins. It starts at its first **Deal** and ends with a **Ranking**.
+_Avoid_: Tournament
+
+**Level**:
+A step in the **Blinds** of a **Game night**. Time decides when the next one is due, and it starts with the next **Hand**.
+_Avoid_: Round
+
+**Out**:
+No longer playing in this **Game night**: no chips and no **Refill** taken, or left or **Removed**. A player who is out cannot come back until the next one.
+_Avoid_: Busted, sitting out
+
+**Place**:
+A player’s position in the **Ranking**. Players can share one.
+
+**Ranking**:
+The order of all players at the end of a **Game night**, by when they went **Out**. If the night is stopped early, players still in come first, by chips.
+_Avoid_: Leaderboard, score

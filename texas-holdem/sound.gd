@@ -3,7 +3,7 @@ extends Node
 const SETTINGS := "user://sound.cfg"
 const RATE := 22050
 const NOISE := 0
-const LEVEL := {"deal": 0.16, "card": 0.3, "check": 0.34, "chips": 0.26, "allin": 0.4, "fold": 0.24, "next": 0.12, "win": 0.4}
+const LEVEL := {"deal": 0.16, "card": 0.3, "check": 0.34, "chips": 0.26, "allin": 0.4, "fold": 0.24, "next": 0.12, "win": 0.4, "level": 0.3, "out": 0.24}
 # Each layer is [start in seconds, pitch in Hz or NOISE, fade in seconds, strength].
 const LAYERS := {
 	"deal": [[0, NOISE, 0.018, 1.0]],
@@ -14,6 +14,8 @@ const LAYERS := {
 		[0.1, 1390, 0.022, 0.3], [0.15, 1570, 0.022, 0.3], [0.2, 1760, 0.022, 0.25], [0.26, 1480, 0.03, 0.2]],
 	"fold": [[0, NOISE, 0.05, 0.8], [0.03, NOISE, 0.06, 0.6], [0.02, 120, 0.05, 0.3]],
 	"next": [[0, 587, 0.07, 1.0], [0, 1174, 0.03, 0.2]],
+	"level": [[0, 392, 0.12, 0.8], [0.16, 587, 0.2, 0.9], [0.16, 1174, 0.06, 0.2]],
+	"out": [[0, 392, 0.1, 0.8], [0.14, 294, 0.16, 0.9]],
 	"win": [[0, 523, 0.16, 0.8], [0.1, 659, 0.16, 0.8], [0.2, 784, 0.18, 0.8], [0.32, 1047, 0.26, 0.9], [0.32, 523, 0.26, 0.4]],
 }
 

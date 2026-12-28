@@ -12,17 +12,22 @@ const RED := Color("803b3d")
 const CHIPS := [1, 5, 25, 100]
 const PAINT := ["eeeae0", "b72e43", "117957", "1c2230"]
 const COLORS := ["ffd890", "9fd9ff", "ffb6c9", "bcf599", "e4b5ff", "96f9e8"]
-const EXIT := Rect2(1681, 58, 175, 82)
-const SOUND := Rect2(1021, 58, 82, 82)
-const JOIN := Rect2(1122, 58, 214, 82)
+# Board OS draws its settings button over x 1824-1904, y 16-96. The SDK cannot move, hide or locate it.
+const EXIT := Rect2(1636, 58, 164, 82)
+const SOUND := Rect2(1010, 58, 82, 82)
+const JOIN := Rect2(1106, 58, 214, 82)
 const POPUP := Rect2(180, 148, 1560, 872)
-const CLOSE := Rect2(1361, 58, 295, 82)
+const CLOSE := Rect2(1334, 58, 288, 82)
+const CLOSE_LOW := Rect2(1000, 930, 480, 112)
 const FRAME := 52
 const POT := Vector2(1618, 525)
 const RESULT_FELT := Transform2D(Vector2(0.9, 0), Vector2(0, 0.9), Vector2(96, 50))
 const RESULT_SIDES := [[Vector2(665, 1036), Vector2(1000, 180)], [Vector2(12, 620), Vector2(880, 126)],
 	[Vector2(520, 8), Vector2(960, 144)], [Vector2(1908, 620), Vector2(880, 126)]]
+const STANDINGS := [[Vector2(960, 912), Vector2(1220, 372)], [Vector2(16, 604), Vector2(904, 316)],
+	[Vector2(960, 156), Vector2(1220, 372)], [Vector2(1904, 604), Vector2(904, 316)]]
 const ACTIONS := {"deal": "Deal", "flop": "Reveal flop", "turn": "Reveal turn", "river": "Reveal river", "end": "End hand"}
+const CASUAL := [1000, 5, 10]
 
 var plugin: Object
 var view: Dictionary = {}
@@ -35,7 +40,7 @@ var previous := ""
 var targets := {}
 var block_until := 0
 var modal := ""
-var settings := [1000, 5, 10]
+var settings := CASUAL.duplicate()
 var field := 0
 var replace_digits := true
 var amount := 0
@@ -131,7 +136,7 @@ func _send(command: String) -> void:
 	if plugin.familyAction(command, int(view.revision)) and command == "close":
 		joining = true
 		_read_code()
-		settings = [1000, 5, 10]
+		settings = CASUAL.duplicate()
 		field = 0
 		replace_digits = true
 	_refresh()
@@ -224,11 +229,17 @@ func _activate(key: String) -> void:
 			elif n <= maxi(9999999, int(view.maxTo)):
 				amount = n
 		"start":
-			_send("setup:%d:%d:%d" % settings)
-		"cash":
+			_send("setup:" + ":".join(settings.map(str)))
+		"casual", "night":
+			settings = settings.slice(0, 3) + ([15] if key == "night" else [])
+			field = 0
+			replace_digits = true
+		"cash", "choose":
 			selected_seat = value
 			modal = "cash"
-		"sitout", "refill":
+		"halt":
+			modal = "stop"
+		"sitout", "refill", "out":
 			_send("%s:%d" % [key, selected_seat])
 		"check", "call", "fold":
 			_send("%s:%d" % [key, view.actor])
@@ -348,26 +359,61 @@ func _keypad(x: int, y: int, w: int, h: int) -> void:
 		var rect := Rect2(x + (w + 14) * (i % 3), y + (h + 14) * floori(i / 3.0), w, h)
 		_button(key, rect, caption, Color("244e42") if i in [9,11] else INK, 32 if i in [9,11] else 44)
 
+func _mode(key: String, x: int, caption: String, chosen: bool) -> void:
+	_button(key, Rect2(x, 274, 453, 92), caption, GOLD if chosen else INK, 38)
+
 func _setup() -> void:
 	_box(Rect2(48, 152, 1824, 875), Color("104334"), 40, DIM)
-	_text(108, 243, 880, "Table setup", 62, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(108, 305, 880, "Play chips only   ·   No real money", 32, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	for i in 3:
-		var rect := Rect2(108 + 473 * (i - 1), 686, 453, 155) if i > 0 else Rect2(108, 360, 926, 145)
+	_text(108, 235, 440, "Table setup", 56, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(500, 231, 534, "Play chips only   ·   No real money", 30, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	var evening := settings.size() == 4
+	_mode("night", 108, "Game night", evening)
+	_mode("casual", 581, "Casual table", not evening)
+	var columns := settings.size() - 1
+	var width := (926.0 - 20 * (columns - 1)) / columns
+	for i in settings.size():
+		var rect := Rect2(108 + (width + 20) * (i - 1), 646, width, 140) if i > 0 else Rect2(108, 390, 926, 134)
 		targets["field:%d" % i] = rect
 		_box(rect, INK, 18, GOLD if field == i else DIM)
-		var caption: String = ["Starting stack per player", "Small blind", "Big blind"][i]
-		_text(rect.position.x + 24, rect.position.y + 48, rect.size.x - 48, caption, 30, GOLD if field == i else MUTED, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(rect.position.x + 24, rect.position.y + 117, rect.size.x - 48, str(settings[i]), 54, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	_mix(155, 592, Array(plugin.familyMix(int(settings[0]))), 227, 45)
+		var caption: String = ["Starting stack per player", "Small blind", "Big blind", "Minutes per level"][i]
+		_text(rect.position.x + 24, rect.position.y + 46, rect.size.x - 48, caption, 30, GOLD if field == i else MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(rect.position.x + 24, rect.position.y + 109, rect.size.x - 48, str(settings[i]), 54, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_mix(155, 585, Array(plugin.familyMix(int(settings[0]))), 227, 42)
 	var valid := int(settings[0]) <= 1000000 and int(settings[1]) > 0 and int(settings[1]) < int(settings[2]) and int(settings[2]) <= int(settings[0])
-	var note := "Settings lock until you close the table."
+	var notes := ["Blinds stay the same. Refill as often as you like.", "Settings lock until you close the table."]
+	if evening:
+		notes = ["Blinds go up on a timer. One refill each, then you are out.", "The last player with chips wins. Everyone gets a place."]
 	if not valid:
-		note = "Use 1 ≤ small blind < big blind ≤ stack ≤ 1,000,000."
-	_text(108, 935, 926, note, 31, MUTED if valid else Color("ffb5a4"), HORIZONTAL_ALIGNMENT_LEFT)
+		notes = ["Use 1 ≤ small blind < big blind ≤ stack ≤ 1,000,000."]
+	elif evening and (int(settings[3]) < 1 or int(settings[3]) > 120):
+		valid = false
+		notes = ["Use 1 to 120 minutes per level."]
+	for i in notes.size():
+		_text(108, 862 + 50 * i, 926, notes[i], 31, MUTED if valid else Color("ffb5a4"), HORIZONTAL_ALIGNMENT_LEFT)
 	_text(1110, 246, 688, "Tap a field, then enter its total", 34)
 	_keypad(1110, 292, 220, 107)
-	_button("start" if valid else "", Rect2(1110, 825, 688, 135), "Start table", GOLD if valid else DIM, 46)
+	_button("start" if valid else "", Rect2(1110, 825, 688, 135), "Start game night" if evening else "Start table", GOLD if valid else DIM, 46)
+
+func _night() -> Dictionary:
+	return view.get("night", {})
+
+func _placing(number: int) -> Dictionary:
+	for entry in _night().get("places", []):
+		if entry.seat == number:
+			return entry
+	return {}
+
+func _ordinal(place: int) -> String:
+	return {1: "1st", 2: "2nd", 3: "3rd"}.get(place, "%dth" % place)
+
+func _out_text(entry: Dictionary) -> String:
+	return "Out" if not entry.place else "Out  ·  %s%s" % ["tied " if entry.tied else "", _ordinal(int(entry.place))]
+
+func _vacant(n: int) -> String:
+	var entry := _placing(n)
+	if not entry.is_empty():
+		return "%s  ·  %s" % [_titled(n, entry.name), _out_text(entry)]
+	return "Seat %d  ·  %s" % [n, "Empty" if _night().get("started") else "Open"]
 
 func _win(number: int) -> Dictionary:
 	for win in view.winners:
@@ -395,8 +441,11 @@ func _seat_box(n: int) -> void:
 	var seat := _seat(n)
 	if seat.is_empty():
 		_box(rect, Color("0c342b80"), 24, Color("518070"))
-		_text(x, y + 104, rect.size.x, "Seat %d  ·  Open" % n, 32, MUTED)
+		_text(x + 20, y + 115, rect.size.x - 40, _vacant(n), 32, MUTED)
 		return
+	var place := _placing(n)
+	var out: bool = place.get("out", false)
+	var asked: bool = view.action == "deal" and _night().get("asking", []).has(float(n))
 	var color := Color(COLORS[n - 1])
 	var acting: bool = view.actor == n
 	var win := _win(n) if seat.playing else {}
@@ -433,6 +482,11 @@ func _seat_box(n: int) -> void:
 	elif seat.canShow:
 		label = "Tap to ask Show"
 		targets["show%d" % n] = base * rect
+	elif out:
+		label = ""
+	elif asked:
+		label = "Tap: refill or go out"
+		targets["cash:%d" % n] = rect
 	elif view.action == "deal" and seat.stack == 0:
 		label = "Out · Tap to refill" if seat.sittingOut else "Tap for chip options"
 		targets["cash:%d" % n] = rect
@@ -451,19 +505,21 @@ func _seat_box(n: int) -> void:
 		_text(x + 22, y + 185, 336, win.hand, 32, INK, HORIZONTAL_ALIGNMENT_LEFT)
 		_hole(n)
 		return
-	_text(x + 22, y + 113, 325 if shown else 280, "Stack  %d" % seat.stack, 38, ink, HORIZONTAL_ALIGNMENT_LEFT)
+	var standing := _out_text(place) if out else "Stack  %d" % seat.stack
+	_text(x + 22, y + 113, 325 if shown else 280, standing, 38, ink, HORIZONTAL_ALIGNMENT_LEFT)
 	if shown:
 		_text(x + 22, y + 175, 240, "Shown", 29, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 		_hole(n)
 		return
 	var bet := "Bet  %d" % seat.street
-	if view.action == "deal":
+	if view.action == "deal" or (out and not seat.playing):
 		bet = ""
 	elif view.action == "end":
 		bet = "In pot  %d" % seat.total
 	_text(x + 310, y + 112, 248, bet, 32, INK if acting else GOLD if seat.street and view.action != "end" else MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	_mix(x + 48, y + 166, seat.mix, 111, 24, ink)
-	if view.action == "end":
+	if not out:
+		_mix(x + 48, y + 166, seat.mix, 111, 24, ink)
+	if view.action == "end" or out:
 		_box(rect, Color(INK, 0.35), 22)
 
 func _shared_rect(i: int) -> Rect2:
@@ -496,8 +552,13 @@ func _felt() -> void:
 		if view.payouts[0].awards.size() > 1:
 			phase = "Split pot"
 	_text(80, 483, 368, phase, 41)
-	_text(80, 536, 368, "Blinds  %d / %d" % [view.small, view.big], 30, MUTED)
-	_text(80, 588, 368, "%d here  ·  %d open" % [_present(), 6 - view.seats.size()], 28, MUTED)
+	var evening := _night()
+	var raised: bool = evening.get("raised", false)
+	_text(80, 536, 368, ("New blinds  %d / %d" if raised else "Blinds  %d / %d") % [view.small, view.big], 34 if evening else 30, GOLD if raised else CREAM if evening else MUTED)
+	if evening:
+		_text(80, 588, 368, _coming(evening), 28, MUTED if evening.wait or evening.next.is_empty() else GOLD)
+	else:
+		_text(80, 588, 368, "%d here  ·  %d open" % [_present(), 6 - view.seats.size()], 28, MUTED)
 	var total := int(view.pot)
 	for payout in view.payouts:
 		total += int(payout.amount)
@@ -512,6 +573,8 @@ func _felt() -> void:
 			_shared_card(i)
 	if view.action == "end":
 		_button("payouts", Rect2(1490, 463, 345, 124), "View payouts", INK, 33)
+	elif view.action == "deal" and evening.get("started"):
+		_button("halt", Rect2(1490, 463, 345, 124), "Stop game night", INK, 33)
 	elif view.action == "deal":
 		_text(1470, 490, 380, "Starting stack", 29, MUTED)
 		_text(1470, 560, 380, str(int(view.start)), 53)
@@ -521,6 +584,12 @@ func _felt() -> void:
 			var cy := 475 + floori(i / 2.0) * 100
 			_chip(Vector2(cx, cy), i, 37)
 			_text(cx + 44, cy + 10, 106, "×%d" % view.potMix[i], 30, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+
+func _coming(evening: Dictionary) -> String:
+	if evening.next.is_empty():
+		return "Highest blinds"
+	var blinds := "%d / %d" % evening.next
+	return "%s in %d min" % [blinds, evening.wait] if evening.wait else "Next hand  %s" % blinds
 
 func _present() -> int:
 	return view.seats.filter(func(seat): return seat.present).size()
@@ -546,7 +615,7 @@ func _turn_frame(shown := 1.0) -> void:
 		var center: Vector2 = [Vector2(960, 1080), Vector2(0, 540), Vector2(960, 0), Vector2(1920, 540)][side]
 		_place(center + Vector2.DOWN.rotated(side * PI / 2) * FRAME * (1 - shown), side * PI / 2)
 		pen.draw_rect(Rect2(-length / 2.0, -FRAME, length, FRAME), color)
-		_text(-length / 2.0 + FRAME, -13, length - 2 * FRAME, caption, 40, INK)
+		_text(-length / 2.0 + 120, -13, length - 240, caption, 40, INK)
 	_place()
 
 func _win_text(win: Dictionary) -> String:
@@ -573,7 +642,7 @@ func _win_cell(rect: Rect2, win: Dictionary, size: int) -> void:
 
 func _result() -> void:
 	if _flying("hold"):
-		_text(1021, 38, 835, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, GOLD)
+		_text(1010, 38, 790, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, GOLD)
 		_result_felt(motion.held)
 		return
 	var count: int = view.winners.size()
@@ -595,12 +664,12 @@ func _result() -> void:
 	if view.seats.any(func(seat): return seat.canShow):
 		hint = "Winning cards are shown. Tap another live seat to ask for theirs."
 	_text(165, 1067, 1000, hint, 27, INK)
-	_text(1021, 38, 835, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, INK)
+	_text(1010, 38, 790, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, INK)
 	_result_felt(view)
 
 func _result_felt(shown: Dictionary) -> void:
 	var truth := view
-	_button("end", Rect2(1195, 884, 575, 134), ACTIONS.end, INK, 47)
+	_button("end", Rect2(1195, 884, 575, 134), "Final ranking" if _night().get("over") else ACTIONS.end, INK, 47)
 	base = RESULT_FELT
 	_place()
 	view = shown
@@ -608,6 +677,44 @@ func _result_felt(shown: Dictionary) -> void:
 	view = truth
 	base = Transform2D.IDENTITY
 	_place()
+
+func _headline() -> String:
+	var first: Array = _night().places.filter(func(entry): return entry.place == 1)
+	if first.size() > 1:
+		return "Game night  ·  Shared first place"
+	return "%s wins the night" % ("Seat %d" % first[0].seat if first[0].name.is_empty() else first[0].name)
+
+func _standing(rect: Rect2, entry: Dictionary, stopped: bool, size: int) -> void:
+	var color := Color(COLORS[int(entry.seat) - 1])
+	_box(rect, color, 16)
+	var y := rect.get_center().y
+	var x := rect.position.x + 16
+	_text(x, y + size * .36, size * 2, _ordinal(int(entry.place)), size, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	x += size * 2 + 8
+	pen.draw_circle(Vector2(x + size * .6, y), size * .6, INK, true, -1, true)
+	_text(x, y + size * .28, size * 1.2, str(int(entry.seat)), int(size * .8), color)
+	x += size * 1.4
+	var chips := size * 2.7 if stopped and not entry.out else 0.0
+	var who: String = "Seat %d" % entry.seat if entry.name.is_empty() else entry.name
+	_text(x, y + size * .36, rect.end.x - x - chips - 14, who, size, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	if chips:
+		_text(rect.end.x - chips - 8, y + size * .36, chips - 6, str(int(entry.chips)), size, INK, HORIZONTAL_ALIGNMENT_RIGHT)
+
+func _final() -> void:
+	var places: Array = _night().places
+	var stopped: bool = places.filter(func(entry): return not entry.out).size() > 1
+	draw_rect(Rect2(0, 0, 1920, 1080), BASE)
+	for side in 4:
+		var area: Vector2 = STANDINGS[side][1]
+		_place(STANDINGS[side][0], side * PI / 2)
+		_box(Rect2(-area.x / 2, -area.y, area.x, area.y), Color("104334"), 28, GOLD)
+		_text(-area.x / 2 + 20, -area.y + area.y * .19, area.x - 40, _headline(), int(area.y * .15), GOLD)
+		var cell := Vector2((area.x - 52) / 2, (area.y * .74 - 36) / 3)
+		for i in places.size():
+			var spot := Vector2(-area.x / 2 + 20 + floori(i / 3.0) * (cell.x + 12), -area.y * .74 + (i % 3) * (cell.y + 10))
+			_standing(Rect2(spot, cell), places[i], stopped, int(cell.y * .56))
+	_place()
+	_button("again", Rect2(440, 930, 520, 112), "New game night", GOLD, 40)
 
 func _actions() -> void:
 	if view.action == "betting":
@@ -635,7 +742,20 @@ func _actions() -> void:
 	var ready: bool = view.action != "deal" or view.dealCount >= 2
 	var title := "Betting complete"
 	var hint := "Advance when everyone is ready."
-	if view.action == "deal":
+	var evening := _night()
+	if evening and view.action == "deal":
+		ready = view.dealCount >= 2
+		if not evening.asking.is_empty():
+			var n := int(evening.asking[0])
+			_text(74, 943, 1085, "%s has no chips" % _who(n), 46, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+			_text(74, 1005, 1085, "One refill, or go out. Anyone at Board can choose for them.", 30, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+			_button("choose:%d" % n, Rect2(1195, 884, 651, 134), "Refill or go out", GOLD, 47)
+			return
+		title = "%d still in" % view.dealCount if evening.started else "%d players" % view.dealCount
+		hint = "The blinds clock waits between hands." if evening.started else "Everyone seated plays. Nobody can join after the first deal."
+		if not ready:
+			hint = "Need two seated players."
+	elif view.action == "deal":
 		title = "%d ready to play" % view.dealCount
 		hint = "Tap any empty stack to refill or stay out." if ready else "Need two present seats with chips."
 	_text(74, 943, 1085, title, 46, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
@@ -678,7 +798,10 @@ func _dialog() -> void:
 		note = "Refill to the original stack or keep this seat for later."
 		submit = "refill"
 		caption = "Refill %d" % view.start
-		if not _seat(selected_seat).sittingOut:
+		if _night():
+			note = "One refill for the night. Going out ends their night."
+			_button("out", Rect2(785, 603, 350, 116), "Go out")
+		elif not _seat(selected_seat).sittingOut:
 			_button("sitout", Rect2(785, 603, 350, 116), "Stay out")
 	elif modal == "remove":
 		var seat := _seat(selected_seat)
@@ -688,9 +811,19 @@ func _dialog() -> void:
 			note = "Their seat opens for someone else."
 		elif seat.playing and not seat.folded and view.action != "end":
 			note = "They fold now. %d already bet stays in the pot; their other %d leave the game." % [seat.total, seat.stack]
-		_text(400, 563, 1120, "Their phone stops working here. Scanning again joins as a new player.", 28, MUTED)
+		var after := "Their phone stops working here. Scanning again joins as a new player."
+		if _night().get("started"):
+			after = "They leave this game night and cannot join it again."
+			if _placing(selected_seat).get("place"):
+				note = "They keep their place in the ranking."
+		_text(400, 563, 1120, after, 28, MUTED)
 		submit = "eject"
 		caption = "Remove"
+	elif modal == "stop":
+		title = "Stop the game night now?"
+		note = "Players are ranked by the chips they have. Players already out keep their places."
+		submit = "stop"
+		caption = "Stop now"
 	elif modal == "allin":
 		var actor := _seat(int(view.actor))
 		title = "%s  ·  All-in?" % _who(int(view.actor))
@@ -700,7 +833,7 @@ func _dialog() -> void:
 	_text(400, 428, 1120, title, 54)
 	_text(400, 522, 1120, note, 32, MUTED)
 	_button("cancel", Rect2(415, 603, 350, 116), "Cancel")
-	_button(submit, Rect2(1155, 603, 350, 116), caption, RED if modal == "remove" else GOLD)
+	_button(submit, Rect2(1155, 603, 350, 116), caption, RED if modal in ["remove", "stop"] else GOLD)
 
 func _payouts() -> void:
 	_box(Rect2(180, 154, 1560, 879), INK, 36, GOLD)
@@ -726,7 +859,8 @@ func _join() -> void:
 	_text(210, 221, 560, "Scan to join", 48)
 	if code:
 		draw_texture(code, Vector2(234, 252))
-	_text(210, 820, 560, "%d here  ·  %d seats left" % [_present(), 6 - view.seats.size()], 35, GOLD)
+	var seats := "Game night has started  ·  No new players" if _night().get("started") else "%d here  ·  %d seats left" % [_present(), 6 - view.seats.size()]
+	_text(210, 820, 560, seats, 35, GOLD)
 	_text(210, 868, 560, "Use the same Wi-Fi. Rescan to recover your seat.", 24, MUTED)
 	_text(820, 221, 880, "Players", 48)
 	for n in range(1, 7):
@@ -734,7 +868,7 @@ func _join() -> void:
 		var seat := _seat(n)
 		_box(Rect2(820, y, 880, 94), Color("0c342b"), 20, DIM)
 		if seat.is_empty():
-			_text(850, y + 59, 600, "Seat %d  ·  Open" % n, 32, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+			_text(850, y + 59, 820, _vacant(n), 32, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
 			continue
 		_text(850, y + 60, 430, _who(n), 36, Color(COLORS[n - 1]), HORIZONTAL_ALIGNMENT_LEFT)
 		_text(1300, y + 60, 200, "Here" if seat.present else "Away", 30, MUTED)
@@ -801,6 +935,19 @@ func _draw_event(event: Dictionary, p: float) -> void:
 			_turn_frame(ease(p, .3))
 		"win":
 			_ring(n, fmod(p * 2, 1))
+		"out":
+			_ring(n, p)
+		"champion":
+			pen.draw_rect(Rect2(6, 6, 1908, 1068), Color(GOLD, 1 - p), false, 12)
+		"level":
+			_banner(minf(1, minf(p * 10, (1 - p) * 5)))
+
+func _banner(shown: float) -> void:
+	for side in [0, 2]:
+		_place(Vector2(960, 525), side * PI / 2, shown)
+		_box(Rect2(-420, 6, 840, 96), GOLD, 24)
+		_text(-400, 72, 800, "New blinds   %d / %d" % [view.small, view.big], 52, INK)
+	_place()
 
 func _dealer() -> Vector2:
 	var seat := _seat_rect(int(view.button))
@@ -846,11 +993,14 @@ func _draw() -> void:
 	targets.clear()
 	draw_rect(Rect2(0,0,1920,1080), BASE)
 	var ended: bool = view.get("action") == "end"
+	var over: bool = view.get("action") == "over"
+	if over:
+		_final()
 	if ended:
 		_result()
 	else:
 		_text(76, 117, 360, "Texas Hold’em", 51, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(446, 110, 560, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, GOLD)
+		_text(446, 110, 550, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, GOLD)
 	_button("exit", EXIT, "Exit")
 	if view.is_empty():
 		_text(0, 500, 1920, failure, 48)
@@ -859,10 +1009,10 @@ func _draw() -> void:
 	_button("sound", SOUND, "")
 	_speaker()
 	_button("join", JOIN, "Hide" if joining else "Join · Players")
-	_button("close", CLOSE, "Close table")
+	_button("close", CLOSE_LOW if over else CLOSE, "Close table")
 	if view.action == "setup":
 		_setup()
-	elif not ended:
+	elif not ended and not over:
 		_felt()
 		_actions()
 	var covered := _covered()
@@ -871,7 +1021,7 @@ func _draw() -> void:
 		targets["exit"] = EXIT
 		draw_rect(Rect2(150, 170, 1620, 910) if ended else Rect2(0, 144, 1920, 936), Color("021711eb"))
 		if not joining:
-			draw_rect(Rect2(1011, 50, 660, 94) if ended else Rect2(1011, 0, 660, 144), Color("021711b0"))
+			draw_rect(Rect2(1002, 50, 627, 94) if ended else Rect2(1002, 0, 627, 144), Color("021711b0"))
 	if view.action == "betting":
 		if not _flying("act", int(view.actor)):
 			_turn_frame()

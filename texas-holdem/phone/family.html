@@ -22,6 +22,7 @@
     #name-error { color: #ffc3b3; }
     #name-error:empty { display: none; }
     #status { display: grid; align-content: center; min-height: 4.2rem; margin: .7rem 0 1rem; border-radius: 1rem; }
+    .placed #status { border: 2px solid var(--seat); font-size: 1.6rem; font-weight: 800; }
     .turn #status { background: var(--seat); color: #0a3029; font-size: 1.45rem; font-weight: 800; }
     #result { margin: .7rem 0; padding: .7rem; border: 2px solid #95bbaa; border-radius: 1rem; font-size: 1.25rem; font-weight: bold; overflow-wrap: anywhere; }
     #result p { margin: .2rem 0; }
@@ -123,7 +124,14 @@
       hide();
       peek.disabled = true;
       request.hidden = leave.hidden = result.hidden = true;
-      document.body.classList.remove('turn', 'won');
+      document.body.classList.remove('turn', 'won', 'placed');
+    }
+
+    function standing({ over, out, asking, playing, place, tied }) {
+      const rank = (tied ? 'tied ' : '') + (['', '1st', '2nd', '3rd'][place] ?? place + 'th');
+      if (over) return place === 1 ? (tied ? 'You share first place!' : 'You won the game night!') : `You finished ${rank}`;
+      if (out) return place ? `You are out · ${rank}` : 'You are out';
+      return asking && !playing ? 'You have no chips. Choose at Board: refill or go out.' : '';
     }
 
     function showResult({ seat, winners }) {
@@ -148,7 +156,8 @@
       nameError.textContent = '';
     }
 
-    function stop(text, next = 'Scan the current table code to join.') {
+    function stop(text, next = view?.night && !view.over ? 'You are out of this game night. Scan again for the next one.' :
+      'Scan the current table code to join.') {
       stopped = true;
       disable();
       naming.hidden = byId('identity').hidden = true;
@@ -178,14 +187,19 @@
           edit(false);
           rename.focus();
         }
-        message.textContent = state.turn ? 'Your turn! Play on Board.' : state.idle ? 'Waiting for the deal' : !state.playing ? 'You’re in next hand' :
-          state.shown ? 'Your cards are shown on Board' : 'Release to hide your cards';
+        const placed = Boolean(state.out || state.over);
+        document.body.classList.toggle('placed', placed);
+        cards.hidden = peek.hidden = placed && !state.playing;
+        message.textContent = state.turn ? 'Your turn! Play on Board.' : standing(state) || (state.idle ? 'Waiting for the deal' : !state.playing ? 'You’re in next hand' :
+          state.shown ? 'Your cards are shown on Board' : 'Release to hide your cards');
         peek.disabled = !state.playing;
         leave.hidden = !state.idle;
         request.hidden = !state.request;
       } catch (error) {
         if (current !== sequence) return;
-        if (error === 410) return stop('You were removed', 'Someone at Board removed you from the table. Scan the code to join as a new player.');
+        if (error === 410) return stop('You were removed', view?.night ? undefined :
+          'Someone at Board removed you from the table. Scan the code to join as a new player.');
+        if (error === 423) return stop('Game night has started', 'Nobody can join it now. Scan again for the next one.');
         if (error === 403 || error === 404) return stop('Table closed');
         if (error === 409 && action === 'join') return stop('Table full');
         if (action === 'name') nameError.textContent = error === 422 ? badName : 'Not saved. Try again.';
@@ -242,7 +256,11 @@
       if (allowedName.test(name)) sync('name', name);
       else nameError.textContent = badName;
     });
-    for (const action of ['show', 'decline', 'leave']) byId(action).addEventListener('click', () => sync(action));
+    leave.addEventListener('click', () => {
+      const playing = view.night && !view.out && !view.over;
+      if (!playing || confirm('Leave now? You go out of this game night and cannot come back.')) sync('leave');
+    });
+    for (const action of ['show', 'decline']) byId(action).addEventListener('click', () => sync(action));
     sync('join');
   </script>
 </body>

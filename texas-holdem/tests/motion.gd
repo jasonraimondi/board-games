@@ -106,6 +106,26 @@ func _nothing_private() -> void:
 	_expect("the held table names no winner", [motion.pending("hold"), motion.held.winners, motion.held.payouts,
 		motion.held.seats.map(func(seat): return seat.shown)], [true, [], [], [[], [], [], [], [], []]])
 
+func _game_night() -> void:
+	var views := _views("res://build/board-night.txt")
+	_expect("the first deal announces no level", _brief(views[1], views[2]).filter(func(line): return line.begins_with("level")), [])
+	_expect("time running out in a hand moves nothing", _brief(views[2].merged({"night": views[3].night}, true), views[2]), [])
+	_expect("ending the hand announces nothing", _brief(views[9], views[10]), [])
+	_expect("new blinds with the deal", _brief(views[10], views[11])[0], "level 0 (level)")
+	_expect("the same level on the next deal", _brief(views[17], views[18]).filter(func(line): return line.begins_with("level")), [])
+	_expect("a deal seen late", _brief(views[10], views[11].merged({"community": ["AS", "KS", "QS"]}, true)), [])
+	_expect("losing with a refill left is not going out", _brief(views[26], views[27]).filter(func(line): return line.begins_with("out")), [])
+	_expect("a declined refill", _brief(views[29], views[30]), ["out 6 (out)"])
+	var last: Array = Motion.between(views[38], views[39])
+	var out: Array = last.filter(func(event): return event.kind == "out")
+	_expect("out after the last refill", out.map(func(event): return event.spot), [3])
+	_expect("the result comes first", last.all(func(event): return event.kind == "out" or event.at + event.time <= out[0].at), true)
+	_expect("removed during a hand", _brief(views[46], views[47]), ["out 4 (out)", "fold 4 (fold)"])
+	_expect("the end of the night", _brief(views[53], views[54]), ["champion 0 (win)"])
+	_expect("the ranking stays still", _brief(views[54], views[54]), [])
+	_expect("a new night", _brief(views[54], views[55]), [])
+	_expect("nothing after a pause", _brief({}, views[54]), [])
+
 func _playback() -> void:
 	var views := _views("res://build/board-flow.txt")
 	var motion := Motion.new()
@@ -128,6 +148,7 @@ func _initialize() -> void:
 	_unusual_changes()
 	_awards_match_the_result()
 	_nothing_private()
+	_game_night()
 	_playback()
 	print("Motion checks: %d run, %d failed" % [checks, failures])
 	quit(1 if failures else 0)

@@ -7,6 +7,15 @@ import org.junit.Test
 import symbols.nonce
 
 class FamilyBrowserTest {
+    private fun browser(session: String, vararg command: String): String {
+        val process = ProcessBuilder("agent-browser", "--session", session,
+            "--allowed-domains", "127.0.0.1", *command).redirectErrorStream(true).start()
+        val result = process.inputStream.bufferedReader().readText().trim()
+        assertEquals("Browser: ${command.first()} ${if (command.first() == "wait") command.last() else ""}",
+            0, process.waitFor())
+        return result
+    }
+
     @Test fun twoPhonesPlayAndReset() {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
         val top = "KS KH AS AH 2D 3C 6S 9C TD".split(" ")
@@ -14,14 +23,6 @@ class FamilyBrowserTest {
             FamilyTable(game = Holdem { top + (deck() - top.toSet()) }))
         val a = "ha-" + nonce().take(6)
         val b = "hb-" + nonce().take(6)
-        fun browser(session: String, vararg command: String): String {
-            val process = ProcessBuilder("agent-browser", "--session", session,
-                "--allowed-domains", "127.0.0.1", *command).redirectErrorStream(true).start()
-            val result = process.inputStream.bufferedReader().readText().trim()
-            assertEquals("Browser: ${command.first()} ${if (command.first() == "wait") command.last() else ""}",
-                0, process.waitFor())
-            return result
-        }
         fun wait(session: String, expression: String) { browser(session, "wait", "--fn", expression) }
         fun press(session: String) {
             browser(session, "hover", "#peek")
@@ -146,6 +147,61 @@ class FamilyBrowserTest {
         } finally {
             if (running) server.stop()
             for (session in listOf(a, b)) browser(session, "close")
+        }
+    }
+
+    @Test fun phonesFollowAGameNight() {
+        assumeTrue(System.getenv("TEST_BROWSERS") == "1")
+        val top = "KS KH AS AH QS QH 2D 3C 6S 9C TD".split(" ")
+        val server = FamilyServer("127.0.0.1", File("../../phone/family.html").readText(),
+            FamilyTable(game = Holdem { top + (deck() - top.toSet()) }))
+        val (a, b, late) = List(3) { "night-" + nonce().take(6) }
+        fun wait(session: String, expression: String) { browser(session, "wait", "--fn", expression) }
+        fun says(session: String, id: String, text: String) = wait(session, "document.querySelector('#$id').textContent === '$text'")
+        fun capture(session: String, name: String) {
+            val folder = System.getenv("PHONE_CAPTURES") ?: return
+            browser(session, "screenshot", "$folder/$name.png")
+        }
+        server.start()
+        try {
+            for ((i, session) in listOf(a, b).withIndex()) {
+                browser(session, "open", server.url)
+                browser(session, "set", "viewport", "390", "844")
+                says(session, "seat", "Seat ${i + 1}")
+            }
+            val third = java.net.URL(server.url + "join").openConnection() as java.net.HttpURLConnection
+            third.requestMethod = "POST"
+            third.setRequestProperty("Origin", "http://127.0.0.1:8766")
+            assertEquals(200, third.responseCode)
+            for (step in listOf("setup:100:5:10:15", "deal", "allin:1", "call:2", "fold:3", "flop", "turn", "river")) server.play(step)
+            says(b, "result", "You won 210")
+            server.play("end")
+            says(a, "status", "You have no chips. Choose at Board: refill or go out.")
+            capture(a, "v12-night-phone-refill")
+            server.play("out:1")
+            says(a, "status", "You are out \u00b7 3rd")
+            wait(a, "document.querySelector('#peek').hidden")
+            capture(a, "v12-night-phone-out")
+            browser(a, "reload")
+            says(a, "status", "You are out \u00b7 3rd")
+            browser(late, "open", server.url)
+            browser(late, "set", "viewport", "390", "844")
+            says(late, "seat", "Game night has started")
+            capture(late, "v12-night-phone-late")
+            browser(b, "eval", "window.confirm = () => false")
+            browser(b, "click", "#leave")
+            assertTrue(server.board().contains("\"started\":true,\"over\":false"))
+            browser(b, "eval", "window.confirm = () => true")
+            browser(b, "click", "#leave")
+            says(b, "seat", "You left")
+            says(a, "status", "You finished 3rd")
+            capture(a, "v12-night-phone-final")
+            server.play("again")
+            says(a, "status", "Waiting for the deal")
+            wait(a, "!document.querySelector('#peek').hidden")
+        } finally {
+            server.stop()
+            for (session in listOf(a, b, late)) browser(session, "close")
         }
     }
 }
