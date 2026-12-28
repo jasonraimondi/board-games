@@ -30,6 +30,7 @@ class Match(
     private var record: SavedGame? = null
     private var aim: Aim? = null
     private var aims = 0
+    private var pondered: Engine? = null
 
     init {
         val old = saved?.game
@@ -53,6 +54,7 @@ class Match(
         val state = game?.state ?: return null
         val ask = state.asks.find { it.player == computer } ?: return null
         val brain = Computer(decks.map(book::deck), ask.player)
+        pondered = game
         return {
             // A poor answer is better than a match that waits forever for a computer that failed.
             val picks = try { brain.decide(state) } catch (_: Exception) { ask.options.take(ask.min).map { it.key } }
@@ -61,6 +63,8 @@ class Match(
     }
 
     fun answerForComputer(answer: Answer): Boolean {
+        // Ask IDs start again with a new game, so a thought about an ended match could pass for one about this match.
+        if (pondered !== game) return false
         val ask = openAsk(answer.ask)?.takeIf { it.player == computer } ?: return false
         return accept(ask, answer.picks)
     }
@@ -78,6 +82,8 @@ class Match(
             "target" -> target(numbers.firstOrNull(), numbers.getOrNull(1))
             "release" -> numbers.firstOrNull()?.let(seats::release) ?: false
             "rematch" -> rematch()
+            "change-decks" -> changeDecks()
+            "end-match" -> endMatch()
             else -> false
         }
     }
@@ -97,6 +103,7 @@ class Match(
             "answer" -> answer(seat, text)
             "aim" -> aim(seat, text)
             "rematch" -> if (rematch()) 200 else 409
+            "change-decks" -> if (changeDecks()) 200 else 409
             "start" -> if (start()) 200 else 409
             "swap-sides" -> if (swapSides()) 200 else 409
             "computer" -> if (seatComputer(text.toIntOrNull())) 200 else 409
@@ -133,6 +140,16 @@ class Match(
     private fun rematch(): Boolean {
         if (game?.state?.result == null) return false
         deal()
+        return true
+    }
+
+    private fun changeDecks() = game?.state?.result != null && endMatch()
+
+    private fun endMatch(): Boolean {
+        if (game == null) return false
+        game = null
+        record = null
+        aim = null
         return true
     }
 

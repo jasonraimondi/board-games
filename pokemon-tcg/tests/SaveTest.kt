@@ -185,6 +185,24 @@ class SaveTest {
         assertEquals(200, status("rematch", phone))
         assertEquals(listOf("Computer" to "Overgrowth"), board().players.drop(1).map { it.name to it.deck })
         playToTheEnd()
+
+        val url = server.url
+        assertEquals(200, status("change-decks", phone))
+        restart()
+        assertNull(saved().game)
+        assertNull(board().table)
+        assertNull(board().notice)
+        assertEquals(url, server.url)
+        assertEquals(listOf("" to "Overgrowth", "Computer" to "Overgrowth"), board().players.map { it.name to it.deck })
+        val second = join()
+        assertEquals(listOf(0, 1), listOf(phone, second).map { phone(it).player })
+        assertNull(saved().computer)
+        assertEquals(200, status("deck", second, "1 Blackout"))
+        assertEquals(200, status("start", phone))
+        val hands = listOf(phone, second).map { phone(it).hand }
+        restart()
+        assertEquals(hands, listOf(phone, second).map { phone(it).hand })
+        assertTrue(hands[1].all { card -> BOOK.deck("Blackout").any { it.number == card.card } })
     }
 
     @Test fun aSaveFromBeforeTheComputerStillOpens() = hosting {

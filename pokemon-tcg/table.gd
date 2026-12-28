@@ -193,8 +193,9 @@ func _refresh() -> void:
 		return
 	var incoming: Dictionary = JSON.parse_string(snapshot)
 	if incoming.step != latest.get("step") or (incoming.table == null) != (latest.get("table") == null):
-		if incoming.table:
-			block_until = maxi(block_until, Time.get_ticks_msec() + HOLD)
+		block_until = maxi(block_until, Time.get_ticks_msec() + HOLD)
+		if incoming.table == null:
+			modal = ""
 		motion.play(known, incoming, faces)
 		calm_since = Time.get_ticks_msec()
 	if incoming.step != latest.get("step") or incoming.aim or incoming.table == null:
@@ -264,7 +265,7 @@ func _activate(tapped: String) -> void:
 			Board.application.quit()
 		"sound":
 			sound.toggle()
-		"menu", "players", "ask-close", "ask-release":
+		"menu", "players", "ask-close", "ask-end", "ask-release":
 			_open(key)
 		"back":
 			_open("")
@@ -938,6 +939,7 @@ func _result(player: int) -> void:
 		"EmptyDeck": "%s could not draw a card." % _who(1 - winner)}
 	_paragraph(1112, 170, 750, "\n".join(result.reasons.map(func(reason): return words[reason])), 30, 2)
 	_button("rematch %d" % player, Rect2(1112, 236, 418, 88), "Rematch", GOLD, 42)
+	_button("change-decks" + ("@far" if player else ""), Rect2(1550, 236, 312, 88), "Change decks", INK, 36)
 
 func _lobby(player: int) -> void:
 	var computer := _is_computer(player)
@@ -1022,12 +1024,12 @@ func _confirm(title: String, detail: String, command: String, caption: String) -
 	_button(command, Rect2(980, 590, 380, 100), caption, GOLD)
 
 func _pause_menu() -> void:
-	_box(Rect2(660, 253, 600, 574), INK, 36, GOLD)
-	_text(690, 333, 540, "Menu", 48)
-	var rows := [["players", "Players and phones"], ["ask-close", "Close table"], ["exit", "Exit"]]
+	_box(Rect2(660, 200, 600, 680), INK, 36, GOLD)
+	_text(690, 280, 540, "Menu", 48)
+	var rows := [["players", "Players and phones"], ["ask-end", "Change decks"], ["ask-close", "Close table"], ["exit", "Exit"]]
 	for i in rows.size():
-		_button(rows[i][0], Rect2(710, 369 + 106 * i, 500, 90), rows[i][1])
-	_button("back", Rect2(710, 703, 500, 94), "Back to the match", GOLD)
+		_button(rows[i][0], Rect2(710, 316 + 106 * i, 500, 90), rows[i][1])
+	_button("back", Rect2(710, 756, 500, 94), "Back to the match", GOLD)
 
 func _sound_caption() -> String:
 	return "Sound: on" if sound.on else "Sound: off"
@@ -1067,6 +1069,8 @@ func _draw() -> void:
 			_players()
 		"ask-close":
 			_confirm("Close this table?", "Every phone loses its seat.", "close", "Close table")
+		"ask-end":
+			_confirm("Change decks?", "This match ends. Phones, names and decks stay.", "end-match", "End match")
 		"ask-release":
 			var player := int(modal.get_slice(" ", 1))
 			_confirm("Connect a new phone for %s?" % _who(player), "The old phone stops working. The next scan takes this side.",

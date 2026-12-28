@@ -50,7 +50,7 @@ board-connect install build/pokemon-debug.apk --launch
 3. **Your turn.** Tap a card on the phone. Basic Pokémon go straight to the Bench. For Energy, Evolution cards and Trainers that need a target, tap a glowing Pokémon on Board or its button on the phone.
 4. **Attack**, **Retreat** and **End turn** are on Board and on the phone. Use either; the first tap counts. An attack ends the turn at once, with no second question.
 5. **After a Knock Out,** one player takes a Prize and the other chooses a new Active, on Board or phone, in any order.
-6. **Rematch** on either phone or Board keeps sides and decks and shuffles again.
+6. **Rematch** on either phone or Board keeps sides and decks and shuffles again. **Change decks** goes back to the lobby with the same phones, names, sides, opponent and decks: choose other decks, the computer or a second person, then **Start**. Nobody scans again. During a match, **Menu → Change decks** on Board does the same, but asks first because it ends that match.
 
 A phone that reloads, locks or loses Wi-Fi keeps its seat; the match waits. For a lost phone, use **Menu → Players and phones → Connect new phone** on Board and scan again.
 

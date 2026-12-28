@@ -315,4 +315,55 @@ class MatchTest {
         assertTrue(table.act("rematch"))
         assertEquals(3, deals.size)
     }
+
+    @Test fun changingDecksAfterAResultKeepsTheTableAndNeverEndsARunningMatch() {
+        val (table, phones) = playing("knockout", "result")
+        val (near, far) = phones
+        table.send("name", near, "Ash")
+        table.send("name", far, "Misty")
+        val code = table.code
+        val before = table.table().players
+        fun refused() {
+            for (phone in phones) assertEquals(409, table.send("change-decks", phone))
+            assertFalse(table.act("change-decks"))
+            assertEquals(403, table.send("end-match", near))
+        }
+        refused()
+        assertNotNull(table.table().table)
+        table.send("answer", near, "36 pokemon:3")
+        table.send("answer", far, "35 prize:1")
+        assertEquals(200, table.send("change-decks", far))
+        refused()
+        assertNull(table.view(near).table)
+        assertEquals(before, table.table().players)
+        assertEquals(code, table.code)
+        assertEquals(409, table.send("rematch", near))
+        assertEquals(200, table.send("deck", near, "0 Zap!"))
+        assertEquals(200, table.send("start", far))
+        assertEquals(2, deals.size)
+        assertEquals(listOf("Zap!", "Brushfire"), table.table().players.map { it.deck })
+        refused()
+        assertEquals(31, table.table().step)
+        assertEquals(200, table.send("answer", near, "36 pokemon:3"))
+        assertEquals(32, table.table().step)
+        table.send("answer", far, "35 prize:1")
+        assertTrue(table.act("change-decks"))
+        assertNull(table.table().table)
+    }
+
+    @Test fun boardEndsARunningMatchAndNoOldThoughtReachesTheNext() {
+        val state = MOMENTS.first { it.name == "turn" }.state!!
+        val table = Match(BOOK, { now }, { _, _ -> Rehearsal(listOf(state)) })
+        table.phone("join", null)
+        assertFalse(table.act("end-match"))
+        assertTrue(table.act("swap-sides") && table.act("computer 0") && table.act("start"))
+        val old = table.thought()!!()
+        assertTrue(table.act("end-match"))
+        assertNull(table.table().table)
+        assertFalse(table.answerForComputer(old))
+        assertTrue(table.act("start"))
+        assertFalse(table.answerForComputer(old))
+        assertEquals(state.step, table.table().step)
+        assertTrue(table.answerForComputer(table.thought()!!()))
+    }
 }

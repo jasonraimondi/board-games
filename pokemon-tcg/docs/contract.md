@@ -138,6 +138,8 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 | `target <aim id> <pokemon>` | Plays the aimed card on that Pokémon |
 | `release <player>` | Connect a new phone: the old cookie gets 410 and the next new scan takes that side. The name stays |
 | `rematch` | After a result: same sides and decks, new shuffle |
+| `change-decks` | After a result: back to the lobby. Code, seats, names, computer and decks are kept |
+| `end-match` | Any match: the same lobby. Board sends it only after a confirmation; phones cannot |
 | `close` | Always. New table code, empty lobby |
 
 ## Requests from phones
@@ -146,7 +148,7 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 | Action | Body |
 |---|---|
-| `join`, `status`, `rematch`, `start`, `swap-sides` | Empty |
+| `join`, `status`, `rematch`, `change-decks`, `start`, `swap-sides` | Empty |
 | `computer` | The open side, or empty for a second person |
 | `deck` | `<player> <name>`, for the own side or the computer's |
 | `name` | The name |
@@ -158,7 +160,7 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 | 200 | Done. Also for the same `answer` text sent again by the seat that already got it accepted; it is not played twice |
 | 403 | Unknown seat or action, or foreign origin |
 | 404 | The table was closed |
-| 409 | The ask is no longer open, or `join` found no free seat, or `rematch` came without a result |
+| 409 | The ask is no longer open, or `join` found no free seat, or `rematch` or `change-decks` came without a result |
 | 410 | Board connected a new phone to this side |
 | 422 | The ask is open but the picks or the card are not allowed, or the name is refused |
 

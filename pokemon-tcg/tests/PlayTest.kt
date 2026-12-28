@@ -535,11 +535,96 @@ class PlayTest : Phones() {
         }
     }
 
-    private fun tapDeck(section: Int, name: String) {
-        wait(a, "performance.now() > guardedUntil && !sending")
-        browser(a, "eval", "[...document.querySelectorAll('#choices section')[$section].querySelectorAll('button')].find(one => one.textContent.startsWith('$name')).dataset.deck = $section")
-        browser(a, "click", "[data-deck='$section']")
+    private fun tapDeck(section: Int, name: String, session: String = a) {
+        wait(session, "performance.now() > guardedUntil && !sending")
+        browser(session, "eval", "[...document.querySelectorAll('#choices section')[$section].querySelectorAll('button')].find(one => one.textContent.startsWith('$name')).dataset.deck = $section")
+        browser(session, "click", "[data-deck='$section']")
     }
+
+    private val oneAttackFromTheEnd = { _: List<List<CardDef>> ->
+        Table(9, 0, Script()) { a, b -> listOf(a.side(a.pokemon(1, "65", "102")), b.side(b.pokemon(2, "46", damage = 40))) }.game
+    }
+    private val dealt = { decks: List<List<CardDef>> -> Game(decks, Dice(12)) }
+
+    private fun assertInLobby(players: List<Pair<String, String>>, sessions: List<String>) {
+        for (session in sessions) {
+            title(session, "Ready to start")
+            wait(session, "!document.querySelector('#lobby').hidden")
+        }
+        assertNull(board().table)
+        assertEquals(players, board().players.map { it.name to it.deck })
+        assertTrue(table.words().containsAll(listOf("Scan to join", "Start")))
+    }
+
+    private fun assertPlaying(sessions: List<String>, decks: List<String>) {
+        for ((player, session) in sessions.withIndex()) wait(session, "view.table && view.player === $player")
+        assertEquals(decks, board().players.map { it.deck })
+        for ((player, name) in decks.withIndex()) {
+            val numbers = synchronized(server) { games.last().let { game -> game.state.sides[player].hand.map { game.cards[it].number } } }
+            assertTrue("$name: $numbers", BOOK.deck(name).map { it.number }.containsAll(numbers))
+        }
+    }
+
+    private fun endMatchOnBoard() {
+        table.tap("menu")
+        table.tap("ask-end")
+        assertNotNull(board().table)
+        table.tap("end-match")
+    }
+
+    @Test fun twoPeopleChangeDecksAfterAMatchAndDuringOne() = host(listOf(oneAttackFromTheEnd, dealt, dealt)) {
+        val url = server.url
+        table.tap("start")
+        title(a, "Your turn")
+        tapMove(a, "Slap")
+        for (session in phones) title(session, "Match over")
+        shot("27-change-decks")
+        table.tap("change-decks@far")
+        assertInLobby(listOf("Ash" to "Overgrowth", "Misty" to "Brushfire"), phones)
+        table.tap("deck 0 Zap!")
+        tapDeck(1, "Blackout", b)
+        wait(a, "view.players[1].deck === 'Blackout'")
+        tap(b, "Start")
+        assertPlaying(phones, listOf("Zap!", "Blackout"))
+
+        endMatchOnBoard()
+        assertInLobby(listOf("Ash" to "Zap!", "Misty" to "Blackout"), phones)
+        tapDeck(1, "Brushfire", a)
+        wait(b, "view.players[0].deck === 'Brushfire'")
+        table.tap("start")
+        assertPlaying(phones, listOf("Brushfire", "Blackout"))
+        assertEquals(url, server.url)
+    }
+
+    @Test fun onePersonChangesDecksAgainstTheComputerAndThenASecondPersonJoins() =
+        host(listOf(oneAttackFromTheEnd, dealt, dealt), people = listOf(a to "Ash")) {
+            table.tap("computer 1")
+            table.tap("start")
+            title(a, "Your turn")
+            tapMove(a, "Slap")
+            title(a, "Match over")
+            tap(a, "Change decks")
+            assertInLobby(listOf("Ash" to "Overgrowth", COMPUTER to "Brushfire"), listOf(a))
+            tapDeck(2, "Zap!")
+            wait(a, "view.players[1].deck === 'Zap!'")
+            tapDeck(1, "Blackout")
+            wait(a, "view.players[0].deck === 'Blackout'")
+            tap(a, "Start")
+            assertPlaying(listOf(a), listOf("Blackout", "Zap!"))
+
+            endMatchOnBoard()
+            assertInLobby(listOf("Ash" to "Blackout", COMPUTER to "Zap!"), listOf(a))
+            try {
+                browser(b, "open", server.url)
+                assertInLobby(listOf("Ash" to "Blackout", "" to "Zap!"), phones)
+                tapDeck(1, "Overgrowth", b)
+                wait(a, "view.players[1].deck === 'Overgrowth'")
+                tap(b, "Start")
+                assertPlaying(phones, listOf("Blackout", "Overgrowth"))
+            } finally {
+                browser(b, "close")
+            }
+        }
 
     /** One person with one phone. Nothing here answers for the computer: only the table asks it to move. */
     private fun againstTheComputer(name: String, own: String, theirs: String, seed: Long, onBoard: Boolean) = play(Dice(seed), Dice(seed + 1), people = listOf(a to "Ash")) {

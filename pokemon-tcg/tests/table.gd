@@ -215,6 +215,8 @@ func _both_sides(first: int) -> void:
 	await _show("result")
 	await _expect(first, 1320, 280, "rematch")
 	await _expect(second, 1320, 280, "rematch")
+	await _expect(first, 1706, 280, "change-decks")
+	await _expect(second, 1706, 280, "change-decks")
 
 func _guards() -> void:
 	await _show("turn")
@@ -526,7 +528,7 @@ func _facing() -> void:
 	await _kept_empty("menu-far")
 	if not "Menu" in board.upright[1] or board.upright[0].count("Menu") != 1:
 		_fail("The menu does not face the far player")
-	await _touch(Vector2(960, 666))
+	await _touch(Vector2(960, 719))
 	await _capture("players-far")
 	await _kept_empty("players-far")
 	await _touch(Vector2(400, 364))
@@ -572,11 +574,11 @@ func _menu() -> void:
 	await _touch(Vector2(1860, 1018))
 	await _capture("menu")
 	await _kept_empty("menu")
-	await _expect(0, 960, 210, "")
+	await _expect(0, 960, 263, "")
 	if board.modal != "":
 		_fail("Back did not close the menu")
 	await _touch(Vector2(1860, 1018))
-	await _touch(Vector2(960, 414))
+	await _touch(Vector2(960, 361))
 	if board.modal != "players":
 		_fail("Players did not open")
 	await _capture("players")
@@ -584,14 +586,46 @@ func _menu() -> void:
 	await _touch(Vector2(1520, 716))
 	await _capture("new-phone")
 	await _expect(0, 1170, 100, "release 1")
-	for control in [Vector2(1860, 1018), Vector2(960, 414), Vector2(1520, 436), Vector2(750, 640)]:
+	for control in [Vector2(1860, 1018), Vector2(960, 361), Vector2(1520, 436), Vector2(750, 640)]:
 		await _touch(control)
 	if board.modal != "" or bridge.sent != ["release 1"]:
 		_fail("Cancel did not go back")
-	for control in [Vector2(1860, 1018), Vector2(960, 520), Vector2(1170, 640)]:
+	for control in [Vector2(1860, 1018), Vector2(960, 573), Vector2(1170, 640)]:
 		await _touch(control)
 	if bridge.sent != ["release 1", "close"]:
 		_fail("Close from the match failed")
+
+func _change_decks() -> void:
+	for player in 2:
+		await _show("turn")
+		bridge.sent.clear()
+		await _tap_half(player, 1860, 481)
+		await _touch(Vector2(960, 613) if player else Vector2(960, 467))
+		if not bridge.sent.is_empty() or not "Change decks?" in board.upright[player]:
+			_fail("Player %d ends the match without a question: %s" % [player, bridge.sent])
+		await _capture("change-decks" + ("-far" if player else ""))
+		await _kept_empty("change-decks")
+		await _touch(Vector2(1170, 440) if player else Vector2(750, 640))
+		if not bridge.sent.is_empty() or not board.modal.is_empty():
+			_fail("Cancel ends the match: %s" % [bridge.sent])
+		await _tap_half(player, 1860, 481)
+		await _touch(Vector2(960, 613) if player else Vector2(960, 467))
+		await _touch(Vector2(750, 440) if player else Vector2(1170, 640))
+		if bridge.sent != ["end-match"]:
+			_fail("Player %d cannot change decks from the menu: %s" % [player, bridge.sent])
+	await _show("result")
+	await _touch(Vector2(1860, 1018))
+	board.block_until = 0
+	bridge.sent.clear()
+	bridge.moment = "lobby"
+	board._refresh()
+	await _frame()
+	if not board.modal.is_empty() or not "deck 0 Zap!" in board.targets:
+		_fail("The menu of the last match covers the lobby")
+	_contact(Vector2(1600, 680))
+	if not bridge.sent.is_empty():
+		_fail("A tap meant for the result chose a deck: %s" % [bridge.sent])
+	await _expect(0, 1600, 140, "deck 0 Zap!")
 
 func _lobby() -> void:
 	for player in 2:
@@ -754,6 +788,7 @@ func _run() -> void:
 	await _facing()
 	await _every_pokemon()
 	await _menu()
+	await _change_decks()
 	await _lobby()
 	await _computer()
 	if failed:

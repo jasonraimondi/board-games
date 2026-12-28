@@ -450,7 +450,7 @@
       }
       if (looking) return [button(looking === 'retreat' ? 'Cancel' : 'Back', () => look(null))];
       const { ask } = view, actions = [button('Table', () => look('table'))];
-      if (screen === 'result') return [...actions, button('Rematch', () => send('rematch'), 'main')];
+      if (screen === 'result') return [...actions, button('Change decks', () => send('change-decks')), button('Rematch', () => send('rematch'), 'main')];
       if (screen === 'question') actions.push(button('Your hand', () => look('hand')));
       else actions.push(button(hidden ? 'Show hand' : 'Hide hand', () => { hidden = !hidden; refresh(); }));
       const plain = ask?.options.find(({ key }) => ['end', 'seen'].includes(key));
