@@ -38,6 +38,78 @@
         "text": "",
         "built": true
     },
+    "7": {
+        "number": "7",
+        "name": "Hitmonchan",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 70,
+        "type": "Fighting",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Jab",
+                "cost": [
+                    "Fighting"
+                ],
+                "damage": "20",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Special Punch",
+                "cost": [
+                    "Fighting",
+                    "Fighting",
+                    "Colorless"
+                ],
+                "damage": "40",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 2,
+        "text": "",
+        "built": true
+    },
+    "10": {
+        "number": "10",
+        "name": "Mewtwo",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 60,
+        "type": "Psychic",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Psychic",
+                "cost": [
+                    "Psychic",
+                    "Colorless"
+                ],
+                "damage": "10+",
+                "text": "Does 10 damage plus 10 more damage for each Energy card attached to the Defending Pokémon.",
+                "built": true
+            },
+            {
+                "name": "Barrier",
+                "cost": [
+                    "Psychic",
+                    "Psychic"
+                ],
+                "damage": "",
+                "text": "Discard 1 Psychic Energy card attached to Mewtwo in order to prevent all effects of attacks, including damage, done to Mewtwo during your opponent's next turn.",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 3,
+        "text": "",
+        "built": true
+    },
     "12": {
         "number": "12",
         "name": "Ninetales",
@@ -191,6 +263,42 @@
         "text": "",
         "built": true
     },
+    "27": {
+        "number": "27",
+        "name": "Farfetch'd",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 50,
+        "type": "Colorless",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Leek Slap",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "30",
+                "text": "Flip a coin. If tails, this attack does nothing. Either way, you can't use this attack again as long as Farfetch'd stays in play (even putting Farfetch'd on the Bench won't let you use it again).",
+                "built": true
+            },
+            {
+                "name": "Pot Smash",
+                "cost": [
+                    "Colorless",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "30",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Lightning",
+        "resistance": "Fighting",
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
     "28": {
         "number": "28",
         "name": "Growlithe",
@@ -213,6 +321,41 @@
         ],
         "weakness": "Water",
         "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "29": {
+        "number": "29",
+        "name": "Haunter",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 60,
+        "type": "Psychic",
+        "evolvesFrom": "Gastly",
+        "attacks": [
+            {
+                "name": "Hypnosis",
+                "cost": [
+                    "Psychic"
+                ],
+                "damage": "",
+                "text": "The Defending Pokémon is now Asleep.",
+                "built": true
+            },
+            {
+                "name": "Dream Eater",
+                "cost": [
+                    "Psychic",
+                    "Psychic"
+                ],
+                "damage": "50",
+                "text": "You can't use this attack unless the Defending Pokémon is Asleep.",
+                "built": true
+            }
+        ],
+        "weakness": null,
+        "resistance": "Fighting",
         "retreat": 1,
         "text": "",
         "built": true
@@ -255,6 +398,79 @@
         "text": "",
         "built": true
     },
+    "31": {
+        "number": "31",
+        "name": "Jynx",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 70,
+        "type": "Psychic",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Doubleslap",
+                "cost": [
+                    "Psychic"
+                ],
+                "damage": "10×",
+                "text": "Flip 2 coins. This attack does 10 damage times the number of heads.",
+                "built": true
+            },
+            {
+                "name": "Meditate",
+                "cost": [
+                    "Psychic",
+                    "Psychic",
+                    "Colorless"
+                ],
+                "damage": "20+",
+                "text": "Does 20 damage plus 10 more damage for each damage counter on the Defending Pokémon.",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 2,
+        "text": "",
+        "built": true
+    },
+    "32": {
+        "number": "32",
+        "name": "Kadabra",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 60,
+        "type": "Psychic",
+        "evolvesFrom": "Abra",
+        "attacks": [
+            {
+                "name": "Recover",
+                "cost": [
+                    "Psychic",
+                    "Psychic"
+                ],
+                "damage": "",
+                "text": "Discard 1 Psychic Energy card attached to Kadabra in order to use this attack. Remove all damage counters from Kadabra.",
+                "built": true
+            },
+            {
+                "name": "Super Psy",
+                "cost": [
+                    "Psychic",
+                    "Psychic",
+                    "Colorless"
+                ],
+                "damage": "50",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 3,
+        "text": "",
+        "built": true
+    },
     "33": {
         "number": "33",
         "name": "Kakuna",
@@ -291,6 +507,45 @@
         "text": "",
         "built": true
     },
+    "34": {
+        "number": "34",
+        "name": "Machoke",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 80,
+        "type": "Fighting",
+        "evolvesFrom": "Machop",
+        "attacks": [
+            {
+                "name": "Karate Chop",
+                "cost": [
+                    "Fighting",
+                    "Fighting",
+                    "Colorless"
+                ],
+                "damage": "50-",
+                "text": "Does 50 damage minus 10 damage for each damage counter on Machoke.",
+                "built": true
+            },
+            {
+                "name": "Submission",
+                "cost": [
+                    "Fighting",
+                    "Fighting",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "60",
+                "text": "Machoke does 20 damage to itself.",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 3,
+        "text": "",
+        "built": true
+    },
     "35": {
         "number": "35",
         "name": "Magikarp",
@@ -322,6 +577,68 @@
         "weakness": "Lightning",
         "resistance": null,
         "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "42": {
+        "number": "42",
+        "name": "Wartortle",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 70,
+        "type": "Water",
+        "evolvesFrom": "Squirtle",
+        "attacks": [
+            {
+                "name": "Withdraw",
+                "cost": [
+                    "Water",
+                    "Colorless"
+                ],
+                "damage": "",
+                "text": "Flip a coin. If heads, prevent all damage done to Wartortle during your opponent's next turn. (Any other effects of attacks still happen.)",
+                "built": true
+            },
+            {
+                "name": "Bite",
+                "cost": [
+                    "Water",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "40",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Lightning",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "43": {
+        "number": "43",
+        "name": "Abra",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 30,
+        "type": "Psychic",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Psyshock",
+                "cost": [
+                    "Psychic"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Paralyzed.",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 0,
         "text": "",
         "built": true
     },
@@ -386,6 +703,136 @@
         "text": "",
         "built": true
     },
+    "49": {
+        "number": "49",
+        "name": "Drowzee",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 50,
+        "type": "Psychic",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Pound",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "10",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Confuse Ray",
+                "cost": [
+                    "Psychic",
+                    "Psychic"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Confused.",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "50": {
+        "number": "50",
+        "name": "Gastly",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 30,
+        "type": "Psychic",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Sleeping Gas",
+                "cost": [
+                    "Psychic"
+                ],
+                "damage": "",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Asleep.",
+                "built": true
+            },
+            {
+                "name": "Destiny Bond",
+                "cost": [
+                    "Psychic",
+                    "Colorless"
+                ],
+                "damage": "",
+                "text": "Discard 1 Psychic Energy card attached to Gastly in order to use this attack. If a Pokémon Knocks Out Gastly during your opponent's next turn, Knock Out that Pokémon.",
+                "built": true
+            }
+        ],
+        "weakness": null,
+        "resistance": "Fighting",
+        "retreat": 0,
+        "text": "",
+        "built": true
+    },
+    "52": {
+        "number": "52",
+        "name": "Machop",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 50,
+        "type": "Fighting",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Low Kick",
+                "cost": [
+                    "Fighting"
+                ],
+                "damage": "20",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "53": {
+        "number": "53",
+        "name": "Magnemite",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Lightning",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Thunder Wave",
+                "cost": [
+                    "Lightning"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Paralyzed.",
+                "built": true
+            },
+            {
+                "name": "Selfdestruct",
+                "cost": [
+                    "Lightning",
+                    "Colorless"
+                ],
+                "damage": "40",
+                "text": "Does 10 damage to each Pokémon on each player's Bench. (Don't apply Weakness and Resistance for Benched Pokémon.) Magnemite does 40 damage to itself.",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
     "55": {
         "number": "55",
         "name": "Nidoran ♂",
@@ -406,6 +853,136 @@
             }
         ],
         "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "56": {
+        "number": "56",
+        "name": "Onix",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 90,
+        "type": "Fighting",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Rock Throw",
+                "cost": [
+                    "Fighting"
+                ],
+                "damage": "10",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Harden",
+                "cost": [
+                    "Fighting",
+                    "Fighting"
+                ],
+                "damage": "",
+                "text": "During your opponent's next turn, whenever 30 or less damage is done to Onix (after applying Weakness and Resistance), prevent that damage. (Any other effects of attacks still happen.)",
+                "built": true
+            }
+        ],
+        "weakness": "Grass",
+        "resistance": null,
+        "retreat": 3,
+        "text": "",
+        "built": true
+    },
+    "58": {
+        "number": "58",
+        "name": "Pikachu",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Lightning",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Gnaw",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "10",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Thunder Jolt",
+                "cost": [
+                    "Lightning",
+                    "Colorless"
+                ],
+                "damage": "30",
+                "text": "Flip a coin. If tails, Pikachu does 10 damage to itself.",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "62": {
+        "number": "62",
+        "name": "Sandshrew",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Fighting",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Sand-attack",
+                "cost": [
+                    "Fighting"
+                ],
+                "damage": "10",
+                "text": "If the Defending Pokémon tries to attack during your opponent's next turn, your opponent flips a coin. If tails, this attack does nothing.",
+                "built": true
+            }
+        ],
+        "weakness": "Grass",
+        "resistance": "Lightning",
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "63": {
+        "number": "63",
+        "name": "Squirtle",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Water",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Bubble",
+                "cost": [
+                    "Water"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Paralyzed.",
+                "built": true
+            },
+            {
+                "name": "Withdraw",
+                "cost": [
+                    "Water",
+                    "Colorless"
+                ],
+                "damage": "",
+                "text": "Flip a coin. If heads, prevent all damage done to Squirtle during your opponent's next turn. (Any other effects of attacks still happen.)",
+                "built": true
+            }
+        ],
+        "weakness": "Lightning",
         "resistance": null,
         "retreat": 1,
         "text": "",
@@ -561,6 +1138,21 @@
         "text": "",
         "built": true
     },
+    "71": {
+        "number": "71",
+        "name": "Computer Search",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Discard 2 of the other cards from your hand in order to search your deck for any card and put it into your hand. Shuffle your deck afterward.",
+        "built": true
+    },
     "75": {
         "number": "75",
         "name": "Lass",
@@ -574,6 +1166,36 @@
         "resistance": null,
         "retreat": 0,
         "text": "You and your opponent show each other your hands, then shuffle all the Trainer cards from your hands into your decks.",
+        "built": true
+    },
+    "79": {
+        "number": "79",
+        "name": "Super Energy Removal",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Discard 1 Energy card attached to 1 of your own Pokémon in order to choose 1 of your opponent's Pokémon and up to 2 Energy cards attached to it. Discard those Energy cards.",
+        "built": true
+    },
+    "80": {
+        "number": "80",
+        "name": "Defender",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Attach Defender to 1 of your Pokémon. At the end of your opponent's next turn, discard Defender. Damage done to that Pokémon by attacks is reduced by 20 (after applying Weakness and Resistance).",
         "built": true
     },
     "81": {
@@ -604,6 +1226,21 @@
         "resistance": null,
         "retreat": 0,
         "text": "Attach PlusPower to your Active Pokémon. At the end of your turn, discard PlusPower. If this Pokémon's attack does damage to the Defending Pokémon (after applying Weakness and Resistance), the attack does 10 more damage to the Defending Pokémon.",
+        "built": true
+    },
+    "88": {
+        "number": "88",
+        "name": "Professor Oak",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Discard your hand, then draw 7 cards.",
         "built": true
     },
     "90": {
@@ -696,6 +1333,21 @@
         "text": "Switch 1 of your own Benched Pokémon with your Active Pokémon.",
         "built": true
     },
+    "97": {
+        "number": "97",
+        "name": "Fighting Energy",
+        "kind": "Energy",
+        "stage": 0,
+        "hp": 0,
+        "type": "Fighting",
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "",
+        "built": true
+    },
     "98": {
         "number": "98",
         "name": "Fire Energy",
@@ -718,6 +1370,36 @@
         "stage": 0,
         "hp": 0,
         "type": "Grass",
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "",
+        "built": true
+    },
+    "100": {
+        "number": "100",
+        "name": "Lightning Energy",
+        "kind": "Energy",
+        "stage": 0,
+        "hp": 0,
+        "type": "Lightning",
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "",
+        "built": true
+    },
+    "101": {
+        "number": "101",
+        "name": "Psychic Energy",
+        "kind": "Energy",
+        "stage": 0,
+        "hp": 0,
+        "type": "Psychic",
         "evolvesFrom": null,
         "attacks": [],
         "weakness": null,

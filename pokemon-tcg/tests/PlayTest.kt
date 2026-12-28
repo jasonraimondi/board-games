@@ -21,7 +21,8 @@ class PlayTest : Phones() {
     private fun active(player: Int) = board().table!!.sides[player].active!!
     private fun askOf(player: Int) = board().asks.first { it.player == player }.id
     private fun pokemon(player: Int, name: String) = state.sides[player].let { listOfNotNull(it.active) + it.bench }
-        .first { DEALT[it.stack.last()].name == name }.id
+        .first { cards[it.stack.last()].name == name }.id
+    private val cards get() = synchronized(server) { games.last().cards }
 
     private fun answerOnBoard(player: Int, key: String) = table.tap("answer ${askOf(player)} $key")
     private fun aimOnBoard(pokemon: Int) = table.tap("target ${board().aim!!.id} $pokemon")
@@ -35,7 +36,8 @@ class PlayTest : Phones() {
 
     private fun aim(session: String, card: String) {
         tapCard(session, card)
-        says(session, "status", "Tap a glowing Pokémon on Board, or here")
+        says(session, "status", if (card == "Super Energy Removal") "Tap your Pokémon that pays 1 Energy, on Board or here"
+            else "Tap a glowing Pokémon on Board, or here")
     }
 
     private fun takePrizeAndReplace(winner: String, prize: Int, loser: String, place: String) = together(
@@ -57,7 +59,11 @@ class PlayTest : Phones() {
         Kind.Energy to Prompt("Choose an Energy", "Choose an Energy", "% chooses an Energy.", "% chooses an Energy"),
         Kind.Trade to Prompt("Choose a card to trade", "Choose a card to trade", "% chooses a card to trade.", "% chooses a card to trade"),
         Kind.Retrieve to Prompt("Take back Energy", "Take back Energy", "% takes back Energy.", "% takes back Energy"),
-        Kind.Lass to Prompt("Look at your phone", "%’s hand", "% is looking at your hand.", "% looks at your hand")
+        Kind.Lass to Prompt("Look at your phone", "%’s hand", "% is looking at your hand.", "% looks at your hand"),
+        Kind.Discard to Prompt("Discard two cards", "Discard two cards", "% discards two cards.", "% discards two cards"),
+        Kind.Search to Prompt("Search your deck", "Search your deck", "% searches the deck.", "% searches the deck"),
+        Kind.Target to Prompt("Choose a Pokémon", "Choose %’s Pokémon", "% chooses one of your Pokémon.", "% chooses one of your Pokémon"),
+        Kind.Strip to Prompt("Remove up to 2 Energy", "Remove up to 2 Energy", "% chooses Energy to remove.", "% chooses Energy to remove")
     )
 
     private fun assertBoardAndPhonesSayTheSame() {
@@ -101,11 +107,14 @@ class PlayTest : Phones() {
         assertEquals("the match moved during $name", step, board().step)
     }
 
-    private fun play(vararg chances: Chance, match: () -> Unit) {
+    private fun play(vararg chances: Chance, match: () -> Unit) =
+        host(chances.map { chance -> { decks -> Game(decks, chance) } }, match)
+
+    private fun host(starts: List<(List<List<CardDef>>) -> Game>, match: () -> Unit) {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
-        val left = chances.toMutableList()
+        val left = starts.toMutableList()
         server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(), ::picture) {
-            Match(BOOK, newGame = { decks, _ -> Game(decks, left.removeAt(0)).also(games::add) })
+            Match(BOOK, newGame = { decks, _ -> left.removeAt(0)(decks).also(games::add) })
         }
         server.start()
         table = LiveTable(server)
@@ -310,16 +319,17 @@ class PlayTest : Phones() {
     private fun decide(state: State): Choice {
         val ask = state.asks.last()
         val plays = ask.options.filterIsInstance<Play>().filter { it.effect }
-        fun first(kind: CardKind) = plays.find { DEALT[it.card].kind == kind }
+        fun first(kind: CardKind) = plays.find { cards[it.card].kind == kind }
         val attack = ask.options.filterIsInstance<Attack>().lastOrNull()
         val pick = when (ask.kind) {
             Kind.Menu -> first(CardKind.Pokemon)
-                ?: plays.find { DEALT[it.card].kind == CardKind.Energy && it.target == state.sides[ask.player].active!!.id }
+                ?: plays.find { cards[it.card].kind == CardKind.Energy && it.target == state.sides[ask.player].active!!.id }
                 ?: first(CardKind.Trainer)
                 ?: attack
-                ?: ask.options.filterIsInstance<Retreat>().lastOrNull()
+                ?: ask.options.filterIsInstance<Retreat>().lastOrNull { it.pay.isNotEmpty() }
                 ?: EndTurn
-            Kind.Bonus, Kind.Prize -> ask.options.last()
+            Kind.Discard -> return Choice(ask, ask.options.takeLast(2))
+            Kind.Bonus, Kind.Prize, Kind.Strip -> ask.options.last()
             else -> ask.options.firstOrNull()
         }
         return Choice(ask, listOfNotNull(pick))
@@ -351,12 +361,12 @@ class PlayTest : Phones() {
         return done
     }
 
-    private fun nameOf(card: Int) = DEALT[card].name.substringBefore(" ♂")
+    private fun nameOf(card: Int) = cards[card].name.substringBefore(" ♂").substringBefore("'")
     private fun nameOf(choice: Choice) = when (val pick = choice.picks.singleOrNull()) {
         is Attack -> "Attack"
         is Retreat -> "Retreat"
         is Play -> if (pick.target == null) "Play" else "Target"
-        else -> choice.ask.kind.name
+        else -> if (choice.ask.kind == Kind.Target) "Choose target" else choice.ask.kind.name
     }
 
     private fun place(state: State, pokemon: Int) = state.sides.firstNotNullOf { side ->
@@ -367,6 +377,15 @@ class PlayTest : Phones() {
     private fun carryOut(state: State, choice: Choice, onBoard: Boolean) {
         val ask = choice.ask
         val session = phones[ask.player]
+        if (ask.kind == Kind.Discard) {
+            val hand = state.sides[ask.player].hand
+            for (card in choice.picks.map { (it as PickCard).card }) {
+                val name = nameOf(card)
+                tapCard(session, name, hand.filter { nameOf(it).startsWith(name) }.indexOf(card))
+                tap(session, "Discard this card")
+            }
+            return tap(session, "Discard 2 of 2")
+        }
         val pick = choice.picks.singleOrNull() ?: return tap(session, "Continue")
         if (onBoard && pick is Retreat) {
             table.tap("retreat")
@@ -383,32 +402,37 @@ class PlayTest : Phones() {
                     Kind.Active -> tap(session, "Make Active")
                     Kind.Bench -> { tap(session, "Put on Bench"); tap(session, "Ready · 1 on Bench") }
                     Kind.Trade -> tap(session, "Trade this card")
+                    Kind.Search -> tap(session, "Take this card")
                     else -> { tap(session, "Take back"); tap(session, "Take back 1 of 2") }
                 }
             }
             is Play -> if (pick.target == null) {
                 tapCard(session, nameOf(pick.card))
-                tap(session, if (DEALT[pick.card].kind == CardKind.Pokemon) "Put on Bench" else "Play")
+                tap(session, if (cards[pick.card].kind == CardKind.Pokemon) "Put on Bench" else "Play")
             } else {
                 aim(session, nameOf(pick.card))
                 if (onBoard) aimOnBoard(pick.target) else tapTarget(session, place(state, pick.target))
             }
-            is Attack -> tapMove(session, DEALT[state.sides[ask.player].active!!.stack.last()].attacks[pick.index].name)
+            is Attack -> tapMove(session, cards[state.sides[ask.player].active!!.stack.last()].attacks[pick.index].name)
             is Retreat -> {
                 tapMove(session, "Retreat")
                 if (ask.options.filterIsInstance<Retreat>().map { it.pay }.distinct().size > 1)
-                    tap(session, "Pay " + pick.pay.groupingBy { it }.eachCount().map { (type, count) -> "$count $type" }.joinToString(" "))
+                    tap(session, "Pay " + chips(pick.pay))
                 tapPokemon(session, place(state, pick.target))
             }
             is PickPokemon -> tapPokemon(session, place(state, pick.id))
             is PickPrize -> tap(session, "Prize ${pick.slot + 1}")
             is PickEnergy -> {
                 val holder = state.sides.flatMap { listOfNotNull(it.active) + it.bench }.first { it.id == pick.pokemon }
-                tap(session, "${pick.type} Energy from ${DEALT[holder.stack.last()].name}")
+                tap(session, "${pick.type} Energy from ${cards[holder.stack.last()].name}")
             }
+            is PickEnergies -> tap(session, "Remove " + if (pick.types.isEmpty()) "nothing" else chips(pick.types))
             EndTurn -> tap(session, "End turn")
         }
     }
+
+    private fun chips(types: List<Energy>) =
+        types.groupingBy { it }.eachCount().map { (type, count) -> "$count $type" }.joinToString(" ")
 
     // This shuffle asks every kind of question except those after a mulligan.
     private val varied get() = Dice(7368)
@@ -423,4 +447,80 @@ class PlayTest : Phones() {
     @Test fun aWholeMatchWithEveryBattleActionOnBoard() = wholeMatch("15-board", true)
 
     @Test fun aWholeMatchWithEveryActionOnThePhones() = wholeMatch("16-phones", false)
+
+    private val newDecks = listOf("Zap!", "Blackout")
+
+    private fun withNewDecks(chance: Chance) = listOf { _: List<List<CardDef>> -> Game(newDecks.map(BOOK::deck), chance) }
+
+    @Test fun aWholeMatchBetweenZapAndBlackout() = host(withNewDecks(Dice(10090))) {
+        table.tap("start")
+        val done = playOn("17-new-decks") { it.step % 2 == 0 }
+        assertEquals(emptySet<String>(), setOf("Target", "Play", "Attack", "Prize", "Replace", "Discard", "Search", "Choose target", "Strip") - done)
+    }
+
+    @Test fun theNewChoicesAreAskedOnTheRightScreens() = host(listOf { _ ->
+        val chance = Script(false, false, tops = listOf("100"), dealt = newDecks.flatMap(BOOK::deck))
+        Table(9, 0, chance, newDecks) { a, b -> listOf(
+            a.side(a.pokemon(1, "50 29", "101 101"), a.pokemon(3, "53", "100 100"), a.pokemon(4, "50"), hand = "71 80 88 101 94", discard = ""),
+            b.side(b.pokemon(2, "52", "97 97 102"), b.pokemon(5, "63", "102"), hand = "79 97 84", discard = ""))
+        }.game
+    }) {
+        table.tap("start")
+        title(a, "Your turn")
+        tapCard(a, "Computer Search")
+        tap(a, "Play")
+        title(a, "Discard two cards")
+        shot("18-discard")
+        tapCard(a, "Psychic Energy")
+        tap(a, "Discard this card")
+        wait(a, "[...document.querySelectorAll('#dock button')].find(one => one.textContent === 'Discard 1 of 2').disabled")
+        tapCard(a, "Potion")
+        tap(a, "Discard this card")
+        shot("19-discard-ready")
+        tap(a, "Discard 2 of 2")
+        title(a, "Search your deck")
+        assertFalse("Drowzee" in browser(b, "eval", "JSON.stringify(view)") || table.words().any { "Drowzee" in it })
+        shot("20-search")
+        tapCard(a, "Drowzee")
+        tap(a, "Take this card")
+        wait(a, "view.hand.some(({ card }) => card === '49')")
+
+        aim(a, "Defender")
+        aimOnBoard(1)
+        wait(a, "view.table.sides[0].active.defenders === 1")
+        assertTrue("Defender -20" in table.words())
+        wait(b, "condition(view.table.sides[0].active).includes('Defender ×1')")
+        assertEquals("Target is not Asleep", browser(a, "eval",
+            "[...document.querySelectorAll('.move:disabled')].find(one => one.textContent.startsWith('Dream Eater')).querySelector('small').lastChild.textContent").trim('"'))
+        shot("21-defender")
+        tapMove(a, "Hypnosis")
+
+        title(b, "Your turn")
+        assertTrue("Asleep" in table.words())
+        assertEquals("Asleep,Asleep", browser(b, "eval",
+            "[...document.querySelectorAll('.move:disabled small')].map(one => one.lastChild.textContent).join()").trim('"'))
+        shot("22-asleep")
+        aim(b, "Super Energy Removal")
+        shot("23-pay-with")
+        tapTarget(b, "Active")
+        title(b, "Choose an Energy")
+        answerOnBoard(1, "energy:2:Water")
+        title(b, "Choose Ash’s Pokémon")
+        shot("24-target")
+        tapPokemon(b, "Bench 1")
+        title(b, "Remove up to 2 Energy")
+        says(b, "status", "From Magnemite · here or on Board")
+        shot("25-strip")
+        answerOnBoard(1, "energies:3:Lightning,Lightning")
+        wait(b, "view.table.sides[0].bench[0].energy.Lightning === undefined")
+        tap(b, "End turn")
+
+        title(a, "Your turn")
+        wait(a, "view.table.sides[0].active.defenders === 0")
+        shot("26-dream-eater")
+        answerOnBoard(0, "attack:1")
+        title(a, "Take a Prize")
+        takePrizeAndReplace(a, 1, b, "Squirtle")
+        title(b, "Your turn")
+    }
 }

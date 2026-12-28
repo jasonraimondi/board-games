@@ -35,7 +35,10 @@
                         "plusPower": 0,
                         "condition": null,
                         "poisoned": false,
-                        "shielded": false
+                        "shielded": false,
+                        "defenders": 0,
+                        "effects": [],
+                        "usedUp": false
                     },
                     "bench": [],
                     "energyUsed": false
@@ -114,7 +117,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [],
                         "energyUsed": false
@@ -226,7 +232,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [],
                         "energyUsed": false

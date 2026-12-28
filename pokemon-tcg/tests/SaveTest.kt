@@ -59,7 +59,7 @@ class SaveTest {
         newMatch = { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }, saved = it) }
     }
 
-    private fun Save.withSeed(seed: Long) = copy(seats = seats.map { it.copy(accepted = null) }, game = SavedGame(seed, emptyList(),
+    private fun Save.withSeed(seed: Long, decks: List<String> = pairing(seed)) = copy(decks = decks, seats = seats.map { it.copy(accepted = null) }, game = SavedGame(seed, emptyList(),
         Game(decks.map(BOOK::deck), Dice(seed)).state.fingerprint()))
 
     private class Move(val player: Int, val text: String, val onPhone: Boolean)

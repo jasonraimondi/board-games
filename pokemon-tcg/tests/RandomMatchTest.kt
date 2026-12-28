@@ -1,6 +1,8 @@
 package pokemon
 
 import java.util.Random
+import kotlin.random.asKotlinRandom
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -9,6 +11,12 @@ class RandomMatchTest {
     private val told = mutableSetOf<Pair<Happening, String>>()
     private val trainersPlayed = mutableSetOf<String>()
     private val questions = mutableSetOf<Kind>()
+
+    private fun checkViews(state: State, marked: List<CardDef>) {
+        val engine = Rehearsal(listOf(state), marked)
+        assertOnlyVisibleCards("step ${state.step}", state, json.encodeToString(boardView(emptyList(), engine, null)),
+            List(2) { json.encodeToString(phoneView(it, emptyList(), engine, null)) })
+    }
 
     private fun check(state: State) {
         assertWholeDecks(state)
@@ -26,10 +34,12 @@ class RandomMatchTest {
         if (state.asks.any { it.kind == Kind.Menu }) assertEquals(1, state.asks.size)
     }
 
-    private fun finish(game: Game, random: Random, eager: Boolean): Result {
+    private fun finish(game: Game, random: Random, eager: Boolean, views: Boolean = false): Result {
+        val marked = marked(game.cards)
         check(game.state)
         repeat(5000) {
             val state = game.state
+            if (views) checkViews(state, marked)
             state.result?.let { return it }
             val ask = state.asks[random.nextInt(state.asks.size)]
             val keys = ask.options.map { it.key }
@@ -37,7 +47,8 @@ class RandomMatchTest {
             val most = minOf(ask.max, keys.size)
             val picks = when {
                 eager && attacks.isNotEmpty() -> listOf(attacks[random.nextInt(attacks.size)])
-                eager && ask.kind == Kind.Menu && keys.size > 1 -> listOf(keys[random.nextInt(keys.size - 1)])
+                // Two Pokémon with free Retreat could change places forever.
+                eager && ask.kind == Kind.Menu -> listOf(keys.filter { it.startsWith("play") }.ifEmpty { keys }.random(random.asKotlinRandom()))
                 else -> keys.shuffled(random).take(ask.min + random.nextInt(most - ask.min + 1))
             }
             picks.singleOrNull()?.takeIf { it.startsWith("attack:") }?.let { key ->
@@ -56,13 +67,12 @@ class RandomMatchTest {
     }
 
     @Test fun randomMatchesKeepEveryCardAndEnd() {
-        val results = (0 until 6000L).map { seed ->
-            val decks = if (seed % 4 < 2) DECKS else DECKS.reversed()
+        val results = (0 until 9600L).map { seed ->
             try {
-                val game = Game(decks.map(BOOK::deck), Dice(seed))
-                finish(game, Random(seed + 1_000_000), eager = seed % 2 == 0L)
+                val game = Game(pairing(seed).map(BOOK::deck), Dice(seed))
+                finish(game, Random(seed + 1_000_000), eager = seed / 16 % 2 == 0L, views = seed < 480)
             } catch (e: Throwable) {
-                throw AssertionError("seed $seed", e)
+                throw AssertionError("seed $seed, ${pairing(seed)}", e)
             }
         }
         println("Random matches: ${results.groupingBy { it }.eachCount()}")
@@ -71,10 +81,12 @@ class RandomMatchTest {
         assertEquals(BOOK.cards.values.flatMap { card -> card.attacks.map { card.number to it.name } }.toSet(), attacked)
         for (seen in listOf(Happening.Inflict to "Poisoned", Happening.Inflict to "Confused", Happening.Inflict to "Paralyzed",
             Happening.Cure to "Paralyzed", Happening.Coins to "Confused", Happening.Damage to "self",
-            Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to ""))
+            Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to "", Happening.Inflict to "Asleep", Happening.Cure to "Asleep", Happening.Coins to "Asleep",
+            Happening.Coins to "Sand-attack", Happening.Lasting to "Barrier", Happening.Lasting to "Harden", Happening.Lasting to "Sand-attack",
+            Happening.Lasting to "Destiny Bond", Happening.Bond to "", Happening.Toss to "", Happening.Search to ""))
             assertTrue("$seen", seen in told)
         assertEquals(BOOK.cards.values.filter { it.kind == CardKind.Trainer }.map { it.name }.toSet(), trainersPlayed)
-        assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass)))
+        assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip)))
     }
 
     @Test fun randomSuddenDeathMatchesEnd() {

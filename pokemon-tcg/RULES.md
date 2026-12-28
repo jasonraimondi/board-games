@@ -257,6 +257,14 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 - **Impossible instructions:** do as much as you can and carry on.
 - **Costs:** a cost must be paid in full before a card has any effect. If you cannot pay it, you cannot play the card. (A later Wizards ruling.)
 - **Trainers that would do nothing (house rule):** you may play one anyway, unless its text forbids it, as with Revive when your Bench is full. Wizards allowed this for some cards, such as Potion, but no source settles it for all of them. Item Finder is an exception: Wizards ruled in 2001 that it needs a Trainer in your discard pile.
+- **Confusion and one-time attacks:** a Confused Pokémon that flips tails did not use its attack, so Farfetch'd may still use Leek Slap later. An attack that Sand-attack stops was used, so Leek Slap is gone. (Wizards ruled on both effects in 2000 and 2003, but not on Farfetch'd itself.)
+- **Two flips before an attack:** flip for Sand-attack first, then for Confusion. (Wizards, July 2000.)
+- **Barrier** stops only what an attack does to Mewtwo. It stops Lure, but not what the attacker does to itself or to a Bench. (Wizards, 2000.)
+- **Destiny Bond** needs a Knock Out by the opponent's attack. Poison does not count. (Wizards, January 2001.)
+- **Harden** looks at the damage after PlusPower and Defender. (Order of the steps above.)
+- **Defender** also reduces damage a Pokémon does to itself. (Wizards, 2000.) By its text it works on the Bench too.
+- **Computer Search:** you must take a card. (Wizards, March 2001.)
+- **Super Energy Removal** may be played when the opponent has no Energy, and may discard none. The cost is paid anyway. (Wizards, December 2000, "I think you can".)
 - **Both players win at once:** a player who meets two win conditions beats a player who meets one. Otherwise, play Sudden Death.
 - **Sudden Death:** a whole new game, including setup and coin flip, with 1 Prize each. Repeat until someone wins.
 

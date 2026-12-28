@@ -61,7 +61,10 @@
                         "plusPower": 0,
                         "condition": null,
                         "poisoned": false,
-                        "shielded": false
+                        "shielded": false,
+                        "defenders": 0,
+                        "effects": [],
+                        "usedUp": false
                     },
                     "bench": [
                         {
@@ -77,7 +80,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": true
@@ -129,7 +135,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": false
@@ -153,7 +162,8 @@
                 "card": null,
                 "amount": null,
                 "coins": [],
-                "text": "Dragon Rage"
+                "text": "Dragon Rage",
+                "cards": []
             },
             {
                 "n": 211,
@@ -163,7 +173,8 @@
                 "card": null,
                 "amount": 100,
                 "coins": [],
-                "text": "attack"
+                "text": "attack",
+                "cards": []
             },
             {
                 "n": 212,
@@ -173,7 +184,8 @@
                 "card": "23",
                 "amount": null,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             },
             {
                 "n": 213,
@@ -183,7 +195,8 @@
                 "card": null,
                 "amount": 5,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             },
             {
                 "n": 214,
@@ -193,7 +206,8 @@
                 "card": null,
                 "amount": null,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             }
         ],
         "notice": null
@@ -262,7 +276,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -278,7 +295,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": true
@@ -330,7 +350,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -373,7 +396,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Dragon Rage"
+                    "text": "Dragon Rage",
+                    "cards": []
                 },
                 {
                     "n": 211,
@@ -383,7 +407,8 @@
                     "card": null,
                     "amount": 100,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 212,
@@ -393,7 +418,8 @@
                     "card": "23",
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 213,
@@ -403,7 +429,8 @@
                     "card": null,
                     "amount": 5,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 214,
@@ -413,7 +440,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         },
@@ -480,7 +508,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -496,7 +527,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": true
@@ -548,7 +582,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -587,7 +624,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Dragon Rage"
+                    "text": "Dragon Rage",
+                    "cards": []
                 },
                 {
                     "n": 211,
@@ -597,7 +635,8 @@
                     "card": null,
                     "amount": 100,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 212,
@@ -607,7 +646,8 @@
                     "card": "23",
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 213,
@@ -617,7 +657,8 @@
                     "card": null,
                     "amount": 5,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 214,
@@ -627,7 +668,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         }

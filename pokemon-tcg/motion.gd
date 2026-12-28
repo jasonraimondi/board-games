@@ -8,14 +8,15 @@ const COIN_REST := 0.35
 const FOLLOW := {"Turn Draw": 0.75, "Discard Discard": 0.12, "Retrieve Retrieve": 0.12}
 const TIMES := {"First": 1.1, "Turn": 1.2, "Draw": 0.4, "Bench": 0.45, "Attach": 0.45, "Evolve": 0.7, "Trainer": 1.8, "Active": 0.55,
 	"Attack": 0.9, "Damage": 0.7, "Heal": 0.7, "Inflict": 0.8, "Shield": 0.8, "Discard": 0.3, "KnockOut": 0.9, "Prize": 0.5,
-	"Retrieve": 0.4, "SuddenDeath": 1.6, "Win": 1.4}
+	"Retrieve": 0.4, "SuddenDeath": 1.6, "Win": 1.4, "Lasting": 0.8, "Bond": 1.0, "Toss": 0.4, "Search": 0.4}
 # The part of the time after which the table shows the event as done. The others show it from the start.
 const LANDS := {"Draw": 1.0, "Bench": 1.0, "Attach": 1.0, "Evolve": 0.5, "Trainer": 1.0, "Coins": 1.0, "Damage": 0.2, "Heal": 0.2,
-	"Discard": 1.0, "KnockOut": 1.0}
+	"Discard": 1.0, "KnockOut": 1.0, "Search": 1.0}
 const CUES := {"First": [0.35, "card"], "Turn": [0.0, "next"], "Draw": [0.0, "card"], "Bench": [0.35, "card"], "Attach": [0.35, "attach"],
 	"Evolve": [0.0, "evolve"], "Trainer": [0.0, "trainer"], "Active": [0.4, "card"], "Attack": [0.05, "attack"], "Damage": [0.05, "hit"],
 	"Heal": [0.05, "heal"], "Inflict": [0.05, "status"], "Shield": [0.05, "status"], "KnockOut": [0.1, "out"], "Prize": [0.0, "prize"],
-	"Retrieve": [0.0, "card"], "SuddenDeath": [0.0, "sudden"], "Win": [0.0, "win"]}
+	"Retrieve": [0.0, "card"], "SuddenDeath": [0.0, "sudden"], "Win": [0.0, "win"],
+	"Lasting": [0.05, "status"], "Bond": [0.05, "status"], "Toss": [0.0, "card"], "Search": [0.0, "card"]}
 
 var due := []
 var timeline := []
@@ -51,6 +52,8 @@ static func schedule(events: Array, start := 0.0) -> Array:
 				cues.append([FLIP * (i + 1), "heads" if event.coins[i] else "tails"])
 		elif event.kind == "Draw":
 			time += 0.08 * (event.amount - 1)
+		elif event.kind == "Toss":
+			time += 0.08 * (event.cards.size() - 1)
 		var at := end
 		if found:
 			var last: Dictionary = found.back()
@@ -134,7 +137,7 @@ static func find(shown: Dictionary, id: Variant) -> Variant:
 	return null
 
 static func _calm(pokemon: Dictionary) -> void:
-	pokemon.merge({"condition": null, "poisoned": false, "shielded": false}, true)
+	pokemon.merge({"condition": null, "poisoned": false, "shielded": false, "effects": []}, true)
 
 static func _hurt(pokemon: Dictionary, amount: int) -> void:
 	pokemon.damage = maxi(0, int(pokemon.damage) + amount)
@@ -146,8 +149,8 @@ static func _remains(pokemon: Dictionary, faces: Dictionary) -> Array:
 		if faces[number].kind == "Energy":
 			for i in int(pokemon.energy.get(faces[number].type, 0)):
 				cards.append(number)
-		elif faces[number].name == "PlusPower":
-			for i in int(pokemon.plusPower):
+		elif faces[number].name in ["PlusPower", "Defender"]:
+			for i in int(pokemon.plusPower if faces[number].name == "PlusPower" else pokemon.defenders):
 				cards.append(number)
 	var stack := [pokemon.card]
 	while faces[stack[0]].evolvesFrom:
@@ -169,14 +172,19 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 			side.hand -= 1
 			if pokemon == null:
 				side.bench.append({"id": event.pokemon, "card": event.card, "hp": faces[event.card].hp, "left": faces[event.card].hp, "damage": 0,
-					"energy": {}, "plusPower": 0, "condition": null, "poisoned": false, "shielded": false})
+					"energy": {}, "plusPower": 0, "condition": null, "poisoned": false, "shielded": false, "defenders": 0, "effects": [], "usedUp": false})
 		"Trainer":
 			side.hand -= 1
-			if faces[event.card].name != "PlusPower":
+			if faces[event.card].name not in ["PlusPower", "Defender"]:
 				side.discard.append(event.card)
 		"Prize":
 			side.prizes[int(event.amount)] = false
 			side.hand += 1
+		"Toss":
+			side.hand -= event.cards.size()
+			side.discard.append_array(event.cards)
+		"Search":
+			_move(side, 1)
 		"Retrieve":
 			side.discard.erase(event.card)
 			side.hand += 1
@@ -195,6 +203,8 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 				side.hand -= 1
 				side.energyUsed = true
 				pokemon.energy[type] = pokemon.energy.get(type, 0) + 1
+			elif faces[event.card].name == "Defender":
+				pokemon.defenders += 1
 			else:
 				pokemon.plusPower += 1
 		"Active":
@@ -218,12 +228,17 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 				pokemon.condition = event.text if on else null
 		"Shield":
 			pokemon.shielded = true
+		"Lasting":
+			if event.text not in pokemon.effects:
+				pokemon.effects.append(event.text)
 		"Discard":
 			var type: Variant = faces[event.card].type
 			if type and pokemon.energy.has(type):
 				pokemon.energy[type] -= 1
 				if not pokemon.energy[type]:
 					pokemon.energy.erase(type)
+			elif faces[event.card].name == "Defender":
+				pokemon.defenders = maxi(0, int(pokemon.defenders) - 1)
 			elif type == null:
 				pokemon.plusPower = maxi(0, int(pokemon.plusPower) - 1)
 			side.discard.append(event.card)

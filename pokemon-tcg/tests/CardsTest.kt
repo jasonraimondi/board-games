@@ -4,10 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CardsTest {
-    @Test fun bothDecksAreReadInFull() {
-        assertEquals(29, BOOK.cards.size)
-        assertEquals(listOf(60, 60), DECKS.map { BOOK.deck(it).size })
+    @Test fun allDecksAreReadInFull() {
+        assertEquals(53, BOOK.cards.size)
+        assertEquals(listOf(60, 60, 60, 60), ALL_DECKS.map { BOOK.deck(it).size })
         assertEquals(18, BOOK.deck("Brushfire").count { it.name == "Fire Energy" })
+        assertEquals(12, BOOK.deck("Zap!").count { it.name == "Lightning Energy" })
+        assertEquals(4, BOOK.deck("Blackout").count { it.name == "Machop" })
     }
 
     @Test fun printedFactsAreKept() {
@@ -20,11 +22,15 @@ class CardsTest {
         assertEquals(listOf(Energy.Fire, Energy.Fire, Energy.Colorless), BOOK.cards.getValue("24").attacks[1].cost)
         assertEquals("Draw 2 cards.", BOOK.cards.getValue("91").text)
         assertEquals(Energy.Grass, BOOK.cards.getValue("99").type)
+        assertEquals(listOf(0, 0), listOf("43", "50").map { BOOK.cards.getValue(it).retreat })
+        assertEquals(listOf(Energy.Psychic to null, null to Energy.Fighting, Energy.Grass to Energy.Lightning, Energy.Lightning to Energy.Fighting),
+            listOf("10", "50", "62", "27").map { number -> BOOK.cards.getValue(number).let { it.weakness to it.resistance } })
+        assertEquals(listOf("50-", "60"), BOOK.cards.getValue("34").attacks.map { it.damage })
     }
 
     @Test fun everyAttackWithTextHasItsEffect() {
         val withText = BOOK.cards.values.flatMap { card -> card.attacks.filter { it.text.isNotEmpty() }.map { card.number to it.name } }
-        assertEquals(21, withText.size)
+        assertEquals(43, withText.size)
         assertEquals(withText.toSet(), ATTACKS.keys)
         assertTrue(BOOK.cards.values.all { card -> card.attacks.all { it.built } })
     }

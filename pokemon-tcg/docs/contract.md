@@ -59,6 +59,8 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - **Turn** counts both players' turns from 1. It is 0 during setup. Nobody may evolve in turns 1 and 2. `shieldUntil` is the last turn in which the shield works. `energyTurn`, `enteredTurn`, `evolvedTurn` and `failedRetreatTurn` hold the turn in which that happened.
 - `InPlay.stack` runs from the Basic to the top card. The last card in `discard` is on top. The first card in `deck` is drawn next.
 - `prizes` is empty until setup ends. Then it has 6 slots, or 1 in Sudden Death. A taken slot becomes null and keeps its place.
+- `defenders` holds attached Defenders. They go at the end of the opponent's turn, PlusPower at the end of its owner's.
+- `effects` maps each `Lasting` effect to the last turn in which it works. Reaching the Bench or evolving clears it. `usedUp` (Leek Slap) stays as long as the Pokémon is in play. `doomed` is a Knock Out by Destiny Bond, whatever the damage.
 - `State.step` goes up by one with each accepted answer. `nextAsk` and `nextEvent` never go back, also not for Sudden Death. A rematch is a new `Game`, so all of them, and Pokémon IDs, start again.
 - JSON numbers arrive in Godot as floats. Every field is always present; "none" is `null`, or `[]` for lists.
 
@@ -80,20 +82,26 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Prize` | The player who takes a Prize | `PickPrize` | 1 | Both |
 | `Replace` | The player whose Active is gone | `PickPokemon` from the Bench | 1 | Both |
 | `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Both |
-| `Energy` | Super Potion or Energy Removal, if types differ | `PickEnergy` | 1 | Both |
+| `Energy` | Super Potion, Energy Removal or the cost of Super Energy Removal, if types differ | `PickEnergy` | 1 | Both |
 | `Trade` | Energy Retrieval: the card to give up | `PickCard` from the hand | 1 | Phone |
 | `Retrieve` | Energy Retrieval: Energy to take back. Not asked if the discard pile held none before the trade | `PickCard` from the discard pile | 0–2 | Phone |
 | `Lass` | Both at once. `shown` holds the other hand | `Seen` | 1 | Phone |
+| `Discard` | Computer Search: the cost | `PickCard` from the hand | 2 | Phone |
+| `Search` | Computer Search, unless the deck is empty: any card in the deck, sorted so that the order of the deck stays secret | `PickCard` from the deck | 1 | Phone |
+| `Target` | Super Energy Removal, after its cost, if several opposing Pokémon have Energy | `PickPokemon` from the other side | 1 | Both |
+| `Strip` | Super Energy Removal: which Energy to discard, also none | `PickEnergies` | 1 | Both |
 
 The phone of the asked player gets every option. `Ask.onBoard()` leaves out what would show a hidden card, so an ask with no options on Board is answered on the phone: say who Board waits for. Board and phone have equal standing, and the first accepted answer counts. The later one is refused because its ask is closed.
 
 **Setup.** Deal seven each. If neither has a Basic, both redraw with no ask. If one has none, the other gets `Mulligan`; on `Seen` the hand is redrawn, then `Bonus` is asked, then the check repeats. Then `Active` and `Bench`, Prizes, the first-player flip, and turn 1 with its draw.
 
-**After Knock Outs.** One Knock Out opens `Prize` for one player and `Replace` for the other together. After a double Knock Out the player who is about to take a turn answers `Prize` and then `Replace` before the turn player is asked. Wins are checked before any of these opens.
+**After Knock Outs.** One Knock Out opens `Prize` for one player and `Replace` for the other together. After a double Knock Out the player who is about to take a turn answers `Prize` and then `Replace` before the turn player is asked. A Pokémon on the Bench can also be Knocked Out. Each one is worth a Prize, and each Prize is its own ask. Wins are checked before any of these opens.
 
 **Retreat** options are complete: one for each new Active and each distinct way to pay, with `pay` in enum order. Board asks for Energy only if the offered `energy` lists differ, then for the Pokémon, and sends one key. A Trainer goes to the discard pile before its effect.
 
-`AttackInfo.built` and `CardDef.built` are true for every card in the two decks. An attack with text but no entry in `ATTACKS` would be false and is never offered.
+`ALL_DECKS` names the four decks that `CardBook.deck` can load. `DECKS` is the pair a new table starts with.
+
+`AttackInfo.built` and `CardDef.built` are true for every card in the four decks. An attack with text but no entry in `ATTACKS` would be false and is never offered.
 
 ## Aiming
 
@@ -161,16 +169,20 @@ Phones poll `status` every 400 ms and count as away after 4 seconds without cont
 | `Turn` | `player`, `amount` turn number |
 | `Draw` | `player`, `amount` cards |
 | `Bench`, `Evolve` | `pokemon`, `card` the new card |
-| `Attach` | `pokemon`, `card` the Energy or PlusPower |
+| `Attach` | `pokemon`, `card` the Energy, PlusPower or Defender |
 | `Trainer` | `player` who played `card`, `pokemon` the target or null |
 | `Retreat` | `pokemon` that tries to retreat. No `Active` follows if the Confusion flip fails |
 | `Active` | `pokemon`, `card`: the new Active after a retreat, Switch, Gust of Wind, Lure or Knock Out |
 | `Attack` | `pokemon` attacks, `text` attack name |
-| `Coins` | `player` who flips, `coins` true for heads, `text` attack name or `Confused` |
+| `Coins` | `player` who flips, `coins` true for heads, `text` attack name, `Confused`, `Asleep` or `Sand-attack` |
 | `Damage` | `pokemon`, `amount`, `text` is `attack`, `self` or `poison` |
 | `Heal` | `pokemon`, `amount` damage removed |
-| `Inflict`, `Cure` | `pokemon`, `text` is `Poisoned`, `Confused` or `Paralyzed` |
-| `Shield` | `pokemon` is protected (Stiffen) |
+| `Inflict`, `Cure` | `pokemon`, `text` is `Poisoned`, `Confused`, `Paralyzed` or `Asleep` |
+| `Shield` | `pokemon` is protected (Stiffen, Withdraw) |
+| `Lasting` | `pokemon`, `text` is `Barrier`, `Harden`, `Sand-attack` or `Destiny Bond`, as in `PokemonView.effects` |
+| `Bond` | `pokemon` is Knocked Out by Destiny Bond |
+| `Toss` | `player` discards `cards` from the hand |
+| `Search` | `player` took a card from the deck. The card stays secret |
 | `Discard` | `pokemon` it was attached to, `card` |
 | `KnockOut` | `pokemon`, `card` its top card |
 | `Prize` | `player` who takes it, `amount` slot |

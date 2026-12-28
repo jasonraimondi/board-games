@@ -1,6 +1,6 @@
 # Pokémon Trading Card Game (1999 Base Set)
 
-A game for two on Board, Overgrowth against Brushfire, with reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in the two decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
+A game for two on Board with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in the four decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
 
 A match is saved after every answer. Close the app and open it again, and both phones carry on without scanning. An update that changes the rules ends a match in progress: phones, names and decks stay, and **Start** begins a new one.
 
@@ -27,11 +27,11 @@ bash build.sh apk      # build/pokemon-debug.apk
 
 `jvm` passes further arguments to Gradle, such as `--tests 'pokemon.MatchTest'`. Tests pick a free port, so several worktrees can run them at once.
 
-`PlayTest` joins the real rules, server, phone page and Board table: two browsers and simulated touches on `table.gd` play whole matches to a win, one with every battle action on Board, one with everything on the phones, and a planned match and rematch that mix both. It takes about five minutes. At every step it checks that Board and both phones name the same player and the same next choice. `MATCH_CAPTURES=<folder> bash build.sh test --tests pokemon.PlayTest` opens a window and saves the table and both phones at the same moments.
+`PlayTest` joins the real rules, server, phone page and Board table: two browsers and simulated touches on `table.gd` play whole matches to a win, one with every battle action on Board, one with everything on the phones, one between Zap! and Blackout, and a planned match and rematch that mix both. It takes about nine minutes. At every step it checks that Board and both phones name the same player and the same next choice. `MATCH_CAPTURES=<folder> bash build.sh test --tests pokemon.PlayTest` opens a window and saves the table and both phones at the same moments.
 
 `prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
 
-**Card images** stay out of git. `bash fetch-cards.sh` downloads the 29 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
+**Card images** stay out of git. `bash fetch-cards.sh` downloads the 53 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
 
 **Signing key.** Copy `build/home/Library/Application Support/Godot/keystores/debug.keystore` from `texas-holdem/` in the main checkout to the same path here before building an APK. Updates install only with this key, so `build.sh apk` refuses any other. Build every APK for Board in one checkout.
 

@@ -6,6 +6,28 @@ import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
+/** Each card with its own number, so that JSON made from these shows which physical cards it names. */
+fun marked(cards: List<CardDef>) = cards.mapIndexed { card, face -> face.copy(number = "#$card") }
+
+fun assertOnlyVisibleCards(name: String, state: State, board: String, phones: List<String>) {
+    fun numbers(pattern: String, text: String) = Regex(pattern).findAll(text).map { it.groupValues[1].toInt() }.toSet()
+    val setup = state.phase == Phase.Setup
+    fun tops(side: Side) = side.inPlay().map { it.stack.last() }
+    val public = state.sides.flatMap { it.discard + if (setup) emptyList() else tops(it) }.toSet()
+    assertEquals(name, public, numbers("#(\\d+)", board))
+    val physical = "\"(?:key\":\"(?:card|play):|from\":|id\":(?=\\d+,\"card\":\"#\\d+\"\\}))(\\d+)"
+    assertEquals(name, emptySet<Int>(), numbers(physical, board))
+    for ((player, body) in phones.withIndex()) {
+        val own = state.sides[player]
+        val asked = state.asks.filter { it.player == player }
+        val searched = if (asked.any { it.kind == Kind.Search }) own.deck else emptyList()
+        assertEquals("$name $player", public + own.hand + tops(own) + asked.flatMap { it.shown } + searched, numbers("#(\\d+)", body))
+        val named = numbers(physical, body)
+        assertTrue("$name $player", named.containsAll(own.hand))
+        assertTrue("$name $player", (own.hand + own.discard + searched).containsAll(named))
+    }
+}
+
 class SamplesTest {
     private val pretty = Json(json) { prettyPrint = true }
 
@@ -42,7 +64,7 @@ class SamplesTest {
 
     @Test fun everyMomentHoldsBothWholeDecks() {
         for (moment in MOMENTS) for ((player, side) in moment.state?.sides.orEmpty().withIndex()) {
-            val inPlay = (side.bench + listOfNotNull(side.active)).flatMap { it.stack + it.energy + it.plusPower }
+            val inPlay = side.inPlay().flatMap { it.stack + it.energy + it.plusPower + it.defenders }
             val all = side.deck + side.hand + side.prizes.filterNotNull() + side.discard + inPlay
             assertEquals("${moment.name} $player", List(60) { it + 60 * player }, all.sorted())
         }
@@ -79,7 +101,7 @@ class SamplesTest {
         }
     }
 
-    private val marked = DEALT.mapIndexed { card, face -> face.copy(number = "#$card") }
+    private val marked = marked(DEALT)
 
     private class Sent(val board: String, val phones: List<String>)
 
@@ -91,26 +113,11 @@ class SamplesTest {
         return Sent(match.board(), tokens.map { match.phone("status", it).body })
     }
 
-    private fun numbers(pattern: String, text: String) = Regex(pattern).findAll(text).map { it.groupValues[1].toInt() }.toSet()
-
     @Test fun theJsonNamesOnlyCardsItsReaderMaySee() {
         for (moment in MOMENTS + PHONE_MOMENTS) {
             val state = moment.state ?: continue
-            val setup = state.phase == Phase.Setup
-            fun tops(side: Side) = (side.bench + listOfNotNull(side.active)).map { it.stack.last() }
-            val public = state.sides.flatMap { it.discard + if (setup) emptyList() else tops(it) }.toSet()
             val sent = sent(state, moment.aim?.player, moment.aim?.card)
-            assertEquals(moment.name, public, numbers("#(\\d+)", sent.board))
-            val physical = "\"(?:key\":\"(?:card|play):|from\":|id\":(?=\\d+,\"card\":\"#\\d+\"\\}))(\\d+)"
-            assertEquals(moment.name, emptySet<Int>(), numbers(physical, sent.board))
-            for ((player, body) in sent.phones.withIndex()) {
-                val own = state.sides[player]
-                val shown = state.asks.filter { it.player == player }.flatMap { it.shown }
-                assertEquals("${moment.name} $player", public + own.hand + tops(own) + shown, numbers("#(\\d+)", body))
-                val named = numbers(physical, body)
-                assertTrue("${moment.name} $player", named.containsAll(own.hand))
-                assertTrue("${moment.name} $player", (own.hand + own.discard).containsAll(named))
-            }
+            assertOnlyVisibleCards(moment.name, state, sent.board, sent.phones)
         }
     }
 

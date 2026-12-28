@@ -4,7 +4,9 @@ private const val HAND = 7
 private const val PRIZES = 6
 private const val BENCH = 5
 private const val MULLIGAN_BONUS = 2
+private const val DAMAGE_PER_ENERGY = 10
 private val CONFUSED = Condition.Confused.name
+private val ASLEEP = Condition.Asleep.name
 
 interface Chance {
     fun flip(): Boolean
@@ -66,6 +68,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         is Step.Replace -> askReplacement(step.player)
         is Step.SuperPotion -> healWithSuperPotion(step.pokemon)
         Step.ShuffleTrainers -> shuffleTrainers()
+        Step.StripEnergy -> stripEnergy()
     }
 
     private fun carryOut(ask: Ask, picks: List<Option>) {
@@ -95,7 +98,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
                 state = state.copy(queue = state.queue.drop(1))
                 next(waiting.copy(lured = (picks.single() as PickPokemon).id))
             }
-            Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass -> answerTrainer(ask, picks)
+            Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip -> answerTrainer(ask, picks)
         }
     }
 
@@ -140,10 +143,10 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         val side = side(state.player)
         val active = side.active!!
         val energy = active.energy.map { cards[it].type!! }
-        val paralyzed = active.condition == Condition.Paralyzed
+        val held = active.condition == Condition.Paralyzed || active.condition == Condition.Asleep
         val attacks = top(active).attacks.withIndex()
-            .filter { (_, attack) -> !paralyzed && attack.built && canPay(attack.cost, energy) }
-        val payments = if (paralyzed || active.failedRetreatTurn == state.turn) emptySet()
+            .filter { (_, attack) -> !held && attack.built && canPay(attack.cost, energy) && allowed(active, attack) }
+        val payments = if (held || active.failedRetreatTurn == state.turn) emptySet()
             else waysToPay(top(active).retreat, energy)
         return side.hand.flatMap { plays(side, it) } +
             attacks.map { Attack(it.index) } +
@@ -151,8 +154,13 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
             EndTurn
     }
 
+    private fun allowed(active: InPlay, attack: AttackInfo) = rules(active, attack).let { rules ->
+        !(rules.once && active.usedUp) &&
+            !(rules.onlyAsleep && side(1 - state.player).active!!.condition != Condition.Asleep)
+    }
+
     private fun plays(side: Side, card: Int): List<Play> {
-        val own = listOfNotNull(side.active) + side.bench
+        val own = side.inPlay()
         val def = cards[card]
         return when {
             def.kind == CardKind.Trainer -> trainerPlays(state.player, card)
@@ -198,14 +206,15 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
 
     private fun retreat(player: Int, retreat: Retreat) {
         val leaving = side(player).active!!
-        val paid = retreat.pay.groupingBy { it }.eachCount()
-            .flatMap { (type, count) -> leaving.energy.filter { cards[it].type == type }.take(count) }
         happen(Happening.Retreat, player, leaving.id)
-        discardEnergy(player, leaving.id, paid)
+        discardEnergy(player, leaving.id, cardsOf(leaving, retreat.pay))
         if (leaving.condition == Condition.Confused && flip(1, CONFUSED) == 0)
             return change(player, leaving.id) { copy(failedRetreatTurn = state.turn) }
         switchActive(player, retreat.target)
     }
+
+    internal fun cardsOf(pokemon: InPlay, types: List<Energy>) = types.groupingBy { it }.eachCount()
+        .flatMap { (type, count) -> pokemon.energy.filter { cards[it].type == type }.take(count) }
 
     internal fun discardEnergy(player: Int, pokemon: Int, paid: List<Int>) {
         for (card in paid) happen(Happening.Discard, player, pokemon, cards[card].number)
@@ -221,9 +230,9 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         announceActive(player)
     }
 
-    private fun flip(count: Int, text: String): Int {
+    private fun flip(count: Int, text: String, player: Int = state.player): Int {
         val coins = List(count) { chance.flip() }
-        happen(Happening.Coins, state.player, text = text, coins = coins)
+        happen(Happening.Coins, player, text = text, coins = coins)
         return coins.count { it }
     }
 
@@ -233,7 +242,8 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         happen(Happening.Attack, state.player, attacker.id, text = attack.name)
         next(Step.Resolve(index))
         val targets = side(1 - state.player).bench.map { PickPokemon(it.id) }
-        if (Effect.Lure in rules(attacker, attack).effects && targets.isNotEmpty()) ask(state.player, Kind.Lure, targets)
+        val blocked = side(1 - state.player).active!!.has(Lasting.Barrier, state.turn)
+        if (Effect.Lure in rules(attacker, attack).effects && !blocked && targets.isNotEmpty()) ask(state.player, Kind.Lure, targets)
     }
 
     private fun rules(attacker: InPlay, attack: AttackInfo) = ATTACKS[top(attacker).number to attack.name] ?: AttackDef()
@@ -245,30 +255,43 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         rules.discard?.let { type ->
             discardEnergy(state.player, attacker.id, attacker.energy.filter { cards[it].type == type }.take(1))
         }
+        fun useUp() { if (rules.once) change(state.player, attacker.id) { copy(usedUp = true) } }
+        if (attacker.has(Lasting.SandAttack, state.turn) && flip(1, Lasting.SandAttack.label) == 0) return useUp()
         if (attacker.condition == Condition.Confused && flip(1, CONFUSED) == 0) return hurtSelf(CONFUSION_DAMAGE)
+        useUp()
+        val defender = side(1 - state.player).active!!
         val base = when (val damage = rules.damage) {
             Damage.Printed -> attack.base
             is Damage.PerHeads -> attack.base * flip(damage.coins, attack.name)
             Damage.PerOwnCounter -> attack.base * (attacker.damage / COUNTER)
+            Damage.LessPerOwnCounter -> maxOf(0, attack.base - attacker.damage)
+            Damage.MorePerCounter -> attack.base + defender.damage
+            Damage.MorePerEnergy -> attack.base + DAMAGE_PER_ENERGY * defender.energy.size
         }
-        val defender = side(1 - state.player).active!!
-        val shielded = defender.shieldUntil != null && state.turn <= defender.shieldUntil
-        val dealt = attackDamage(base, top(attacker), top(defender), attacker.plusPower.size, shielded)
+        val shielded = defender.shieldUntil != null && state.turn <= defender.shieldUntil || defender.has(Lasting.Barrier, state.turn)
+        val dealt = attackDamage(base, top(attacker), top(defender), attacker.plusPower.size, defender.defenders.size,
+            shielded, defender.has(Lasting.Harden, state.turn))
         hurt(1 - state.player, defender, dealt, "attack")
         for (effect in rules.effects) apply(effect, attack.name, dealt, step.lured)
+        if (defender.has(Lasting.DestinyBond, state.turn) && defender.damage + dealt >= top(defender).hp) {
+            change(state.player, attacker.id) { copy(doomed = true) }
+            happen(Happening.Bond, state.player, attacker.id)
+        }
     }
 
     private fun apply(effect: Effect, attack: String, dealt: Int, lured: Int?) {
         val player = state.player
         val attacker = side(player).active!!
         val defender = side(1 - player).active!!
+        val barred = defender.has(Lasting.Barrier, state.turn)
         when (effect) {
             is Effect.OnHeads -> if (flip(1, attack) == 1) apply(effect.effect, attack, dealt, lured)
-            is Effect.Inflict -> {
+            is Effect.OnTails -> if (flip(1, attack) == 0) apply(effect.effect, attack, dealt, lured)
+            is Effect.Inflict -> if (!barred) {
                 change(1 - player, defender.id) { copy(condition = effect.condition) }
                 happen(Happening.Inflict, 1 - player, defender.id, text = effect.condition.name)
             }
-            Effect.Poison -> {
+            Effect.Poison -> if (!barred) {
                 change(1 - player, defender.id) { copy(poisoned = true) }
                 happen(Happening.Inflict, 1 - player, defender.id, text = "Poisoned")
             }
@@ -280,12 +303,21 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
                 happen(Happening.Shield, player, attacker.id)
             }
             Effect.Lure -> if (lured != null) switchActive(1 - player, lured)
+            is Effect.Last -> last(player, attacker, effect.by)
+            Effect.SandAttack -> if (!barred) last(1 - player, defender, Lasting.SandAttack)
+            is Effect.HurtBenches -> for (owner in listOf(1 - player, player)) for (pokemon in side(owner).bench)
+                hurt(owner, pokemon, reduced(effect.amount, pokemon.defenders.size), "attack")
         }
+    }
+
+    private fun last(player: Int, pokemon: InPlay, effect: Lasting) {
+        change(player, pokemon.id) { copy(effects = effects + (effect to state.turn + 1)) }
+        happen(Happening.Lasting, player, pokemon.id, text = effect.label)
     }
 
     private fun hurtSelf(amount: Int) {
         val attacker = side(state.player).active!!
-        hurt(state.player, attacker, attackDamage(amount, top(attacker), top(attacker)), "self")
+        hurt(state.player, attacker, attackDamage(amount, top(attacker), top(attacker), defenders = attacker.defenders.size), "self")
     }
 
     internal fun heal(player: Int, pokemon: InPlay, most: Int) {
@@ -297,12 +329,17 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
 
     private fun betweenTurns() {
         discardPlusPower(state.player)
+        discardDefenders(1 - state.player)
         for (player in 0..1) side(player).active?.takeIf { it.poisoned }?.let { hurt(player, it, POISON_DAMAGE, "poison") }
-        val active = side(state.player).active!!
-        if (active.condition == Condition.Paralyzed) {
-            change(state.player, active.id) { copy(condition = null) }
-            happen(Happening.Cure, state.player, active.id, text = Condition.Paralyzed.name)
+        for (player in 0..1) side(player).active!!.takeIf { it.condition == Condition.Asleep && !fallen(it) }?.let {
+            if (flip(1, ASLEEP, player) == 1) cure(player, it)
         }
+        side(state.player).active!!.takeIf { it.condition == Condition.Paralyzed }?.let { cure(state.player, it) }
+    }
+
+    private fun cure(player: Int, pokemon: InPlay) {
+        change(player, pokemon.id) { copy(condition = null) }
+        happen(Happening.Cure, player, pokemon.id, text = pokemon.condition!!.name)
     }
 
     private fun hurt(player: Int, pokemon: InPlay, amount: Int, cause: String) {
@@ -313,39 +350,46 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
 
     private fun knockOuts() {
         val order = listOf(1 - state.player, state.player)
-        val losers = order.filter { player -> side(player).active!!.let { it.damage >= top(it).hp } }
-        losers.forEach(::discardActive)
-        val wins = List(2) { winsAfterKnockOut(it, 1 - it in losers) }
+        val fallen = List(2) { side(it).inPlay().filter(::fallen) }
+        for (player in order) for (pokemon in fallen[player]) discard(player, pokemon)
+        val due = List(2) { player -> minOf(fallen[1 - player].size, side(player).prizes.count { it != null }) }
+        val wins = List(2) { winsAfterKnockOut(it, due[it]) }
         when {
             wins[0].size != wins[1].size -> {
                 val winner = if (wins[0].size > wins[1].size) 0 else 1
-                if (Reason.Prizes in wins[winner]) takePrize(winner, side(winner).prizes.indexOfFirst { it != null })
+                if (Reason.Prizes in wins[winner]) repeat(due[winner]) { takePrize(winner, side(winner).prizes.indexOfFirst { it != null }) }
                 win(winner, wins[winner])
             }
             wins[0].isNotEmpty() -> {
                 happen(Happening.SuddenDeath, state.player)
                 deal(1)
             }
-            losers.size == 2 -> next(*order.flatMap { listOf(Step.TakePrize(it), Step.Replace(it)) }.toTypedArray())
-            losers.size == 1 -> {
-                askPrize(1 - losers.single())
-                askReplacement(losers.single())
+            fallen.any { it.isEmpty() } && state.sides.any { it.active == null } -> {
+                val loser = state.sides.indexOfFirst { it.active == null }
+                askPrize(1 - loser)
+                askReplacement(loser)
+                next(*Array(due[1 - loser] - 1) { Step.TakePrize(1 - loser) })
             }
+            else -> next(*order.flatMap { player ->
+                List(due[player]) { Step.TakePrize(player) } + listOfNotNull(Step.Replace(player).takeIf { side(player).active == null })
+            }.toTypedArray())
         }
     }
 
-    private fun winsAfterKnockOut(player: Int, takesPrize: Boolean): List<Reason> {
+    private fun winsAfterKnockOut(player: Int, due: Int): List<Reason> {
         val other = side(1 - player)
         return listOfNotNull(
-            Reason.Prizes.takeIf { takesPrize && side(player).prizes.count { it != null } == 1 },
+            Reason.Prizes.takeIf { due > 0 && side(player).prizes.count { it != null } == due },
             Reason.NoPokemon.takeIf { other.active == null && other.bench.isEmpty() }
         )
     }
 
-    private fun discardActive(player: Int) {
-        val pokemon = side(player).active!!
+    private fun fallen(pokemon: InPlay) = pokemon.doomed || pokemon.damage >= top(pokemon).hp
+
+    private fun discard(player: Int, pokemon: InPlay) {
         happen(Happening.KnockOut, player, pokemon.id, top(pokemon).number)
-        change(player) { copy(active = null, discard = discard + pokemon.energy + pokemon.plusPower + pokemon.stack) }
+        change(player) { copy(active = active.takeIf { it != pokemon }, bench = bench - pokemon,
+            discard = discard + pokemon.energy + pokemon.plusPower + pokemon.defenders + pokemon.stack) }
     }
 
     private fun askPrize(player: Int) = ask(player, Kind.Prize,
@@ -389,7 +433,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         happen(Happening.Active, player, active.id, top(active).number)
     }
 
-    internal fun InPlay.withoutEffects() = copy(condition = null, poisoned = false, shieldUntil = null)
+    internal fun InPlay.withoutEffects() = copy(condition = null, poisoned = false, shieldUntil = null, effects = emptyMap())
     private fun isBasic(card: Int) = cards[card].kind == CardKind.Pokemon && cards[card].stage == 0
     private fun top(pokemon: InPlay) = cards[pokemon.stack.last()]
     internal fun side(player: Int) = state.sides[player]
@@ -412,8 +456,8 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
     }
 
     internal fun happen(kind: Happening, player: Int, pokemon: Int? = null, card: String? = null, amount: Int? = null, text: String = "",
-                        coins: List<Boolean> = emptyList()) {
-        val event = Event(state.nextEvent, kind, player, pokemon, card, amount, coins, text)
+                        coins: List<Boolean> = emptyList(), cards: List<String> = emptyList()) {
+        val event = Event(state.nextEvent, kind, player, pokemon, card, amount, coins, text, cards)
         state = state.copy(events = (state.events + event).takeLast(EVENTS_KEPT), nextEvent = state.nextEvent + 1)
     }
 }

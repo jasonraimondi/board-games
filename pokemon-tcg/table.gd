@@ -38,8 +38,14 @@ const MUTE := Rect2(1816, 354, 88, 72)
 const MENU := Rect2(1816, 434, 88, 94)
 const HAND := Vector2(150, 240)
 const RESULT := Rect2(1082, 36, 810, 308)
-const MARKS := {"Poisoned": Color("7a3d9c"), "Confused": Color("a8580f"), "Paralyzed": Color("8a7400"), "Protected": Color("2c6f78")}
-const ENERGY := {"Grass": Color("2f8f3a"), "Fire": Color("d6452a"), "Water": Color("2878c8"), "Colorless": Color("e9e4d4")}
+const MARKS := {"Poisoned": Color("7a3d9c"), "Confused": Color("a8580f"), "Paralyzed": Color("8a7400"), "Protected": Color("2c6f78"),
+	"Asleep": Color("3f5fa8"), "Defender": Color("4f6b33"), "Barrier": Color("2c6f78"), "Harden": Color("6e5a44"), "Sand-attack": Color("8a6a1e"),
+	"Destiny Bond": Color("5b2d6e")}
+const SHORT := {"Sand-attack": "Sand", "Destiny Bond": "Bond"}
+const LASTS := {"Barrier": "%s is behind a Barrier", "Harden": "%s hardened", "Sand-attack": "%s has sand in its eyes",
+	"Destiny Bond": "%s made a Destiny Bond"}
+const ENERGY := {"Grass": Color("2f8f3a"), "Fire": Color("d6452a"), "Water": Color("2878c8"), "Lightning": Color("f2c81e"),
+	"Psychic": Color("8a4fb0"), "Fighting": Color("8a5230"), "Colorless": Color("e9e4d4")}
 const PROMPTS := {
 	"Mulligan": ["Look at your phone", "%s has no Basic Pokémon. See the hand, then tap Seen."],
 	"Bonus": ["Extra cards", "Choose 0, 1 or 2 on your phone."],
@@ -51,16 +57,22 @@ const PROMPTS := {
 	"Trade": ["Energy Retrieval", "Choose the card to trade on your phone."],
 	"Retrieve": ["Energy Retrieval", "Choose up to two Energy on your phone."],
 	"Lass": ["Look at your phone", "It shows %s's hand. Tap Seen when you are done."],
+	"Discard": ["Computer Search", "Choose two cards to discard on your phone."],
+	"Search": ["Computer Search", "Choose any card from your deck on your phone."],
+	"Target": ["Super Energy Removal", "Tap a glowing Pokémon on %s's side, or use your phone."],
 }
 const NOTICES := {"OtherVersion": "The game was updated, so the saved match cannot go on.", "Damaged": "The saved match could not be opened.",
 	"Unsaved": "Saving failed. The table keeps trying."}
 const HEADLINES := {"Mulligan": "Look at your phone", "Bonus": "Choose extra cards", "Active": "Choose your Active", "Bench": "Choose your Bench",
 	"Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure", "Energy": "Choose an Energy",
-	"Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Lass": "Look at your phone"}
+	"Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Lass": "Look at your phone",
+	"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy"}
 const WAITS := {"Mulligan": "%s is looking at your hand.", "Bonus": "%s chooses extra cards.", "Active": "%s chooses an Active Pokémon.",
 	"Bench": "%s chooses Pokémon for the Bench.", "Prize": "%s takes a Prize.", "Replace": "%s chooses a new Active.",
 	"Lure": "%s chooses from your Bench.", "Energy": "%s chooses an Energy.", "Trade": "%s chooses a card to trade.",
-	"Retrieve": "%s takes back Energy.", "Lass": "%s is looking at your hand."}
+	"Retrieve": "%s takes back Energy.", "Lass": "%s is looking at your hand.",
+	"Discard": "%s discards two cards.", "Search": "%s searches the deck.", "Target": "%s chooses one of your Pokémon.",
+	"Strip": "%s chooses Energy to remove."}
 
 var plugin: Object
 # What the table draws. While motion runs it is behind `latest`.
@@ -307,8 +319,17 @@ static func _shape(kind: String) -> PackedVector2Array:
 		"Colorless":
 			for i in 10:
 				points.append(Vector2.from_angle(-PI / 2 + i * PI / 5) * (.36 if i % 2 else .8))
-		"Paralyzed":
+		"Paralyzed", "Lightning":
 			points = [Vector2(.2, -.85), Vector2(-.5, .15), Vector2(-.05, .15), Vector2(-.2, .85), Vector2(.5, -.2), Vector2(.05, -.2)]
+		"Psychic":
+			for i in 13:
+				points.append(Vector2(lerpf(-.88, .88, i / 12.0), -.62 * sin(i * PI / 12)))
+			for i in range(11, 0, -1):
+				points.append(Vector2(lerpf(-.88, .88, i / 12.0), .62 * sin(i * PI / 12)))
+		"Fighting":
+			points = [Vector2(-.62, -.3), Vector2(-.5, -.52), Vector2(-.28, -.46), Vector2(-.18, -.62), Vector2(.06, -.54), Vector2(.18, -.64),
+				Vector2(.4, -.5), Vector2(.64, -.4), Vector2(.68, .12), Vector2(.42, .42), Vector2(.42, .74), Vector2(-.3, .74), Vector2(-.34, .36),
+				Vector2(-.64, .12)]
 		"Protected":
 			points = [Vector2(0, -.8), Vector2(.65, -.55), Vector2(.58, .25), Vector2(0, .85), Vector2(-.58, .25), Vector2(-.65, -.55)]
 	return points
@@ -319,7 +340,9 @@ func _symbol(kind: String, center: Vector2, radius: float, color: Color) -> void
 func _energy(type: String, center: Vector2, radius: float) -> void:
 	draw_circle(center, radius, CREAM, true, -1, true)
 	draw_circle(center, radius - 2, ENERGY[type], true, -1, true)
-	_symbol(type, center, radius - 3, INK if type == "Colorless" else CREAM)
+	_symbol(type, center, radius - 3, INK if type in ["Colorless", "Lightning"] else CREAM)
+	if type == "Psychic":
+		draw_circle(center, radius * .24, ENERGY[type], true, -1, true)
 
 func _picture(rect: Rect2, card: Variant) -> void:
 	if card == null:
@@ -388,7 +411,7 @@ func _pokemon_command(id: int) -> String:
 				return _answer(_ask(int(view.table.player)), option)
 		return ""
 	for ask in view.asks:
-		if ask.kind in ["Lure", "Replace"]:
+		if ask.kind in ["Lure", "Replace", "Target"]:
 			for option in ask.options:
 				if int(option.pokemon) == id:
 					return _answer(ask, option)
@@ -557,7 +580,10 @@ func _active(side: Dictionary) -> void:
 	_energies(pokemon.energy, Vector2(x + 36, 204), Vector2(91, 0), 21, 30)
 	var marks := _marks(pokemon)
 	for i in marks.size():
-		_mark(Rect2(x + 14, 235 + 36 * i, 250, 33), marks[i])
+		if marks.size() > 3:
+			_small_mark(Rect2(x + 14 + 127 * (i % 2), 235 + 36 * floori(i / 2.0), 123, 33), marks[i])
+		else:
+			_mark(Rect2(x + 14, 235 + 36 * i, 250, 33), marks[i], int(pokemon.defenders))
 
 func _marks(pokemon: Dictionary) -> Array:
 	var marks := []
@@ -567,15 +593,24 @@ func _marks(pokemon: Dictionary) -> Array:
 		marks.append("Poisoned")
 	if pokemon.shielded:
 		marks.append("Protected")
-	return marks
+	if pokemon.defenders:
+		marks.append("Defender")
+	return marks + pokemon.effects
 
-func _mark(rect: Rect2, mark: String) -> void:
+func _small_mark(rect: Rect2, mark: String) -> void:
+	_box(rect, MARKS[mark], 10)
+	_text(rect.position.x + 2, rect.position.y + 25, rect.size.x - 4, SHORT.get(mark, mark), 24)
+
+func _mark(rect: Rect2, mark: String, defenders: int) -> void:
 	_box(rect, MARKS[mark], 10)
 	var center := rect.position + Vector2(22, rect.size.y / 2)
-	if mark == "Confused":
-		_text(center.x - 14, center.y + 10, 28, "?", 30)
+	var letter: String = {"Confused": "?", "Asleep": "Z", "Sand-attack": "?", "Destiny Bond": "!"}.get(mark, "")
+	if letter:
+		_text(center.x - 14, center.y + 10, 28, letter, 30)
 	else:
-		_symbol("Water" if mark == "Poisoned" else mark, center, 15, CREAM)
+		_symbol({"Poisoned": "Water", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
+	if mark == "Defender":
+		mark = "Defender -%d" % (20 * defenders)
 	_text(rect.position.x + 46, rect.position.y + 26, rect.size.x - 54, mark, 27, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 
 func _damage(center: Vector2, amount: int, radius: float) -> void:
@@ -612,6 +647,9 @@ func _face(rect: Rect2, pokemon: Dictionary) -> void:
 		var strip := Rect2(rect.position + Vector2(0, rect.size.y - 38), Vector2(rect.size.x, 38))
 		_box(strip, SHADE, 8)
 		_opposite(strip.get_center(), func(): _text(-58, 10, 116, "%d HP" % pokemon.left, 30))
+		if pokemon.defenders:
+			_box(Rect2(rect.position + Vector2(2, 2), Vector2(60, 34)), MARKS.Defender, 8, CREAM)
+			_text(rect.position.x + 4, rect.position.y + 28, 56, "-%d" % (20 * pokemon.defenders), 26)
 
 func _opposite(center: Vector2, paint: Callable) -> void:
 	var own := base
@@ -667,6 +705,13 @@ func _actions(player: int, side: Dictionary, turn: bool) -> void:
 			var rect := Rect2(1102, 108 + 76 * i, 378, 70)
 			_button(_answer(ask, ask.options[i]), rect, type, INK, 32)
 			_energy(type, rect.position + Vector2(44, 35), 23)
+	elif ask and ask.kind == "Strip":
+		_prompt("From %s" % _pokemon_name(ask.options[0].pokemon), "")
+		for i in ask.options.size():
+			var types: Array = ask.options[i].energy
+			var rect := Rect2(1102 + 194 * (i % 2), 104 + 78 * floori(i / 2.0), 184, 70)
+			_button(_answer(ask, ask.options[i]), rect, "" if types else "Nothing", INK, 30)
+			_energy_row(types, rect.get_center())
 	elif ask and ask.kind != "Menu":
 		var words: Array = PROMPTS[ask.kind]
 		_prompt(words[0], words[1].replace("%s", _who(1 - player)))
@@ -687,11 +732,14 @@ func _retreat() -> void:
 		for i in costs.size():
 			var rect := Rect2(1102 + 194 * (i % 2), 104 + 78 * floori(i / 2.0), 184, 70)
 			_button("pay %d" % i, rect, "")
-			for n in costs[i].size():
-				_energy(costs[i][n], rect.get_center() + Vector2(52 * (n - (costs[i].size() - 1) / 2.0), 0), 23)
+			_energy_row(costs[i], rect.get_center())
 	else:
 		_prompt("Retreat", "Tap your new Active. Nothing is paid until then.")
 	_button("stay", Rect2(1102, 266, 184, 70), "Cancel", INK, 30)
+
+func _energy_row(types: Array, center: Vector2) -> void:
+	for i in types.size():
+		_energy(types[i], center + Vector2(52 * (i - (types.size() - 1) / 2.0), 0), 23)
 
 func _moves(player: int, face: Dictionary, turn: bool) -> void:
 	var ask: Variant = _ask(player)
@@ -754,11 +802,9 @@ func _news(player: int) -> void:
 		_text(NEWS.position.x + 216, 80, 134, "%d HP" % opponent.left, 38, CREAM, HORIZONTAL_ALIGNMENT_RIGHT)
 		var marks := _marks(opponent)
 		for i in marks.size():
-			var rect := Rect2(NEWS.position.x + 122 * i, 100, 118, 32)
-			_box(rect, MARKS[marks[i]], 10)
-			_text(rect.position.x + 2, 125, 114, marks[i], 24)
+			_small_mark(Rect2(NEWS.position.x + 122 * (i % 3), 100 + 34 * floori(i / 3.0), 118, 32), marks[i])
 		if marks:
-			top = 142
+			top = 142 + 34 * floori((marks.size() - 1) / 3.0)
 	var coins := _coins()
 	if not coins.is_empty():
 		for i in coins.coins.size():
@@ -822,6 +868,10 @@ func _line(event: Dictionary) -> String:
 		"Inflict": return "%s is %s" % [pokemon, event.text]
 		"Cure": return "%s: no longer %s" % [pokemon, event.text]
 		"Shield": return "%s is protected" % pokemon
+		"Lasting": return LASTS[event.text] % pokemon
+		"Bond": return "Destiny Bond takes %s too" % pokemon
+		"Toss": return "%s discarded %d %s" % [who, event.cards.size(), "card" if event.cards.size() == 1 else "cards"]
+		"Search": return "%s took a card from the deck" % who
 		"Discard": return "%s lost %s" % [pokemon, card]
 		"KnockOut": return "%s Knocked Out" % card
 		"Prize": return "%s took a Prize" % who
@@ -1020,8 +1070,17 @@ func _play(entry: Dictionary, part: float) -> void:
 			_both_ways(spot.get_center(), "-%d" % event.amount if event.amount else "0", 60, RED, part)
 		"Heal":
 			_both_ways(spot.get_center(), "+%d" % event.amount, 60, Color("2f8f3a"), part)
-		"Inflict":
+		"Inflict", "Lasting":
 			_both_ways(spot.get_center(), event.text, 38, MARKS[event.text], part)
+		"Bond":
+			_both_ways(spot.get_center(), "Destiny Bond", 38, MARKS["Destiny Bond"], part)
+		"Toss":
+			for i in event.cards.size():
+				var flown := clampf((part * entry.time - .08 * i) / .4, 0, 1)
+				if flown > 0 and flown < 1:
+					_picture(_between(_card_at(HAND), DISCARD, flown), event.cards[i])
+		"Search":
+			_picture(_between(DECK, _card_at(HAND), part), null)
 		"Shield":
 			_both_ways(spot.get_center(), "Protected", 38, MARKS.Protected, part)
 		"KnockOut":

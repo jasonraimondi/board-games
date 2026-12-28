@@ -4,6 +4,9 @@ private const val POTION = 2 * COUNTER
 private const val SUPER_POTION = 4 * COUNTER
 private const val BILL_CARDS = 2
 private const val RETRIEVED_ENERGY = 2
+private const val SEARCH_COST = 2
+private const val OAK_CARDS = 7
+private const val STRIPPED_ENERGY = 2
 
 internal fun Game.trainerPlays(player: Int, card: Int): List<Play> {
     val side = side(player)
@@ -18,6 +21,11 @@ internal fun Game.trainerPlays(player: Int, card: Int): List<Play> {
         "Switch" -> onto(side.bench)
         "Bill" -> listOf(Play(card, effect = side.deck.isNotEmpty()))
         "Energy Retrieval" -> if (side.hand.size == 1) emptyList() else listOf(Play(card, effect = side.discard.any(::isEnergy)))
+        "Defender" -> side.inPlay().map { Play(card, it.id) }
+        "Computer Search" -> if (side.hand.size <= SEARCH_COST) emptyList() else listOf(Play(card, effect = side.deck.isNotEmpty()))
+        "Professor Oak" -> listOf(Play(card, effect = side.hand.size > 1 || side.deck.isNotEmpty()))
+        "Super Energy Removal" -> side.inPlay().filter { it.energy.isNotEmpty() }
+            .map { Play(card, it.id, effect = other.inPlay().any { opposing -> opposing.energy.isNotEmpty() }) }
         "PlusPower", "Lass" -> listOf(Play(card))
         else -> error("No Trainer named ${cards[card].name}")
     }
@@ -27,7 +35,8 @@ internal fun Game.playTrainer(player: Int, play: Play) {
     val def = cards[play.card]
     next(Step.OpenMenu)
     happen(Happening.Trainer, player, play.target, def.number)
-    if (def.name == "PlusPower") return attachPlusPower(player, play.card)
+    if (def.name == "PlusPower") return attach(player, side(player).active!!.id, play.card) { copy(plusPower = plusPower + play.card) }
+    if (def.name == "Defender") return attach(player, play.target!!, play.card) { copy(defenders = defenders + play.card) }
     change(player) { copy(hand = hand - play.card, discard = discard + play.card) }
     when (def.name) {
         "Potion" -> heal(player, inPlay(player, play.target!!), POTION)
@@ -43,6 +52,15 @@ internal fun Game.playTrainer(player: Int, play: Play) {
         "Lass" -> {
             next(Step.ShuffleTrainers)
             for (viewer in 0..1) ask(viewer, Kind.Lass, listOf(Seen), shown = side(1 - viewer).hand)
+        }
+        "Computer Search" -> ask(player, Kind.Discard, side(player).hand.map(::PickCard), SEARCH_COST, SEARCH_COST)
+        "Professor Oak" -> {
+            toss(player, side(player).hand)
+            draw(player, minOf(OAK_CARDS, side(player).deck.size))
+        }
+        "Super Energy Removal" -> {
+            next(Step.StripEnergy)
+            chooseEnergy(player, player, play.target!!)
         }
     }
 }
@@ -66,6 +84,22 @@ internal fun Game.answerTrainer(ask: Ask, picks: List<Option>) {
             happen(Happening.Retrieve, player, card = cards[energy].number)
         }
         Kind.Lass -> Unit
+        Kind.Discard -> {
+            toss(player, picks.map { (it as PickCard).card })
+            // Sorted, because the order of the options would show the order of the deck.
+            val deck = side(player).deck.sorted()
+            if (deck.isNotEmpty()) ask(player, Kind.Search, deck.map(::PickCard))
+        }
+        Kind.Search -> {
+            val found = (picks.single() as PickCard).card
+            change(player) { copy(hand = hand + found, deck = chance.shuffle(deck - found)) }
+            happen(Happening.Search, player)
+        }
+        Kind.Target -> askStripped(player, (picks.single() as PickPokemon).id)
+        Kind.Strip -> {
+            val (pokemon, types) = picks.single() as PickEnergies
+            discardEnergy(1 - player, pokemon, cardsOf(inPlay(1 - player, pokemon), types))
+        }
         else -> error("${ask.kind} is not a Trainer's question")
     }
 }
@@ -79,19 +113,40 @@ internal fun Game.shuffleTrainers() {
     }
 }
 
-internal fun Game.discardPlusPower(player: Int) {
-    for (pokemon in side(player).inPlay()) for (card in pokemon.plusPower) {
-        change(player, pokemon.id) { copy(plusPower = plusPower - card) }
+internal fun Game.stripEnergy() {
+    val player = state.player
+    val targets = side(1 - player).inPlay().filter { it.energy.isNotEmpty() }
+    if (targets.size == 1) askStripped(player, targets.single().id)
+    else if (targets.isNotEmpty()) ask(player, Kind.Target, targets.map { PickPokemon(it.id) })
+}
+
+private fun Game.askStripped(player: Int, pokemon: Int) {
+    val attached = inPlay(1 - player, pokemon).energy.map { cards[it].type!! }
+    val ways = (0..minOf(STRIPPED_ENERGY, attached.size)).flatMap { waysToPay(it, attached) }
+    ask(player, Kind.Strip, ways.map { PickEnergies(pokemon, it) })
+}
+
+private fun Game.toss(player: Int, tossed: List<Int>) {
+    if (tossed.isEmpty()) return
+    change(player) { copy(hand = hand - tossed.toSet(), discard = discard + tossed) }
+    happen(Happening.Toss, player, cards = tossed.map { cards[it].number })
+}
+
+internal fun Game.discardPlusPower(player: Int) = discardAttached(player) { plusPower }
+internal fun Game.discardDefenders(player: Int) = discardAttached(player) { defenders }
+
+private fun Game.discardAttached(player: Int, attached: InPlay.() -> List<Int>) {
+    for (pokemon in side(player).inPlay()) for (card in pokemon.attached()) {
+        change(player, pokemon.id) { copy(plusPower = plusPower - card, defenders = defenders - card) }
         change(player) { copy(discard = discard + card) }
         happen(Happening.Discard, player, pokemon.id, cards[card].number)
     }
 }
 
-private fun Game.attachPlusPower(player: Int, card: Int) {
-    val active = side(player).active!!.id
+private fun Game.attach(player: Int, pokemon: Int, card: Int, edit: InPlay.() -> InPlay) {
     change(player) { copy(hand = hand - card) }
-    change(player, active) { copy(plusPower = plusPower + card) }
-    happen(Happening.Attach, player, active, cards[card].number)
+    change(player, pokemon, edit)
+    happen(Happening.Attach, player, pokemon, cards[card].number)
 }
 
 private fun Game.chooseEnergy(chooser: Int, owner: Int, pokemon: Int) {
@@ -101,8 +156,7 @@ private fun Game.chooseEnergy(chooser: Int, owner: Int, pokemon: Int) {
 }
 
 private fun Game.discardOne(owner: Int, pokemon: Int, type: Energy) =
-    discardEnergy(owner, pokemon, listOf(inPlay(owner, pokemon).energy.first { cards[it].type == type }))
+    discardEnergy(owner, pokemon, cardsOf(inPlay(owner, pokemon), listOf(type)))
 
 private fun Game.isEnergy(card: Int) = cards[card].kind == CardKind.Energy
 private fun Game.inPlay(player: Int, id: Int) = side(player).inPlay().first { it.id == id }
-private fun Side.inPlay() = listOfNotNull(active) + bench

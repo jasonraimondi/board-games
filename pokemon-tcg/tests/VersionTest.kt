@@ -9,7 +9,7 @@ class VersionTest {
     private fun playedMatches(): Int {
         var hash = 0
         for (seed in 0 until 400L) {
-            val game = Game(DECKS.map(BOOK::deck), Dice(seed))
+            val game = Game(pairing(seed).map(BOOK::deck), Dice(seed))
             val random = Random(seed)
             var answers = 0
             hash = 31 * hash + game.state.fingerprint()

@@ -14,6 +14,11 @@ const EVENTS := {
 	"heal-bench": ["Heal", 0, {"pokemon": 3, "amount": 0}], "inflict": ["Inflict", 1, {"pokemon": 2, "text": "Paralyzed"}],
 	"shield": ["Shield", 0, {"pokemon": 1}], "discard": ["Discard", 1, {"pokemon": 2, "card": "98"}],
 	"discard-far-bench": ["Discard", 1, {"pokemon": 5, "card": "98"}], "knockout": ["KnockOut", 1, {"pokemon": 2, "card": "28"}],
+	"asleep": ["Inflict", 1, {"pokemon": 2, "text": "Asleep"}], "bench-damage": ["Damage", 1, {"pokemon": 6, "amount": 10, "text": "attack"}],
+	"barrier": ["Lasting", 0, {"pokemon": 1, "text": "Barrier"}], "harden": ["Lasting", 0, {"pokemon": 1, "text": "Harden"}],
+	"sand-attack": ["Lasting", 1, {"pokemon": 2, "text": "Sand-attack"}], "destiny-bond": ["Lasting", 0, {"pokemon": 1, "text": "Destiny Bond"}],
+	"bond": ["Bond", 1, {"pokemon": 2}], "defender": ["Attach", 0, {"pokemon": 3, "card": "80"}], "search": ["Search", 0], "search-far": ["Search", 1],
+	"toss": ["Toss", 0, {"cards": ["99", "94"]}], "toss-far": ["Toss", 1, {"cards": ["98", "75"]}], "knockout-bench": ["KnockOut", 1, {"pokemon": 6, "card": "68"}],
 	"prize": ["Prize", 0, {"amount": 3}], "prize-far": ["Prize", 1, {"amount": 3}], "retrieve": ["Retrieve", 1, {"card": "98"}],
 	"sudden-death": ["SuddenDeath", 0], "win": ["Win", 1]}
 const MOMENTS := ["setup", "turn", "aiming", "lure", "knockout", "lass", "coin", "result"]
@@ -118,9 +123,9 @@ func _crowd(state: Dictionary) -> void:
 	for side in state.table.sides:
 		for i in range(side.bench.size(), 5):
 			side.bench.append({"id": 20 + i, "card": "55", "hp": 40, "left": 10, "damage": 30, "energy": {"Grass": 2, "Water": 1, "Fire": 1},
-				"plusPower": 0, "condition": null, "poisoned": false, "shielded": false})
+				"plusPower": 0, "condition": null, "poisoned": false, "shielded": false, "defenders": 2, "effects": [], "usedUp": false})
 		side.active.merge({"card": "23", "hp": 100, "left": 100, "damage": 0, "energy": {"Fire": 12, "Colorless": 2, "Grass": 3}, "plusPower": 2,
-			"condition": "Paralyzed", "poisoned": true, "shielded": true}, true)
+			"condition": "Paralyzed", "poisoned": true, "shielded": true, "defenders": 1, "effects": ["Harden", "Sand-attack"]}, true)
 		side.discard = ["93"]
 	state.table.sides[1].active.merge({"card": "55", "left": 10, "damage": 110}, true)
 	state.events = [{"n": 98, "kind": "Attack", "player": 0, "pokemon": 1, "card": null, "amount": null, "coins": [], "text": "Twineedle"},
@@ -194,6 +199,18 @@ func _both_sides(first: int) -> void:
 	await _capture("energy" + ("-far" if first else ""))
 	await _expect(first, 1290, 143, "answer 61 energy:1:Grass")
 	await _expect(first, 1290, 219, "answer 61 energy:1:Water")
+
+	await _show("turn", func(state): state.asks = [_asking("Target")])
+	await _expect(first, 500, 440, "")
+	await _expect(second, 500, 440, "answer 70 pokemon:5")
+	await _expect(second, 724, 440, "answer 70 pokemon:6")
+	await _show("turn", func(state): state.asks = [_asking("Strip")])
+	await _expect(first, 1194, 139, "answer 70 energies:2:")
+	await _expect(first, 1388, 295, "answer 70 energies:2:Grass,Grass")
+	for kind in ["Discard", "Search"]:
+		await _show("turn", func(state): state.asks = [_asking(kind)])
+		if board.targets.keys().any(func(key): return key.begins_with("answer")):
+			_fail("%s can be answered on Board" % kind)
 
 	await _show("result")
 	await _expect(first, 1320, 280, "rematch")
@@ -282,12 +299,13 @@ const WAITING := {
 	"menu": [["Menu", 0]], "both-active": [["Active", 0], ["Active", 1]], "one-active": [["Active", 1]], "bench": [["Bench", 0]],
 	"mulligan": [["Mulligan", 1]], "bonus": [["Bonus", 0]], "prize": [["Prize", 0]], "replace": [["Replace", 1]],
 	"prize-and-replace": [["Prize", 0], ["Replace", 1]], "lure": [["Lure", 0]], "lass": [["Lass", 0], ["Lass", 1]], "lass-one": [["Lass", 1]],
-	"trade": [["Trade", 0]], "retrieve": [["Retrieve", 0]], "energy": [["Energy", 0]]}
+	"trade": [["Trade", 0]], "retrieve": [["Retrieve", 0]], "energy": [["Energy", 0]], "discard": [["Discard", 0]], "search": [["Search", 0]], "target": [["Target", 0]], "strip": [["Strip", 0]]}
 
 func _waiting(suffix: String) -> void:
 	var headlines := {"Menu": "Your turn", "Active": "Choose your Active", "Bench": "Choose your Bench", "Mulligan": "Look at your phone",
 		"Bonus": "Choose extra cards", "Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure",
-		"Lass": "Look at your phone", "Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Energy": "Choose an Energy"}
+		"Lass": "Look at your phone", "Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Energy": "Choose an Energy",
+		"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy"}
 	for name in WAITING:
 		var setup: bool = name in ["both-active", "one-active", "bench", "mulligan", "bonus"]
 		await _show("setup" if setup else "turn", func(state):
@@ -312,13 +330,18 @@ func _waiting(suffix: String) -> void:
 			if board._acts(player) != kinds.has(player):
 				_fail("%s: the wrong half is lit" % name)
 
+func _asking(kind: String) -> Dictionary:
+	return {"id": 70, "player": 0, "kind": kind, "min": 1, "max": 1, "shown": [], "options": _options(kind, 0)}
+
 func _options(kind: String, player: int) -> Array:
 	var blank := {"from": null, "card": null, "pokemon": null, "energy": [], "number": null, "effect": true}
 	match kind:
 		"Prize": return range(6).map(func(n): return blank.merged({"key": "prize:%d" % n, "number": n}, true))
 		"Replace": return [[3, 4], [5, 6]][player].map(func(id): return blank.merged({"key": "pokemon:%d" % id, "pokemon": id}, true))
-		"Lure": return [5, 6].map(func(id): return blank.merged({"key": "pokemon:%d" % id, "pokemon": id}, true))
+		"Lure", "Target": return [5, 6].map(func(id): return blank.merged({"key": "pokemon:%d" % id, "pokemon": id}, true))
 		"Energy": return ["Grass", "Water"].map(func(type): return blank.merged({"key": "energy:1:" + type, "pokemon": 1, "energy": [type]}, true))
+		"Strip": return [[], ["Fire"], ["Grass"], ["Fire", "Fire"], ["Fire", "Grass"], ["Grass", "Grass"]].map(func(types):
+			return blank.merged({"key": "energies:2:" + ",".join(types), "pokemon": 2, "energy": types}, true))
 	return []
 
 func _save_state(name: String) -> void:
@@ -458,6 +481,8 @@ func _every_motion(suffix: String) -> void:
 	for name in EVENTS:
 		await _begin([EVENTS[name]], "result" if name == "win" else "turn")
 		var shown := ["30", "28", "65", "35", "46", "68", null, EVENTS[name][2].get("card") if EVENTS[name].size() > 2 else null]
+		if EVENTS[name].size() > 2:
+			shown.append_array(EVENTS[name][2].get("cards", []))
 		var length: float = board.motion.length
 		if length < 0.3:
 			_fail("No motion for " + name)
@@ -487,7 +512,7 @@ func _facing() -> void:
 		for hp in [["10 HP", "50 HP"], ["100 HP", "40 HP", "30 HP"]][player]:
 			if hp not in words:
 				_fail("Player %d cannot read %s on the other side" % [player, hp])
-		for mark in ["Paralyzed", "Poisoned", "Protected"]:
+		for mark in ["Paralyzed", "Poisoned", "Protected", "Defender", "Harden", "Sand"]:
 			if words.count(mark) != 2:
 				_fail("Player %d reads %s %d times, not on both sides" % [player, mark, words.count(mark)])
 	await _show("lobby")
@@ -518,7 +543,7 @@ func _every_pokemon() -> void:
 				types[type] = true
 	var needed := types.keys()
 	needed.sort()
-	if needed != ["Colorless", "Fire", "Grass", "Water"]:
+	if needed != ["Colorless", "Fighting", "Fire", "Grass", "Lightning", "Psychic", "Water"]:
 		_fail("The decks need symbols for %s" % [needed])
 	for type in needed:
 		if not board.ENERGY.has(type) or board._shape(type).is_empty():
@@ -528,7 +553,7 @@ func _every_pokemon() -> void:
 		if face.kind != "Pokemon":
 			continue
 		await _show("turn", func(state):
-			state.table.sides[0].active.merge({"card": number, "energy": {"Grass": 1, "Fire": 1, "Water": 1}}, true)
+			state.table.sides[0].active.merge({"card": number, "energy": {"Lightning": 1, "Psychic": 1, "Fighting": 1}}, true)
 			state.asks[0].options = state.asks[0].options.filter(func(option): return option.key == "end"))
 		if not "End turn" in board.words:
 			_fail("Drawing stopped at " + face.name)

@@ -45,7 +45,10 @@
                         "plusPower": 0,
                         "condition": null,
                         "poisoned": false,
-                        "shielded": false
+                        "shielded": false,
+                        "defenders": 0,
+                        "effects": [],
+                        "usedUp": false
                     },
                     "bench": [
                         {
@@ -60,7 +63,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         {
                             "id": 4,
@@ -72,7 +78,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": false
@@ -101,7 +110,10 @@
                         "plusPower": 0,
                         "condition": null,
                         "poisoned": false,
-                        "shielded": false
+                        "shielded": false,
+                        "defenders": 0,
+                        "effects": [],
+                        "usedUp": false
                     },
                     "bench": [
                         {
@@ -116,7 +128,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         {
                             "id": 6,
@@ -128,7 +143,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": false
@@ -220,7 +238,8 @@
                 "card": null,
                 "amount": null,
                 "coins": [],
-                "text": "Flare"
+                "text": "Flare",
+                "cards": []
             },
             {
                 "n": 32,
@@ -230,7 +249,8 @@
                 "card": null,
                 "amount": 40,
                 "coins": [],
-                "text": "attack"
+                "text": "attack",
+                "cards": []
             },
             {
                 "n": 33,
@@ -240,7 +260,8 @@
                 "card": null,
                 "amount": 5,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             },
             {
                 "n": 34,
@@ -250,7 +271,8 @@
                 "card": null,
                 "amount": 1,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             }
         ],
         "notice": null
@@ -303,7 +325,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -318,7 +343,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 4,
@@ -330,7 +358,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -359,7 +390,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -374,7 +408,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 6,
@@ -386,7 +423,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -602,7 +642,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Flare"
+                    "text": "Flare",
+                    "cards": []
                 },
                 {
                     "n": 32,
@@ -612,7 +653,8 @@
                     "card": null,
                     "amount": 40,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 33,
@@ -622,7 +664,8 @@
                     "card": null,
                     "amount": 5,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 34,
@@ -632,7 +675,8 @@
                     "card": null,
                     "amount": 1,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         },
@@ -683,7 +727,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -698,7 +745,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 4,
@@ -710,7 +760,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -739,7 +792,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -754,7 +810,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 6,
@@ -766,7 +825,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -804,7 +866,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Flare"
+                    "text": "Flare",
+                    "cards": []
                 },
                 {
                     "n": 32,
@@ -814,7 +877,8 @@
                     "card": null,
                     "amount": 40,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 33,
@@ -824,7 +888,8 @@
                     "card": null,
                     "amount": 5,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 34,
@@ -834,7 +899,8 @@
                     "card": null,
                     "amount": 1,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         }

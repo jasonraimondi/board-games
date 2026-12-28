@@ -5,7 +5,7 @@ originals="$PWD/build/card-originals"
 cards="$PWD/card-images/assets/cards"
 mkdir -p "$originals" "$cards"
 touch build/.gdignore card-images/.gdignore
-numbers=$(jq -r '[.[] | select(.name == "Overgrowth" or .name == "Brushfire").cards[].number] | unique[]' decks.json)
+numbers=$(jq -r '[.[] | select(.name | IN("Overgrowth", "Zap!", "Brushfire", "Blackout")).cards[].number] | unique[]' decks.json)
 for number in $numbers; do
     file="$originals/$number.png"
     if [ ! -f "$file" ]; then

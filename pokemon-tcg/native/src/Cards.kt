@@ -6,6 +6,7 @@ import kotlinx.serialization.json.*
 val json = Json { encodeDefaults = true }
 
 val DECKS = listOf("Overgrowth", "Brushfire")
+val ALL_DECKS = listOf("Overgrowth", "Zap!", "Brushfire", "Blackout")
 
 enum class CardKind { Pokemon, Trainer, Energy }
 
@@ -33,7 +34,7 @@ data class CardDef(
 
 class CardBook(cardsJson: String, decksJson: String) {
     private val counts = Json.parseToJsonElement(decksJson).jsonArray.map { it.jsonObject }
-        .filter { it.text("name") in DECKS }
+        .filter { it.text("name") in ALL_DECKS }
         .associate { deck -> deck.text("name") to deck.objects("cards").map { it.text("number") to it.getValue("count").jsonPrimitive.int } }
     private val used = counts.values.flatten().map { it.first }.toSet()
 

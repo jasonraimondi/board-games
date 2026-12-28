@@ -2,7 +2,7 @@ package pokemon
 
 import org.junit.Assert.*
 
-class Script(private vararg val flips: Boolean, tops: List<String> = emptyList()) : Chance {
+class Script(private vararg val flips: Boolean, tops: List<String> = emptyList(), private val dealt: List<CardDef> = DEALT) : Chance {
     private val hands = tops.toMutableList()
     private var flipped = 0
 
@@ -10,7 +10,7 @@ class Script(private vararg val flips: Boolean, tops: List<String> = emptyList()
 
     override fun shuffle(cards: List<Int>): List<Int> {
         val left = cards.toMutableList()
-        val top = hands.removeAt(0).split(" ").map { number -> left.first { DEALT[it].number == number }.also { left.remove(it) } }
+        val top = hands.removeAt(0).split(" ").filter { it.isNotEmpty() }.map { number -> left.first { dealt[it].number == number }.also { left.remove(it) } }
         return top + left
     }
 
@@ -20,11 +20,11 @@ class Script(private vararg val flips: Boolean, tops: List<String> = emptyList()
     }
 }
 
-class Half(private val player: Int) {
-    private val left = DEALT.indices.filter { it / 60 == player }.toMutableList()
+class Half(private val player: Int, private val dealt: List<CardDef> = DEALT) {
+    private val left = dealt.indices.filter { it / 60 == player }.toMutableList()
 
     fun take(numbers: String) = numbers.split(" ").filter { it.isNotEmpty() }.map { number ->
-        left.first { DEALT[it].number == number }.also { left.remove(it) }
+        left.first { dealt[it].number == number }.also { left.remove(it) }
     }
 
     fun pokemon(id: Int, stack: String, energy: String = "", damage: Int = 0) =
@@ -42,9 +42,10 @@ class Half(private val player: Int) {
     }
 }
 
-class Table(turn: Int, player: Int, chance: Chance = Script(), sides: (Half, Half) -> List<Side>) {
-    val game = Game(DECKS.map(BOOK::deck), chance, State(
-        sides(Half(0), Half(1)), turn, player, Phase.Turn, listOf(Step.OpenMenu), nextPokemon = 100
+class Table(turn: Int, player: Int, chance: Chance = Script(), decks: List<String> = DECKS, sides: (Half, Half) -> List<Side>) {
+    private val dealt = decks.flatMap(BOOK::deck)
+    val game = Game(decks.map(BOOK::deck), chance, State(
+        sides(Half(0, dealt), Half(1, dealt)), turn, player, Phase.Turn, listOf(Step.OpenMenu), nextPokemon = 100
     ))
     val state get() = game.state
 
@@ -54,7 +55,8 @@ class Table(turn: Int, player: Int, chance: Chance = Script(), sides: (Half, Hal
     fun keys(player: Int) = state.asks.single { it.player == player }.options.map { it.key }
     fun choose(player: Int, vararg picks: String) =
         assertTrue(game.answer(state.asks.single { it.player == player }.id, player, picks.toList()))
-    fun inHand(player: Int, number: String) = side(player).hand.first { DEALT[it].number == number }
+    fun numbers(cards: List<Int>) = cards.map { dealt[it].number }
+    fun inHand(player: Int, number: String) = side(player).hand.first { dealt[it].number == number }
     fun plays(player: Int, number: String) = keys(player).filter { it.startsWith("play:${inHand(player, number)}") }
         .map { it.removePrefix("play:${inHand(player, number)}").removePrefix(":") }
     fun play(player: Int, number: String, target: Int? = null) =
@@ -65,8 +67,11 @@ fun numbers(cards: List<Int>) = cards.map { DEALT[it].number }
 
 fun assertWholeDecks(state: State) {
     for ((player, side) in state.sides.withIndex()) {
-        val inPlay = (side.bench + listOfNotNull(side.active)).flatMap { it.stack + it.energy + it.plusPower }
+        val inPlay = side.inPlay().flatMap { it.stack + it.energy + it.plusPower + it.defenders }
         val all = side.deck + side.hand + side.prizes.filterNotNull() + side.discard + inPlay
         assertEquals(List(60) { it + 60 * player }, all.sorted())
     }
 }
+
+/** Every ordered pair of decks in turn, also the same deck on both sides. */
+fun pairing(seed: Long) = (seed % 16).toInt().let { listOf(ALL_DECKS[it / 4], ALL_DECKS[it % 4]) }

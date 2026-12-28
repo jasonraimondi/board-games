@@ -48,7 +48,10 @@
                         "plusPower": 0,
                         "condition": "Confused",
                         "poisoned": true,
-                        "shielded": false
+                        "shielded": false,
+                        "defenders": 0,
+                        "effects": [],
+                        "usedUp": false
                     },
                     "bench": [
                         {
@@ -64,7 +67,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": false
@@ -105,7 +111,10 @@
                         "plusPower": 0,
                         "condition": null,
                         "poisoned": false,
-                        "shielded": false
+                        "shielded": false,
+                        "defenders": 0,
+                        "effects": [],
+                        "usedUp": false
                     },
                     "bench": [
                         {
@@ -120,7 +129,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": false
@@ -179,7 +191,8 @@
                 "card": null,
                 "amount": null,
                 "coins": [],
-                "text": "Horn Hazard"
+                "text": "Horn Hazard",
+                "cards": []
             },
             {
                 "n": 91,
@@ -191,7 +204,8 @@
                 "coins": [
                     true
                 ],
-                "text": "Horn Hazard"
+                "text": "Horn Hazard",
+                "cards": []
             },
             {
                 "n": 92,
@@ -201,7 +215,8 @@
                 "card": null,
                 "amount": 30,
                 "coins": [],
-                "text": "attack"
+                "text": "attack",
+                "cards": []
             },
             {
                 "n": 93,
@@ -211,7 +226,8 @@
                 "card": null,
                 "amount": 13,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             },
             {
                 "n": 94,
@@ -221,7 +237,8 @@
                 "card": null,
                 "amount": 1,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             }
         ],
         "notice": null
@@ -277,7 +294,10 @@
                             "plusPower": 0,
                             "condition": "Confused",
                             "poisoned": true,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -293,7 +313,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -334,7 +357,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -349,7 +375,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -466,7 +495,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Horn Hazard"
+                    "text": "Horn Hazard",
+                    "cards": []
                 },
                 {
                     "n": 91,
@@ -478,7 +508,8 @@
                     "coins": [
                         true
                     ],
-                    "text": "Horn Hazard"
+                    "text": "Horn Hazard",
+                    "cards": []
                 },
                 {
                     "n": 92,
@@ -488,7 +519,8 @@
                     "card": null,
                     "amount": 30,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 93,
@@ -498,7 +530,8 @@
                     "card": null,
                     "amount": 13,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 94,
@@ -508,7 +541,8 @@
                     "card": null,
                     "amount": 1,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         },
@@ -562,7 +596,10 @@
                             "plusPower": 0,
                             "condition": "Confused",
                             "poisoned": true,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -578,7 +615,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -619,7 +659,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -634,7 +677,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -664,7 +710,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Horn Hazard"
+                    "text": "Horn Hazard",
+                    "cards": []
                 },
                 {
                     "n": 91,
@@ -676,7 +723,8 @@
                     "coins": [
                         true
                     ],
-                    "text": "Horn Hazard"
+                    "text": "Horn Hazard",
+                    "cards": []
                 },
                 {
                     "n": 92,
@@ -686,7 +734,8 @@
                     "card": null,
                     "amount": 30,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 93,
@@ -696,7 +745,8 @@
                     "card": null,
                     "amount": 13,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 94,
@@ -706,7 +756,8 @@
                     "card": null,
                     "amount": 1,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         }

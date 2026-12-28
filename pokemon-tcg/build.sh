@@ -30,7 +30,7 @@ jvm() {
 
 table() {
     "$godot" --headless --import
-    output=$("$godot" --headless --script res://tests/table.gd --quit-after 3000 2>&1) || { echo "$output"; exit 1; }
+    output=$("$godot" --headless --script res://tests/table.gd --quit-after 6000 2>&1) || { echo "$output"; exit 1; }
     echo "$output" | grep "Board table passed" || { echo "$output"; exit 1; }
 }
 
@@ -46,8 +46,8 @@ case "$mode" in
             exit 1
         fi
         images=$(find card-images/assets/cards -name '*.jpg' | wc -l | tr -d ' ')
-        if [ "$images" != 29 ]; then
-            echo "Found $images of 29 card images. Run fetch-cards.sh first." >&2
+        if [ "$images" != 53 ]; then
+            echo "Found $images of 53 card images. Run fetch-cards.sh first." >&2
             exit 1
         fi
         apk="$PWD/build/pokemon-debug.apk"

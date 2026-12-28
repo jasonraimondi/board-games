@@ -4,11 +4,20 @@ const val COUNTER = 10
 const val POISON_DAMAGE = 10
 const val CONFUSION_DAMAGE = 20
 private const val PLUS_POWER = 10
+private const val DEFENDER = 20
+private const val RESISTANCE = 30
+private const val HARDEN = 30
 
-fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, plusPowers: Int = 0, shielded: Boolean = false): Int {
+fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, plusPowers: Int = 0, defenders: Int = 0,
+                 shielded: Boolean = false, hardened: Boolean = false): Int {
     val afterWeakness = if (defender.weakness == attacker.type) base * 2 else base
-    return if (shielded || afterWeakness == 0) 0 else afterWeakness + PLUS_POWER * plusPowers
+    val afterResistance = if (defender.resistance == attacker.type) afterWeakness - RESISTANCE else afterWeakness
+    if (shielded || afterResistance <= 0) return 0
+    val dealt = reduced(afterResistance + PLUS_POWER * plusPowers, defenders)
+    return if (hardened && dealt <= HARDEN) 0 else dealt
 }
+
+fun reduced(damage: Int, defenders: Int) = maxOf(0, damage - DEFENDER * defenders)
 
 fun canPay(cost: List<Energy>, attached: List<Energy>) = attached.size >= cost.size &&
     cost.filter { it != Energy.Colorless }.all { type -> attached.count { it == type } >= cost.count { it == type } }

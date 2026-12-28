@@ -49,7 +49,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         {
                             "id": 1,
@@ -64,7 +67,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": false
@@ -96,7 +102,10 @@
                         "plusPower": 0,
                         "condition": null,
                         "poisoned": false,
-                        "shielded": false
+                        "shielded": false,
+                        "defenders": 0,
+                        "effects": [],
+                        "usedUp": false
                     },
                     "bench": [
                         {
@@ -111,7 +120,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         {
                             "id": 6,
@@ -125,7 +137,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         }
                     ],
                     "energyUsed": true
@@ -228,7 +243,8 @@
                 "card": null,
                 "amount": null,
                 "coins": [],
-                "text": "Flamethrower"
+                "text": "Flamethrower",
+                "cards": []
             },
             {
                 "n": 59,
@@ -238,7 +254,8 @@
                 "card": "98",
                 "amount": null,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             },
             {
                 "n": 60,
@@ -248,7 +265,8 @@
                 "card": null,
                 "amount": 50,
                 "coins": [],
-                "text": "attack"
+                "text": "attack",
+                "cards": []
             },
             {
                 "n": 61,
@@ -258,7 +276,8 @@
                 "card": "35",
                 "amount": null,
                 "coins": [],
-                "text": ""
+                "text": "",
+                "cards": []
             }
         ],
         "notice": null
@@ -315,7 +334,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 1,
@@ -330,7 +352,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -362,7 +387,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -377,7 +405,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 6,
@@ -391,7 +422,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": true
@@ -456,7 +490,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Flamethrower"
+                    "text": "Flamethrower",
+                    "cards": []
                 },
                 {
                     "n": 59,
@@ -466,7 +501,8 @@
                     "card": "98",
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 60,
@@ -476,7 +512,8 @@
                     "card": null,
                     "amount": 50,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 61,
@@ -486,7 +523,8 @@
                     "card": "35",
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         },
@@ -541,7 +579,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 1,
@@ -556,7 +597,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": false
@@ -588,7 +632,10 @@
                             "plusPower": 0,
                             "condition": null,
                             "poisoned": false,
-                            "shielded": false
+                            "shielded": false,
+                            "defenders": 0,
+                            "effects": [],
+                            "usedUp": false
                         },
                         "bench": [
                             {
@@ -603,7 +650,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             },
                             {
                                 "id": 6,
@@ -617,7 +667,10 @@
                                 "plusPower": 0,
                                 "condition": null,
                                 "poisoned": false,
-                                "shielded": false
+                                "shielded": false,
+                                "defenders": 0,
+                                "effects": [],
+                                "usedUp": false
                             }
                         ],
                         "energyUsed": true
@@ -701,7 +754,8 @@
                     "card": null,
                     "amount": null,
                     "coins": [],
-                    "text": "Flamethrower"
+                    "text": "Flamethrower",
+                    "cards": []
                 },
                 {
                     "n": 59,
@@ -711,7 +765,8 @@
                     "card": "98",
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 },
                 {
                     "n": 60,
@@ -721,7 +776,8 @@
                     "card": null,
                     "amount": 50,
                     "coins": [],
-                    "text": "attack"
+                    "text": "attack",
+                    "cards": []
                 },
                 {
                     "n": 61,
@@ -731,7 +787,8 @@
                     "card": "35",
                     "amount": null,
                     "coins": [],
-                    "text": ""
+                    "text": "",
+                    "cards": []
                 }
             ]
         }
