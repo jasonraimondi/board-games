@@ -1,9 +1,10 @@
-import type { bounds } from './island.ts'
-import type { Cell, Island, Seat } from './types.ts'
+import { cellsOf, type bounds } from './island.ts'
+import type { Cell, Island, Seat, Turn } from './types.ts'
 
 export type Point = { readonly x: number; readonly y: number }
 export type Rect = Point & { readonly width: number; readonly height: number }
 export type SeatAreas = Readonly<Record<'tray' | 'island' | 'name' | 'well' | 'rotate' | 'done', Rect>>
+export type Side = 'north' | 'south'
 export type IslandFrame = {
   readonly seat: Seat
   readonly size: Island['size']
@@ -50,6 +51,21 @@ const southMenu = rect(872, 976, 176, 72)
 export const centerStrips = { north: turnAround(southStrip), south: southStrip } as const
 export const menuButtons = { north: turnAround(southMenu), south: southMenu } as const
 
+const southPanel = {
+  panel: rect(768, 244, 384, 592),
+  choices: [308, 412, 516, 620].map(y => rect(792, y, 336, 88)),
+  close: rect(792, 732, 336, 80),
+}
+export const newGamePanels = {
+  north: {
+    panel: turnAround(southPanel.panel),
+    choices: southPanel.choices.map(turnAround),
+    close: turnAround(southPanel.close),
+  },
+  south: southPanel,
+} as const
+export const resultAreas = { north: rect(768, 244, 384, 288), south: rect(768, 548, 384, 288) } as const
+
 export const isTurned = (seat: Seat) => seat < 2
 
 export const contains = ({ x, y, width, height }: Rect, point: Point) =>
@@ -80,4 +96,13 @@ export function tableToCell(frame: IslandFrame, point: Point): Cell {
   const { center, middle, scale } = windowOf(frame)
   const nearest = (offset: number, from: number) => Math.floor(offset / scale + from + 0.5)
   return { x: nearest(point.x - center.x, middle.x), y: nearest(point.y - center.y, middle.y) }
+}
+
+/** The table pixel at the center of a dragged tile's first square, given the center of the square being held. */
+export function firstSquareCenter(
+  { seat, size, held, turn, x, y }: Pick<IslandFrame, 'seat' | 'size'> & Point & { readonly held: 0 | 1; readonly turn: Turn },
+): Point {
+  const offset = cellsOf({ at: { x: 0, y: 0 }, turn })[held]
+  const scale = isTurned(seat) ? -squareSize(size) : squareSize(size)
+  return { x: x - offset.x * scale, y: y - offset.y * scale }
 }

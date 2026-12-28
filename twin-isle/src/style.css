@@ -46,12 +46,14 @@
     position: relative;
     width: 1920px;
     height: 1080px;
+    transform-origin: 0 0;
     overflow: hidden;
     background:
       repeating-linear-gradient(90deg, var(--sea-line) 0 1px, transparent 1px 96px) 0 0 / 100% 100%,
       repeating-linear-gradient(var(--sea-line) 0 1px, transparent 1px 90px);
   }
   main > * { position: absolute; }
+  main * { pointer-events: none; }
 }
 
 @layer components {
@@ -80,17 +82,17 @@
   .tray {
     --surface: var(--paper-dim);
     display: grid;
-    grid-template-rows: 40px 160px 72px 88px;
+    grid-template: 40px 160px 72px 88px / 100%;
     row-gap: 16px;
     justify-items: center;
     background: var(--surface);
     box-shadow: 0 0 0 6px var(--frame, var(--surface));
     border-radius: var(--radius);
     &.active { --surface: var(--paper); --frame: var(--lamp); }
-    & header { display: flex; align-items: center; gap: 8px; width: 100%; padding-inline: 8px; }
+    & header { display: flex; align-items: center; gap: 6px; width: 100%; padding-inline: 6px; }
     & header .pawn { width: 32px; height: 32px; }
     & h2 { font-size: 22px; }
-    & output { margin-inline-start: auto; font-size: 32px; line-height: 1; font-variant-numeric: lining-nums; }
+    & output { margin-inline-start: auto; font-size: 28px; line-height: 1; font-variant-numeric: lining-nums; }
     & button {
       display: flex;
       align-items: center;
@@ -148,11 +150,33 @@
     & .menu { position: absolute; inset: 116px 104px 8px; border: 2px solid var(--shallows-line); border-radius: var(--radius); font-size: 24px; }
   }
 
+  .result {
+    display: grid;
+    align-items: center;
+    padding: 8px 20px;
+    background: var(--paper);
+    border-radius: var(--radius);
+    & table { width: 100%; font-size: 26px; }
+    & th { text-align: start; }
+    & td, & th { padding: 2px; }
+    & .pawn { width: 48px; height: 48px; }
+    & .score { font-size: 38px; text-align: end; font-variant-numeric: lining-nums; }
+  }
+
+  .panel {
+    padding-block: 16px;
+    text-align: center;
+    background: var(--paper);
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 6px var(--lamp);
+    & h2 { font-size: 28px; }
+  }
+  .choice { border: 3px solid var(--ink); border-radius: var(--radius); font-size: 28px; }
+
   .drag {
     inset: 0 auto auto 0;
     overflow: visible;
     filter: drop-shadow(0 10px 8px #0009);
-    pointer-events: none;
     & .edge { stroke: #fff; }
   }
 }

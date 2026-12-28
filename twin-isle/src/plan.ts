@@ -1,5 +1,5 @@
 import type { Contact } from './contacts.ts'
-import { cellsOf, legalPlacements } from './island.ts'
+import { cellsOf, isLegal, legalPlacements } from './island.ts'
 import type { Cell, Island, Placement, Seat, Tile, Turn } from './types.ts'
 
 export type Move = { readonly placement?: Placement; readonly claim?: number }
@@ -18,9 +18,9 @@ export type Table = {
   readonly targetAt: (x: number, y: number) => Target | undefined
   /** Undefined outside the seat's island window. */
   readonly cellAt: (seat: Seat, x: number, y: number) => Cell | undefined
-  /** Absent when no turn is being played. */
-  readonly active?: { readonly seat: Seat; readonly tile: Tile; readonly island: Island }
-  /** Open slots in the next column. Empty in the last round. */
+  /** Absent when the match is over. `tile` is absent in the opening, when the seat only claims. */
+  readonly active?: { readonly seat: Seat; readonly tile?: Tile; readonly island: Island }
+  /** Open slots in the column being claimed from. Empty in the last round. */
   readonly openSlots: readonly number[]
   readonly now: number
 }
@@ -56,6 +56,8 @@ const oppositeTurn = [2, 3, 0, 1] as const
 
 export const createPlan = (): Plan => ({ previews: new Map(), touches: new Map(), draftOpensAt: 0 })
 
+export const pauseDraft = (plan: Plan, now: number): Plan => ({ ...plan, draftOpensAt: now + draftPauseMs })
+
 export const cancelTouches = (plan: Plan): Plan => ({ ...plan, touches: new Map() })
 
 export function dragOf(plan: Plan, seat: Seat): Drag | undefined {
@@ -77,11 +79,9 @@ export function readyMove(plan: Plan, { active, openSlots }: Pick<Table, 'active
   if (!active || dragOf(plan, active.seat)) return
   const { placement, claim } = moveOf(plan, active.seat)
   if (openSlots.length > 0 && claim === undefined) return
-  const legal = legalPlacements(active.island, active.tile)
-  if (legal.length === 0) return { placement: undefined, claim }
-  const isLegal = placement && legal.some(({ at, turn }) =>
-    turn === placement.turn && at.x === placement.at.x && at.y === placement.at.y)
-  return isLegal ? { placement, claim } : undefined
+  const { tile, island } = active
+  if (!tile || legalPlacements(island, tile).length === 0) return { placement: undefined, claim }
+  return placement && isLegal(island, tile, placement) ? { placement, claim } : undefined
 }
 
 export function touch(plan: Plan, contact: Contact, table: Table): { readonly plan: Plan; readonly commit?: Commit } {
@@ -194,5 +194,5 @@ function afterCommit(plan: Plan, seat: Seat, now: number): Plan {
     const owner = seatOf(held)
     return owner !== undefined && owner !== seat
   }))
-  return { ...withPreview(plan, seat, undefined), touches, claim: undefined, draftOpensAt: now + draftPauseMs }
+  return pauseDraft({ ...withPreview(plan, seat, undefined), touches, claim: undefined }, now)
 }

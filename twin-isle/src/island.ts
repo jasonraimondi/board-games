@@ -55,11 +55,12 @@ export function legalPlacements(island: Island, tile: Tile): readonly Placement[
   return placements
 }
 
+export const isLegal = (island: Island, tile: Tile, { at, turn }: Placement) =>
+  legalPlacements(island, tile).some(legal => legal.turn === turn && legal.at.x === at.x && legal.at.y === at.y)
+
 export function place(island: Island, tile: Tile, placement: Placement): Island {
   const { at, turn } = placement
-  const isLegal = legalPlacements(island, tile)
-    .some(legal => legal.turn === turn && legal.at.x === at.x && legal.at.y === at.y)
-  if (!isLegal) throw new Error(`Tile ${tile.number} cannot go at ${keyOf(at)} with turn ${turn}`)
+  if (!isLegal(island, tile, placement)) throw new Error(`Tile ${tile.number} cannot go at ${keyOf(at)} with turn ${turn}`)
   const [first, second] = cellsOf(placement)
   const squares = new Map(island.squares)
     .set(keyOf(first), tile.squares[0])

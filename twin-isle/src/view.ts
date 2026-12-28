@@ -1,31 +1,31 @@
-import { bounds, cellsOf, legalPlacements, score } from './island.ts'
+import type { App } from './app.ts'
+import { gameChoices } from './deal.ts'
+import { bounds, cellsOf, isLegal, legalPlacements, score } from './island.ts'
 import {
-  centerStrips, draftSlots, isTurned, seatAreas, seats, squareSize, type Point, type Rect,
+  centerStrips, draftSlots, firstSquareCenter, isTurned, newGamePanels, resultAreas, seatAreas, seats, squareSize,
+  type Point, type Rect, type Side,
 } from './layout.ts'
-import type { Cell, Island, Match, Placement, Player, Seat, Slot, Square, Tile, Turn } from './types.ts'
+import { result, tileToPlace } from './match.ts'
+import { dragOf, moveOf, readyMove } from './plan.ts'
+import { turnState } from './table.ts'
+import type { Cell, Island, Match, Placement, Player, Seat, Slot, Square, Tile } from './types.ts'
 
-export type Move = { readonly placement?: Placement; readonly claim?: number }
-/** `at` is the table pixel at the center of the tile's first square; `turn` is as in a Placement. */
-export type Drag = { readonly seat: Seat; readonly at: Point; readonly turn: Turn }
-export type Scene = {
-  readonly match: Match
-  /** Indexed by seat. */
-  readonly moves: readonly Move[]
-  readonly drags: readonly Drag[]
-}
+export type Scene = Pick<App, 'match' | 'plan' | 'menu'>
 
 const seatNames = ['Coral', 'Amber', 'Indigo', 'Plum'] as const
-const starSpots = [{ x: 22, y: 23 }, { x: 22, y: 77 }, { x: 46, y: 50 }] as const
+const outerStars = [{ x: 22, y: 23 }, { x: 22, y: 77 }, { x: 46, y: 50 }] as const
+const cornerStars = [{ x: 20, y: 21 }, { x: 80, y: 21 }, { x: 20, y: 79 }] as const
 
-const starsMarkup = (stars: Square['stars']) =>
-  starSpots.slice(0, stars).map(({ x, y }) => `<use href="#star" x="${x}" y="${y}"/>`).join('')
+/** A draft tile's pawn covers the inner edge of both squares, so three stars can use the corners only on an island. */
+const starsMarkup = (stars: Square['stars'], isDraft: boolean) =>
+  (stars === 3 && !isDraft ? cornerStars : outerStars).slice(0, stars).map(({ x, y }) => `<use href="#star" x="${x}" y="${y}"/>`).join('')
 
-function squareMarkup({ terrain, stars }: Square, { x, y }: Point, size: number, isMirrored = false) {
+function squareMarkup({ terrain, stars }: Square, { x, y }: Point, size: number, draftSide?: 'left' | 'right') {
   const scale = size / 100
-  const transform = isMirrored
+  const transform = draftSide === 'right'
     ? `translate(${x + size} ${y}) scale(${-scale} ${scale})`
     : `translate(${x} ${y}) scale(${scale})`
-  return `<g transform="${transform}"><use href="#${terrain}" width="100" height="100"/><rect class="seam" width="100" height="100"/>${starsMarkup(stars)}</g>`
+  return `<g transform="${transform}"><use href="#${terrain}" width="100" height="100"/><rect class="seam" width="100" height="100"/>${starsMarkup(stars, draftSide !== undefined)}</g>`
 }
 
 const describe = ({ squares }: Tile) =>
@@ -51,42 +51,17 @@ const wellTile = (tile: Tile) =>
 
 const draftTile = ({ squares: [first, second] }: Tile) =>
   `<svg class="tile" viewBox="0 0 176 88" aria-hidden="true">${
-    squareMarkup(first, { x: 0, y: 0 }, 88)}${squareMarkup(second, { x: 88, y: 0 }, 88, true)}</svg>`
+    squareMarkup(first, { x: 0, y: 0 }, 88, 'left')}${squareMarkup(second, { x: 88, y: 0 }, 88, 'right')}</svg>`
 
 const pawn = (seat: Seat, state = '') =>
   `<svg class="pawn ${state}" data-seat="${seat}" viewBox="0 0 56 56" aria-hidden="true"><use href="#pawn-${seat}"/></svg>`
 
-function activeSeat({ phase, current }: Match): Seat | undefined {
-  if (phase.kind === 'opening') return phase.pawns[0]
-  if (phase.kind === 'playing') return current[phase.slot]?.claimedBy
-  return undefined
-}
-
-function tileToPlace({ phase, current }: Match, seat: Seat): Tile | undefined {
-  if (phase.kind === 'over') return undefined
-  const from = phase.kind === 'playing' ? phase.slot : 0
-  return current.slice(from).find(slot => slot.claimedBy === seat)?.tile
-}
-
-const isAt = ({ at, turn }: Placement) => (other: Placement) =>
-  other.turn === turn && other.at.x === at.x && other.at.y === at.y
-
-function canFinish(match: Match, move: Move, legal: readonly Placement[]) {
-  const { phase, current, next } = match
-  if (phase.kind === 'over') return false
-  const open = phase.kind === 'opening' ? current : next
-  const hasClaim = move.claim !== undefined && open[move.claim]?.claimedBy === undefined
-  if (phase.kind === 'opening') return hasClaim
-  const isPlaced = move.placement ? legal.some(isAt(move.placement)) : legal.length === 0
-  return isPlaced && (hasClaim || next.length === 0)
-}
-
-function previewMarkup(tile: Tile, placement: Placement, size: number, isLegal: boolean) {
+function previewMarkup(tile: Tile, placement: Placement, size: number, fits: boolean) {
   const outline = outlineOf(placement, size)
-  const marks = isLegal
+  const marks = fits
     ? `<rect class="edge" ${outline}/>`
     : `<rect class="hatching" ${outline}/><rect class="edge" ${outline}/>`
-  return `<g class="preview" data-legal="${isLegal}">${tileMarkup(tile, placement, size)}${marks}</g>`
+  return `<g class="preview" data-legal="${fits}">${tileMarkup(tile, placement, size)}${marks}</g>`
 }
 
 function chartMarkup(island: Island, preview: string) {
@@ -116,14 +91,12 @@ function slidePosition(island: Island) {
 }
 
 function trayMarkup(
-  { match, player, move, tile, legal, isHeld }: {
-    match: Match; player: Player; move: Move; tile: Tile | undefined; legal: readonly Placement[]; isHeld: boolean
+  { match, player, tile, isOut, isActive, isReady }: {
+    match: Match; player: Player; tile: Tile | undefined; isOut: boolean; isActive: boolean; isReady: boolean
   },
 ) {
   const { seat, island } = player
-  const isActive = activeSeat(match) === seat
-  const isStuck = match.phase.kind === 'playing' && tile !== undefined && legal.length === 0
-  const isOut = isHeld || move.placement !== undefined
+  const isStuck = tile !== undefined && legalPlacements(island, tile).length === 0
   const caption = match.phase.kind === 'over' ? ''
     : isStuck ? 'No room'
     : isActive ? 'Your turn'
@@ -132,8 +105,8 @@ function trayMarkup(
   const well = tile && !isOut ? wellTile(tile) : '<div class="tile empty"></div>'
   return `<header>${pawn(seat)}<h2>${seatNames[seat]}</h2><output aria-label="Score">${score(island)}</output></header>
     <div class="well">${well}<p>${caption}</p></div>
-    <button class="rotate" ${move.placement ? '' : 'disabled'}><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#turn"/></svg>Rotate</button>
-    <button class="done" ${isActive && canFinish(match, move, legal) ? '' : 'disabled'}>${isStuck ? 'Discard' : 'Done'}</button>`
+    <button class="rotate" ${isOut ? '' : 'disabled'}><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#turn"/></svg>Rotate</button>
+    <button class="done" ${isReady ? '' : 'disabled'}>${isStuck ? 'Discard' : 'Done'}</button>`
 }
 
 function slotMarkup(slot: Slot, { state, claim }: { state: string; claim: Seat | undefined }) {
@@ -163,12 +136,23 @@ function stripMarkup(match: Match, side: keyof typeof centerStrips) {
   const { round, total } = roundOf(match)
   const isOpening = match.phase.kind === 'opening'
   const hasNext = match.next.length > 0
-  const labels = [isOpening ? 'Claim one' : 'Place now', hasNext ? 'Claim next' : '']
+  const labels = [match.phase.kind === 'over' ? '' : isOpening ? 'Claim one' : 'Place now', hasNext ? 'Claim next' : '']
   const facing = side === 'north' ? labels.reverse() : labels
   const title = match.phase.kind === 'over' ? 'Game over'
     : !hasNext && !isOpening ? 'Last round' : `Round ${round} of ${total}`
   return `<div class="labels">${facing.map(label => `<span>${label}</span>`).join('')}</div>
     <p>${title}</p><button class="menu">Menu</button>`
+}
+
+function resultMarkup(match: Match) {
+  const { scores, winners } = result(match)
+  const verdict = winners.length > 1 ? 'Shared win' : 'Wins'
+  const rows = scores.map(({ seat, score }) =>
+    `<tr>
+      <td>${pawn(seat)}</td><th scope="row">${seatNames[seat]}</th>
+      <td>${winners.includes(seat) ? verdict : ''}</td><td class="score">${score}</td>
+    </tr>`).join('')
+  return `<table>${rows}</table>`
 }
 
 const dots = (count: number) => Array.from({ length: count }, () => '<i></i>').join('')
@@ -214,11 +198,13 @@ export function createView(root: HTMLElement) {
       return index > 0 ? [marks, add('div', 'order', arrow)] : [marks]
     })
   }
-  addMarks({ ...draftSlots.current[0]!, outerX: 751 })
+  const currentMarks = addMarks({ ...draftSlots.current[0]!, outerX: 751 })
   const nextMarks = addMarks({ ...draftSlots.next[0]!, outerX: 1157 })
-  for (const [index, { y, height }] of draftSlots.current.entries()) {
-    add('div', 'marks', { x: 954, y, width: 12, height }).innerHTML = dots(index + 1)
-  }
+  const middleMarks = draftSlots.current.map(({ y, height }, index) => {
+    const marks = add('div', 'marks', { x: 954, y, width: 12, height })
+    marks.innerHTML = dots(index + 1)
+    return marks
+  })
 
   const columns = (['current', 'next'] as const).map(name =>
     ({ name, slots: draftSlots[name].map(area => add('button', 'slot', area)) }))
@@ -230,6 +216,28 @@ export function createView(root: HTMLElement) {
     return { side, strip }
   })
 
+  const sides: readonly Side[] = ['north', 'south']
+  function addFacing(tag: string, className: string, area: Rect, side: Side) {
+    const element = add(tag, className, area)
+    element.classList.toggle('turned', side === 'north')
+    return element
+  }
+
+  const results = sides.map(side => addFacing('section', 'result', resultAreas[side], side))
+  for (const element of results) element.setAttribute('aria-label', 'Final scores')
+
+  const panels = sides.map(side => {
+    const { panel, choices, close } = newGamePanels[side]
+    const heading = addFacing('section', 'panel', panel, side)
+    heading.innerHTML = '<h2>New game</h2>'
+    const buttons = [...choices, close].map((area, index) => {
+      const button = addFacing('button', 'choice', area, side)
+      button.textContent = gameChoices[index]?.label ?? 'Close'
+      return button
+    })
+    return { side, elements: [heading, ...buttons] }
+  })
+
   const floating = seats.map(seat => {
     const tile = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
     tile.classList.add('drag')
@@ -238,8 +246,10 @@ export function createView(root: HTMLElement) {
     return { seat, tile }
   })
 
-  return function render({ match, moves, drags }: Scene) {
-    const active = activeSeat(match)
+  return function render({ match, plan, menu }: Scene) {
+    const turn = turnState(match)
+    const active = turn.active?.seat
+    const isReady = readyMove(plan, turn) !== undefined
 
     for (const { seat, window, tray, chart } of corners) {
       const player = match.players.find(player => player.seat === seat)
@@ -248,30 +258,36 @@ export function createView(root: HTMLElement) {
       floatingTile.style.display = 'none'
       if (!player) continue
       const { island } = player
-      const move = moves[seat] ?? {}
+      const { placement } = moveOf(plan, seat)
       const tile = tileToPlace(match, seat)
-      const drag = drags.find(drag => drag.seat === seat)
-      const legal = tile ? legalPlacements(island, tile) : []
+      const drag = dragOf(plan, seat)
       const size = squareSize(island.size)
-      const preview = tile && move.placement
-        ? previewMarkup(tile, move.placement, size, legal.some(isAt(move.placement))) : ''
+      const preview = tile && placement
+        ? previewMarkup(tile, placement, size, isLegal(island, tile, placement)) : ''
 
       window.classList.toggle('active', seat === active)
       tray.classList.toggle('active', seat === active)
       fill(chart, chartMarkup(island, preview))
       chart.style.transform = slidePosition(island)
-      fill(tray, trayMarkup({ match, player, move, tile, legal, isHeld: drag !== undefined }))
+      fill(tray, trayMarkup({
+        match, player, tile,
+        isOut: drag !== undefined || placement !== undefined,
+        isActive: seat === active,
+        isReady: seat === active && isReady,
+      }))
 
-      if (!drag || !tile) continue
-      const placement: Placement = { at: { x: 0, y: 0 }, turn: drag.turn }
-      fill(floatingTile, `${tileMarkup(tile, placement, size)}<rect class="edge" ${outlineOf(placement, size)}/>`)
+      const isSnapped = placement !== undefined
+      if (!drag || !tile || isSnapped) continue
+      const lifted: Placement = { at: { x: 0, y: 0 }, turn: drag.turn }
+      const center = firstSquareCenter({ ...drag, size: island.size })
+      fill(floatingTile, `${tileMarkup(tile, lifted, size)}<rect class="edge" ${outlineOf(lifted, size)}/>`)
       floatingTile.style.display = ''
       floatingTile.style.width = floatingTile.style.height = `${size}px`
       floatingTile.style.transform =
-        `translate(${drag.at.x - size / 2}px, ${drag.at.y - size / 2}px) rotate(${isTurned(seat) ? 180 : 0}deg)`
+        `translate(${center.x - size / 2}px, ${center.y - size / 2}px) rotate(${isTurned(seat) ? 180 : 0}deg)`
     }
 
-    const claim = active === undefined ? undefined : moves[active]?.claim
+    const claim = active === undefined ? undefined : moveOf(plan, active).claim
     const claimColumn = match.phase.kind === 'opening' ? 'current' : 'next'
     for (const { name, slots } of columns) {
       for (const [index, button] of slots.entries()) {
@@ -286,7 +302,16 @@ export function createView(root: HTMLElement) {
         fill(button, slotMarkup(slot, { state, claim: isClaim ? active : undefined }))
       }
     }
+    const isOver = match.phase.kind === 'over'
+    for (const mark of [...currentMarks, ...middleMarks]) mark.hidden = isOver
     for (const mark of nextMarks) mark.hidden = match.next.length === 0
+    for (const element of results) {
+      element.hidden = !isOver
+      if (isOver) fill(element, resultMarkup(match))
+    }
+    for (const { side, elements } of panels) {
+      for (const element of elements) element.hidden = side !== menu
+    }
     for (const { side, strip } of strips) fill(strip, stripMarkup(match, side))
   }
 }

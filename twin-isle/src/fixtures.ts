@@ -1,4 +1,5 @@
 import { bounds, createIsland, legalPlacements, place, score } from './island.ts'
+import { createPlan, type Plan } from './plan.ts'
 import { tiles } from './tiles.ts'
 import type { Island, Match, Placement, Player, Seat, Slot, Tile } from './types.ts'
 import type { Scene } from './view.ts'
@@ -44,7 +45,13 @@ const four: Match = {
   deck: deckOf(20),
 }
 
-const waiting: Scene = { match: four, moves: [], drags: [] }
+const waiting: Scene = { match: four, plan: createPlan() }
+
+const planWith = (placements: readonly (readonly [Seat, Placement])[], claim?: Plan['claim']): Plan => ({
+  ...createPlan(),
+  previews: new Map(placements.map(([seat, placement]) => [seat, { placement, held: 0 }])),
+  claim,
+})
 
 const firstLegal = (match: Match, seat: Seat, number: number): Placement => {
   const placement = match.players
@@ -107,17 +114,18 @@ export const fixtures: Readonly<Record<string, Scene>> = {
   two: { ...waiting, match: two },
   three: { ...waiting, match: three },
   four: waiting,
-  seven: { match: seven, moves: [{ placement: firstLegal(seven, 0, 43) }], drags: [] },
+  seven: { match: seven, plan: planWith([[0, firstLegal(seven, 0, 43)]]) },
   last: { ...waiting, match: last },
-  opening: { match: opening, moves: [{}, {}, {}, { claim: 1 }], drags: [] },
+  opening: { match: opening, plan: planWith([], { seat: 3, slot: 1 }) },
   legal: {
     match: four,
-    moves: [{}, {}, { placement: firstLegal(four, 2, 18), claim: 3 }],
-    drags: [{ seat: 1, at: { x: 1560, y: 420 }, turn: 1 }],
+    plan: {
+      ...planWith([[2, firstLegal(four, 2, 18)]], { seat: 2, slot: 3 }),
+      touches: new Map([[-1, { kind: 'drag', seat: 1, held: 0, turn: 1, offsetY: 60, x: 1560, y: 420 }]]),
+    },
   },
   illegal: {
     match: four,
-    moves: [{}, { placement: { at: { x: 0, y: -1 }, turn: 3 } }, { placement: { at: { x: 1, y: -4 }, turn: 1 } }],
-    drags: [],
+    plan: planWith([[1, { at: { x: 0, y: -1 }, turn: 3 }], [2, { at: { x: 1, y: -4 }, turn: 1 }]]),
   },
 }

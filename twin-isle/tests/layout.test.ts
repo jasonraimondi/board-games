@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  cellToTable, centerStrips, contains, draftSlots, isTurned, menuButtons, seatAreas, seats, squareSize, tableToCell,
+  cellToTable, centerStrips, contains, draftSlots, firstSquareCenter, isTurned, menuButtons, newGamePanels, seatAreas, seats, squareSize, tableToCell,
   type IslandFrame, type Rect,
 } from '../src/layout.ts'
 
@@ -113,4 +113,23 @@ test('a rectangle contains its first pixel and not the one past its end', () => 
   assert.equal(contains(area, { x: 39, y: 59 }), true)
   assert.equal(contains(area, { x: 40, y: 30 }), false)
   assert.equal(contains(area, { x: 20, y: 60 }), false)
+})
+
+test('a drag held by its second square draws the first square one step back, from either side', () => {
+  assert.deepEqual(firstSquareCenter({ seat: 2, size: 5, held: 0, turn: 0, x: 400, y: 700 }), { x: 400, y: 700 })
+  assert.deepEqual(firstSquareCenter({ seat: 2, size: 5, held: 1, turn: 0, x: 400, y: 700 }), { x: 328, y: 700 })
+  assert.deepEqual(firstSquareCenter({ seat: 0, size: 5, held: 1, turn: 0, x: 400, y: 200 }), { x: 472, y: 200 })
+  assert.deepEqual(firstSquareCenter({ seat: 1, size: 7, held: 1, turn: 1, x: 400, y: 200 }), { x: 400, y: 256 })
+})
+
+test('the new-game buttons stay apart, inside their panel and clear of the Menu buttons', () => {
+  for (const { panel, choices, close } of [newGamePanels.north, newGamePanels.south]) {
+    const buttons = [...choices, close]
+    assert.equal(buttons.length, 5)
+    for (const [index, button] of buttons.entries()) {
+      assert.ok(button.y >= panel.y && button.y + button.height <= panel.y + panel.height)
+      for (const other of buttons.slice(index + 1)) assert.equal(overlap(button, other), false)
+    }
+    assert.equal(overlap(panel, menuButtons.north) || overlap(panel, menuButtons.south), false)
+  }
 })

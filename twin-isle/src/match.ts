@@ -57,6 +57,12 @@ export function turnOf({ phase, current }: Match): ActiveTurn | undefined {
   return slot?.claimedBy === undefined ? undefined : { seat: slot.claimedBy, tile: slot.tile }
 }
 
+/** A pawn's next unplayed tile. A two-pawn seat can still claim an earlier one during the opening, so it has none yet. */
+export function tileToPlace({ phase, current }: Match, seat: Seat): Tile | undefined {
+  if (phase.kind !== 'playing') return undefined
+  return current.find((slot, index) => index >= phase.slot && slot.claimedBy === seat)?.tile
+}
+
 export function act(match: Match, action: Action): Match {
   const active = turnOf(match)
   if (match.phase.kind === 'opening' && action.kind === 'claim' && active) {

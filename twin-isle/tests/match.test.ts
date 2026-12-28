@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { act, result, start, turnOf } from '../src/match.ts'
+import { act, result, start, tileToPlace, turnOf } from '../src/match.ts'
 import { tiles } from '../src/tiles.ts'
 import type { Action, Island, Match, Placement, Player, Seat, Slot, Square, Terrain, Tile, Turn } from '../src/types.ts'
 
@@ -468,4 +468,15 @@ test('four players play 12 columns', () => {
     scores: [{ seat: 0, score: 55 }, { seat: 1, score: 35 }, { seat: 2, score: 44 }, { seat: 3, score: 46 }],
     winners: [0],
   })
+})
+
+test('a seat with two pawns holds its next unplayed tile, and none until the opening is over', () => {
+  const numberFor = (match: Match, seat: Seat) => tileToPlace(match, seat)?.number
+  let match = start(tiles, [2, 2, 1, 1], 5)
+  match = act(match, { kind: 'claim', slot: 3 })
+  assert.equal(numberFor(match, 2), undefined)
+  for (const slot of [0, 1, 2]) match = act(match, { kind: 'claim', slot })
+  assert.deepEqual([numberFor(match, 1), numberFor(match, 2)], [2, 1])
+  match = act(match, { kind: 'turn', placement: { at: { x: 1, y: 0 }, turn: 0 }, claim: 0 })
+  assert.deepEqual([numberFor(match, 1), numberFor(match, 2), numberFor(match, 0)], [2, 4, undefined])
 })
