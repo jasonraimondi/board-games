@@ -1,0 +1,744 @@
+{
+    "6": {
+        "number": "6",
+        "name": "Gyarados",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 100,
+        "type": "Water",
+        "evolvesFrom": "Magikarp",
+        "attacks": [
+            {
+                "name": "Dragon Rage",
+                "cost": [
+                    "Water",
+                    "Water",
+                    "Water"
+                ],
+                "damage": "50",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Bubblebeam",
+                "cost": [
+                    "Water",
+                    "Water",
+                    "Water",
+                    "Water"
+                ],
+                "damage": "40",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Paralyzed.",
+                "built": true
+            }
+        ],
+        "weakness": "Grass",
+        "resistance": "Fighting",
+        "retreat": 3,
+        "text": "",
+        "built": true
+    },
+    "12": {
+        "number": "12",
+        "name": "Ninetales",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 80,
+        "type": "Fire",
+        "evolvesFrom": "Vulpix",
+        "attacks": [
+            {
+                "name": "Lure",
+                "cost": [
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "",
+                "text": "If your opponent has any Benched Pokémon, choose 1 of them and switch it with his or her Active Pokémon.",
+                "built": false
+            },
+            {
+                "name": "Fire Blast",
+                "cost": [
+                    "Fire",
+                    "Fire",
+                    "Fire",
+                    "Fire"
+                ],
+                "damage": "80",
+                "text": "Discard 1 Fire Energy card attached to Ninetales in order to use this attack.",
+                "built": true
+            }
+        ],
+        "weakness": "Water",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "17": {
+        "number": "17",
+        "name": "Beedrill",
+        "kind": "Pokemon",
+        "stage": 2,
+        "hp": 80,
+        "type": "Grass",
+        "evolvesFrom": "Kakuna",
+        "attacks": [
+            {
+                "name": "Twineedle",
+                "cost": [
+                    "Colorless",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "30×",
+                "text": "Flip 2 coins. This attack does 30 damage times the number of heads.",
+                "built": false
+            },
+            {
+                "name": "Poison Sting",
+                "cost": [
+                    "Grass",
+                    "Grass",
+                    "Grass"
+                ],
+                "damage": "40",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Poisoned.",
+                "built": true
+            }
+        ],
+        "weakness": "Fire",
+        "resistance": "Fighting",
+        "retreat": 0,
+        "text": "",
+        "built": true
+    },
+    "23": {
+        "number": "23",
+        "name": "Arcanine",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 100,
+        "type": "Fire",
+        "evolvesFrom": "Growlithe",
+        "attacks": [
+            {
+                "name": "Flamethrower",
+                "cost": [
+                    "Fire",
+                    "Fire",
+                    "Colorless"
+                ],
+                "damage": "50",
+                "text": "Discard 1 Fire Energy card attached to Arcanine in order to use this attack.",
+                "built": true
+            },
+            {
+                "name": "Take Down",
+                "cost": [
+                    "Fire",
+                    "Fire",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "80",
+                "text": "Arcanine does 30 damage to itself.",
+                "built": true
+            }
+        ],
+        "weakness": "Water",
+        "resistance": null,
+        "retreat": 3,
+        "text": "",
+        "built": true
+    },
+    "24": {
+        "number": "24",
+        "name": "Charmeleon",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 80,
+        "type": "Fire",
+        "evolvesFrom": "Charmander",
+        "attacks": [
+            {
+                "name": "Slash",
+                "cost": [
+                    "Colorless",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "30",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Flamethrower",
+                "cost": [
+                    "Fire",
+                    "Fire",
+                    "Colorless"
+                ],
+                "damage": "50",
+                "text": "Discard 1 Fire Energy card attached to Charmeleon in order to use this attack.",
+                "built": true
+            }
+        ],
+        "weakness": "Water",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "28": {
+        "number": "28",
+        "name": "Growlithe",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 60,
+        "type": "Fire",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Flare",
+                "cost": [
+                    "Fire",
+                    "Colorless"
+                ],
+                "damage": "20",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Water",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "30": {
+        "number": "30",
+        "name": "Ivysaur",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 60,
+        "type": "Grass",
+        "evolvesFrom": "Bulbasaur",
+        "attacks": [
+            {
+                "name": "Vine Whip",
+                "cost": [
+                    "Grass",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "30",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Poisonpowder",
+                "cost": [
+                    "Grass",
+                    "Grass",
+                    "Grass"
+                ],
+                "damage": "20",
+                "text": "The Defending Pokémon is now Poisoned.",
+                "built": true
+            }
+        ],
+        "weakness": "Fire",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "33": {
+        "number": "33",
+        "name": "Kakuna",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 80,
+        "type": "Grass",
+        "evolvesFrom": "Weedle",
+        "attacks": [
+            {
+                "name": "Stiffen",
+                "cost": [
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "",
+                "text": "Flip a coin. If heads, prevent all damage done to Kakuna during your opponent's next turn. (Any other effects of attacks still happen.)",
+                "built": false
+            },
+            {
+                "name": "Poisonpowder",
+                "cost": [
+                    "Grass",
+                    "Grass"
+                ],
+                "damage": "20",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Poisoned.",
+                "built": true
+            }
+        ],
+        "weakness": "Fire",
+        "resistance": null,
+        "retreat": 2,
+        "text": "",
+        "built": true
+    },
+    "35": {
+        "number": "35",
+        "name": "Magikarp",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 30,
+        "type": "Water",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Tackle",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "10",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Flail",
+                "cost": [
+                    "Water"
+                ],
+                "damage": "10×",
+                "text": "Does 10 damage times the number of damage counters on Magikarp.",
+                "built": false
+            }
+        ],
+        "weakness": "Lightning",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "44": {
+        "number": "44",
+        "name": "Bulbasaur",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Grass",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Leech Seed",
+                "cost": [
+                    "Grass",
+                    "Grass"
+                ],
+                "damage": "20",
+                "text": "Unless all damage from this attack is prevented, you may remove 1 damage counter from Bulbasaur.",
+                "built": true
+            }
+        ],
+        "weakness": "Fire",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "46": {
+        "number": "46",
+        "name": "Charmander",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 50,
+        "type": "Fire",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Scratch",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "10",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Ember",
+                "cost": [
+                    "Fire",
+                    "Colorless"
+                ],
+                "damage": "30",
+                "text": "Discard 1 Fire Energy card attached to Charmander in order to use this attack.",
+                "built": true
+            }
+        ],
+        "weakness": "Water",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "55": {
+        "number": "55",
+        "name": "Nidoran ♂",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Grass",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Horn Hazard",
+                "cost": [
+                    "Grass"
+                ],
+                "damage": "30",
+                "text": "Flip a coin. If tails, this attack does nothing.",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "64": {
+        "number": "64",
+        "name": "Starmie",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 60,
+        "type": "Water",
+        "evolvesFrom": "Staryu",
+        "attacks": [
+            {
+                "name": "Recover",
+                "cost": [
+                    "Water",
+                    "Water"
+                ],
+                "damage": "",
+                "text": "Discard 1 Water Energy card attached to Starmie in order to use this attack. Remove all damage counters from Starmie.",
+                "built": false
+            },
+            {
+                "name": "Star Freeze",
+                "cost": [
+                    "Water",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "20",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Paralyzed.",
+                "built": true
+            }
+        ],
+        "weakness": "Lightning",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "65": {
+        "number": "65",
+        "name": "Staryu",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Water",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Slap",
+                "cost": [
+                    "Water"
+                ],
+                "damage": "20",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Lightning",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "66": {
+        "number": "66",
+        "name": "Tangela",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 50,
+        "type": "Grass",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Bind",
+                "cost": [
+                    "Grass",
+                    "Colorless"
+                ],
+                "damage": "20",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Paralyzed.",
+                "built": true
+            },
+            {
+                "name": "Poisonpowder",
+                "cost": [
+                    "Grass",
+                    "Grass",
+                    "Grass"
+                ],
+                "damage": "20",
+                "text": "The Defending Pokémon is now Poisoned.",
+                "built": true
+            }
+        ],
+        "weakness": "Fire",
+        "resistance": null,
+        "retreat": 2,
+        "text": "",
+        "built": true
+    },
+    "68": {
+        "number": "68",
+        "name": "Vulpix",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 50,
+        "type": "Fire",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Confuse Ray",
+                "cost": [
+                    "Fire",
+                    "Fire"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Confused.",
+                "built": true
+            }
+        ],
+        "weakness": "Water",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "69": {
+        "number": "69",
+        "name": "Weedle",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Grass",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Poison Sting",
+                "cost": [
+                    "Grass"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Poisoned.",
+                "built": true
+            }
+        ],
+        "weakness": "Fire",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true
+    },
+    "75": {
+        "number": "75",
+        "name": "Lass",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "You and your opponent show each other your hands, then shuffle all the Trainer cards from your hands into your decks.",
+        "built": false
+    },
+    "81": {
+        "number": "81",
+        "name": "Energy Retrieval",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Trade 1 of the other cards in your hand for up to 2 basic Energy cards from your discard pile.",
+        "built": false
+    },
+    "84": {
+        "number": "84",
+        "name": "PlusPower",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Attach PlusPower to your Active Pokémon. At the end of your turn, discard PlusPower. If this Pokémon's attack does damage to the Defending Pokémon (after applying Weakness and Resistance), the attack does 10 more damage to the Defending Pokémon.",
+        "built": false
+    },
+    "90": {
+        "number": "90",
+        "name": "Super Potion",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Discard 1 Energy card attached to 1 of your own Pokémon in order to remove up to 4 damage counters from that Pokémon.",
+        "built": false
+    },
+    "91": {
+        "number": "91",
+        "name": "Bill",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Draw 2 cards.",
+        "built": false
+    },
+    "92": {
+        "number": "92",
+        "name": "Energy Removal",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Choose 1 Energy card attached to 1 of your opponent's Pokémon and discard it.",
+        "built": false
+    },
+    "93": {
+        "number": "93",
+        "name": "Gust of Wind",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Choose 1 of your opponent's Benched Pokémon and switch it with his or her Active Pokémon.",
+        "built": false
+    },
+    "94": {
+        "number": "94",
+        "name": "Potion",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Remove up to 2 damage counters from 1 of your Pokémon.",
+        "built": false
+    },
+    "95": {
+        "number": "95",
+        "name": "Switch",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Switch 1 of your own Benched Pokémon with your Active Pokémon.",
+        "built": false
+    },
+    "98": {
+        "number": "98",
+        "name": "Fire Energy",
+        "kind": "Energy",
+        "stage": 0,
+        "hp": 0,
+        "type": "Fire",
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "",
+        "built": true
+    },
+    "99": {
+        "number": "99",
+        "name": "Grass Energy",
+        "kind": "Energy",
+        "stage": 0,
+        "hp": 0,
+        "type": "Grass",
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "",
+        "built": true
+    },
+    "102": {
+        "number": "102",
+        "name": "Water Energy",
+        "kind": "Energy",
+        "stage": 0,
+        "hp": 0,
+        "type": "Water",
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "",
+        "built": true
+    }
+}

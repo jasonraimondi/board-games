@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10263c">
+  <title>Pokémon TCG · Your hand</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: #fff9e9; background: #10263c; font: 1rem system-ui, sans-serif; text-align: center; }
+    main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 32rem; margin: auto; padding: 1rem; }
+    h1 { margin: .5rem 0 0; font-size: 2rem; color: var(--side); }
+    #identity { display: flex; justify-content: center; align-items: center; gap: .75rem; margin-top: .4rem; }
+    #player { font-size: 1.4rem; font-weight: bold; overflow-wrap: anywhere; }
+    #player:empty, #deck:empty, #notice:empty, #name-error:empty { display: none; }
+    #naming { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .6rem 0; }
+    #naming label, #name, #name-error { grid-column: 1 / -1; margin: 0; }
+    #name { width: 100%; padding: .8rem; border: 2px solid #8fb0cf; border-radius: .8rem; background: #fffdf5; color: #15252a; font: bold 1.3rem system-ui; text-align: center; }
+    #name-error, #notice { color: #ffc3b3; }
+    #hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+    #hand li { display: grid; place-items: center; aspect-ratio: 600 / 825; border-radius: .5rem; background: #f3e7c4; color: #15252a; font-weight: bold; overflow: hidden; }
+    #hand img { width: 100%; }
+    button { min-height: 2.75rem; padding: .6rem 1rem; border: 1px solid #8fb0cf; border-radius: 1rem; background: #1c3f61; color: inherit; font: bold 1rem system-ui; }
+    #save { background: #e8b339; color: #15252a; }
+    .sending button { opacity: .46; }
+    footer { margin: auto auto 0; padding-top: 1rem; font-size: .9rem; line-height: 1.5; color: #c9d8e6; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="seat">Joining…</h1>
+    <div id="identity">
+      <span id="player"></span>
+      <button id="rename" hidden>Add your name</button>
+    </div>
+    <form id="naming" hidden novalidate>
+      <label for="name">Your name on Board · up to 12 characters</label>
+      <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="name-error">
+      <p id="name-error" role="alert"></p>
+      <button type="button" id="cancel-name">Cancel</button>
+      <button id="save">Save name</button>
+    </form>
+    <p id="deck"></p>
+    <p id="status" role="status">Finding your seat</p>
+    <p id="notice" role="alert"></p>
+    <ul id="hand"></ul>
+    <footer>Trusted family Wi-Fi only · Unencrypted HTTP<br>Others on the network could read your cards.</footer>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const seat = byId('seat'), message = byId('status'), notice = byId('notice'), hand = byId('hand');
+    const rename = byId('rename'), naming = byId('naming'), nameField = byId('name'), nameError = byId('name-error');
+    const allowedName = /^[ -~\u00a1-\u00ac\u00ae-\u017f\u01a0\u01a1\u01af\u01b0\u0386\u0388-\u038a\u038c\u038e-\u03a1\u03a3-\u03ce\u0400-\u0481\u048a-\u0513\u1ea0-\u1ef9\u2018\u2019]{0,12}$/;
+    const colors = ['#ffd890', '#9fd9ff'];
+    const badName = 'Use up to 12 letters, numbers or simple punctuation. No emoji.';
+    const TAP_GUARD = 450, RESEND_FOR = 6000;
+    let view, faces = {}, drawnHand, timer, stopped = false, sequence = 0, sending = false, guardedUntil = 0, noticeTimer;
+
+    async function post(action, body) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 1200);
+      try {
+        const response = await fetch(action, { method: 'POST', body, signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) throw response.status;
+        return await response.json();
+      } finally { clearTimeout(timeout); }
+    }
+
+    function say(text) {
+      clearTimeout(noticeTimer);
+      notice.textContent = text;
+      noticeTimer = setTimeout(() => { notice.textContent = ''; }, 6000);
+    }
+
+    function setSending(on) {
+      sending = on;
+      document.body.classList.toggle('sending', on);
+    }
+
+    function send(action, body) {
+      if (sending || performance.now() < guardedUntil) return;
+      say('');
+      setSending(true);
+      sync(action, body);
+    }
+
+    function edit(open) {
+      naming.hidden = !open;
+      byId('identity').hidden = open;
+      nameError.textContent = '';
+    }
+
+    function stop(text, next = 'Scan the current table code to join.') {
+      stopped = true;
+      setSending(false);
+      naming.hidden = byId('identity').hidden = hand.hidden = byId('deck').hidden = true;
+      seat.textContent = text;
+      message.textContent = next;
+    }
+
+    function showHand(cards) {
+      const drawn = JSON.stringify(cards);
+      if (drawn === drawnHand) return;
+      drawnHand = drawn;
+      hand.replaceChildren(...cards.map(({ card }) => {
+        const item = document.createElement('li'), picture = document.createElement('img');
+        picture.src = `/cards/${card}.jpg`;
+        picture.alt = faces[card].name;
+        picture.onerror = () => item.replaceChildren(faces[card].name);
+        item.append(picture);
+        return item;
+      }));
+    }
+
+    function show(state) {
+      if (state.ask?.id !== view?.ask?.id) guardedUntil = performance.now() + TAP_GUARD;
+      view = state;
+      const own = state.players[state.player], other = state.players[1 - state.player];
+      seat.textContent = `Player ${state.player + 1}`;
+      document.body.style.setProperty('--side', colors[state.player]);
+      byId('player').textContent = own.name;
+      byId('deck').textContent = own.deck;
+      rename.textContent = own.name ? 'Rename' : 'Add your name';
+      rename.hidden = false;
+      message.textContent = state.table ? '' : other.joined ? 'Tap Start on Board' : 'Waiting for the other player';
+      showHand(state.hand);
+    }
+
+    async function sync(action = 'status', body, since = performance.now()) {
+      if (stopped) return;
+      const current = ++sequence;
+      clearTimeout(timer);
+      try {
+        const state = await post(action, body);
+        if (current !== sequence) return;
+        setSending(false);
+        show(state);
+        if (action === 'name') {
+          edit(false);
+          rename.focus();
+        }
+      } catch (error) {
+        if (current !== sequence) return;
+        if (error === 410) return stop('Seat moved', 'Board connected a new phone to your side.');
+        if (error === 404 || (error === 403 && ['join', 'status'].includes(action))) return stop('Table closed');
+        if (error === 409 && action === 'join') return stop('Table full');
+        if (['answer', 'aim'].includes(action)) {
+          if (typeof error !== 'number' && performance.now() - since < RESEND_FOR) {
+            message.textContent = 'No answer. Sending again…';
+            timer = setTimeout(() => sync(action, body, since), 300);
+            return;
+          }
+          setSending(false);
+          say(typeof error === 'number' ? 'Not counted. The table changed before your tap arrived.' :
+            'No answer from Board. Look at the table before you try again.');
+          if (typeof error === 'number') return sync();
+        }
+        if (action === 'name') nameError.textContent = error === 422 ? badName : 'Not saved. Try again.';
+        else message.textContent = 'Reconnecting…';
+      }
+      timer = setTimeout(() => sync(view ? 'status' : 'join'), 400);
+    }
+
+    rename.addEventListener('click', () => {
+      edit(true);
+      nameField.value = view.players[view.player].name;
+      nameField.focus();
+    });
+    byId('cancel-name').addEventListener('click', () => edit(false));
+    naming.addEventListener('submit', event => {
+      event.preventDefault();
+      const name = nameField.value.normalize('NFC').trim();
+      if (allowedName.test(name)) sync('name', name);
+      else nameError.textContent = badName;
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && view && !sending) sync(); });
+
+    async function start() {
+      try {
+        faces = await (await fetch('/cards.json')).json();
+        sync('join');
+      } catch { timer = setTimeout(start, 400); }
+    }
+    start();
+  </script>
+</body>
+</html>

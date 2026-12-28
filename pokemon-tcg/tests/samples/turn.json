@@ -1,0 +1,788 @@
+{
+    "board": {
+        "step": 17,
+        "players": [
+            {
+                "name": "Ash",
+                "deck": "Overgrowth",
+                "joined": true,
+                "present": true
+            },
+            {
+                "name": "Misty",
+                "deck": "Brushfire",
+                "joined": true,
+                "present": true
+            }
+        ],
+        "table": {
+            "phase": "Turn",
+            "turn": 5,
+            "player": 0,
+            "sides": [
+                {
+                    "deck": 40,
+                    "hand": 6,
+                    "prizes": [
+                        true,
+                        true,
+                        true,
+                        true,
+                        true,
+                        true
+                    ],
+                    "discard": [],
+                    "active": {
+                        "id": 1,
+                        "card": "30",
+                        "hp": 60,
+                        "left": 20,
+                        "damage": 40,
+                        "energy": {
+                            "Grass": 2,
+                            "Water": 1
+                        },
+                        "plusPower": 0,
+                        "condition": null,
+                        "poisoned": false,
+                        "shielded": false
+                    },
+                    "bench": [
+                        {
+                            "id": 3,
+                            "card": "65",
+                            "hp": 40,
+                            "left": 40,
+                            "damage": 0,
+                            "energy": {
+                                "Water": 1
+                            },
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        {
+                            "id": 4,
+                            "card": "35",
+                            "hp": 30,
+                            "left": 30,
+                            "damage": 0,
+                            "energy": {},
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        }
+                    ],
+                    "energyUsed": false
+                },
+                {
+                    "deck": 44,
+                    "hand": 4,
+                    "prizes": [
+                        true,
+                        true,
+                        true,
+                        true,
+                        true,
+                        true
+                    ],
+                    "discard": [],
+                    "active": {
+                        "id": 2,
+                        "card": "28",
+                        "hp": 60,
+                        "left": 30,
+                        "damage": 30,
+                        "energy": {
+                            "Fire": 2
+                        },
+                        "plusPower": 0,
+                        "condition": null,
+                        "poisoned": false,
+                        "shielded": false
+                    },
+                    "bench": [
+                        {
+                            "id": 5,
+                            "card": "46",
+                            "hp": 50,
+                            "left": 50,
+                            "damage": 0,
+                            "energy": {
+                                "Fire": 1
+                            },
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        {
+                            "id": 6,
+                            "card": "68",
+                            "hp": 50,
+                            "left": 50,
+                            "damage": 0,
+                            "energy": {},
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        }
+                    ],
+                    "energyUsed": false
+                }
+            ],
+            "result": null
+        },
+        "asks": [
+            {
+                "id": 20,
+                "player": 0,
+                "kind": "Menu",
+                "min": 1,
+                "max": 1,
+                "options": [
+                    {
+                        "key": "attack:0",
+                        "from": null,
+                        "card": null,
+                        "pokemon": null,
+                        "energy": [],
+                        "number": 0,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:3:Grass",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 3,
+                        "energy": [
+                            "Grass"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:3:Water",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 3,
+                        "energy": [
+                            "Water"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:4:Grass",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 4,
+                        "energy": [
+                            "Grass"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:4:Water",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 4,
+                        "energy": [
+                            "Water"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "end",
+                        "from": null,
+                        "card": null,
+                        "pokemon": null,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    }
+                ],
+                "shown": []
+            }
+        ],
+        "aim": null,
+        "events": [
+            {
+                "n": 31,
+                "kind": "Attack",
+                "player": 1,
+                "pokemon": 2,
+                "card": null,
+                "amount": null,
+                "coins": [],
+                "text": "Flare"
+            },
+            {
+                "n": 32,
+                "kind": "Damage",
+                "player": 0,
+                "pokemon": 1,
+                "card": null,
+                "amount": 40,
+                "coins": [],
+                "text": "attack"
+            },
+            {
+                "n": 33,
+                "kind": "Turn",
+                "player": 0,
+                "pokemon": null,
+                "card": null,
+                "amount": 5,
+                "coins": [],
+                "text": ""
+            },
+            {
+                "n": 34,
+                "kind": "Draw",
+                "player": 0,
+                "pokemon": null,
+                "card": null,
+                "amount": 1,
+                "coins": [],
+                "text": ""
+            }
+        ]
+    },
+    "phones": [
+        {
+            "player": 0,
+            "step": 17,
+            "players": [
+                {
+                    "name": "Ash",
+                    "deck": "Overgrowth",
+                    "joined": true,
+                    "present": true
+                },
+                {
+                    "name": "Misty",
+                    "deck": "Brushfire",
+                    "joined": true,
+                    "present": true
+                }
+            ],
+            "table": {
+                "phase": "Turn",
+                "turn": 5,
+                "player": 0,
+                "sides": [
+                    {
+                        "deck": 40,
+                        "hand": 6,
+                        "prizes": [
+                            true,
+                            true,
+                            true,
+                            true,
+                            true,
+                            true
+                        ],
+                        "discard": [],
+                        "active": {
+                            "id": 1,
+                            "card": "30",
+                            "hp": 60,
+                            "left": 20,
+                            "damage": 40,
+                            "energy": {
+                                "Grass": 2,
+                                "Water": 1
+                            },
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        "bench": [
+                            {
+                                "id": 3,
+                                "card": "65",
+                                "hp": 40,
+                                "left": 40,
+                                "damage": 0,
+                                "energy": {
+                                    "Water": 1
+                                },
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            },
+                            {
+                                "id": 4,
+                                "card": "35",
+                                "hp": 30,
+                                "left": 30,
+                                "damage": 0,
+                                "energy": {},
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            }
+                        ],
+                        "energyUsed": false
+                    },
+                    {
+                        "deck": 44,
+                        "hand": 4,
+                        "prizes": [
+                            true,
+                            true,
+                            true,
+                            true,
+                            true,
+                            true
+                        ],
+                        "discard": [],
+                        "active": {
+                            "id": 2,
+                            "card": "28",
+                            "hp": 60,
+                            "left": 30,
+                            "damage": 30,
+                            "energy": {
+                                "Fire": 2
+                            },
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        "bench": [
+                            {
+                                "id": 5,
+                                "card": "46",
+                                "hp": 50,
+                                "left": 50,
+                                "damage": 0,
+                                "energy": {
+                                    "Fire": 1
+                                },
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            },
+                            {
+                                "id": 6,
+                                "card": "68",
+                                "hp": 50,
+                                "left": 50,
+                                "damage": 0,
+                                "energy": {},
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            }
+                        ],
+                        "energyUsed": false
+                    }
+                ],
+                "result": null
+            },
+            "hand": [
+                {
+                    "id": 34,
+                    "card": "99"
+                },
+                {
+                    "id": 50,
+                    "card": "102"
+                },
+                {
+                    "id": 12,
+                    "card": "64"
+                },
+                {
+                    "id": 0,
+                    "card": "6"
+                },
+                {
+                    "id": 29,
+                    "card": "94"
+                },
+                {
+                    "id": 4,
+                    "card": "33"
+                }
+            ],
+            "ask": {
+                "id": 20,
+                "player": 0,
+                "kind": "Menu",
+                "min": 1,
+                "max": 1,
+                "options": [
+                    {
+                        "key": "play:34:1",
+                        "from": 34,
+                        "card": "99",
+                        "pokemon": 1,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:34:3",
+                        "from": 34,
+                        "card": "99",
+                        "pokemon": 3,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:34:4",
+                        "from": 34,
+                        "card": "99",
+                        "pokemon": 4,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:50:1",
+                        "from": 50,
+                        "card": "102",
+                        "pokemon": 1,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:50:3",
+                        "from": 50,
+                        "card": "102",
+                        "pokemon": 3,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:50:4",
+                        "from": 50,
+                        "card": "102",
+                        "pokemon": 4,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:12:3",
+                        "from": 12,
+                        "card": "64",
+                        "pokemon": 3,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:0:4",
+                        "from": 0,
+                        "card": "6",
+                        "pokemon": 4,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:29:1",
+                        "from": 29,
+                        "card": "94",
+                        "pokemon": 1,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "play:29:3",
+                        "from": 29,
+                        "card": "94",
+                        "pokemon": 3,
+                        "energy": [],
+                        "number": null,
+                        "effect": false
+                    },
+                    {
+                        "key": "play:29:4",
+                        "from": 29,
+                        "card": "94",
+                        "pokemon": 4,
+                        "energy": [],
+                        "number": null,
+                        "effect": false
+                    },
+                    {
+                        "key": "end",
+                        "from": null,
+                        "card": null,
+                        "pokemon": null,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    }
+                ],
+                "shown": []
+            },
+            "waiting": null,
+            "aim": null,
+            "events": [
+                {
+                    "n": 31,
+                    "kind": "Attack",
+                    "player": 1,
+                    "pokemon": 2,
+                    "card": null,
+                    "amount": null,
+                    "coins": [],
+                    "text": "Flare"
+                },
+                {
+                    "n": 32,
+                    "kind": "Damage",
+                    "player": 0,
+                    "pokemon": 1,
+                    "card": null,
+                    "amount": 40,
+                    "coins": [],
+                    "text": "attack"
+                },
+                {
+                    "n": 33,
+                    "kind": "Turn",
+                    "player": 0,
+                    "pokemon": null,
+                    "card": null,
+                    "amount": 5,
+                    "coins": [],
+                    "text": ""
+                },
+                {
+                    "n": 34,
+                    "kind": "Draw",
+                    "player": 0,
+                    "pokemon": null,
+                    "card": null,
+                    "amount": 1,
+                    "coins": [],
+                    "text": ""
+                }
+            ]
+        },
+        {
+            "player": 1,
+            "step": 17,
+            "players": [
+                {
+                    "name": "Ash",
+                    "deck": "Overgrowth",
+                    "joined": true,
+                    "present": true
+                },
+                {
+                    "name": "Misty",
+                    "deck": "Brushfire",
+                    "joined": true,
+                    "present": true
+                }
+            ],
+            "table": {
+                "phase": "Turn",
+                "turn": 5,
+                "player": 0,
+                "sides": [
+                    {
+                        "deck": 40,
+                        "hand": 6,
+                        "prizes": [
+                            true,
+                            true,
+                            true,
+                            true,
+                            true,
+                            true
+                        ],
+                        "discard": [],
+                        "active": {
+                            "id": 1,
+                            "card": "30",
+                            "hp": 60,
+                            "left": 20,
+                            "damage": 40,
+                            "energy": {
+                                "Grass": 2,
+                                "Water": 1
+                            },
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        "bench": [
+                            {
+                                "id": 3,
+                                "card": "65",
+                                "hp": 40,
+                                "left": 40,
+                                "damage": 0,
+                                "energy": {
+                                    "Water": 1
+                                },
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            },
+                            {
+                                "id": 4,
+                                "card": "35",
+                                "hp": 30,
+                                "left": 30,
+                                "damage": 0,
+                                "energy": {},
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            }
+                        ],
+                        "energyUsed": false
+                    },
+                    {
+                        "deck": 44,
+                        "hand": 4,
+                        "prizes": [
+                            true,
+                            true,
+                            true,
+                            true,
+                            true,
+                            true
+                        ],
+                        "discard": [],
+                        "active": {
+                            "id": 2,
+                            "card": "28",
+                            "hp": 60,
+                            "left": 30,
+                            "damage": 30,
+                            "energy": {
+                                "Fire": 2
+                            },
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        "bench": [
+                            {
+                                "id": 5,
+                                "card": "46",
+                                "hp": 50,
+                                "left": 50,
+                                "damage": 0,
+                                "energy": {
+                                    "Fire": 1
+                                },
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            },
+                            {
+                                "id": 6,
+                                "card": "68",
+                                "hp": 50,
+                                "left": 50,
+                                "damage": 0,
+                                "energy": {},
+                                "plusPower": 0,
+                                "condition": null,
+                                "poisoned": false,
+                                "shielded": false
+                            }
+                        ],
+                        "energyUsed": false
+                    }
+                ],
+                "result": null
+            },
+            "hand": [
+                {
+                    "id": 92,
+                    "card": "98"
+                },
+                {
+                    "id": 62,
+                    "card": "24"
+                },
+                {
+                    "id": 82,
+                    "card": "75"
+                },
+                {
+                    "id": 110,
+                    "card": "99"
+                }
+            ],
+            "ask": null,
+            "waiting": "Menu",
+            "aim": null,
+            "events": [
+                {
+                    "n": 31,
+                    "kind": "Attack",
+                    "player": 1,
+                    "pokemon": 2,
+                    "card": null,
+                    "amount": null,
+                    "coins": [],
+                    "text": "Flare"
+                },
+                {
+                    "n": 32,
+                    "kind": "Damage",
+                    "player": 0,
+                    "pokemon": 1,
+                    "card": null,
+                    "amount": 40,
+                    "coins": [],
+                    "text": "attack"
+                },
+                {
+                    "n": 33,
+                    "kind": "Turn",
+                    "player": 0,
+                    "pokemon": null,
+                    "card": null,
+                    "amount": 5,
+                    "coins": [],
+                    "text": ""
+                },
+                {
+                    "n": 34,
+                    "kind": "Draw",
+                    "player": 0,
+                    "pokemon": null,
+                    "card": null,
+                    "amount": 1,
+                    "coins": [],
+                    "text": ""
+                }
+            ]
+        }
+    ]
+}

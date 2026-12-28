@@ -1,0 +1,64 @@
+package `fun`.boardtable.pokemon
+
+import android.util.Log
+import java.io.FileNotFoundException
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import kotlinx.serialization.encodeToString
+import org.godotengine.godot.Godot
+import org.godotengine.godot.plugin.GodotPlugin
+import org.godotengine.godot.plugin.UsedByGodot
+import pokemon.CardBook
+import pokemon.TableServer
+import pokemon.json
+
+class TablePlugin(godot: Godot) : GodotPlugin(godot) {
+    private var server: TableServer? = null
+    private var faces = ""
+
+    override fun getPluginName() = "PokemonTable"
+
+    @UsedByGodot
+    fun openTable(page: String, cards: String, decks: String): Boolean = try {
+        val book = CardBook(cards, decks)
+        faces = json.encodeToString(book.cards)
+        server = TableServer(privateAddress(), page, book, image = ::image)
+        server!!.start()
+        true
+    } catch (e: Exception) {
+        Log.e("PokemonTable", "Cannot host table", e)
+        server?.stop()
+        server = null
+        false
+    }
+
+    @UsedByGodot
+    fun tableQr() = server!!.qr()
+
+    @UsedByGodot
+    fun tableBoard() = server!!.board()
+
+    @UsedByGodot
+    fun tableAct(command: String) = server!!.act(command)
+
+    @UsedByGodot
+    fun cardFaces() = faces
+
+    @UsedByGodot
+    fun cardImage(number: String) = image(number) ?: byteArrayOf()
+
+    private fun image(number: String) = try {
+        activity!!.assets.open("cards/$number.jpg").use { it.readBytes() }
+    } catch (_: FileNotFoundException) {
+        null
+    }
+
+    private fun privateAddress() = NetworkInterface.getNetworkInterfaces().toList()
+        .flatMap { it.inetAddresses.toList() }
+        .filterIsInstance<Inet4Address>().single { it.isSiteLocalAddress }.hostAddress!!
+
+    override fun onGodotTerminating() {
+        server?.stop()
+        server = null
+    }
+}

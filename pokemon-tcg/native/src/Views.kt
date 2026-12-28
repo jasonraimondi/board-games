@@ -1,0 +1,168 @@
+package pokemon
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class BoardView(
+    val step: Int,
+    val players: List<PlayerView>,
+    val table: TableView?,
+    val asks: List<AskView>,
+    val aim: AimView?,
+    val events: List<Event>
+)
+
+@Serializable
+data class PhoneView(
+    val player: Int,
+    val step: Int,
+    val players: List<PlayerView>,
+    val table: TableView?,
+    val hand: List<HandCard>,
+    val ask: AskView?,
+    val waiting: Kind?,
+    val aim: AimView?,
+    val events: List<Event>
+)
+
+@Serializable
+data class PlayerView(val name: String, val deck: String, val joined: Boolean, val present: Boolean)
+
+@Serializable
+data class TableView(val phase: Phase, val turn: Int, val player: Int?, val sides: List<SideView>, val result: Result?)
+
+@Serializable
+data class SideView(
+    val deck: Int,
+    val hand: Int,
+    val prizes: List<Boolean>,
+    val discard: List<String>,
+    val active: PokemonView?,
+    val bench: List<PokemonView>,
+    val energyUsed: Boolean
+)
+
+@Serializable
+data class PokemonView(
+    val id: Int,
+    val card: String?,
+    val hp: Int = 0,
+    val left: Int = 0,
+    val damage: Int = 0,
+    val energy: Map<Energy, Int> = emptyMap(),
+    val plusPower: Int = 0,
+    val condition: Condition? = null,
+    val poisoned: Boolean = false,
+    val shielded: Boolean = false
+)
+
+@Serializable
+data class HandCard(val id: Int, val card: String)
+
+@Serializable
+data class AskView(
+    val id: Int,
+    val player: Int,
+    val kind: Kind,
+    val min: Int,
+    val max: Int,
+    val options: List<OptionView>,
+    val shown: List<String>
+)
+
+@Serializable
+data class OptionView(
+    val key: String,
+    val from: Int? = null,
+    val card: String? = null,
+    val pokemon: Int? = null,
+    val energy: List<Energy> = emptyList(),
+    val number: Int? = null,
+    val effect: Boolean = true
+)
+
+@Serializable
+data class AimView(val id: Int, val player: Int, val from: Int?, val targets: List<Int>)
+
+data class Aim(val id: Int, val player: Int, val ask: Int, val card: Int)
+
+fun Ask.onBoard() = options.filter {
+    it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickPrize
+}
+
+fun Ask.onPhone() = options.filter { it !is Attack && it !is Retreat && kind != Kind.Lure }
+
+fun Ask.targets(card: Int) = options.filterIsInstance<Play>().filter { it.card == card }.mapNotNull { it.target }
+
+fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?): BoardView {
+    val state = game?.state
+    return BoardView(
+        step = state?.step ?: 0,
+        players = players,
+        table = game?.let { tableView(it, null) },
+        asks = state?.asks.orEmpty().map { it.view(game!!.cards, it.onBoard(), emptyList()) },
+        aim = aim?.view(state!!, private = false),
+        events = state?.events.orEmpty()
+    )
+}
+
+fun phoneView(player: Int, players: List<PlayerView>, game: Engine?, aim: Aim?): PhoneView {
+    val state = game?.state
+    val ask = state?.asks?.find { it.player == player }
+    return PhoneView(
+        player = player,
+        step = state?.step ?: 0,
+        players = players,
+        table = game?.let { tableView(it, player) },
+        hand = state?.sides?.get(player)?.hand.orEmpty().map { HandCard(it, game!!.cards[it].number) },
+        ask = ask?.view(game.cards, ask.onPhone(), ask.shown),
+        waiting = state?.asks?.find { it.player != player }?.kind,
+        aim = aim?.takeIf { it.player == player }?.view(state!!, private = true),
+        events = state?.events.orEmpty()
+    )
+}
+
+private fun tableView(game: Engine, viewer: Int?): TableView {
+    val state = game.state
+    val setup = state.phase == Phase.Setup
+    return TableView(state.phase, state.turn, state.player.takeUnless { setup }, state.sides.mapIndexed { owner, side ->
+        fun show(pokemon: InPlay) =
+            if (setup && owner != viewer) PokemonView(pokemon.id, null) else pokemon.view(game.cards, state.turn)
+        SideView(
+            deck = side.deck.size,
+            hand = side.hand.size,
+            prizes = side.prizes.map { it != null },
+            discard = side.discard.map { game.cards[it].number },
+            active = side.active?.let(::show),
+            bench = side.bench.map(::show),
+            energyUsed = side.energyTurn != null && side.energyTurn == state.turn
+        )
+    }, state.result)
+}
+
+private fun InPlay.view(cards: List<CardDef>, turn: Int): PokemonView {
+    val card = cards[stack.last()]
+    return PokemonView(id, card.number, card.hp, maxOf(0, card.hp - damage), damage,
+        energy.groupingBy { cards[it].type!! }.eachCount().toSortedMap(), plusPower.size, condition, poisoned,
+        shieldUntil != null && turn <= shieldUntil)
+}
+
+private fun Ask.view(cards: List<CardDef>, offered: List<Option>, shown: List<Int>) = AskView(
+    id, player, kind, min, max, offered.map { it.view(cards) }, shown.map { cards[it].number }
+)
+
+private fun Option.view(cards: List<CardDef>) = when (this) {
+    is Play -> OptionView(key, from = card, card = cards[card].number, pokemon = target, effect = effect)
+    is PickCard -> OptionView(key, from = card, card = cards[card].number)
+    is PickPokemon -> OptionView(key, pokemon = id)
+    is PickEnergy -> OptionView(key, pokemon = pokemon, energy = listOf(type))
+    is Retreat -> OptionView(key, pokemon = target, energy = pay)
+    is Attack -> OptionView(key, number = index)
+    is PickPrize -> OptionView(key, number = slot)
+    is PickNumber -> OptionView(key, number = n)
+    EndTurn, Seen -> OptionView(key)
+}
+
+private fun Aim.view(state: State, private: Boolean) = AimView(
+    id, player, card.takeIf { private }, state.asks.first { it.id == ask }.targets(card)
+)

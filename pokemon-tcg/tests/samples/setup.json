@@ -1,0 +1,317 @@
+{
+    "board": {
+        "step": 1,
+        "players": [
+            {
+                "name": "Ash",
+                "deck": "Overgrowth",
+                "joined": true,
+                "present": true
+            },
+            {
+                "name": "Misty",
+                "deck": "Brushfire",
+                "joined": true,
+                "present": true
+            }
+        ],
+        "table": {
+            "phase": "Setup",
+            "turn": 0,
+            "player": null,
+            "sides": [
+                {
+                    "deck": 53,
+                    "hand": 6,
+                    "prizes": [],
+                    "discard": [],
+                    "active": {
+                        "id": 1,
+                        "card": null,
+                        "hp": 0,
+                        "left": 0,
+                        "damage": 0,
+                        "energy": {},
+                        "plusPower": 0,
+                        "condition": null,
+                        "poisoned": false,
+                        "shielded": false
+                    },
+                    "bench": [],
+                    "energyUsed": false
+                },
+                {
+                    "deck": 53,
+                    "hand": 7,
+                    "prizes": [],
+                    "discard": [],
+                    "active": null,
+                    "bench": [],
+                    "energyUsed": false
+                }
+            ],
+            "result": null
+        },
+        "asks": [
+            {
+                "id": 2,
+                "player": 1,
+                "kind": "Active",
+                "min": 1,
+                "max": 1,
+                "options": [],
+                "shown": []
+            },
+            {
+                "id": 3,
+                "player": 0,
+                "kind": "Bench",
+                "min": 0,
+                "max": 5,
+                "options": [],
+                "shown": []
+            }
+        ],
+        "aim": null,
+        "events": []
+    },
+    "phones": [
+        {
+            "player": 0,
+            "step": 1,
+            "players": [
+                {
+                    "name": "Ash",
+                    "deck": "Overgrowth",
+                    "joined": true,
+                    "present": true
+                },
+                {
+                    "name": "Misty",
+                    "deck": "Brushfire",
+                    "joined": true,
+                    "present": true
+                }
+            ],
+            "table": {
+                "phase": "Setup",
+                "turn": 0,
+                "player": null,
+                "sides": [
+                    {
+                        "deck": 53,
+                        "hand": 6,
+                        "prizes": [],
+                        "discard": [],
+                        "active": {
+                            "id": 1,
+                            "card": "44",
+                            "hp": 40,
+                            "left": 40,
+                            "damage": 0,
+                            "energy": {},
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        "bench": [],
+                        "energyUsed": false
+                    },
+                    {
+                        "deck": 53,
+                        "hand": 7,
+                        "prizes": [],
+                        "discard": [],
+                        "active": null,
+                        "bench": [],
+                        "energyUsed": false
+                    }
+                ],
+                "result": null
+            },
+            "hand": [
+                {
+                    "id": 15,
+                    "card": "65"
+                },
+                {
+                    "id": 6,
+                    "card": "35"
+                },
+                {
+                    "id": 32,
+                    "card": "99"
+                },
+                {
+                    "id": 33,
+                    "card": "99"
+                },
+                {
+                    "id": 48,
+                    "card": "102"
+                },
+                {
+                    "id": 29,
+                    "card": "94"
+                }
+            ],
+            "ask": {
+                "id": 3,
+                "player": 0,
+                "kind": "Bench",
+                "min": 0,
+                "max": 5,
+                "options": [
+                    {
+                        "key": "card:15",
+                        "from": 15,
+                        "card": "65",
+                        "pokemon": null,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "card:6",
+                        "from": 6,
+                        "card": "35",
+                        "pokemon": null,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    }
+                ],
+                "shown": []
+            },
+            "waiting": "Active",
+            "aim": null,
+            "events": []
+        },
+        {
+            "player": 1,
+            "step": 1,
+            "players": [
+                {
+                    "name": "Ash",
+                    "deck": "Overgrowth",
+                    "joined": true,
+                    "present": true
+                },
+                {
+                    "name": "Misty",
+                    "deck": "Brushfire",
+                    "joined": true,
+                    "present": true
+                }
+            ],
+            "table": {
+                "phase": "Setup",
+                "turn": 0,
+                "player": null,
+                "sides": [
+                    {
+                        "deck": 53,
+                        "hand": 6,
+                        "prizes": [],
+                        "discard": [],
+                        "active": {
+                            "id": 1,
+                            "card": null,
+                            "hp": 0,
+                            "left": 0,
+                            "damage": 0,
+                            "energy": {},
+                            "plusPower": 0,
+                            "condition": null,
+                            "poisoned": false,
+                            "shielded": false
+                        },
+                        "bench": [],
+                        "energyUsed": false
+                    },
+                    {
+                        "deck": 53,
+                        "hand": 7,
+                        "prizes": [],
+                        "discard": [],
+                        "active": null,
+                        "bench": [],
+                        "energyUsed": false
+                    }
+                ],
+                "result": null
+            },
+            "hand": [
+                {
+                    "id": 66,
+                    "card": "46"
+                },
+                {
+                    "id": 64,
+                    "card": "28"
+                },
+                {
+                    "id": 78,
+                    "card": "69"
+                },
+                {
+                    "id": 92,
+                    "card": "98"
+                },
+                {
+                    "id": 93,
+                    "card": "98"
+                },
+                {
+                    "id": 110,
+                    "card": "99"
+                },
+                {
+                    "id": 88,
+                    "card": "94"
+                }
+            ],
+            "ask": {
+                "id": 2,
+                "player": 1,
+                "kind": "Active",
+                "min": 1,
+                "max": 1,
+                "options": [
+                    {
+                        "key": "card:66",
+                        "from": 66,
+                        "card": "46",
+                        "pokemon": null,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "card:64",
+                        "from": 64,
+                        "card": "28",
+                        "pokemon": null,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "card:78",
+                        "from": 78,
+                        "card": "69",
+                        "pokemon": null,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    }
+                ],
+                "shown": []
+            },
+            "waiting": "Bench",
+            "aim": null,
+            "events": []
+        }
+    ]
+}

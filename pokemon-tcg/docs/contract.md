@@ -1,0 +1,169 @@
+# Contract between engine, Match, server, table and phone
+
+Types are in `native/src/State.kt` and `native/src/Views.kt`. This page says what the types cannot. Real JSON for each moment is in `tests/samples/<moment>.json` as `{"board": …, "phones": [player 0, player 1]}`: `lobby` (one phone), `setup`, `turn`, `aiming`, `lure`, `knockout`, `lass`, `coin`, `result`. `tests/samples/cards.json` is the card data. `SamplesTest` fails if the samples and the views differ.
+
+## Who owns which file
+
+| Agent | Files | Tests |
+|---|---|---|
+| 2a engine core | `State.kt`, `Cards.kt`, `Game.kt`, new `Damage.kt` | `CardsTest.kt`, new `GameTest.kt` and other engine tests |
+| 2b Board table | `table.gd`, `motion.gd`, `sound.gd` | `tests/table.gd`, `tests/board_fixture.gd` |
+| 2c phone and server | `phone/hand.html`, `TableServer.kt`, `Match.kt`, `Views.kt`, `Seats.kt` | `MatchTest.kt`, `ServerTest.kt`, `BrowserTest.kt`, `SamplesTest.kt`, `Moments.kt`, `tests/samples/` |
+
+Nobody in slice 2 edits `TablePlugin.kt`, `build.sh`, `prepare.sh`, `native/table.gradle`, `export_presets.cfg`, `project.godot` or this page. If one of them, or a file another agent owns, must change, report it to the coordinator. State and view types may only gain fields, each with a default. Never rename, remove or change the meaning of one.
+
+`Game.kt` is a placeholder: it shuffles and deals seven cards to each side, opens no asks and refuses every answer. 2a replaces the class body and keeps its constructor. `Match` handles `join`, `status`, `name`, `start`, `swap-sides` and `swap-decks`. 2c adds the rest below. `table.gd` draws only the lobby. `hand.html` shows the seat and a plain hand; its `send('answer' or 'aim', text)` already guards taps and resends.
+
+## Signatures
+
+```kotlin
+interface Engine { val cards: List<CardDef>; val state: State; fun answer(ask: Int, player: Int, picks: List<String>): Boolean }
+class Game(decks: List<List<CardDef>>, chance: Chance) : Engine
+interface Chance { fun flip(): Boolean; fun shuffle(cards: List<Int>): List<Int> }
+class Dice(seed: Long) : Chance
+class CardBook(cardsJson: String, decksJson: String) { val cards: Map<String, CardDef>; fun deck(name: String): List<CardDef> }
+
+fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?): BoardView
+fun phoneView(player: Int, players: List<PlayerView>, game: Engine?, aim: Aim?): PhoneView
+
+class Match(book: CardBook, clock: () -> Long, newGame: (List<List<CardDef>>) -> Engine) {
+    fun board(): String
+    fun act(command: String): Boolean
+    fun phone(action: String, token: String?, text: String = ""): Reply
+}
+class TableServer(host: String, page: String, book: CardBook, port: Int = 8767, image: (String) -> ByteArray?, newMatch: () -> Match) {
+    val url: String; fun board(): String; fun act(command: String): Boolean; fun qr(): ByteArray; fun start(); fun stop()
+}
+```
+
+`TableServer` holds the one lock around `Match`, so `Match` and `Engine` are not thread-safe. The engine never reads a clock.
+
+Godot calls the plugin singleton `PokemonTable`. `tests/board_fixture.gd` stands in for it:
+
+```gdscript
+openTable(page: String, cards: String, decks: String) -> bool
+tableQr() -> PackedByteArray            # 512x512, L8
+tableBoard() -> String                  # BoardView as JSON
+tableAct(command: String) -> bool       # false: refused, nothing changed
+cardFaces() -> String                   # card number to CardDef, as JSON
+cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
+```
+
+## Numbers and names
+
+- **Player** is 0 or 1 everywhere. 0 sits at the near edge, 1 at the far edge. Index `players` and `sides` with it. An empty name is shown as "Player 1" or "Player 2".
+- **Physical card**: 0 to 119, the index in `Engine.cards`. Player 0 owns 0 to 59, player 1 owns 60 to 119. It tells what the card is, so a view sends it only to the phone that may see that card (`HandCard.id`, `OptionView.from`).
+- **Card number**: the string in `cards.json`, such as `"30"`. Views use it for every visible card. Look up name, HP, attacks and text in the card data.
+- **Pokémon ID** (`InPlay.id`) comes from the counter `State.nextPokemon`, never from the card, because Board shows it for face-down Pokémon. It stays the same through evolving and moving to the Bench.
+- **Turn** counts both players' turns from 1. It is 0 during setup. Nobody may evolve in turns 1 and 2. `shieldUntil` is the last turn in which the shield works. `energyTurn`, `enteredTurn`, `evolvedTurn` and `failedRetreatTurn` hold the turn in which that happened.
+- `InPlay.stack` runs from the Basic to the top card. The last card in `discard` is on top. The first card in `deck` is drawn next.
+- `prizes` is empty until setup ends. Then it has 6 slots, or 1 in Sudden Death. A taken slot becomes null and keeps its place.
+- `State.step` goes up by one with each accepted answer. `nextAsk` and `nextEvent` never go back, also not for Sudden Death.
+- JSON numbers arrive in Godot as floats. Every field is always present; "none" is `null`, or `[]` for lists.
+
+## Asks
+
+- An answer is accepted only if the ask is open and `ask.accepts(player, picks)` is true. Use that one check. A refused answer changes nothing.
+- Each player has at most one open ask. While any other ask is open there is no `Menu`. An accepted `Menu` answer always closes it, and the next one has a new ID.
+- With `result` set, `asks` is empty.
+- Every legal action is an option, and an option is never illegal. Interfaces enable a control only if its key is offered. Never build or parse keys: send `key` as received and read the other `OptionView` fields.
+- `Play.target` is null when the card needs no target. `effect = false` marks a play that does nothing, for "Play with no effect".
+
+| Kind | Who, and when | Options | Min–max | Shown on |
+|---|---|---|---|---|
+| `Mulligan` | The opponent of a player without a Basic. `shown` holds the seven cards | `Seen` | 1 | Phone |
+| `Bonus` | Same player, after the redraw | `PickNumber` 0 to 2 | 1 | Phone |
+| `Active` | Both at once, once both have a Basic | `PickCard` | 1 | Phone |
+| `Bench` | Each after their own `Active`. Pick order is Bench order | `PickCard` | 0–5 | Phone |
+| `Menu` | The turn player | `Play`, `Attack`, `Retreat`, `EndTurn` | 1 | Phone: `Play`, `EndTurn`. Board: `Attack`, `Retreat`, `EndTurn` |
+| `Prize` | The player who takes a Prize | `PickPrize` | 1 | Both |
+| `Replace` | The player whose Active is gone | `PickPokemon` from the Bench | 1 | Both |
+| `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Board |
+| `Energy` | Super Potion or Energy Removal, if types differ | `PickEnergy` | 1 | Both |
+| `Trade` | Energy Retrieval: the card to give up | `PickCard` from the hand | 1 | Phone |
+| `Retrieve` | Energy Retrieval: Energy to take back | `PickCard` from the discard pile | 0–2 | Phone |
+| `Lass` | Both at once. `shown` holds the other hand | `Seen` | 1 | Phone |
+
+`Ask.onBoard()` and `Ask.onPhone()` apply the last column. An ask with no options in a view means the choice is made elsewhere: say who Board waits for, or "Choose on Board".
+
+**Setup.** Deal seven each. If neither has a Basic, both redraw with no ask. If one has none, the other gets `Mulligan`; on `Seen` the hand is redrawn, then `Bonus` is asked, then the check repeats. Then `Active` and `Bench`, Prizes, the first-player flip, and turn 1 with its draw.
+
+**After Knock Outs.** One Knock Out opens `Prize` for one player and `Replace` for the other together. After a double Knock Out the player who is about to take a turn answers `Prize` and then `Replace` before the turn player is asked. Wins are checked before any of these opens.
+
+**Retreat** options are complete: one for each new Active and each distinct way to pay, with `pay` in enum order. Board asks for Energy only if the offered `energy` lists differ, then for the Pokémon, and sends one key. A Trainer goes to the discard pile before its effect.
+
+`AttackInfo.built` and `CardDef.built` are false for effects of the next build. The engine offers no option for them, and interfaces then say "Coming in the next build". Samples show some of them in use, because offered options always win over `built`. 4a and 4b remove names from `UNBUILT_ATTACKS` and `UNBUILT_TRAINERS`.
+
+## Aiming
+
+`aim` is not part of the engine and is never saved. `Match` keeps at most one `Aim`. Its ID comes from a counter and changes with every accepted `aim` request, so a tap meant for an earlier card is refused. It is cleared by a new aim, a cancel, any accepted answer, or 4 seconds without contact from that phone. Board sees `aim.targets` but never which card is aimed (`from` is null). The other phone sees no aim. A card can be aimed only if an open `Menu` offers it with a target.
+
+## Commands from Board
+
+`act` returns false if it refuses.
+
+| Command | When |
+|---|---|
+| `start`, `swap-sides`, `swap-decks` | Lobby. `start` needs both seats taken |
+| `answer <ask> <key> <key>…` | Only keys from `onBoard()`. Board answers for whichever player owns the ask |
+| `target <aim id> <pokemon>` | Plays the aimed card on that Pokémon |
+| `release <player>` | Connect a new phone: the old cookie gets 410 and the next new scan takes that side. The name stays |
+| `rematch` | After a result: same sides and decks, new shuffle |
+| `close` | Always. New table code, empty lobby |
+
+## Requests from phones
+
+`GET /table/<code>/` is the page, `GET /cards.json` the card data and `GET /cards/<number>.jpg` a picture. Pictures may be cached; nothing else may. `POST /table/<code>/<action>` takes a plain text body of up to 256 bytes and returns a `PhoneView`. The seat comes from the cookie.
+
+| Action | Body |
+|---|---|
+| `join`, `status`, `rematch` | Empty |
+| `name` | The name |
+| `answer` | `<ask> <key> <key>…`; only the ask ID for an empty pick |
+| `aim` | `<ask> <card>` with the physical card; only the ask ID to cancel |
+
+| Status | Meaning |
+|---|---|
+| 200 | Done. Also for the same `answer` text sent again by the seat that already got it accepted; it is not played twice |
+| 403 | Unknown seat or action, foreign origin, or a key that exists but belongs on Board (attack, retreat, Lure) |
+| 404 | The table was closed |
+| 409 | The ask is no longer open, or `join` found no free seat, or `rematch` came without a result |
+| 410 | Board connected a new phone to this side |
+| 422 | The ask is open but the picks or the card are not allowed, or the name is refused |
+
+Phones poll `status` every 400 ms and count as away after 4 seconds without contact.
+
+## Events
+
+`events` holds the last 30 public facts, oldest first, with rising `n`. An event never names a hidden card. `player` is the owner of `pokemon` unless the table says otherwise. `text` is empty where not listed.
+
+| Kind | Fields |
+|---|---|
+| `Mulligan` | `player` had no Basic |
+| `First` | `player` goes first |
+| `Turn` | `player`, `amount` turn number |
+| `Draw` | `player`, `amount` cards |
+| `Bench`, `Evolve` | `pokemon`, `card` the new card |
+| `Attach` | `pokemon`, `card` the Energy or PlusPower |
+| `Trainer` | `player` who played `card`, `pokemon` the target or null |
+| `Retreat` | `pokemon` that tries to retreat. No `Active` follows if the Confusion flip fails |
+| `Active` | `pokemon`, `card`: the new Active after a retreat, Switch, Gust of Wind, Lure or Knock Out |
+| `Attack` | `pokemon` attacks, `text` attack name |
+| `Coins` | `player` who flips, `coins` true for heads, `text` attack name or `Confused` |
+| `Damage` | `pokemon`, `amount`, `text` is `attack`, `self` or `poison` |
+| `Heal` | `pokemon`, `amount` damage removed |
+| `Inflict`, `Cure` | `pokemon`, `text` is `Poisoned`, `Confused` or `Paralyzed` |
+| `Shield` | `pokemon` is protected (Stiffen) |
+| `Discard` | `pokemon` it was attached to, `card` |
+| `KnockOut` | `pokemon`, `card` its top card |
+| `Prize` | `player` who takes it, `amount` slot |
+| `Retrieve` | `player`, `card` one Energy taken back |
+| `SuddenDeath` | A new game with one Prize each |
+| `Win` | `player` won. Reasons are in `result` |
+
+## Building against the contract
+
+- **2a** tests `Game` directly with a scripted `Chance`.
+- **2b** uses the fixture: set `bridge.moment`, then read `bridge.sent` for the commands. `BOARD_CAPTURES=<folder>` saves one picture per moment, but only without `--headless`.
+- **2c** passes `Match(BOOK, clock, { Rehearsal(states) })`. `Rehearsal` in `Moments.kt` is an `Engine` that checks answers like the real one and moves to the next state when all asks of the current one are answered. `PHONE_CAPTURES=<folder>` saves phone pictures.
+- After adding a view field, run `WRITE_SAMPLES=1 bash build.sh jvm` and read the diff.

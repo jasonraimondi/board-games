@@ -1,0 +1,10 @@
+/.godot/
+/addons/board_sdk/
+/assets/models/
+/android/
+/build/
+/card-images/
+*.keystore
+*.apk
+*.uid
+*.import

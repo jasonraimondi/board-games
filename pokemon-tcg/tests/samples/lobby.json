@@ -1,0 +1,49 @@
+{
+    "board": {
+        "step": 0,
+        "players": [
+            {
+                "name": "Ash",
+                "deck": "Overgrowth",
+                "joined": true,
+                "present": true
+            },
+            {
+                "name": "",
+                "deck": "Brushfire",
+                "joined": false,
+                "present": false
+            }
+        ],
+        "table": null,
+        "asks": [],
+        "aim": null,
+        "events": []
+    },
+    "phones": [
+        {
+            "player": 0,
+            "step": 0,
+            "players": [
+                {
+                    "name": "Ash",
+                    "deck": "Overgrowth",
+                    "joined": true,
+                    "present": true
+                },
+                {
+                    "name": "",
+                    "deck": "Brushfire",
+                    "joined": false,
+                    "present": false
+                }
+            ],
+            "table": null,
+            "hand": [],
+            "ask": null,
+            "waiting": null,
+            "aim": null,
+            "events": []
+        }
+    ]
+}

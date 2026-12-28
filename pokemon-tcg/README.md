@@ -1,13 +1,35 @@
 # Pokémon Trading Card Game (1999 Base Set)
 
-Reference notes on the original English Pokémon Trading Card Game: how it plays, what is in the box, and all 102 cards. There is no app here.
+A game for two on Board, Overgrowth against Brushfire, with reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. So far two phones can take their seats and see a dealt hand; the rules are being built.
+
+**Private home use only.** The card names and art are not ours: never publish or distribute the APK or the card images. Phones use unencrypted HTTP on Board's private address, port 8767, so play only on a network and with people you trust.
 
 | File | Contents |
 |---|---|
+| [docs/contract.md](docs/contract.md) | How the rules, the phone server, the Board table and the phone page fit together |
 | [RULES.md](RULES.md) | Components, card anatomy, setup, turn structure, combat, special conditions, and edge cases |
 | [CARDS.md](CARDS.md) | Checklist, evolution lines, full stats and text for every card, and the preconstructed deck lists |
 | [cards.json](cards.json) | The same cards as structured data, with links to card images |
 | [decks.json](decks.json) | The two 30-card Starter Set decks and four theme decks as structured data, with the bonus Machamp under `extras` |
+
+## Build on this Mac
+
+Use Godot 4.6.3 and its matching Android export templates, Temurin 17, and the Android SDK paths in `build.sh`. The app was copied from [Texas Hold'em](../texas-holdem/) and installs beside it as `fun.boardtable.pokemon`.
+
+```sh
+bash build.sh jvm      # Kotlin tests, without browsers
+bash build.sh table    # Board table test in Godot
+bash build.sh test     # both, plus two phones in agent-browser
+bash build.sh apk      # build/pokemon-debug.apk
+```
+
+`jvm` passes further arguments to Gradle, such as `--tests 'pokemon.MatchTest'`. Tests pick a free port, so several worktrees can run them at once.
+
+`prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
+
+**Card images** stay out of git. `bash fetch-cards.sh` downloads the 29 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
+
+**Signing key.** Copy `build/home/Library/Application Support/Godot/keystores/debug.keystore` from `texas-holdem/` in the main checkout to the same path here before building an APK. Updates install only with this key, so `build.sh apk` refuses any other. Build every APK for Board in one checkout.
 
 ## Downloads
 
@@ -39,4 +61,4 @@ Flavor text and tournament legality were left out of `cards.json`. Its illustrat
 
 ## Rights
 
-Pokémon names, card text, and artwork belong to Nintendo, Creatures, and GAME FREAK. These notes are for reference. A game published from this repo would need its own names, text, and art, or a license.
+Pokémon names, card text, and artwork belong to Nintendo, Creatures, and GAME FREAK. This folder is for private home use. A game published from this repo would need its own names, text, and art, or a license.

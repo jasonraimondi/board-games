@@ -1,0 +1,108 @@
+package pokemon
+
+import kotlinx.serialization.Serializable
+
+enum class Energy { Grass, Fire, Water, Lightning, Psychic, Fighting, Colorless }
+enum class Condition { Confused, Paralyzed }
+enum class Phase { Setup, Turn, Over }
+enum class Reason { Prizes, NoPokemon, EmptyDeck }
+enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass }
+
+data class Ask(
+    val id: Int,
+    val player: Int,
+    val kind: Kind,
+    val options: List<Option>,
+    val min: Int = 1,
+    val max: Int = 1,
+    val shown: List<Int> = emptyList()
+) {
+    fun accepts(player: Int, picks: List<String>) = player == this.player && picks.size in min..max &&
+        picks.distinct().size == picks.size && options.map { it.key }.containsAll(picks)
+}
+
+sealed interface Option { val key: String }
+
+data class Play(val card: Int, val target: Int? = null, val effect: Boolean = true) : Option {
+    override val key = listOfNotNull("play", card, target).joinToString(":")
+}
+data class Attack(val index: Int) : Option { override val key = "attack:$index" }
+data class Retreat(val target: Int, val pay: List<Energy>) : Option {
+    override val key = "retreat:$target" + if (pay.isEmpty()) "" else pay.joinToString(",", ":")
+}
+data object EndTurn : Option { override val key = "end" }
+data class PickCard(val card: Int) : Option { override val key = "card:$card" }
+data class PickPokemon(val id: Int) : Option { override val key = "pokemon:$id" }
+data class PickEnergy(val pokemon: Int, val type: Energy) : Option { override val key = "energy:$pokemon:$type" }
+data class PickPrize(val slot: Int) : Option { override val key = "prize:$slot" }
+data class PickNumber(val n: Int) : Option { override val key = "number:$n" }
+data object Seen : Option { override val key = "seen" }
+
+data class InPlay(
+    val id: Int,
+    val stack: List<Int>,
+    val energy: List<Int> = emptyList(),
+    val plusPower: List<Int> = emptyList(),
+    val damage: Int = 0,
+    val condition: Condition? = null,
+    val poisoned: Boolean = false,
+    val shieldUntil: Int? = null,
+    val enteredTurn: Int = 0,
+    val evolvedTurn: Int? = null,
+    val failedRetreatTurn: Int? = null
+)
+
+data class Side(
+    val deck: List<Int>,
+    val hand: List<Int> = emptyList(),
+    val prizes: List<Int?> = emptyList(),
+    val discard: List<Int> = emptyList(),
+    val active: InPlay? = null,
+    val bench: List<InPlay> = emptyList(),
+    val energyTurn: Int? = null
+)
+
+sealed interface Step
+
+@Serializable
+data class Result(val winner: Int, val reasons: List<Reason>)
+
+@Serializable
+data class Event(
+    val n: Int,
+    val kind: Happening,
+    val player: Int,
+    val pokemon: Int? = null,
+    val card: String? = null,
+    val amount: Int? = null,
+    val coins: List<Boolean> = emptyList(),
+    val text: String = ""
+)
+
+enum class Happening {
+    Mulligan, First, Turn, Draw, Bench, Attach, Evolve, Trainer, Retreat, Active, Attack, Coins, Damage, Heal,
+    Inflict, Cure, Shield, Discard, KnockOut, Prize, Retrieve, SuddenDeath, Win
+}
+
+const val EVENTS_KEPT = 30
+
+data class State(
+    val sides: List<Side>,
+    val turn: Int = 0,
+    val player: Int = 0,
+    val phase: Phase = Phase.Setup,
+    val queue: List<Step> = emptyList(),
+    val asks: List<Ask> = emptyList(),
+    val result: Result? = null,
+    val events: List<Event> = emptyList(),
+    val step: Int = 0,
+    val nextAsk: Int = 1,
+    val nextPokemon: Int = 1,
+    val nextEvent: Int = 1
+)
+
+interface Engine {
+    val cards: List<CardDef>
+    val state: State
+    fun answer(ask: Int, player: Int, picks: List<String>): Boolean
+}
