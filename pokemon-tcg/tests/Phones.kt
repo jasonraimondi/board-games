@@ -32,10 +32,26 @@ abstract class Phones {
         browser(session, "find", "role", "button", "click", "--exact", "--name", name)
     }
 
+    private fun tapFirst(session: String, selector: String, text: String) {
+        wait(session, "performance.now() > guardedUntil && !sending")
+        browser(session, "eval", "[...document.querySelectorAll('$selector')].find(one => one.textContent.includes('$text')).dataset.wanted = '$text'")
+        browser(session, "scrollintoview", "[data-wanted='$text']")
+        browser(session, "click", "[data-wanted='$text']")
+    }
+
+    protected fun tapMove(session: String, name: String) = tapFirst(session, "#hand:not([hidden]) .move:enabled", name)
+
+    // A hidden question screen still holds the Pokémon of the last question.
+    protected fun tapPokemon(session: String, place: String) {
+        wait(session, "document.querySelector('#question:not([hidden]) .pokemon')")
+        tapFirst(session, "#question:not([hidden]) .pokemon", place)
+    }
+
     protected fun tapCard(session: String, name: String, nth: Int = 0) {
         wait(session, "performance.now() > guardedUntil && !sending")
         browser(session, "eval", "[...document.querySelectorAll('.screen:not([hidden]) button.card')]" +
             ".filter(card => card.textContent.startsWith('$name'))[$nth].dataset.tapped = '$name$nth'")
+        browser(session, "scrollintoview", "[data-tapped='$name$nth']")
         browser(session, "click", "[data-tapped='$name$nth']")
     }
 }

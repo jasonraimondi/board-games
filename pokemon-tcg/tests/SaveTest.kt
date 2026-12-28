@@ -59,7 +59,7 @@ class SaveTest {
         newMatch = { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }, saved = it) }
     }
 
-    private fun Save.withSeed(seed: Long) = copy(game = SavedGame(seed, emptyList(),
+    private fun Save.withSeed(seed: Long) = copy(seats = seats.map { it.copy(accepted = null) }, game = SavedGame(seed, emptyList(),
         Game(decks.map(BOOK::deck), Dice(seed)).state.fingerprint()))
 
     private class Move(val player: Int, val text: String, val onPhone: Boolean)
@@ -67,30 +67,27 @@ class SaveTest {
     /** Any legal answer, read only from what Board and the phones are told. */
     private fun choose(board: BoardView, phones: List<PhoneView>, random: Random): Move {
         val ask = board.asks[random.nextInt(board.asks.size)]
-        val onPhone = phones[ask.player].ask!!.options.map { it.key }
-        val keys = (onPhone + ask.options.map { it.key }).distinct()
-        val attacks = keys.filter { it.startsWith("attack") }
+        val keys = phones[ask.player].ask!!.options.map { it.key }
+        val onBoard = ask.options.map { it.key }
+        assertTrue(keys.containsAll(onBoard))
         val busy = keys.filter { it != "end" && !it.startsWith("retreat") }
         val most = minOf(ask.max, keys.size)
         val picks = when {
-            ask.kind == Kind.Menu -> listOf(attacks.ifEmpty { busy }.ifEmpty { keys }.random(random))
+            ask.kind == Kind.Menu -> listOf(busy.ifEmpty { keys }.random(random))
             else -> keys.shuffled(random).take(ask.min + random.nextInt(most - ask.min + 1))
         }
-        return Move(ask.player, (listOf("${ask.id}") + picks).joinToString(" "), onPhone.containsAll(picks))
+        return Move(ask.player, (listOf("${ask.id}") + picks).joinToString(" "), picks.isEmpty() || !onBoard.containsAll(picks) || random.nextBoolean())
     }
 
     private fun List<String>.random(random: Random) = get(random.nextInt(size))
 
-    @Test fun aRestartAfterEveryAnswerOfAMatchChangesNothing() = hosting {
+    @Test fun aRestartAfterEveryAnswerChangesNothing() = hosting {
         val phones = List(2) { join() }
         assertEquals(200, status("name", phones[0], "Ash"))
         assertTrue(server.act("swap-decks"))
         assertTrue(server.act("swap-sides"))
         assertTrue(server.act("start"))
         val url = server.url
-        restart { edit { it.withSeed(7_312_045_986_113) } }
-        assertNull(board().notice)
-        val random = Random(3)
         fun bySide() = phones.sortedBy { phone(it).player }
 
         fun snapshot() = bySide().let { sides -> sides.map(::body) + server.board() }
@@ -104,23 +101,37 @@ class SaveTest {
             return before
         }
 
-        var answers = 0
-        var views = restartAndCompare()
-        while (board().table!!.result == null) {
-            assertTrue("no result after $answers answers", answers++ < 2000)
-            val move = choose(json.decodeFromString(views[2]), views.take(2).map { json.decodeFromString(it) }, random)
-            val step = board().step
-            val sender = bySide()[move.player]
-            if (move.onPhone) assertEquals(move.text, 200, status("answer", sender, move.text))
-            else assertTrue(move.text, server.act("answer ${move.text}"))
-            views = restartAndCompare()
-            assertEquals(step + 1, board().step)
-            if (move.onPhone) {
-                assertEquals("resend of ${move.text}", 200, status("answer", sender, move.text))
+        fun playToTheEnd(seed: Long, restartedAt: MutableSet<Kind>): Int {
+            restart { edit { it.withSeed(seed) } }
+            assertNull(board().notice)
+            val random = Random(seed)
+            var answers = 0
+            var views = restartAndCompare()
+            while (board().table!!.result == null) {
+                assertTrue("no result after $answers answers", answers++ < 2000)
+                board().asks.mapTo(restartedAt) { it.kind }
+                val move = choose(json.decodeFromString(views[2]), views.take(2).map { json.decodeFromString(it) }, random)
+                val step = board().step
+                val sender = bySide()[move.player]
+                if (move.onPhone) assertEquals(move.text, 200, status("answer", sender, move.text))
+                else assertTrue(move.text, server.act("answer ${move.text}"))
+                views = restartAndCompare()
                 assertEquals(step + 1, board().step)
+                if (move.onPhone) {
+                    assertEquals("resend of ${move.text}", 200, status("answer", sender, move.text))
+                    assertEquals(step + 1, board().step)
+                }
             }
+            return answers
         }
-        println("Restarted after each of $answers answers")
+
+        val restartedAt = mutableSetOf<Kind>()
+        val answers = mutableListOf<Int>()
+        while (restartedAt.size < Kind.values().size) {
+            assertTrue("never asked: ${Kind.values().toSet() - restartedAt}", answers.size < 20)
+            answers += playToTheEnd(7_312_045_986_113 + answers.size, restartedAt)
+        }
+        println("Restarted after each answer of matches with $answers answers")
 
         val finished = saved().game!!
         assertEquals(200, status("rematch", phones[0]))

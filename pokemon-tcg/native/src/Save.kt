@@ -5,7 +5,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import kotlinx.serialization.Serializable
 
-const val ENGINE_VERSION = 1
+const val ENGINE_VERSION = 2
 
 @Serializable
 data class Save(

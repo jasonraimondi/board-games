@@ -498,7 +498,26 @@
                 "kind": "Lure",
                 "min": 1,
                 "max": 1,
-                "options": [],
+                "options": [
+                    {
+                        "key": "pokemon:3",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 3,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "pokemon:4",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 4,
+                        "energy": [],
+                        "number": null,
+                        "effect": true
+                    }
+                ],
                 "shown": []
             },
             "waiting": null,

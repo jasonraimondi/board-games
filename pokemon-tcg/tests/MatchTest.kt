@@ -102,14 +102,27 @@ class MatchTest {
     @Test fun phonesGetAReasonForEveryRefusedAnswer() {
         val (table, phones) = playing("lure", "turn")
         val (near, far) = phones
-        assertEquals(403, table.send("answer", far, "26 pokemon:3"))
         assertEquals(409, table.send("answer", near, "26 pokemon:3"))
         assertEquals(422, table.send("answer", far, "26"))
         assertEquals(422, table.send("answer", far, "26 pokemon:5"))
         assertEquals(409, table.send("answer", far, "x"))
+        assertEquals(403, table.send("dance", far))
         assertTrue(table.act("answer 26 pokemon:3"))
-        for (key in listOf("attack:0", "retreat:3:Grass")) assertEquals(403, table.send("answer", near, "20 $key"))
+        for (key in listOf("attack:1", "retreat:3:Fire", "retreat:3")) assertEquals(422, table.send("answer", near, "20 $key"))
+        assertEquals(409, table.send("answer", far, "20 attack:0"))
         assertEquals(200, table.send("answer", near, "20 end"))
+    }
+
+    @Test fun aPhoneAttacksRetreatsAndLuresOnceEvenIfItAsksAgain() {
+        for ((moment, player, answer) in listOf(Triple("turn", 0, "20 attack:0"), Triple("turn", 0, "20 retreat:3:Grass"), Triple("lure", 1, "26 pokemon:4"))) {
+            val (table, phones) = playing(moment, "coin", "coin")
+            assertEquals(answer, 200, table.send("answer", phones[player], answer))
+            val after = table.board()
+            assertEquals(listOf(52), table.table().asks.map { it.id })
+            assertEquals(answer, 200, table.send("answer", phones[player], answer))
+            assertFalse(table.act("answer $answer"))
+            assertEquals(after, table.board())
+        }
     }
 
     @Test fun anEmptyPickAndPickOrderReachTheEngine() {

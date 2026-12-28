@@ -11,7 +11,7 @@ class BrowserTest : Phones() {
     @Test fun twoPhonesTakeTwoSeats() {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
         val server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(),
-            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() })
+            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { decks, _ -> Game(decks, Script(tops = listOf("65 35 44 102 102 6 91", "55 46 98 98 24 75 94"))) }) }
         val (a, b, late) = List(3) { "p$it-" + nonce().take(6) }
         server.start()
         var running = true
@@ -66,7 +66,7 @@ class BrowserTest : Phones() {
 
     @Test fun twoPhonesGoThroughEveryMoment() {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
-        val states = listOf("mulligan", "bonus", "setup", "turn", "trade", "retrieve", "energy", "lure", "knockout", "lass", "coin", "result")
+        val states = listOf("mulligan", "bonus", "setup", "turn", "trade", "retrieve", "energy", "lure", "knockout", "lass", "lass-empty", "paralyzed", "coin", "result")
             .map { name -> (MOMENTS + PHONE_MOMENTS).first { it.name == name }.state!! }
         val server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(),
             { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }) }
@@ -126,6 +126,16 @@ class BrowserTest : Phones() {
             tap(a, "Cancel")
             wait(a, "view.aim === null")
             assertNull(board().aim)
+            tapMove(a, "Retreat")
+            title(a, "Retreat")
+            says(a, "status", "Choose the Energy to pay")
+            capture(a, "retreat-pay")
+            tap(a, "Pay 1 Water")
+            says(a, "status", "Choose your new Active · nothing paid yet")
+            capture(a, "retreat-target")
+            assertEquals(17, board().step)
+            tap(a, "Cancel")
+            title(a, "Your turn")
             tapCard(a, "Potion")
             says(a, "status", "Tap a glowing Pokémon on Board, or here")
             capture(a, "aiming")
@@ -165,10 +175,10 @@ class BrowserTest : Phones() {
             capture(b, "energy")
             tap(b, "Water Energy from Ivysaur")
 
-            title(b, "Choose on Board")
+            title(b, "Choose Ash’s new Active")
             says(a, "status", "Misty chooses from your Bench")
             capture(b, "lure")
-            assertTrue(server.act("answer 26 pokemon:3"))
+            tapPokemon(b, "Starmie")
 
             title(a, "Choose a new Active")
             title(b, "Take a Prize")
@@ -180,8 +190,18 @@ class BrowserTest : Phones() {
             tap(b, "Prize 3")
             title(b, "Waiting for Ash")
             capture(b, "waiting")
-            wait(a, "performance.now() > guardedUntil")
-            browser(a, "find", "first", "#question .pokemon", "click")
+            browser(a, "scrollintoview", "#question .pokemon")
+            val (x, y) = browser(a, "eval", "(({ x, y, width, height }) => `${'$'}{Math.round(x + width / 2)} ${'$'}{Math.round(y + height / 2)}`)" +
+                "(document.querySelector('#question .pokemon').getBoundingClientRect())").trim('"').split(' ')
+            wait(a, "performance.now() > guardedUntil && !sending")
+            browser(a, "mouse", "move", x, y)
+            browser(a, "mouse", "down")
+            browser(b, "eval", "fetch('name', { method: 'POST', body: 'Gary' }).then(reply => reply.status)")
+            Thread.sleep(700)
+            browser(a, "mouse", "up")
+            wait(a, "view.players[1].name === 'Gary'")
+            title(b, "Ash’s hand")
+            browser(b, "eval", "fetch('name', { method: 'POST', body: 'Misty' }).then(reply => reply.status)")
 
             title(a, "Misty’s hand")
             title(b, "Ash’s hand")
@@ -189,7 +209,20 @@ class BrowserTest : Phones() {
             tap(a, "Seen")
             tap(b, "Seen")
 
+            wait(a, "document.querySelector('#question .nothing')?.textContent === 'Misty has no cards in hand.'")
+            assertEquals("0", browser(a, "eval", "document.querySelectorAll('#question button').length"))
+            capture(a, "lass-empty")
+            tap(a, "Seen")
+            tap(b, "Seen")
+
             title(a, "Your turn")
+            assertEquals("Paralyzed,Paralyzed,Paralyzed", browser(a, "eval",
+                "[...document.querySelectorAll('.move:disabled small')].map(one => one.lastChild.textContent).join()").trim('"'))
+            capture(a, "turn-paralyzed")
+            tap(a, "End turn")
+
+            wait(a, "view.ask.id === 52")
+            capture(a, "turn-confused")
             tapCard(a, "Bill")
             capture(a, "play")
             tap(a, "Cancel")

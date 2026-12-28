@@ -81,34 +81,59 @@ class ServerTest {
         }
     }
 
+    private fun post(server: TableServer, action: String, cookie: String?, text: String = ""): HttpURLConnection {
+        val connection = URL(server.url + action).openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.setRequestProperty("Origin", server.url.substringBefore("/table"))
+        if (cookie != null) connection.setRequestProperty("Cookie", cookie)
+        connection.doOutput = true
+        connection.outputStream.use { it.write(text.toByteArray()) }
+        return connection
+    }
+
     @Test fun twoPhonesAnsweringAtTheSameMomentBothCount() {
         val pool = Executors.newFixedThreadPool(4)
         val states = listOf("knockout", "result").map { name -> MOMENTS.first { it.name == name }.state!! }
         val server = TableServer("127.0.0.1", "hand", BOOK, freePort()) { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }) }
         server.start()
         try {
-            fun post(action: String, cookie: String?, text: String = ""): HttpURLConnection {
-                val connection = URL(server.url + action).openConnection() as HttpURLConnection
-                connection.requestMethod = "POST"
-                connection.setRequestProperty("Origin", server.url.substringBefore("/table"))
-                if (cookie != null) connection.setRequestProperty("Cookie", cookie)
-                connection.doOutput = true
-                connection.outputStream.use { it.write(text.toByteArray()) }
-                return connection
-            }
-            val (near, far) = List(2) { post("join", null).getHeaderField("Set-Cookie").substringBefore(';') }
+            val (near, far) = List(2) { post(server, "join", null).getHeaderField("Set-Cookie").substringBefore(';') }
             assertTrue(server.act("start"))
             repeat(20) {
                 val start = CyclicBarrier(4)
                 val answers = listOf(near to "36 pokemon:3", far to "35 prize:2").flatMap { listOf(it, it) }
                 val statuses = answers.map { (cookie, text) -> pool.submit<Int> {
                     start.await()
-                    post("answer", cookie, text).responseCode
+                    post(server, "answer", cookie, text).responseCode
                 } }.map { it.get() }
                 assertEquals(listOf(200, 200, 200, 200), statuses)
                 assertTrue(server.board().contains("\"result\":{\"winner\":0"))
-                assertEquals(200, post("rematch", near).responseCode)
+                assertEquals(200, post(server, "rematch", near).responseCode)
             }
+        } finally {
+            server.stop()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test fun theSameAttackFromBoardAndPhoneAtTheSameMomentCountsOnce() {
+        val pool = Executors.newFixedThreadPool(2)
+        val states = listOf("turn", "result").map { name -> MOMENTS.first { it.name == name }.state!! }
+        val server = TableServer("127.0.0.1", "hand", BOOK, freePort()) { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }) }
+        server.start()
+        try {
+            val (near, _) = List(2) { post(server, "join", null).getHeaderField("Set-Cookie").substringBefore(';') }
+            assertTrue(server.act("start"))
+            val first = List(40) {
+                val start = CyclicBarrier(2)
+                val phone = pool.submit<Int> { start.await(); post(server, "answer", near, "20 attack:0").responseCode }
+                val board = pool.submit<Boolean> { start.await(); if (it % 2 == 0) Thread.sleep(1); server.act("answer 20 attack:0") }
+                assertEquals(if (board.get()) 409 else 200, phone.get())
+                assertTrue(server.board().contains("\"result\":{\"winner\":0"))
+                assertEquals(200, post(server, "rematch", near).responseCode)
+                board.get()
+            }
+            println("Board was first in ${first.count { it }} of ${first.size} attacks")
         } finally {
             server.stop()
             pool.shutdownNow()

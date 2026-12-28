@@ -187,6 +187,23 @@ private fun picking(kind: Kind): State {
     return before.copy(asks = listOf(ask), nextAsk = 63)
 }
 
+private fun lassWithoutCards(): State {
+    val before = lass()
+    val (near, far) = before.sides
+    return before.copy(sides = listOf(near, far.copy(deck = far.deck + far.hand, hand = emptyList())), asks = listOf(
+        Ask(46, 0, Kind.Lass, listOf(Seen)), Ask(47, 1, Kind.Lass, listOf(Seen), shown = near.hand)
+    ), nextAsk = 48)
+}
+
+private fun paralyzed(): State {
+    val before = coin()
+    val (near, far) = before.sides
+    val menu = before.asks.single()
+    return before.copy(sides = listOf(near.copy(active = near.active!!.copy(condition = Condition.Paralyzed)), far),
+        asks = listOf(menu.copy(id = 51, options = menu.options.filter { it !is Attack && it !is Retreat })))
+}
+
 // Not in MOMENTS, because the table would need a committed sample for each.
 val PHONE_MOMENTS = listOf(Moment("mulligan", mulligan()), Moment("bonus", bonus()), Moment("trade", picking(Kind.Trade)),
-    Moment("retrieve", picking(Kind.Retrieve)), Moment("energy", picking(Kind.Energy)))
+    Moment("retrieve", picking(Kind.Retrieve)), Moment("energy", picking(Kind.Energy)),
+    Moment("lass-empty", lassWithoutCards()), Moment("paralyzed", paralyzed()))

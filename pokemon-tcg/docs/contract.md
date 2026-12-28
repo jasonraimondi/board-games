@@ -76,16 +76,16 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Bonus` | Same player, after the redraw | `PickNumber` 0 to 2 | 1 | Phone |
 | `Active` | Both at once, once both have a Basic | `PickCard` | 1 | Phone |
 | `Bench` | Each after their own `Active`, unless the hand holds no more Basics. Pick order is Bench order | `PickCard` | 0–5 | Phone |
-| `Menu` | The turn player | `Play`, `Attack`, `Retreat`, `EndTurn` | 1 | Phone: `Play`, `EndTurn`. Board: `Attack`, `Retreat`, `EndTurn` |
+| `Menu` | The turn player | `Play`, `Attack`, `Retreat`, `EndTurn` | 1 | Phone: everything. Board: `Attack`, `Retreat`, `EndTurn` |
 | `Prize` | The player who takes a Prize | `PickPrize` | 1 | Both |
 | `Replace` | The player whose Active is gone | `PickPokemon` from the Bench | 1 | Both |
-| `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Board |
+| `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Both |
 | `Energy` | Super Potion or Energy Removal, if types differ | `PickEnergy` | 1 | Both |
 | `Trade` | Energy Retrieval: the card to give up | `PickCard` from the hand | 1 | Phone |
 | `Retrieve` | Energy Retrieval: Energy to take back | `PickCard` from the discard pile | 0–2 | Phone |
 | `Lass` | Both at once. `shown` holds the other hand | `Seen` | 1 | Phone |
 
-`Ask.onBoard()` and `Ask.onPhone()` apply the last column. An ask with no options in a view means the choice is made elsewhere: say who Board waits for, or "Choose on Board".
+The phone of the asked player gets every option. `Ask.onBoard()` leaves out what would show a hidden card, so an ask with no options on Board is answered on the phone: say who Board waits for. Board and phone have equal standing, and the first accepted answer counts. The later one is refused because its ask is closed.
 
 **Setup.** Deal seven each. If neither has a Basic, both redraw with no ask. If one has none, the other gets `Mulligan`; on `Seen` the hand is redrawn, then `Bonus` is asked, then the check repeats. Then `Active` and `Bench`, Prizes, the first-player flip, and turn 1 with its draw.
 
@@ -93,7 +93,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 
 **Retreat** options are complete: one for each new Active and each distinct way to pay, with `pay` in enum order. Board asks for Energy only if the offered `energy` lists differ, then for the Pokémon, and sends one key. A Trainer goes to the discard pile before its effect.
 
-`AttackInfo.built` and `CardDef.built` are false for effects of the next build. The engine offers no option for them, and interfaces then say "Coming in the next build". Samples show some of them in use, because offered options always win over `built`. 4a and 4b remove names from `UNBUILT_ATTACKS` and `UNBUILT_TRAINERS`.
+`AttackInfo.built` and `CardDef.built` are true for every card in the two decks. An attack with text but no entry in `ATTACKS` would be false and is never offered.
 
 ## Aiming
 
@@ -142,7 +142,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | Status | Meaning |
 |---|---|
 | 200 | Done. Also for the same `answer` text sent again by the seat that already got it accepted; it is not played twice |
-| 403 | Unknown seat or action, foreign origin, or a key that exists but belongs on Board (attack, retreat, Lure) |
+| 403 | Unknown seat or action, or foreign origin |
 | 404 | The table was closed |
 | 409 | The ask is no longer open, or `join` found no free seat, or `rematch` came without a result |
 | 410 | Board connected a new phone to this side |

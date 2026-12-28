@@ -536,6 +536,59 @@
                         "effect": false
                     },
                     {
+                        "key": "attack:0",
+                        "from": null,
+                        "card": null,
+                        "pokemon": null,
+                        "energy": [],
+                        "number": 0,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:3:Grass",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 3,
+                        "energy": [
+                            "Grass"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:3:Water",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 3,
+                        "energy": [
+                            "Water"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:4:Grass",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 4,
+                        "energy": [
+                            "Grass"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:4:Water",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 4,
+                        "energy": [
+                            "Water"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
                         "key": "end",
                         "from": null,
                         "card": null,

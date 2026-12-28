@@ -424,6 +424,26 @@
                         "effect": true
                     },
                     {
+                        "key": "attack:0",
+                        "from": null,
+                        "card": null,
+                        "pokemon": null,
+                        "energy": [],
+                        "number": 0,
+                        "effect": true
+                    },
+                    {
+                        "key": "retreat:1:Water",
+                        "from": null,
+                        "card": null,
+                        "pokemon": 1,
+                        "energy": [
+                            "Water"
+                        ],
+                        "number": null,
+                        "effect": true
+                    },
+                    {
                         "key": "end",
                         "from": null,
                         "card": null,

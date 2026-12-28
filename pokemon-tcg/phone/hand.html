@@ -87,6 +87,13 @@
     #hand > *, #question > * { margin-top: auto; }
     .choices { display: grid; gap: var(--gap); }
 
+    #hand { gap: 1.75rem; }
+    #hand > .active { display: grid; gap: var(--gap); margin-top: 0; }
+    .move { display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; align-items: center; min-height: 3.25rem; padding: .3rem .75rem; text-align: left; }
+    .move small { font-weight: normal; }
+    .move strong { grid-area: 1 / 2 / span 2; font-size: 1.5rem; }
+    .move:disabled { border-style: dashed; background: none; color: var(--soft); opacity: 1; }
+
     .pokemon { display: grid; grid-template-columns: 3.75rem 1fr; gap: .1rem .75rem; align-items: center; width: 100%; padding: .4rem; border: 1px solid var(--line);
       border-radius: var(--round); text-align: left; }
     .pokemon .card { grid-row: 1 / span 2; }
@@ -105,6 +112,8 @@
     @supports (width: 1cqh) { #reader .card { width: min(100%, (100cqh - 1.5rem) * 600 / 825); } }
     #reader h2 { font-size: 1.05rem; }
     #reader p { margin-bottom: .6rem; }
+
+    .nothing { margin-bottom: auto; text-align: center; font-size: 1.2rem; }
 
     #result { display: grid; align-content: center; gap: .5rem; text-align: center; font-size: 1.2rem; }
     #result h2 { font-size: 2.2rem; color: var(--gold); }
@@ -147,13 +156,13 @@
     const allowedName = /^[ -~\u00a1-\u00ac\u00ae-\u017f\u01a0\u01a1\u01af\u01b0\u0386\u0388-\u038a\u038c\u038e-\u03a1\u03a3-\u03ce\u0400-\u0481\u048a-\u0513\u1ea0-\u1ef9\u2018\u2019]{0,12}$/;
     const badName = 'Use up to 12 letters, numbers or simple punctuation. No emoji.';
     const colors = ['#ffd890', '#9fd9ff'];
-    const TAP_GUARD = 450, RESEND_FOR = 6000;
-    const FROM_HAND = ['Menu', 'Active', 'Bench', 'Trade', 'Lure'];
+    const TAP_GUARD = 450, RESEND_FOR = 6000, HOLD_NEWS_FOR = 2000;
+    const FROM_HAND = ['Menu', 'Active', 'Bench', 'Trade'];
     const screens = ['lobby', 'hand', 'question', 'table', 'reader', 'result'];
     const drawn = {}, scrolled = {};
     let faces, view, timer, noticeTimer, sequence = 0, guardedUntil = 0;
-    let stopped = false, sending = false, offline = false, resending = false;
-    let screen, reading = null, looking = null, hidden = false, picked = [];
+    let stopped = false, sending = false, offline = false, resending = false, pressed = null, lift;
+    let screen, reading = null, looking = null, paying = null, hidden = false, picked = [];
 
     function el(tag, props = {}, ...children) {
       const node = Object.assign(document.createElement(tag), props);
@@ -227,8 +236,9 @@
       refresh();
     }
 
-    function look(where) {
+    function look(where, energy = null) {
       looking = where;
+      paying = energy;
       refresh();
     }
 
@@ -244,18 +254,57 @@
       closeReader();
     }
 
+    const attacks = () => view.ask?.kind === 'Menu' ? view.ask.options.filter(({ number }) => number !== null) : [];
+    const retreats = () => view.ask?.kind === 'Menu' ? view.ask.options.filter(({ from, pokemon }) => from === null && pokemon !== null) : [];
+    const payments = () => [...new Set(retreats().map(({ energy }) => energy.join()))];
+    const choosingPayment = () => paying === null && payments().length > 1;
+    const grouped = energy => energy.reduce((counts, type) => ({ ...counts, [type]: (counts[type] ?? 0) + 1 }), {});
+
+    function move(name, cost, damage, reason, onclick) {
+      const node = el('button', { type: 'button', className: onclick && damage !== null ? 'move main' : 'move', disabled: !onclick, onclick },
+        name, el('small', {}, ...energyChips(cost), onclick ? '' : reason));
+      if (damage) node.append(el('strong', {}, damage));
+      return node;
+    }
+
+    function activePokemon() {
+      const { active, bench } = view.table.sides[view.player], face = faces[active.card], own = view.ask?.kind === 'Menu';
+      const attached = Object.values(active.energy).reduce((sum, count) => sum + count, 0);
+      const short = cost => attached < cost.length || Object.entries(grouped(cost)).some(([type, count]) => type !== 'Colorless' && (active.energy[type] ?? 0) < count);
+      const reason = blocked => !own ? '' : active.condition === 'Paralyzed' ? 'Paralyzed' : blocked;
+      const canRetreat = retreats().length > 0, cost = Array(face.retreat).fill('Colorless');
+      return el('section', { className: 'active' },
+        pokemonRow({ pokemon: active, place: 'Active' }, () => read(active.card, null, active.id)),
+        ...face.attacks.map((attack, i) => {
+          const option = attacks().find(({ number }) => number === i);
+          return move(attack.name, grouped(attack.cost), attack.damage, reason(short(attack.cost) ? 'Not enough' : ''), option && (() => answer(option)));
+        }),
+        move('Retreat', grouped(cost), null, reason(!bench.length ? 'No Benched Pokémon' : short(cost) ? 'Not enough' :
+          active.condition === 'Confused' ? 'Already tried this turn' : ''), canRetreat && (() => look('retreat'))));
+    }
+
     function drawHand() {
-      const { ask, hand } = view, choosing = FROM_HAND.includes(ask?.kind) && ask.options.length;
-      draw('hand', [hand, hidden, picked, ask?.id], () => [el('div', { className: 'cards' }, ...hand.map(({ id, card }) => {
+      const { ask, hand, table, player } = view, choosing = FROM_HAND.includes(ask?.kind) && ask.options.length;
+      const { active, bench } = table.sides[player];
+      const playing = table.phase === 'Turn' && active && (!ask || ask.kind === 'Menu');
+      draw('hand', [hand, hidden, picked, ask?.id, playing && [active, bench.length]], () => [...playing ? [activePokemon()] : [], el('div', { className: 'cards' }, ...hand.map(({ id, card }) => {
         if (hidden) return cardBack();
         const options = optionsOf(id), place = picked.indexOf(options[0]?.key) + 1;
         return cardTile(card, { onclick: () => read(card, id), badge: place, className: options.length ? 'ready' : choosing ? 'dim' : '' });
       }))]);
     }
 
+    function retreatChoices(found) {
+      if (choosingPayment()) return payments().map(energy => el('button', { type: 'button', onclick: () => look('retreat', energy) },
+        'Pay ', ...energyChips(grouped(energy.split(',')))));
+      return retreats().filter(({ energy }) => paying === null || energy.join() === paying).map(option => pokemonRow(found[option.pokemon], () => answer(option)));
+    }
+
     function drawQuestion() {
       const { ask } = view, found = places();
-      draw('question', [ask, picked, view.table], () => {
+      draw('question', [ask, picked, found, looking, paying], () => {
+        if (looking === 'retreat') return [el('div', { className: 'choices' }, ...retreatChoices(found))];
+        if (ask.kind === 'Lass' && !ask.shown.length) return [el('p', { className: 'nothing' }, `${playerName(1 - view.player)} has no cards in hand.`)];
         const shown = ask.shown.map(card => cardTile(card, { onclick: () => read(card) }));
         if (shown.length) return [el('div', { className: 'cards' }, ...shown)];
         if (ask.kind === 'Retrieve') return [el('div', { className: 'cards' }, ...ask.options.map(option => cardTile(option.card,
@@ -263,7 +312,7 @@
         if (ask.kind === 'Prize') return [el('div', { className: 'choices cards' }, ...ask.options.map(option =>
           button(`Prize ${option.number + 1}`, () => answer(option), 'card back')))];
         return [el('div', { className: 'choices' }, ...ask.options.map(option => {
-          if (ask.kind === 'Replace') return pokemonRow(found[option.pokemon], () => answer(option));
+          if (['Replace', 'Lure'].includes(ask.kind)) return pokemonRow(found[option.pokemon], () => answer(option));
           if (ask.kind === 'Energy') return button(`${option.energy[0]} Energy from ${faces[found[option.pokemon].pokemon.card].name}`, () => answer(option));
           return button(option.number ? `Take ${plural(option.number, 'extra card')}` : 'No extra cards', () => answer(option));
         }))];
@@ -297,7 +346,7 @@
         if (face.kind === 'Pokemon') lines.push(el('p', {}, [`${face.hp} HP`, face.type, face.evolvesFrom ? `evolves from ${face.evolvesFrom}` : 'Basic Pokémon'].join(' · ')));
         for (const attack of face.attacks) lines.push(
           el('h2', {}, `${attack.name} ${attack.damage}`),
-          el('p', {}, `Needs ${attack.cost.join(', ')}. ${attack.text}`, attack.built ? '' : el('em', {}, ' Coming in the next build.')));
+          el('p', {}, `Needs ${attack.cost.join(', ')}. ${attack.text}`));
         if (face.text) lines.push(el('p', {}, face.text));
         if (face.kind === 'Pokemon') lines.push(el('p', {}, [`Weakness: ${face.weakness ?? 'none'}`, `Resistance: ${face.resistance ?? 'none'}`, `Retreat: ${face.retreat}`].join(' · ')));
         return lines;
@@ -321,8 +370,8 @@
       const options = from === null ? [] : optionsOf(from);
       const back = button(options.length ? 'Cancel' : 'Back', closeReader);
       if (!options.length) {
-        const blocked = from !== null && (!face.built ? 'Coming in the next build' : ask?.kind === 'Menu' &&
-          (face.kind === 'Energy' && view.table.sides[view.player].energyUsed ? 'You already attached an Energy this turn' : 'You cannot play this now'));
+        const blocked = from !== null && ask?.kind === 'Menu' &&
+          (face.kind === 'Energy' && view.table.sides[view.player].energyUsed ? 'You already attached an Energy this turn' : 'You cannot play this now');
         return blocked ? [el('p', { className: 'wide' }, blocked), back] : [back];
       }
       const [option] = options;
@@ -352,7 +401,7 @@
     function dockActions() {
       if (screen === 'reader') return readerActions();
       if (screen === 'lobby') return [];
-      if (looking) return [button('Back', () => look(null))];
+      if (looking) return [button(looking === 'retreat' ? 'Cancel' : 'Back', () => look(null))];
       const { ask } = view, actions = [button('Table', () => look('table'))];
       if (screen === 'result') return [...actions, button('Rematch', () => send('rematch'), 'main')];
       if (screen === 'question') actions.push(button('Your hand', () => look('hand')));
@@ -369,10 +418,10 @@
       if (screen === 'reader') return faces[reading.card].name;
       if (screen === 'table') return 'Table';
       if (screen === 'result') return 'Match over';
-      if (looking) return 'Your hand';
+      if (looking) return looking === 'retreat' ? 'Retreat' : 'Your hand';
       return {
         Menu: 'Your turn', Active: 'Choose your Active Pokémon', Bench: 'Choose your Bench', Trade: 'Choose a card to give up',
-        Lure: 'Choose on Board', Mulligan: `${other} has no Basic`, Bonus: 'Take extra cards?', Prize: 'Take a Prize',
+        Lure: `Choose ${other}’s new Active`, Mulligan: `${other} has no Basic`, Bonus: 'Take extra cards?', Prize: 'Take a Prize',
         Replace: 'Choose a new Active', Energy: 'Choose an Energy', Retrieve: 'Take back Energy', Lass: `${other}’s hand`
       }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
     }
@@ -386,10 +435,11 @@
         return aim ? 'Tap a glowing Pokémon on Board, or here' : 'Choose a Pokémon';
       }
       if (screen === 'reader') return (reading.pokemon && places()[reading.pokemon]?.place) || 'Scroll down for larger text';
+      if (looking === 'retreat') return choosingPayment() ? 'Choose the Energy to pay' : 'Choose your new Active · nothing paid yet';
       const own = {
-        Menu: table.sides[player].energyUsed ? 'Energy used this turn · Attack on Board' : 'Energy not used yet · Attack on Board',
+        Menu: `${attacks().length ? 'Attack here or on Board · ' : ''}Energy ${table.sides[player].energyUsed ? 'used' : 'not used'}`,
         Active: 'Tap a bright card', Bench: 'Tap Basic Pokémon, or leave it empty', Trade: 'It goes to the discard pile',
-        Lure: `Tap one of ${other}’s Benched Pokémon`, Mulligan: `${other} shows this hand and draws a new one`,
+        Lure: 'Tap one here or on Board', Mulligan: `${other} shows this hand and draws a new one`,
         Bonus: `${other} had no Basic Pokémon`, Prize: 'Tap one here or on Board', Replace: 'Tap one here or on Board',
         Energy: 'Tap one here or on Board', Retrieve: `Choose up to ${ask?.max} cards`, Lass: 'Trainers go back into both decks'
       }[ask?.kind];
@@ -407,7 +457,7 @@
     function currentScreen() {
       if (!view.table) return 'lobby';
       if (reading) return 'reader';
-      if (looking) return looking;
+      if (looking) return looking === 'retreat' ? 'question' : looking;
       if (view.table.result) return 'result';
       return view.ask && !FROM_HAND.includes(view.ask.kind) ? 'question' : 'hand';
     }
@@ -440,6 +490,7 @@
       if (state.ask?.id !== view?.ask?.id) {
         guard();
         picked = [];
+        if (looking === 'retreat') looking = null;
         if (state.ask) reading = null;
         if (state.ask && state.ask.kind !== 'Menu') looking = null;
       }
@@ -512,6 +563,7 @@
       clearTimeout(timer);
       try {
         const state = await post(action, body);
+        await pressed;
         if (current !== sequence) return;
         offline = false;
         setSending(false);
@@ -547,6 +599,14 @@
       }
       timer = setTimeout(() => sync(view ? 'status' : 'join'), 400);
     }
+
+    // Redrawing a button between touch and lift would lose the tap. A phone sends the click a little after the lift.
+    document.addEventListener('pointerdown', () => {
+      lift?.();
+      pressed = new Promise(done => { lift = done; });
+      setTimeout(lift, HOLD_NEWS_FOR);
+    });
+    for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => setTimeout(lift, 50));
 
     byId('rename').addEventListener('click', () => {
       edit(true);

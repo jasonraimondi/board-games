@@ -114,8 +114,6 @@ class Match(
         val words = text.split(' ')
         val picks = words.drop(1)
         val ask = openAsk(words.first().toIntOrNull())?.takeIf { it.player == seat.player } ?: return 409
-        val boardOnly = ask.options - ask.onPhone().toSet()
-        if (boardOnly.any { it.key in picks }) return 403
         if (!accept(ask, picks)) return 422
         seat.accepted = text
         return 200

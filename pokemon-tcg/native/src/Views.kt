@@ -93,8 +93,6 @@ fun Ask.onBoard() = options.filter {
     it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickPrize
 }
 
-fun Ask.onPhone() = options.filter { it !is Attack && it !is Retreat && kind != Kind.Lure }
-
 fun Ask.targets(card: Int) = options.filterIsInstance<Play>().filter { it.card == card }.mapNotNull { it.target }
 
 fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?, notice: Notice? = null): BoardView {
@@ -119,7 +117,7 @@ fun phoneView(player: Int, players: List<PlayerView>, game: Engine?, aim: Aim?):
         players = players,
         table = game?.let { tableView(it, player) },
         hand = state?.sides?.get(player)?.hand.orEmpty().map { HandCard(it, game!!.cards[it].number) },
-        ask = ask?.view(game.cards, ask.onPhone(), ask.shown),
+        ask = ask?.view(game.cards, ask.options, ask.shown),
         waiting = state?.asks?.find { it.player != player }?.kind,
         aim = aim?.takeIf { it.player == player }?.view(state!!, private = true),
         events = state?.events.orEmpty()
