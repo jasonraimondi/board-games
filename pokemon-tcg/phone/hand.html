@@ -6,56 +6,450 @@
   <meta name="theme-color" content="#10263c">
   <title>Pokémon TCG · Your hand</title>
   <style>
+    :root {
+      --page: #10263c;
+      --raised: #1c3f61;
+      --line: #8fb0cf;
+      --text: #fff9e9;
+      --soft: #c9d8e6;
+      --ink: #15252a;
+      --gold: #f2c14b;
+      --paper: #f3e7c4;
+      --alarm: #ffc3b3;
+      --side: var(--soft);
+      --bar: var(--soft);
+      --gap: .5rem;
+      --round: .75rem;
+      --card-shape: 600 / 825;
+      --Grass: #7fc95a;
+      --Fire: #ff8f5c;
+      --Water: #6fc3f5;
+      --Lightning: #ffd94d;
+      --Psychic: #cf9be8;
+      --Fighting: #d99a6c;
+      --Colorless: #e6e6e6;
+    }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
-    body { margin: 0; color: #fff9e9; background: #10263c; font: 1rem system-ui, sans-serif; text-align: center; }
-    main { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 32rem; margin: auto; padding: 1rem; }
-    h1 { margin: .5rem 0 0; font-size: 2rem; color: var(--side); }
-    #identity { display: flex; justify-content: center; align-items: center; gap: .75rem; margin-top: .4rem; }
-    #player { font-size: 1.4rem; font-weight: bold; overflow-wrap: anywhere; }
-    #player:empty, #deck:empty, #notice:empty, #name-error:empty { display: none; }
-    #naming { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .6rem 0; }
-    #naming label, #name, #name-error { grid-column: 1 / -1; margin: 0; }
-    #name { width: 100%; padding: .8rem; border: 2px solid #8fb0cf; border-radius: .8rem; background: #fffdf5; color: #15252a; font: bold 1.3rem system-ui; text-align: center; }
-    #name-error, #notice { color: #ffc3b3; }
-    #hand { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 0; padding: 0; list-style: none; }
-    #hand li { display: grid; place-items: center; aspect-ratio: 600 / 825; border-radius: .5rem; background: #f3e7c4; color: #15252a; font-weight: bold; overflow: hidden; }
-    #hand img { width: 100%; }
-    button { min-height: 2.75rem; padding: .6rem 1rem; border: 1px solid #8fb0cf; border-radius: 1rem; background: #1c3f61; color: inherit; font: bold 1rem system-ui; }
-    #save { background: #e8b339; color: #15252a; }
+    html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    body { margin: 0; color: var(--text); background: var(--page); font: 1rem/1.35 system-ui, sans-serif; overflow: hidden; }
+    h1, h2, h3, p, ul { margin: 0; padding: 0; }
+    ul { list-style: none; }
+    h1:focus { outline: none; }
+    button { min-height: 3rem; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--raised);
+      color: inherit; font: bold 1rem/1.2 system-ui, sans-serif; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none; }
+    button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+    button:disabled { opacity: .45; }
+    .main { border-color: var(--gold); background: var(--gold); color: var(--ink); }
     .sending button { opacity: .46; }
-    footer { margin: auto auto 0; padding-top: 1rem; font-size: .9rem; line-height: 1.5; color: #c9d8e6; }
+
+    #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 32rem; margin: auto; }
+    #bar { position: relative; flex: none; padding: .55rem .9rem; background: var(--bar); color: var(--ink); }
+    #bar h1 { font-size: 1.3rem; line-height: 1.2; overflow-wrap: anywhere; }
+    #status { min-height: 1.35em; font-size: .95rem; }
+    #notice { position: absolute; inset: 0; display: grid; align-items: center; padding: .4rem .9rem; background: var(--alarm); font-weight: bold; }
+    #notice:empty { display: none; }
+    .screen { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem; }
+    #dock { flex: none; display: flex; flex-wrap: wrap; gap: var(--gap); padding: .6rem .75rem .75rem; border-top: 1px solid var(--raised); }
+    #dock:empty { display: none; }
+    #dock > button { flex: 1 1 auto; }
+    #dock > .main { flex-grow: 3; }
+    #dock > .wide { flex-basis: 100%; }
+    #dock > .targets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); flex-basis: 100%; }
+    .targets button { padding: .35rem .5rem; }
+    .targets button:only-child { grid-column: 1 / -1; }
+    .targets small { display: block; font-weight: normal; }
+
+    #lobby { display: flex; flex-direction: column; align-items: center; gap: .75rem; text-align: center; }
+    #seat { margin-top: auto; color: var(--side); font-size: 2rem; }
+    #identity { display: grid; justify-items: center; gap: .75rem; }
+    #player { font-size: 1.5rem; font-weight: bold; overflow-wrap: anywhere; }
+    #player:empty, #name-error:empty { display: none; }
+    #naming { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; width: 100%; }
+    #naming label, #name, #name-error { grid-column: 1 / -1; }
+    #name { width: 100%; padding: .8rem; border: 2px solid var(--line); border-radius: var(--round); background: var(--text); color: var(--ink); font: bold 1.3rem system-ui; text-align: center; }
+    #name-error { color: var(--alarm); }
+    #lobby footer { margin-top: auto; font-size: .85rem; color: var(--soft); }
+
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
+    .card { position: relative; display: grid; place-items: center; width: 100%; min-height: 0; padding: 0; aspect-ratio: var(--card-shape); overflow: hidden;
+      border: 0; border-radius: .4rem; background: var(--paper); color: var(--ink); font-size: .9rem; text-align: center; }
+    .card img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .card.ready { box-shadow: 0 0 0 3px var(--gold); }
+    .card.dim img { filter: brightness(.45); }
+    .card.dim { background: var(--line); }
+    .card.back { border: .3rem solid var(--soft); background: radial-gradient(circle, var(--soft) 0 14%, var(--page) 15% 21%, var(--raised) 22%); color: var(--text); }
+    .card b { position: absolute; inset: auto .25rem .25rem auto; min-width: 2rem; padding: .2rem .4rem; border-radius: 1rem; background: var(--gold); color: var(--ink); font-size: 1.1rem; }
+    button.back { place-items: end center; padding-bottom: .4rem; }
+
+    #hand, #question { display: flex; flex-direction: column; }
+    #hand > *, #question > * { margin-top: auto; }
+    .choices { display: grid; gap: var(--gap); }
+
+    .pokemon { display: grid; grid-template-columns: 3.75rem 1fr; gap: .1rem .75rem; align-items: center; width: 100%; padding: .4rem; border: 1px solid var(--line);
+      border-radius: var(--round); text-align: left; }
+    .pokemon .card { grid-row: 1 / span 2; }
+    .pokemon span { align-self: end; }
+    .pokemon small { align-self: start; font-weight: normal; }
+    .energy { display: inline-block; margin: .1rem .25rem 0 0; padding: 0 .45rem; border-radius: 1rem; background: var(--type); color: var(--ink); font-weight: bold; white-space: nowrap; }
+
+    #table > section + section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    #table section { display: grid; gap: var(--gap); }
+    #table h2 { font-size: 1.2rem; }
+    #table h3 { margin-top: .25rem; font-size: 1rem; color: var(--soft); }
+    .pile { display: grid; grid-template-columns: repeat(5, 1fr); gap: .35rem; }
+
+    #reader { container-type: size; padding-block: .5rem; }
+    #reader .card { width: 100%; max-width: 24rem; margin: 0 auto .75rem; border-radius: .9rem; }
+    @supports (width: 1cqh) { #reader .card { width: min(100%, (100cqh - 1.5rem) * 600 / 825); } }
+    #reader h2 { font-size: 1.05rem; }
+    #reader p { margin-bottom: .6rem; }
+
+    #result { display: grid; align-content: center; gap: .5rem; text-align: center; font-size: 1.2rem; }
+    #result h2 { font-size: 2.2rem; color: var(--gold); }
   </style>
 </head>
 <body>
-  <main>
-    <h1 id="seat">Joining…</h1>
-    <div id="identity">
-      <span id="player"></span>
-      <button id="rename" hidden>Add your name</button>
-    </div>
-    <form id="naming" hidden novalidate>
-      <label for="name">Your name on Board · up to 12 characters</label>
-      <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="name-error">
-      <p id="name-error" role="alert"></p>
-      <button type="button" id="cancel-name">Cancel</button>
-      <button id="save">Save name</button>
-    </form>
-    <p id="deck"></p>
-    <p id="status" role="status">Finding your seat</p>
-    <p id="notice" role="alert"></p>
-    <ul id="hand"></ul>
-    <footer>Trusted family Wi-Fi only · Unencrypted HTTP<br>Others on the network could read your cards.</footer>
+  <main id="app">
+    <header id="bar">
+      <h1 id="title" tabindex="-1">Joining…</h1>
+      <p id="status" role="status">Finding your seat</p>
+      <p id="notice" role="alert"></p>
+    </header>
+    <section id="lobby" class="screen" aria-labelledby="seat" hidden>
+      <h2 id="seat"></h2>
+      <div id="identity">
+        <span id="player"></span>
+        <button id="rename">Add your name</button>
+      </div>
+      <form id="naming" hidden novalidate>
+        <label for="name">Your name on Board · up to 12 characters</label>
+        <input id="name" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="name-error">
+        <p id="name-error" role="alert"></p>
+        <button type="button" id="cancel-name">Cancel</button>
+        <button class="main">Save name</button>
+      </form>
+      <p>Deck: <b id="deck"></b></p>
+      <footer>Trusted family Wi-Fi only · Unencrypted HTTP<br>Others on the network could read your cards.</footer>
+    </section>
+    <div id="hand" class="screen" hidden></div>
+    <div id="question" class="screen" hidden></div>
+    <div id="table" class="screen" hidden></div>
+    <div id="reader" class="screen" hidden></div>
+    <div id="result" class="screen" hidden></div>
+    <div id="dock"></div>
   </main>
   <script>
     const byId = id => document.getElementById(id);
-    const seat = byId('seat'), message = byId('status'), notice = byId('notice'), hand = byId('hand');
-    const rename = byId('rename'), naming = byId('naming'), nameField = byId('name'), nameError = byId('name-error');
+    const title = byId('title'), message = byId('status'), notice = byId('notice');
+    const naming = byId('naming'), nameField = byId('name'), nameError = byId('name-error');
     const allowedName = /^[ -~\u00a1-\u00ac\u00ae-\u017f\u01a0\u01a1\u01af\u01b0\u0386\u0388-\u038a\u038c\u038e-\u03a1\u03a3-\u03ce\u0400-\u0481\u048a-\u0513\u1ea0-\u1ef9\u2018\u2019]{0,12}$/;
-    const colors = ['#ffd890', '#9fd9ff'];
     const badName = 'Use up to 12 letters, numbers or simple punctuation. No emoji.';
+    const colors = ['#ffd890', '#9fd9ff'];
     const TAP_GUARD = 450, RESEND_FOR = 6000;
-    let view, faces = {}, drawnHand, timer, stopped = false, sequence = 0, sending = false, guardedUntil = 0, noticeTimer;
+    const FROM_HAND = ['Menu', 'Active', 'Bench', 'Trade', 'Lure'];
+    const screens = ['lobby', 'hand', 'question', 'table', 'reader', 'result'];
+    const drawn = {}, scrolled = {};
+    let faces, view, timer, noticeTimer, sequence = 0, guardedUntil = 0;
+    let stopped = false, sending = false, offline = false, resending = false;
+    let screen, reading = null, looking = null, hidden = false, picked = [];
+
+    function el(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    function draw(id, data, build) {
+      const key = JSON.stringify(data);
+      if (drawn[id] === key) return;
+      drawn[id] = key;
+      byId(id).replaceChildren(...build());
+    }
+
+    const guard = () => { guardedUntil = performance.now() + TAP_GUARD; };
+    const button = (text, onclick, className = '') => el('button', { type: 'button', onclick, className }, text);
+    const playerName = player => view.players[player].name || `Player ${player + 1}`;
+    const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    const optionsOf = card => view.ask?.options.filter(option => option.from === card) ?? [];
+    const answer = option => send('answer', `${view.ask.id} ${option.key}`);
+
+    function cardTile(card, { onclick, className = '', badge }) {
+      const picture = el('img', { src: `/cards/${card}.jpg`, alt: '', draggable: false });
+      picture.onerror = () => picture.remove();
+      const tile = el(onclick ? 'button' : 'span', { className: `card ${className}` }, faces[card].name, picture);
+      if (onclick) Object.assign(tile, { type: 'button', onclick });
+      if (badge) tile.append(el('b', {}, badge));
+      return tile;
+    }
+
+    const cardBack = () => el('span', { className: 'card back' });
+
+    function places() {
+      const found = {};
+      view.table.sides.forEach((side, player) => {
+        const whose = player === view.player ? '' : `${playerName(player)}: `;
+        if (side.active) found[side.active.id] = { pokemon: side.active, place: `${whose}Active` };
+        side.bench.forEach((pokemon, i) => { found[pokemon.id] = { pokemon, place: `${whose}Bench ${i + 1}` }; });
+      });
+      return found;
+    }
+
+    function condition({ damage, left, hp, condition, poisoned, shielded, plusPower }) {
+      return [`${left} of ${hp} HP left`, damage && `${damage} damage`, condition, poisoned && 'Poisoned', shielded && 'Protected',
+        plusPower && `PlusPower ×${plusPower}`].filter(Boolean).join(' · ');
+    }
+
+    function energyChips(energy) {
+      return Object.entries(energy).map(([type, count]) => {
+        const chip = el('span', { className: 'energy' }, `${count} ${type}`);
+        chip.style.setProperty('--type', `var(--${type})`);
+        return chip;
+      });
+    }
+
+    function pokemonRow({ pokemon, place }, onclick) {
+      if (!pokemon.card) return el('div', { className: 'pokemon' }, cardBack(), el('span', {}, 'Face down'), el('small', {}, place));
+      const thumbnail = cardTile(pokemon.card, {});
+      thumbnail.ariaHidden = 'true';
+      return el('button', { type: 'button', className: 'pokemon', onclick }, thumbnail,
+        el('span', {}, faces[pokemon.card].name), el('small', {}, place, el('br'), condition(pokemon), el('br'), ...energyChips(pokemon.energy)));
+    }
+
+    function read(card, from = null, pokemon = null) {
+      reading = { card, from, pokemon };
+      refresh();
+    }
+
+    function closeReader() {
+      reading = null;
+      refresh();
+    }
+
+    function look(where) {
+      looking = where;
+      refresh();
+    }
+
+    function refresh() {
+      guard();
+      render();
+      settleAim();
+    }
+
+    function toggle({ key }) {
+      if (performance.now() < guardedUntil) return;
+      picked = picked.includes(key) ? picked.filter(other => other !== key) : [...picked, key];
+      closeReader();
+    }
+
+    function drawHand() {
+      const { ask, hand } = view, choosing = FROM_HAND.includes(ask?.kind) && ask.options.length;
+      draw('hand', [hand, hidden, picked, ask?.id], () => [el('div', { className: 'cards' }, ...hand.map(({ id, card }) => {
+        if (hidden) return cardBack();
+        const options = optionsOf(id), place = picked.indexOf(options[0]?.key) + 1;
+        return cardTile(card, { onclick: () => read(card, id), badge: place, className: options.length ? 'ready' : choosing ? 'dim' : '' });
+      }))]);
+    }
+
+    function drawQuestion() {
+      const { ask } = view, found = places();
+      draw('question', [ask, picked, view.table], () => {
+        const shown = ask.shown.map(card => cardTile(card, { onclick: () => read(card) }));
+        if (shown.length) return [el('div', { className: 'cards' }, ...shown)];
+        if (ask.kind === 'Retrieve') return [el('div', { className: 'cards' }, ...ask.options.map(option => cardTile(option.card,
+          { onclick: () => read(option.card, option.from), badge: picked.includes(option.key) && '✓', className: 'ready' })))];
+        if (ask.kind === 'Prize') return [el('div', { className: 'choices cards' }, ...ask.options.map(option =>
+          button(`Prize ${option.number + 1}`, () => answer(option), 'card back')))];
+        return [el('div', { className: 'choices' }, ...ask.options.map(option => {
+          if (ask.kind === 'Replace') return pokemonRow(found[option.pokemon], () => answer(option));
+          if (ask.kind === 'Energy') return button(`${option.energy[0]} Energy from ${faces[found[option.pokemon].pokemon.card].name}`, () => answer(option));
+          return button(option.number ? `Take ${plural(option.number, 'extra card')}` : 'No extra cards', () => answer(option));
+        }))];
+      });
+    }
+
+    function drawTable() {
+      const { sides } = view.table;
+      draw('table', [view.table, view.players.map(({ name }) => name)], () => [1 - view.player, view.player].map(player => {
+        const { active, bench, discard, prizes, deck, hand } = sides[player];
+        const own = player === view.player;
+        const row = (pokemon, place) => pokemonRow({ pokemon, place }, () => read(pokemon.card, null, pokemon.id));
+        const counts = new Map();
+        for (const card of discard) counts.set(card, (counts.get(card) ?? 0) + 1);
+        const facts = [prizes.length && `${plural(prizes.filter(Boolean).length, 'Prize')} left`, `${deck} in deck`, `${hand} in hand`];
+        const section = el('section', {}, el('h2', {}, own ? 'Your side' : playerName(player)), el('p', {}, facts.filter(Boolean).join(' · ')));
+        if (active) section.append(row(active, 'Active'));
+        section.append(...bench.map((pokemon, i) => row(pokemon, `Bench ${i + 1}`)));
+        if (discard.length) section.append(el('h3', {}, `Discard pile · ${discard.length}`), el('div', { className: 'pile' },
+          ...[...counts].map(([card, count]) => cardTile(card, { onclick: () => read(card), badge: count > 1 && `×${count}` }))));
+        return section;
+      }));
+    }
+
+    function drawReader() {
+      const { card, pokemon } = reading, face = faces[card];
+      const inPlay = pokemon && places()[pokemon]?.pokemon;
+      draw('reader', [card, inPlay], () => {
+        const lines = [cardTile(card, {})];
+        if (inPlay) lines.push(el('p', {}, el('strong', {}, condition(inPlay)), ' ', ...energyChips(inPlay.energy)));
+        if (face.kind === 'Pokemon') lines.push(el('p', {}, [`${face.hp} HP`, face.type, face.evolvesFrom ? `evolves from ${face.evolvesFrom}` : 'Basic Pokémon'].join(' · ')));
+        for (const attack of face.attacks) lines.push(
+          el('h2', {}, `${attack.name} ${attack.damage}`),
+          el('p', {}, `Needs ${attack.cost.join(', ')}. ${attack.text}`, attack.built ? '' : el('em', {}, ' Coming in the next build.')));
+        if (face.text) lines.push(el('p', {}, face.text));
+        if (face.kind === 'Pokemon') lines.push(el('p', {}, [`Weakness: ${face.weakness ?? 'none'}`, `Resistance: ${face.resistance ?? 'none'}`, `Retreat: ${face.retreat}`].join(' · ')));
+        return lines;
+      });
+    }
+
+    function drawResult() {
+      const { winner, reasons } = view.table.result, won = winner === view.player;
+      const loser = won ? `${playerName(1 - winner)} has` : 'You have';
+      const why = {
+        Prizes: `${won ? 'You' : playerName(winner)} took the last Prize.`,
+        NoPokemon: `${loser} no Pokémon left.`,
+        EmptyDeck: `${loser} no card to draw.`
+      };
+      draw('result', [winner, reasons, playerName(winner), playerName(1 - winner)], () => [el('h2', {}, won ? 'You won!' : `${playerName(winner)} won`),
+        ...reasons.map(reason => el('p', {}, why[reason]))]);
+    }
+
+    function readerActions() {
+      const { card, from } = reading, face = faces[card], { ask } = view;
+      const options = from === null ? [] : optionsOf(from);
+      const back = button(options.length ? 'Cancel' : 'Back', closeReader);
+      if (!options.length) {
+        const blocked = ask?.kind === 'Menu' && from !== null && (!face.built ? 'Coming in the next build' :
+          face.kind === 'Energy' && view.table.sides[view.player].energyUsed ? 'You already attached an Energy this turn' : 'You cannot play this now');
+        return blocked ? [el('p', { className: 'wide' }, blocked), back] : [back];
+      }
+      const [option] = options;
+      if (ask.kind === 'Active') return [back, button('Make Active', () => answer(option), 'main')];
+      if (ask.kind === 'Trade') return [back, button('Give up this card', () => answer(option), 'main')];
+      if (ask.max > 1) {
+        const taken = picked.includes(option.key), bench = ask.kind === 'Bench';
+        const choose = button(taken ? (bench ? 'Take off Bench' : 'Leave it') : bench ? 'Put on Bench' : 'Take back', () => toggle(option), 'main');
+        choose.disabled = !taken && picked.length === ask.max;
+        return [back, choose];
+      }
+      if (option.pokemon === null) return [back, button(!option.effect ? 'Play with no effect' : face.kind === 'Pokemon' ? 'Put on Bench' : 'Play', () => answer(option), 'main')];
+      const found = places();
+      return [el('div', { className: 'targets' }, ...options.map(target => {
+        const { pokemon, place } = found[target.pokemon];
+        return el('button', { type: 'button', className: 'main', onclick: () => answer(target) }, faces[pokemon.card].name,
+          el('small', {}, `${place} · ${target.effect ? `${pokemon.left} HP` : 'no effect'}`));
+      })), back];
+    }
+
+    function readyText({ kind, max }) {
+      const count = picked.length;
+      if (kind === 'Bench') return count ? `Ready · ${count} on Bench` : 'Ready · empty Bench';
+      return count ? `Take back ${count} of ${max}` : 'Take none';
+    }
+
+    function dockActions() {
+      if (screen === 'reader') return readerActions();
+      if (screen === 'lobby') return [];
+      if (looking) return [button('Back', () => look(null))];
+      const { ask } = view, actions = [button('Table', () => look('table'))];
+      if (screen === 'result') return [...actions, button('Rematch', () => send('rematch'), 'main')];
+      if (screen === 'question') actions.push(button('Your hand', () => look('hand')));
+      else actions.push(button(hidden ? 'Show hand' : 'Hide hand', () => { hidden = !hidden; refresh(); }));
+      const plain = ask?.options.find(({ key }) => ['end', 'seen'].includes(key));
+      if (plain) actions.push(button(ask.kind === 'Menu' ? 'End turn' : 'Seen', () => answer(plain), 'main'));
+      if (ask?.max > 1) actions.push(button(readyText(ask), () => send('answer', [ask.id, ...picked].join(' ')), 'main'));
+      return actions;
+    }
+
+    function headline() {
+      const { ask, table, waiting, player } = view, other = playerName(1 - player);
+      if (screen === 'lobby') return 'Pokémon TCG';
+      if (screen === 'reader') return faces[reading.card].name;
+      if (screen === 'table') return 'Table';
+      if (screen === 'result') return 'Match over';
+      if (looking) return 'Your hand';
+      return {
+        Menu: 'Your turn', Active: 'Choose your Active Pokémon', Bench: 'Choose your Bench', Trade: 'Choose a card to give up',
+        Lure: 'Choose on Board', Mulligan: `${other} has no Basic`, Bonus: 'Take extra cards?', Prize: 'Take a Prize',
+        Replace: 'Choose a new Active', Energy: 'Choose an Energy', Retrieve: 'Take back Energy', Lass: `${other}’s hand`
+      }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
+    }
+
+    function situation() {
+      const { ask, table, waiting, player, players, aim } = view, rival = players[1 - player], other = playerName(1 - player);
+      if (resending) return 'No answer. Sending again…';
+      if (offline) return 'Reconnecting…';
+      if (!table) return rival.joined ? 'Tap Start on Board' : 'Waiting for the other player';
+      if (screen === 'reader' && reading.from !== null && ask?.kind === 'Menu' && optionsOf(reading.from)[0]?.pokemon) {
+        return aim ? 'Tap a glowing Pokémon on Board, or here' : 'Choose a Pokémon';
+      }
+      if (screen === 'reader') return (reading.pokemon && places()[reading.pokemon]?.place) || 'Scroll down for larger text';
+      const own = {
+        Menu: table.sides[player].energyUsed ? 'Energy used this turn · Attack on Board' : 'Energy not used yet · Attack on Board',
+        Active: 'Tap a bright card', Bench: 'Tap Basic Pokémon, or leave it empty', Trade: 'It goes to the discard pile',
+        Lure: `Tap one of ${other}’s Benched Pokémon`, Mulligan: `${other} shows this hand and draws a new one`,
+        Bonus: `${other} had no Basic Pokémon`, Prize: 'Tap one here or on Board', Replace: 'Tap one here or on Board',
+        Energy: 'Tap one here or on Board', Retrieve: `Choose up to ${ask?.max} cards`, Lass: 'Trainers go back into both decks'
+      }[ask?.kind];
+      if (own) return own;
+      if (!table.result && !rival.joined) return `${other} must scan the code on Board`;
+      if (waiting && !rival.present) return `${other}’s phone is away`;
+      return {
+        Mulligan: `${other} looks at your hand`, Bonus: `${other} may take extra cards`, Active: `${other} chooses an Active Pokémon`,
+        Bench: `${other} chooses a Bench`, Prize: `${other} takes a Prize`, Replace: `${other} chooses a new Active`,
+        Lure: `${other} chooses from your Bench`, Energy: `${other} chooses an Energy`, Trade: `${other} chooses a card`,
+        Retrieve: `${other} takes back Energy`, Lass: `${other} looks at your hand`
+      }[waiting] ?? '';
+    }
+
+    function currentScreen() {
+      if (!view.table) return 'lobby';
+      if (reading) return 'reader';
+      if (looking) return looking;
+      if (view.table.result) return 'result';
+      return view.ask && !FROM_HAND.includes(view.ask.kind) ? 'question' : 'hand';
+    }
+
+    function render() {
+      const before = screen;
+      screen = currentScreen();
+      const own = view.players[view.player];
+      if (screen === 'lobby') {
+        byId('seat').textContent = `Player ${view.player + 1}`;
+        byId('player').textContent = own.name;
+        byId('rename').textContent = own.name ? 'Rename' : 'Add your name';
+        byId('deck').textContent = own.deck;
+      } else ({ hand: drawHand, question: drawQuestion, table: drawTable, reader: drawReader, result: drawResult })[screen]();
+      const active = view.table && !view.table.result ? view.table.player : view.player;
+      document.body.style.setProperty('--side', colors[view.player]);
+      document.body.style.setProperty('--bar', colors[active] ?? '');
+      title.textContent = headline();
+      message.textContent = situation();
+      draw('dock', [screen, looking, hidden, picked, reading, view.ask, reading && view.table], dockActions);
+      if (screen === before) return;
+      if (before) scrolled[before] = byId(before).scrollTop;
+      for (const id of screens) byId(id).hidden = id !== screen;
+      byId(screen).scrollTop = ['hand', 'table', 'question'].includes(screen) && before === 'reader' ? scrolled[screen] ?? 0 : 0;
+      title.focus({ preventScroll: true });
+      guard();
+    }
+
+    function show(state) {
+      if (state.ask?.id !== view?.ask?.id) {
+        guard();
+        picked = [];
+        if (state.ask) reading = null;
+        if (state.ask && state.ask.kind !== 'Menu') looking = null;
+      }
+      if (state.table?.result && !view?.table?.result) reading = looking = null;
+      if (!state.table?.result && view?.table?.result) reading = looking = null;
+      if (reading?.pokemon && !state.table.sides.some(({ active, bench }) => [active, ...bench].some(pokemon => pokemon?.id === reading.pokemon))) reading = null;
+      if (reading?.from != null && ![...state.hand.map(({ id }) => id), ...(state.ask?.options ?? []).map(({ from }) => from)].includes(reading.from)) reading = null;
+      view = state;
+      render();
+    }
 
     async function post(action, body) {
       const controller = new AbortController();
@@ -70,11 +464,12 @@
     function say(text) {
       clearTimeout(noticeTimer);
       notice.textContent = text;
-      noticeTimer = setTimeout(() => { notice.textContent = ''; }, 6000);
+      noticeTimer = setTimeout(() => { notice.textContent = ''; }, 5000);
     }
 
     function setSending(on) {
       sending = on;
+      if (!on) resending = false;
       document.body.classList.toggle('sending', on);
     }
 
@@ -83,6 +478,15 @@
       say('');
       setSending(true);
       sync(action, body);
+    }
+
+    function settleAim() {
+      const { ask, aim } = view;
+      if (stopped || sending || ask?.kind !== 'Menu') return false;
+      const wanted = reading && optionsOf(reading.from).some(({ pokemon }) => pokemon !== null) ? reading.from : null;
+      if (wanted === (aim?.from ?? null)) return false;
+      sync('aim', wanted === null ? `${ask.id}` : `${ask.id} ${wanted}`);
+      return true;
     }
 
     function edit(open) {
@@ -94,37 +498,10 @@
     function stop(text, next = 'Scan the current table code to join.') {
       stopped = true;
       setSending(false);
-      naming.hidden = byId('identity').hidden = hand.hidden = byId('deck').hidden = true;
-      seat.textContent = text;
+      for (const id of [...screens, 'dock']) byId(id).hidden = true;
+      say('');
+      title.textContent = text;
       message.textContent = next;
-    }
-
-    function showHand(cards) {
-      const drawn = JSON.stringify(cards);
-      if (drawn === drawnHand) return;
-      drawnHand = drawn;
-      hand.replaceChildren(...cards.map(({ card }) => {
-        const item = document.createElement('li'), picture = document.createElement('img');
-        picture.src = `/cards/${card}.jpg`;
-        picture.alt = faces[card].name;
-        picture.onerror = () => item.replaceChildren(faces[card].name);
-        item.append(picture);
-        return item;
-      }));
-    }
-
-    function show(state) {
-      if (state.ask?.id !== view?.ask?.id) guardedUntil = performance.now() + TAP_GUARD;
-      view = state;
-      const own = state.players[state.player], other = state.players[1 - state.player];
-      seat.textContent = `Player ${state.player + 1}`;
-      document.body.style.setProperty('--side', colors[state.player]);
-      byId('player').textContent = own.name;
-      byId('deck').textContent = own.deck;
-      rename.textContent = own.name ? 'Rename' : 'Add your name';
-      rename.hidden = false;
-      message.textContent = state.table ? '' : other.joined ? 'Tap Start on Board' : 'Waiting for the other player';
-      showHand(state.hand);
     }
 
     async function sync(action = 'status', body, since = performance.now()) {
@@ -134,35 +511,42 @@
       try {
         const state = await post(action, body);
         if (current !== sequence) return;
+        offline = false;
         setSending(false);
+        if (action === 'answer') reading = looking = null;
         show(state);
         if (action === 'name') {
           edit(false);
-          rename.focus();
+          byId('rename').focus();
         }
+        if (settleAim()) return;
       } catch (error) {
         if (current !== sequence) return;
+        const refused = typeof error === 'number';
         if (error === 410) return stop('Seat moved', 'Board connected a new phone to your side.');
         if (error === 404 || (error === 403 && ['join', 'status'].includes(action))) return stop('Table closed');
         if (error === 409 && action === 'join') return stop('Table full');
-        if (['answer', 'aim'].includes(action)) {
-          if (typeof error !== 'number' && performance.now() - since < RESEND_FOR) {
-            message.textContent = 'No answer. Sending again…';
+        offline = !refused;
+        if (sending) {
+          if (!refused && performance.now() - since < RESEND_FOR) {
+            resending = true;
+            render();
             timer = setTimeout(() => sync(action, body, since), 300);
             return;
           }
           setSending(false);
-          say(typeof error === 'number' ? 'Not counted. The table changed before your tap arrived.' :
-            'No answer from Board. Look at the table before you try again.');
-          if (typeof error === 'number') return sync();
+          if (!refused) say('No answer from Board. Look at the table before you try again.');
+          else if (action === 'answer') say('Not counted. The table changed before your tap arrived.');
+          if (refused) return sync();
         }
         if (action === 'name') nameError.textContent = error === 422 ? badName : 'Not saved. Try again.';
+        if (view) render();
         else message.textContent = 'Reconnecting…';
       }
       timer = setTimeout(() => sync(view ? 'status' : 'join'), 400);
     }
 
-    rename.addEventListener('click', () => {
+    byId('rename').addEventListener('click', () => {
       edit(true);
       nameField.value = view.players[view.player].name;
       nameField.focus();

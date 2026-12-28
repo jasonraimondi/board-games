@@ -80,4 +80,38 @@ class ServerTest {
             pool.shutdownNow()
         }
     }
+
+    @Test fun twoPhonesAnsweringAtTheSameMomentBothCount() {
+        val pool = Executors.newFixedThreadPool(4)
+        val states = listOf("knockout", "result").map { name -> MOMENTS.first { it.name == name }.state!! }
+        val server = TableServer("127.0.0.1", "hand", BOOK, freePort()) { Match(BOOK, newGame = { Rehearsal(states) }) }
+        server.start()
+        try {
+            fun post(action: String, cookie: String?, text: String = ""): HttpURLConnection {
+                val connection = URL(server.url + action).openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.setRequestProperty("Origin", server.url.substringBefore("/table"))
+                if (cookie != null) connection.setRequestProperty("Cookie", cookie)
+                connection.doOutput = true
+                connection.outputStream.use { it.write(text.toByteArray()) }
+                return connection
+            }
+            val (near, far) = List(2) { post("join", null).getHeaderField("Set-Cookie").substringBefore(';') }
+            assertTrue(server.act("start"))
+            repeat(20) {
+                val start = CyclicBarrier(4)
+                val answers = listOf(near to "36 pokemon:3", far to "35 prize:2").flatMap { listOf(it, it) }
+                val statuses = answers.map { (cookie, text) -> pool.submit<Int> {
+                    start.await()
+                    post("answer", cookie, text).responseCode
+                } }.map { it.get() }
+                assertEquals(listOf(200, 200, 200, 200), statuses)
+                assertTrue(server.board().contains("\"result\":{\"winner\":0"))
+                assertEquals(200, post("rematch", near).responseCode)
+            }
+        } finally {
+            server.stop()
+            pool.shutdownNow()
+        }
+    }
 }

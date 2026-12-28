@@ -14,43 +14,124 @@ class Match(
     private var decks = DECKS
     private var game: Engine? = null
     private var aim: Aim? = null
+    private var aims = 0
 
-    fun board(): String = json.encodeToString(boardView(players(), game, aim))
+    fun board(): String {
+        dropLostAim()
+        return json.encodeToString(boardView(players(), game, aim))
+    }
 
     fun act(command: String): Boolean {
-        if (game != null) return false
-        when (command) {
-            "start" -> {
-                if ((0..1).any { seats[it] == null }) return false
-                game = newGame(decks.map(book::deck))
-            }
-            "swap-sides" -> seats.swap()
-            "swap-decks" -> decks = decks.reversed()
-            else -> return false
+        dropLostAim()
+        val words = command.split(' ')
+        val numbers = words.drop(1).map(String::toIntOrNull)
+        return when (words.first()) {
+            "start" -> start()
+            "swap-sides" -> inLobby { seats.swap() }
+            "swap-decks" -> inLobby { decks = decks.reversed() }
+            "answer" -> answerOnBoard(numbers.firstOrNull(), words.drop(2))
+            "target" -> target(numbers.firstOrNull(), numbers.getOrNull(1))
+            "release" -> numbers.firstOrNull()?.let(seats::release) ?: false
+            "rematch" -> rematch()
+            else -> false
         }
-        return true
     }
 
     fun phone(action: String, token: String?, text: String = ""): Reply {
+        dropLostAim()
         val joining = action == "join"
         val released = seats.wasReleased(token)
         if (released && !joining) return Reply(410)
         val newcomer = joining && (token == null || released)
         val seat = seats.identify(token.takeUnless { released }, joining, clock())
-            ?: return Reply(if (newcomer) 409 else 403)
-        when (action) {
-            "join", "status" -> Unit
-            "name" -> if (!seat.rename(text)) return Reply(422)
-            else -> return Reply(403)
+            ?: return Reply(if (released) 410 else if (newcomer) 409 else 403)
+        val status = when (action) {
+            "join", "status" -> 200
+            "name" -> if (seats.rename(seat.player, text)) 200 else 422
+            "answer" -> answer(seat, text)
+            "aim" -> aim(seat, text)
+            "rematch" -> if (rematch()) 200 else 409
+            else -> 403
         }
+        if (status != 200) return Reply(status)
         return Reply(200, json.encodeToString(phoneView(seat.player, players(), game, aim)), if (newcomer) seat.token else null)
+    }
+
+    private fun inLobby(change: () -> Unit): Boolean {
+        if (game != null) return false
+        change()
+        return true
+    }
+
+    private fun start() = (0..1).all { seats[it] != null } && inLobby(::deal)
+
+    private fun rematch(): Boolean {
+        if (game?.state?.result == null) return false
+        deal()
+        return true
+    }
+
+    private fun deal() {
+        game = newGame(decks.map(book::deck))
+        aim = null
+        // Ask IDs start again with a new game, so an old answer could pass for a resend of a new one.
+        seats.forgetAnswers()
+    }
+
+    private fun answer(seat: Seat, text: String): Int {
+        if (text == seat.accepted) return 200
+        val words = text.split(' ')
+        val picks = words.drop(1)
+        val ask = openAsk(words.first().toIntOrNull())?.takeIf { it.player == seat.player } ?: return 409
+        val boardOnly = ask.options - ask.onPhone().toSet()
+        if (boardOnly.any { it.key in picks }) return 403
+        if (!accept(ask, picks)) return 422
+        seat.accepted = text
+        return 200
+    }
+
+    private fun answerOnBoard(id: Int?, picks: List<String>): Boolean {
+        val ask = openAsk(id) ?: return false
+        return picks.isNotEmpty() && ask.onBoard().map { it.key }.containsAll(picks) && accept(ask, picks)
+    }
+
+    private fun target(id: Int?, pokemon: Int?): Boolean {
+        val aimed = aim?.takeIf { it.id == id } ?: return false
+        val ask = openAsk(aimed.ask) ?: return false
+        val play = ask.options.find { it is Play && it.card == aimed.card && it.target != null && it.target == pokemon }
+        return play != null && accept(ask, listOf(play.key))
+    }
+
+    private fun aim(seat: Seat, text: String): Int {
+        val words = text.split(' ')
+        val ask = openAsk(words.first().toIntOrNull())?.takeIf { it.player == seat.player } ?: return 409
+        if (words.size == 1) {
+            aim = null
+            return 200
+        }
+        val card = words[1].toIntOrNull()
+        if (words.size > 2 || card == null || ask.targets(card).isEmpty()) return 422
+        aim = Aim(++aims, seat.player, ask.id, card)
+        return 200
+    }
+
+    private fun openAsk(id: Int?) = game?.state?.asks?.find { it.id == id }
+
+    private fun accept(ask: Ask, picks: List<String>): Boolean {
+        val accepted = game!!.answer(ask.id, ask.player, picks)
+        if (accepted) aim = null
+        return accepted
+    }
+
+    private fun dropLostAim() {
+        aim = aim?.takeIf { seats[it.player]?.present(clock()) == true }
     }
 
     private fun players(): List<PlayerView> {
         val now = clock()
         return decks.mapIndexed { player, deck ->
             val seat = seats[player]
-            PlayerView(seat?.name.orEmpty(), deck, seat != null, seat?.present(now) ?: false)
+            PlayerView(seats.name(player), deck, seat != null, seat?.present(now) ?: false)
         }
     }
 }

@@ -7,8 +7,7 @@ val DEALT = DECKS.flatMap(BOOK::deck)
 
 class Moment(val name: String, val state: State?, val aim: Aim? = null)
 
-class Rehearsal(states: List<State>) : Engine {
-    override val cards = DEALT
+class Rehearsal(states: List<State>, override val cards: List<CardDef> = DEALT) : Engine {
     private val left = states.toMutableList()
     override val state get() = left.first()
 
@@ -165,3 +164,28 @@ val MOMENTS = turn().let { main ->
         Moment("aiming", main, Aim(4, 0, 20, potion)), Moment("lure", lure()), Moment("knockout", knockout()),
         Moment("lass", lass()), Moment("coin", coin()), Moment("result", result()))
 }
+
+private fun mulligan(): State {
+    val (a, b) = List(2) { Pile(it) }
+    val near = Side(hand = a.take("44 65 99 99 102 94 91"), deck = a.deck())
+    val far = Side(hand = b.take("98 98 98 24 75 94 99"), deck = b.deck())
+    return State(listOf(near, far), asks = listOf(Ask(1, 0, Kind.Mulligan, listOf(Seen), shown = far.hand)),
+        events = listOf(Event(1, Happening.Mulligan, 1)), nextAsk = 2, nextEvent = 2)
+}
+
+private fun bonus() = mulligan().copy(asks = listOf(Ask(2, 0, Kind.Bonus, (0..2).map(::PickNumber))), nextAsk = 3)
+
+private fun picking(kind: Kind): State {
+    val before = lass()
+    val (near, far) = before.sides
+    val ask = when (kind) {
+        Kind.Trade -> Ask(60, 1, kind, far.hand.map(::PickCard))
+        Kind.Retrieve -> Ask(61, 1, kind, far.discard.filter { DEALT[it].name == "Fire Energy" }.map(::PickCard), 0, 2)
+        else -> Ask(62, 1, kind, listOf(Energy.Grass, Energy.Water).map { PickEnergy(near.bench[0].id, it) })
+    }
+    return before.copy(asks = listOf(ask), nextAsk = 63)
+}
+
+// Not in MOMENTS, because the table would need a committed sample for each.
+val PHONE_MOMENTS = listOf(Moment("mulligan", mulligan()), Moment("bonus", bonus()), Moment("trade", picking(Kind.Trade)),
+    Moment("retrieve", picking(Kind.Retrieve)), Moment("energy", picking(Kind.Energy)))

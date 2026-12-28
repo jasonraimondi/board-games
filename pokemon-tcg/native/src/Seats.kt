@@ -16,15 +16,6 @@ private val NAME = Regex("[ -~\\u00a1-\\u00ac\\u00ae-\\u017f\\u01a0\\u01a1\\u01a
 class Seat(var player: Int, val token: String = nonce()) {
     var lastSeen = 0L
     var accepted: String? = null
-    var name = ""
-        private set
-
-    fun rename(text: String): Boolean {
-        val clean = Normalizer.normalize(text, Normalizer.Form.NFC).trim()
-        if (!NAME.matches(clean)) return false
-        name = clean
-        return true
-    }
 
     fun present(now: Long) = now - lastSeen < 4000
 }
@@ -32,8 +23,18 @@ class Seat(var player: Int, val token: String = nonce()) {
 class Seats {
     private val byToken = mutableMapOf<String, Seat>()
     private val released = mutableSetOf<String>()
+    private val names = mutableListOf("", "")
 
     operator fun get(player: Int) = byToken.values.find { it.player == player }
+
+    fun name(player: Int) = names[player]
+
+    fun rename(player: Int, text: String): Boolean {
+        val clean = Normalizer.normalize(text, Normalizer.Form.NFC).trim()
+        if (!NAME.matches(clean)) return false
+        names[player] = clean
+        return true
+    }
 
     fun identify(token: String?, join: Boolean, now: Long): Seat? {
         val seat = when {
@@ -48,7 +49,12 @@ class Seats {
         return seat
     }
 
-    fun swap() { byToken.values.forEach { it.player = 1 - it.player } }
+    fun swap() {
+        byToken.values.forEach { it.player = 1 - it.player }
+        names.reverse()
+    }
+
+    fun forgetAnswers() { byToken.values.forEach { it.accepted = null } }
 
     fun release(player: Int): Boolean {
         val seat = this[player] ?: return false

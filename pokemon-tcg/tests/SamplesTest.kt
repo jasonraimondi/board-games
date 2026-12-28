@@ -78,4 +78,51 @@ class SamplesTest {
             }
         }
     }
+
+    private val marked = DEALT.mapIndexed { card, face -> face.copy(number = "#$card") }
+
+    private class Sent(val board: String, val phones: List<String>)
+
+    private fun sent(state: State, aimer: Int? = null, card: Int? = null): Sent {
+        val match = Match(BOOK, { 0L }, { Rehearsal(listOf(state), marked) })
+        val tokens = List(2) { match.phone("join", null).cookie!! }
+        assertTrue(match.act("start"))
+        if (aimer != null) assertEquals(200, match.phone("aim", tokens[aimer], "${state.asks.single().id} $card").status)
+        return Sent(match.board(), tokens.map { match.phone("status", it).body })
+    }
+
+    private fun numbers(pattern: String, text: String) = Regex(pattern).findAll(text).map { it.groupValues[1].toInt() }.toSet()
+
+    @Test fun theJsonNamesOnlyCardsItsReaderMaySee() {
+        for (moment in MOMENTS + PHONE_MOMENTS) {
+            val state = moment.state ?: continue
+            val setup = state.phase == Phase.Setup
+            fun tops(side: Side) = (side.bench + listOfNotNull(side.active)).map { it.stack.last() }
+            val public = state.sides.flatMap { it.discard + if (setup) emptyList() else tops(it) }.toSet()
+            val sent = sent(state, moment.aim?.player, moment.aim?.card)
+            assertEquals(moment.name, public, numbers("#(\\d+)", sent.board))
+            val physical = "\"(?:key\":\"(?:card|play):|from\":|id\":(?=\\d+,\"card\":\"#\\d+\"\\}))(\\d+)"
+            assertEquals(moment.name, emptySet<Int>(), numbers(physical, sent.board))
+            for ((player, body) in sent.phones.withIndex()) {
+                val own = state.sides[player]
+                val shown = state.asks.filter { it.player == player }.flatMap { it.shown }
+                assertEquals("${moment.name} $player", public + own.hand + tops(own) + shown, numbers("#(\\d+)", body))
+                val named = numbers(physical, body)
+                assertTrue("${moment.name} $player", named.containsAll(own.hand))
+                assertTrue("${moment.name} $player", (own.hand + own.discard).containsAll(named))
+            }
+        }
+    }
+
+    @Test fun onlyTheAimingPhoneLearnsWhichCardIsAimed() {
+        val state = MOMENTS.first { it.name == "turn" }.state!!
+        val (grass, water) = state.sides[0].hand
+        val none = sent(state)
+        val first = sent(state, 0, grass)
+        val second = sent(state, 0, water)
+        assertNotEquals(none.board, first.board)
+        assertEquals(first.board, second.board)
+        assertEquals(none.phones[1], first.phones[1])
+        assertNotEquals(first.phones[0], second.phones[0])
+    }
 }

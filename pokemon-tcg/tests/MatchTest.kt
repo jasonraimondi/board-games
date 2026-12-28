@@ -72,4 +72,163 @@ class MatchTest {
         assertTrue(hands[0].map { it.card }.all { number -> BOOK.deck("Overgrowth").any { it.number == number } })
         assertTrue(hands[1].map { it.card }.all { number -> BOOK.deck("Brushfire").any { it.number == number } })
     }
+
+    private val deals = mutableListOf<List<State>>()
+    private fun playing(vararg names: String): Pair<Match, List<String>> {
+        val states = names.map { name -> (MOMENTS + PHONE_MOMENTS).first { it.name == name }.state!! }
+        val table = Match(BOOK, { now }, { deals += states; Rehearsal(states) })
+        val tokens = List(2) { table.phone("join", null).cookie!! }
+        assertTrue(table.act("start"))
+        return table to tokens
+    }
+    private fun Match.view(token: String) = json.decodeFromString<PhoneView>(phone("status", token).body)
+    private fun Match.table() = json.decodeFromString<BoardView>(board())
+    private fun Match.send(action: String, token: String, text: String = "") = phone(action, token, text).status
+    private fun PhoneView.card(number: String) = hand.first { it.card == number }.id
+
+    @Test fun bothAnswersToOneKnockOutCountAndAResendIsNotPlayedTwice() {
+        val (table, phones) = playing("knockout", "result")
+        val (near, far) = phones
+        assertEquals(409, table.send("answer", near, "35 prize:2"))
+        assertEquals(200, table.send("answer", far, "35 prize:2"))
+        assertEquals(32, table.table().step)
+        assertEquals(200, table.send("answer", far, "35 prize:2"))
+        assertEquals(409, table.send("answer", far, "35 prize:3"))
+        assertEquals(32, table.table().step)
+        assertEquals(200, table.send("answer", near, "36 pokemon:3"))
+        assertEquals(Result(0, listOf(Reason.Prizes)), table.table().table!!.result)
+    }
+
+    @Test fun phonesGetAReasonForEveryRefusedAnswer() {
+        val (table, phones) = playing("lure", "turn")
+        val (near, far) = phones
+        assertEquals(403, table.send("answer", far, "26 pokemon:3"))
+        assertEquals(409, table.send("answer", near, "26 pokemon:3"))
+        assertEquals(422, table.send("answer", far, "26"))
+        assertEquals(422, table.send("answer", far, "26 pokemon:5"))
+        assertEquals(409, table.send("answer", far, "x"))
+        assertTrue(table.act("answer 26 pokemon:3"))
+        for (key in listOf("attack:0", "retreat:3:Grass")) assertEquals(403, table.send("answer", near, "20 $key"))
+        assertEquals(200, table.send("answer", near, "20 end"))
+    }
+
+    @Test fun anEmptyPickAndPickOrderReachTheEngine() {
+        val received = mutableListOf<List<String>>()
+        val state = MOMENTS.first { it.name == "setup" }.state!!
+        val engine = Rehearsal(listOf(state))
+        val table = Match(BOOK, { now }, { object : Engine by engine {
+            override val state get() = engine.state
+            override fun answer(ask: Int, player: Int, picks: List<String>) = engine.answer(ask, player, picks).also { received += picks }
+        } })
+        val (near, far) = List(2) { table.phone("join", null).cookie!! }
+        table.act("start")
+        assertFalse(table.act("answer 3"))
+        val (first, second) = table.view(near).ask!!.options.map { it.key }
+        assertEquals(200, table.send("answer", near, "3 $second $first"))
+        assertEquals(listOf(listOf(second, first)), received)
+        assertEquals(422, table.send("answer", far, "2"))
+        val (again, others) = playing("setup")
+        assertEquals(200, again.send("answer", others[0], "3"))
+    }
+
+    @Test fun boardAnswersOnlyWhatItShows() {
+        val (table, phones) = playing("turn", "knockout")
+        val grass = table.view(phones[0]).card("99")
+        assertFalse(table.act("answer 20 play:$grass:1"))
+        assertFalse(table.act("answer 20"))
+        assertFalse(table.act("answer 21 end"))
+        assertFalse(table.act("answer"))
+        assertEquals(17, table.table().step)
+        assertTrue(table.act("answer 20 attack:0"))
+        assertTrue(table.act("answer 36 pokemon:1"))
+        assertTrue(table.act("answer 35 prize:1"))
+    }
+
+    @Test fun anAimIsReplacedCancelledAndPlayedFromBoard() {
+        val (table, phones) = playing("turn", "knockout")
+        val (near, far) = phones
+        val hand = table.view(near)
+        val starmie = hand.card("64")
+        assertEquals(200, table.send("aim", near, "20 ${hand.card("99")}"))
+        val old = table.table().aim!!
+        assertEquals(listOf(1, 3, 4), old.targets)
+        assertEquals(200, table.send("aim", near, "20 $starmie"))
+        val aim = table.table().aim!!
+        assertEquals(listOf(3), aim.targets)
+        assertEquals(starmie, table.view(near).aim!!.from)
+        assertFalse(table.act("target ${old.id} 3"))
+        assertFalse(table.act("target ${aim.id} 1"))
+        assertFalse(table.act("target ${aim.id}"))
+        assertEquals(409, table.send("aim", far, "20 $starmie"))
+        assertEquals(409, table.send("aim", far, "20"))
+        assertEquals(422, table.send("aim", near, "20 ${hand.card("33")}"))
+        assertEquals(422, table.send("aim", near, "20 x"))
+        assertEquals(aim, table.table().aim)
+        assertEquals(200, table.send("aim", near, "20"))
+        assertNull(table.table().aim)
+        assertFalse(table.act("target ${aim.id} 3"))
+        table.send("aim", near, "20 $starmie")
+        assertTrue(table.act("target ${table.table().aim!!.id} 3"))
+        assertNull(table.table().aim)
+        assertEquals(listOf(35, 36), table.table().asks.map { it.id })
+    }
+
+    @Test fun anAimEndsWithAnAnswerOrAnAbsentPhone() {
+        val (table, phones) = playing("turn", "turn")
+        val (near, far) = phones
+        val grass = table.view(near).card("99")
+        table.send("aim", near, "20 $grass")
+        now += 3999
+        table.send("status", far)
+        assertNotNull(table.table().aim)
+        val aim = table.table().aim!!.id
+        now += 1
+        assertFalse(table.act("target $aim 1"))
+        assertNull(table.table().aim)
+        table.send("aim", near, "20 $grass")
+        now += 4000
+        assertNull(table.view(near).aim)
+        table.send("aim", near, "20 $grass")
+        assertEquals(200, table.send("answer", near, "20 play:$grass:1"))
+        assertNull(table.view(near).aim)
+    }
+
+    @Test fun aNewPhoneTakesTheReleasedSideAndItsName() {
+        val (table, phones) = playing("knockout")
+        val (near, far) = phones
+        table.send("name", far, "Misty")
+        val hand = table.view(far).hand
+        assertFalse(table.act("release 2"))
+        assertFalse(table.act("release"))
+        assertTrue(table.act("release 1"))
+        assertFalse(table.act("release 1"))
+        assertEquals(410, table.send("status", far))
+        assertEquals(410, table.send("answer", far, "35 prize:1"))
+        assertEquals(PlayerView("Misty", "Brushfire", joined = false, present = false), table.view(near).players[1])
+        val replacement = table.phone("join", null).cookie!!
+        val view = table.view(replacement)
+        assertEquals(1, view.player)
+        assertEquals(hand, view.hand)
+        assertEquals("Misty", view.players[1].name)
+        assertEquals(410, table.send("join", far))
+        assertEquals(200, table.send("answer", replacement, "35 prize:1"))
+    }
+
+    @Test fun rematchDealsAgainOnceAndForgetsOldAnswers() {
+        val (table, phones) = playing("knockout", "result")
+        val (near, far) = phones
+        assertEquals(409, table.send("rematch", near))
+        assertFalse(table.act("rematch"))
+        table.send("answer", near, "36 pokemon:3")
+        table.send("answer", far, "35 prize:1")
+        assertEquals(200, table.send("rematch", near))
+        assertEquals(409, table.send("rematch", far))
+        assertEquals(2, deals.size)
+        assertEquals(31, table.table().step)
+        assertEquals(200, table.send("answer", near, "36 pokemon:3"))
+        assertEquals(32, table.table().step)
+        table.send("answer", far, "35 prize:1")
+        assertTrue(table.act("rematch"))
+        assertEquals(3, deals.size)
+    }
 }
