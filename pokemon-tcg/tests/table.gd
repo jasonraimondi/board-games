@@ -2,6 +2,20 @@ extends SceneTree
 
 const SCREEN := Rect2(0, 0, 1920, 1080)
 const SYSTEM_BUTTON := Rect2(1824, 16, 80, 80)
+# One of each event, on the "turn" sample: player 0 has 1 (Active), 3 and 4, player 1 has 2 (Active), 5 and 6.
+const EVENTS := {
+	"first": ["First", 1], "turn": ["Turn", 1, {"amount": 6}], "draw": ["Draw", 0, {"amount": 2}], "draw-far": ["Draw", 1, {"amount": 2}],
+	"bench": ["Bench", 0, {"pokemon": 9, "card": "66"}], "evolve": ["Evolve", 0, {"pokemon": 3, "card": "64"}],
+	"attach": ["Attach", 0, {"pokemon": 1, "card": "102"}], "pluspower": ["Attach", 0, {"pokemon": 1, "card": "84"}],
+	"trainer": ["Trainer", 1, {"card": "92", "pokemon": 1}], "active": ["Active", 0, {"pokemon": 4, "card": "35"}],
+	"active-far": ["Active", 1, {"pokemon": 6, "card": "68"}], "attack": ["Attack", 0, {"pokemon": 1, "text": "Vine Whip"}],
+	"attack-far": ["Attack", 1, {"pokemon": 2, "text": "Flare"}], "coins": ["Coins", 0, {"coins": [true, false], "text": "Twineedle"}],
+	"damage": ["Damage", 1, {"pokemon": 2, "amount": 20, "text": "attack"}], "heal": ["Heal", 0, {"pokemon": 1, "amount": 20}],
+	"heal-bench": ["Heal", 0, {"pokemon": 3, "amount": 0}], "inflict": ["Inflict", 1, {"pokemon": 2, "text": "Paralyzed"}],
+	"shield": ["Shield", 0, {"pokemon": 1}], "discard": ["Discard", 1, {"pokemon": 2, "card": "98"}],
+	"discard-far-bench": ["Discard", 1, {"pokemon": 5, "card": "98"}], "knockout": ["KnockOut", 1, {"pokemon": 2, "card": "28"}],
+	"prize": ["Prize", 0, {"amount": 3}], "prize-far": ["Prize", 1, {"amount": 3}], "retrieve": ["Retrieve", 1, {"card": "98"}],
+	"sudden-death": ["SuddenDeath", 0], "win": ["Win", 1]}
 const MOMENTS := ["setup", "turn", "aiming", "lure", "knockout", "lass", "coin", "result"]
 
 var board
@@ -43,6 +57,9 @@ func _capture(name: String) -> void:
 	if output.is_empty():
 		return
 	await RenderingServer.frame_post_draw
+	_save(name)
+
+func _save(name: String) -> void:
 	var picture := viewport.get_texture().get_image()
 	if picture.save_png(output.path_join("table-%s.png" % name)) != OK:
 		_fail("Capture failed")
@@ -78,6 +95,8 @@ func _show(moment: String, change := func(_board: Dictionary) -> void: pass) -> 
 	bridge.change = change
 	board.previous = ""
 	board.modal = ""
+	board.resumed = true
+	board.set_process(true)
 	board._stay()
 	board._refresh()
 	await _frame()
@@ -87,7 +106,9 @@ func _kept_empty(name: String) -> void:
 	var modal: String = board.modal
 	for x in range(1824, 1905, 16):
 		for y in range(16, 97, 16):
-			await _touch(Vector2(x, y))
+			board.block_until = 0
+			_contact(Vector2(x, y))
+	await _frame()
 	if not bridge.sent.is_empty() or board.modal != modal:
 		_fail("Tappable under the Board OS button: " + name)
 
@@ -196,15 +217,224 @@ func _guards() -> void:
 	if "6" in board.cards or board.words.any(func(word): return "Gyarados" in word):
 		_fail("Board shows a hidden card")
 
-func _rematch() -> void:
+func _events(before: Dictionary, after: Dictionary) -> Array:
+	return board.Motion.fresh(before, after).map(func(event): return event.kind)
+
+func _news() -> void:
 	bridge.moment = "result"
-	var before: Dictionary = JSON.parse_string(bridge.tableBoard())
-	var after := before.duplicate(true)
-	after.step = 3
-	after.events = [{"n": 1, "kind": "First", "player": 1}, {"n": 2, "kind": "Turn", "player": 1}, {"n": 3, "kind": "Draw", "player": 1}]
-	var sounds: Array = board.Motion.between(before, after).map(func(event): return event.sound)
-	if sounds != ["next", "card"]:
-		_fail("A rematch starts with the sounds %s" % [sounds])
+	bridge.change = func(_state): pass
+	var old: Dictionary = JSON.parse_string(bridge.tableBoard())
+	var next := old.duplicate(true)
+	bridge.happen(next, [["Turn", 0, {"amount": 32}], ["Draw", 0, {"amount": 1}]])
+	if _events(old, next) != ["Turn", "Draw"]:
+		_fail("The next step plays %s" % [_events(old, next)])
+	if _events({}, next) != []:
+		_fail("A restart replays %s" % [_events({}, next)])
+	if _events(old, old) != []:
+		_fail("The same step plays twice")
+	var missed := next.duplicate(true)
+	missed.events = missed.events.slice(-1)
+	if _events(old, missed) != []:
+		_fail("Half of a missed step plays: %s" % [_events(old, missed)])
+	var rematch := old.duplicate(true)
+	rematch.step = 0
+	rematch.events = []
+	bridge.happen(rematch, [["Mulligan", 1], ["First", 1], ["Turn", 1, {"amount": 1}]])
+	if _events(old, rematch) != []:
+		_fail("A rematch replays %s" % [_events(old, rematch)])
+	var later := rematch.duplicate(true)
+	bridge.happen(later, [["Bench", 1, {"pokemon": 3, "card": "46"}]])
+	if _events(rematch, later) != ["Bench"]:
+		_fail("After a rematch, event 4 plays %s" % [_events(rematch, later)])
+
+func _restart() -> void:
+	await _show("turn")
+	board._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	_continue([["Attack", 0, {"pokemon": 1, "text": "Vine Whip"}], ["Turn", 1, {"amount": 6}]])
+	if board.motion.running():
+		_fail("Waking up replays what happened meanwhile")
+	var last: Dictionary = JSON.parse_string(bridge.tableBoard()).events.back()
+	bridge.change = func(state):
+		state.events = range(9, 39).map(func(n): return last.merged({"n": n}, true))
+	var running: Node = board
+	board = running.duplicate()
+	board.set_script(running.get_script())
+	viewport.add_child(board)
+	board.set_process(false)
+	board.plugin = bridge
+	board._host()
+	if board.motion.running() or not board.motion.timeline.is_empty() or board.view.events.size() != 30:
+		_fail("An app restart in a match replays old events")
+	_continue([["Attach", 0, {"pokemon": 1, "card": "102"}]])
+	if board.motion.timeline.map(func(entry): return entry.event.kind) != ["Attach"]:
+		_fail("After an app restart the next step does not play alone")
+	board.free()
+	board = running
+
+func _notices() -> void:
+	var notices := {"OtherVersion": "The game was updated, so the saved match cannot go on.", "Damaged": "The saved match could not be opened.",
+		"Unsaved": "Saving failed. The table keeps trying."}
+	for notice in notices:
+		await _show("lobby", func(state): state.notice = notice)
+		await _capture("lobby-" + notice.to_lower())
+		for words in board.upright:
+			if notices[notice] not in words:
+				_fail("One side of the lobby does not show " + notice)
+	await _show("turn", func(state):
+		state.notice = "Unsaved"
+		state.players[1].present = false)
+	await _capture("unsaved")
+	for words in board.upright:
+		if not "Not saved, retrying" in words:
+			_fail("One player does not see that saving failed")
+	await _show("turn")
+	if "Not saved, retrying" in board.words:
+		_fail("The table says that saving failed without a notice")
+
+func _times() -> void:
+	var state := {"step": 1, "events": []}
+	bridge.happen(state, [["Attack", 0, {"pokemon": 1, "text": "Twineedle"}], ["Coins", 0, {"coins": [true, false], "text": "Twineedle"}],
+		["Damage", 1, {"pokemon": 2, "amount": 30, "text": "attack"}], ["Turn", 1, {"amount": 2}], ["Draw", 1, {"amount": 1}]])
+	var times: Array = board.Motion.schedule(state.events).map(func(entry): return [entry.event.kind, snappedf(entry.at, .01), snappedf(entry.land, .01)])
+	if times != [["Attack", 0.0, 0.0], ["Coins", 0.9, 2.95], ["Damage", 2.95, 3.09], ["Turn", 3.65, 3.65], ["Draw", 4.05, 4.45]]:
+		_fail("An attack with two coins runs at %s" % [times])
+
+func _begin(happenings: Array, moment := "turn") -> void:
+	await _show(moment)
+	_continue(happenings)
+
+func _continue(happenings: Array) -> void:
+	board.set_process(false)
+	var earlier: Callable = bridge.change
+	bridge.change = func(state):
+		earlier.call(state)
+		bridge.happen(state, happenings)
+	board._refresh()
+
+func _pass(seconds: float) -> void:
+	board._advance(seconds)
+	await _frame()
+
+func _coin_words() -> Array:
+	return board.words.filter(func(word): return word in ["Heads", "Tails"])
+
+func _attack_in_order() -> void:
+	await _begin([["Attack", 0, {"pokemon": 1, "text": "Vine Whip"}], ["Coins", 0, {"coins": [true, false], "text": "Vine Whip"}],
+		["Damage", 1, {"pokemon": 2, "amount": 20, "text": "attack"}], ["Turn", 1, {"amount": 6}]])
+	await _pass(0.4)
+	for words in board.upright:
+		if not "attacks with" in words or not "Vine Whip" in words:
+			_fail("An attack from the phone is not announced to both sides")
+	await _pass(0.6)
+	if _coin_words() or not "30 HP" in board.words:
+		_fail("The attack gives its result away: %s" % [board.words])
+	await _pass(0.85)
+	if _coin_words() != ["Heads", "Heads"]:
+		_fail("After the first coin both sides read %s" % [_coin_words()])
+	await _pass(0.9)
+	if _coin_words() != ["Heads", "Tails", "Heads", "Tails"] or "10 HP" in board.words:
+		_fail("After the second coin both sides read %s" % [_coin_words()])
+	await _pass(0.45)
+	if not "10 HP" in board.words or not "Your turn" in board.words or int(board.view.table.player) != 0:
+		_fail("The damage did not land before the turn changed")
+	await _pass(0.6)
+	if int(board.view.table.player) != 1:
+		_fail("The turn did not change")
+
+func _buttons_in_motion() -> void:
+	for skipped in [true, false]:
+		await _begin([["Attach", 0, {"pokemon": 1, "card": "102"}]])
+		await _pass(0.1)
+		if board.targets.keys().any(func(key): return key.trim_suffix("@far") not in ["menu", "sound"]):
+			_fail("Buttons work during motion: %s" % [board.targets.keys()])
+		bridge.sent.clear()
+		_contact(Vector2(1290, 618))
+		if not board.motion.running():
+			_fail("A double tap on an attack skips its motion")
+		if skipped:
+			await _tap_half(0, 1290, 78)
+		else:
+			await _pass(5)
+		if board.motion.running():
+			_fail("A tap or the end did not stop the motion")
+		_contact(Vector2(1290, 618))
+		if not bridge.sent.is_empty():
+			_fail("A tap acted on a button that had just appeared")
+		await _expect(0, 1290, 78, "answer 20 attack:0")
+	await _begin([["Attach", 0, {"pokemon": 1, "card": "102"}]])
+	await _touch(Vector2(1864, 56))
+	if not board.motion.running():
+		_fail("The Board OS button skips motion")
+	await _tap_half(0, 1860, 481)
+	if board.modal != "menu" or not board.targets.has("back"):
+		_fail("The menu does not open during motion")
+	await _begin([["Trainer", 0, {"card": "91"}], ["Trainer", 0, {"card": "94"}], ["Trainer", 0, {"card": "91"}]])
+	await _pass(4.05)
+	if board.motion.running():
+		_fail("Motion takes longer than 4 seconds")
+	await _begin([["Trainer", 0, {"card": "91"}]])
+	await _pass(0.2)
+	_continue([["Draw", 0, {"amount": 2}]])
+	await _pass(0.5)
+	if not "91" in board.cards or int(board.view.table.sides[0].deck) != 40:
+		_fail("A new step cut the motion before it short")
+	await _pass(0.6)
+	if board.motion.running():
+		_fail("Two quick steps do not hurry")
+
+func _every_motion(suffix: String) -> void:
+	for name in EVENTS:
+		await _begin([EVENTS[name]], "result" if name == "win" else "turn")
+		var shown := ["30", "28", "65", "35", "46", "68", null, EVENTS[name][2].get("card") if EVENTS[name].size() > 2 else null]
+		var length: float = board.motion.length
+		if length < 0.3:
+			_fail("No motion for " + name)
+		for i in 9:
+			await _pass(length / 10)
+			if name != "win" and board.cards.any(func(card): return card not in shown):
+				_fail("%s shows a card that is not on the table: %s" % [name, board.cards])
+			if name.begins_with("draw") or name.begins_with("prize"):
+				if board.cards.count(null) == 2 and board.motion.now().size():
+					_fail("No card flies for " + name)
+			if not output.is_empty() and i in [1, 4, 7]:
+				await RenderingServer.frame_post_draw
+				_save("motion-%s%s-%d" % [name, suffix, i])
+		bridge.sent.clear()
+		for point in [Vector2(1824, 16), Vector2(1864, 56), Vector2(1904, 96)]:
+			await _touch(point)
+		if not board.motion.running() or not bridge.sent.is_empty():
+			_fail("Tappable under the Board OS button during " + name)
+		await _pass(length)
+		if board.motion.running():
+			_fail("%s does not end" % name)
+
+func _facing() -> void:
+	await _show("turn", _crowd)
+	for player in 2:
+		var words: Array = board.upright[player]
+		for hp in [["10 HP", "50 HP"], ["100 HP", "40 HP", "30 HP"]][player]:
+			if hp not in words:
+				_fail("Player %d cannot read %s on the other side" % [player, hp])
+		for mark in ["Paralyzed", "Poisoned", "Protected"]:
+			if words.count(mark) != 2:
+				_fail("Player %d reads %s %d times, not on both sides" % [player, mark, words.count(mark)])
+	await _show("lobby")
+	for words in board.upright:
+		for word in ["Scan to join", "Start", "Close table", "Ash"]:
+			if word not in words:
+				_fail("The lobby shows %s to one side only" % word)
+	await _show("turn")
+	await _tap_half(1, 1860, 481)
+	await _capture("menu-far")
+	await _kept_empty("menu-far")
+	if not "Menu" in board.upright[1] or board.upright[0].count("Menu") != 1:
+		_fail("The menu does not face the far player")
+	await _touch(Vector2(960, 666))
+	await _capture("players-far")
+	await _kept_empty("players-far")
+	await _touch(Vector2(400, 364))
+	await _capture("new-phone-far")
+	await _expect(0, 750, -100, "release 0")
 
 func _every_pokemon() -> void:
 	var types := {}
@@ -242,46 +472,49 @@ func _every_pokemon() -> void:
 
 func _menu() -> void:
 	await _show("turn")
+	for player in 2:
+		await _tap_half(player, 1860, 390)
+		if board.sound.on:
+			_fail("Player %d cannot mute" % player)
+		await _capture("muted")
+		await _tap_half(player, 1860, 390)
 	await _touch(Vector2(1860, 1018))
 	await _capture("menu")
 	await _kept_empty("menu")
-	await _touch(Vector2(960, 467))
-	if board.sound.on:
-		_fail("Sound stayed on")
-	await _touch(Vector2(960, 467))
-	await _expect(0, 960, 263, "")
+	await _expect(0, 960, 210, "")
 	if board.modal != "":
 		_fail("Back did not close the menu")
 	await _touch(Vector2(1860, 1018))
-	await _touch(Vector2(960, 361))
+	await _touch(Vector2(960, 414))
 	if board.modal != "players":
 		_fail("Players did not open")
 	await _capture("players")
 	await _kept_empty("players")
-	await _touch(Vector2(1505, 622))
+	await _touch(Vector2(1520, 716))
 	await _capture("new-phone")
 	await _expect(0, 1170, 100, "release 1")
-	for control in [Vector2(1860, 1018), Vector2(960, 361), Vector2(1505, 392), Vector2(750, 640)]:
+	for control in [Vector2(1860, 1018), Vector2(960, 414), Vector2(1520, 436), Vector2(750, 640)]:
 		await _touch(control)
 	if board.modal != "" or bridge.sent != ["release 1"]:
 		_fail("Cancel did not go back")
-	for control in [Vector2(1860, 1018), Vector2(960, 573), Vector2(1170, 640)]:
+	for control in [Vector2(1860, 1018), Vector2(960, 520), Vector2(1170, 640)]:
 		await _touch(control)
 	if bridge.sent != ["release 1", "close"]:
 		_fail("Close from the match failed")
 
 func _lobby() -> void:
-	await _show("lobby")
-	await _expect(0, 1260, 380, "")
-	await _expect(0, 1035, 240, "swap-sides")
-	await _expect(0, 1485, 240, "swap-decks")
-	await _show("lobby", func(state): state.players[1].merge({"name": "Misty", "joined": true, "present": true}, true))
-	await _capture("lobby-ready")
-	await _expect(0, 1260, 380, "start")
-	await _touch(Vector2(1478, 99))
-	await _touch(Vector2(1170, 640))
-	if bridge.sent != ["start", "close"]:
-		_fail("Close from the lobby failed: %s" % [bridge.sent])
+	for player in 2:
+		await _show("lobby")
+		await _expect(player, 1550, 285, "")
+		await _expect(player, 1383, 138, "swap-sides")
+		await _expect(player, 1717, 138, "swap-decks")
+		await _show("lobby", func(state): state.players[1].merge({"name": "Misty", "joined": true, "present": true}, true))
+		await _capture("lobby-ready")
+		await _expect(player, 1550, 285, "start")
+		await _tap_half(player, 1550, 434)
+		await _touch(Vector2(750, 440) if player else Vector2(1170, 640))
+		if bridge.sent != ["start", "close"]:
+			_fail("Close from the lobby failed: %s" % [bridge.sent])
 
 func _run() -> void:
 	viewport = SubViewport.new()
@@ -312,13 +545,23 @@ func _run() -> void:
 		await _both_sides(int(swapped))
 	bridge.swapped = false
 	await _guards()
-	_rematch()
+	_news()
+	await _restart()
+	await _notices()
+	_times()
+	await _attack_in_order()
+	await _buttons_in_motion()
+	await _every_motion("")
+	bridge.swapped = true
+	await _every_motion("-swapped")
+	bridge.swapped = false
+	await _facing()
 	await _every_pokemon()
 	await _menu()
 	await _lobby()
 	if failed:
 		quit(1)
 		return
-	print("Board table passed")
+	print("Board table passed, %d frames" % Engine.get_process_frames())
 	create_timer(0.5).timeout.connect(func(): quit(1))
-	await _touch(Vector2(1718, 99))
+	await _touch(Vector2(1772, 974))

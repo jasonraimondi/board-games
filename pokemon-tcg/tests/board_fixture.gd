@@ -27,6 +27,15 @@ func _swap(board: Dictionary) -> void:
 		if board.table.result:
 			board.table.result.winner = 1 - board.table.result.winner
 
+func happen(state: Dictionary, happenings: Array) -> void:
+	state.step += 1
+	for happening in happenings:
+		var event := {"n": state.events.back().n + 1 if state.events else 1, "kind": happening[0], "player": happening[1], "pokemon": null, "card": null,
+			"amount": null, "coins": [], "text": ""}
+		if happening.size() > 2:
+			event.merge(happening[2], true)
+		state.events.append(event)
+
 func tableQr() -> PackedByteArray:
 	var pixels := PackedByteArray()
 	pixels.resize(512 * 512)
@@ -45,10 +54,16 @@ func cardFaces() -> String:
 class Recorder extends "res://table.gd":
 	var problems := []
 	var words := []
+	var upright := [[], []]
 	var cards := []
+
+	func _say(message: String) -> void:
+		words.append(message)
+		upright[0 if base.y.y > 0 else 1].append(message)
 
 	func _draw() -> void:
 		words.clear()
+		upright = [[], []]
 		cards.clear()
 		super()
 
@@ -68,7 +83,7 @@ class Recorder extends "res://table.gd":
 		super(rect)
 
 	func _text(x: float, y: float, width: float, message: String, size: int, color := CREAM, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-		words.append(message)
+		_say(message)
 		var fitted := _fit(message, width, size)
 		if fitted < 24:
 			problems.append("Small text: " + message)
@@ -80,13 +95,25 @@ class Recorder extends "res://table.gd":
 		super(x, y, width, message, size, color, align)
 
 	func _paragraph(x: float, y: float, width: float, message: String, size: int, lines: int, color := CREAM) -> void:
-		words.append(message)
+		_say(message)
 		var font := ThemeDB.fallback_font
 		var height := font.get_multiline_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, width, size).y
 		if size < 24 or height > font.get_height(size) * lines + 1:
 			problems.append("Small or clipped text: " + message)
 		_area(Rect2(x, y - size, width, height), message)
 		super(x, y, width, message, size, lines, color)
+
+	func _energy(type: String, center: Vector2, radius: float) -> void:
+		_area(Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2), "energy " + type)
+		super(type, center, radius)
+
+	func _symbol(kind: String, center: Vector2, radius: float, color: Color) -> void:
+		_area(Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2), "symbol " + kind)
+		super(kind, center, radius, color)
+
+	func _coin(center: Vector2, heads: bool, radius: float, width := 1.0) -> void:
+		_area(Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2), "coin")
+		super(center, heads, radius, width)
 
 	func _picture(rect: Rect2, card: Variant) -> void:
 		cards.append(card)
