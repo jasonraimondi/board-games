@@ -1,0 +1,116 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  cellToTable, centerStrips, contains, draftSlots, isTurned, menuButtons, seatAreas, seats, squareSize, tableToCell,
+  type IslandFrame, type Rect,
+} from '../src/layout.ts'
+
+const box = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height })
+const lone = { minX: 0, maxX: 0, minY: 0, maxY: 0 }
+const overlap = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+const settingsButton = box(1824, 16, 80, 80)
+
+const tappable: readonly (readonly [string, Rect])[] = [
+  ...seats.flatMap(seat => (['island', 'well', 'rotate', 'done'] as const)
+    .map(area => [`${area} ${seat}`, seatAreas[seat][area]] as const)),
+  ...draftSlots.current.map((area, index) => [`current ${index}`, area] as const),
+  ...draftSlots.next.map((area, index) => [`next ${index}`, area] as const),
+  ['north menu', menuButtons.north],
+  ['south menu', menuButtons.south],
+]
+
+test('trays and islands sit in the four corners', () => {
+  assert.deepEqual(seatAreas.map(({ tray }) => tray), [
+    box(24, 120, 192, 408), box(1704, 120, 192, 408), box(24, 552, 192, 408), box(1704, 552, 192, 408),
+  ])
+  assert.deepEqual(seatAreas.map(({ island }) => island), [
+    box(240, 24, 504, 504), box(1176, 24, 504, 504), box(240, 552, 504, 504), box(1176, 552, 504, 504),
+  ])
+})
+
+test('each tray runs from the center line out to its player', () => {
+  const { name, well, rotate, done } = seatAreas[2]
+  assert.deepEqual([name, well, rotate, done], [
+    box(24, 552, 192, 40), box(40, 608, 160, 160), box(32, 784, 176, 72), box(32, 872, 176, 88),
+  ])
+  const north = seatAreas[1]
+  assert.deepEqual([north.name, north.well, north.rotate, north.done], [
+    box(1704, 488, 192, 40), box(1720, 312, 160, 160), box(1712, 224, 176, 72), box(1712, 120, 176, 88),
+  ])
+})
+
+test('the draft and the center strips fill the middle', () => {
+  assert.deepEqual(draftSlots.current.map(({ x, y }) => [x, y]), [[768, 244], [768, 412], [768, 580], [768, 748]])
+  assert.deepEqual(draftSlots.next.map(({ x, y }) => [x, y]), [[976, 244], [976, 412], [976, 580], [976, 748]])
+  for (const { width, height } of [...draftSlots.current, ...draftSlots.next]) assert.deepEqual([width, height], [176, 88])
+  assert.deepEqual(centerStrips, { north: box(768, 24, 384, 196), south: box(768, 860, 384, 196) })
+})
+
+test('no tappable area overlaps another, the settings button or the table edge', () => {
+  assert.equal(tappable.length, 26)
+  for (const [index, [name, area]] of tappable.entries()) {
+    assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1920 && area.y + area.height <= 1080, name)
+    assert.equal(overlap(area, settingsButton), false, `${name} and settings`)
+    for (const [other, otherArea] of tappable.slice(index + 1)) {
+      assert.equal(overlap(area, otherArea), false, `${name} and ${other}`)
+    }
+  }
+  for (const { tray } of seatAreas) assert.equal(overlap(tray, settingsButton), false)
+})
+
+test('a lone start tile is in the middle of each island window', () => {
+  const centers = seats.map(seat => cellToTable({ seat, size: 5, bounds: lone }, { x: 0, y: 0 }))
+  assert.deepEqual(centers, [{ x: 492, y: 276 }, { x: 1428, y: 276 }, { x: 492, y: 804 }, { x: 1428, y: 804 }])
+})
+
+test('north seats see their island turned 180 degrees', () => {
+  assert.deepEqual(seats.map(isTurned), [true, true, false, false])
+  const southEastOf = { x: 1, y: 2 }
+  assert.deepEqual(cellToTable({ seat: 2, size: 5, bounds: lone }, southEastOf), { x: 564, y: 948 })
+  assert.deepEqual(cellToTable({ seat: 0, size: 5, bounds: lone }, southEastOf), { x: 420, y: 132 })
+  assert.deepEqual(cellToTable({ seat: 3, size: 7, bounds: lone }, southEastOf), { x: 1484, y: 916 })
+  assert.deepEqual(cellToTable({ seat: 1, size: 7, bounds: lone }, southEastOf), { x: 1372, y: 164 })
+})
+
+test('the window follows the middle of the island, by half squares when it is even', () => {
+  const bounds = { minX: 0, maxX: 3, minY: -2, maxY: 0 }
+  assert.deepEqual(cellToTable({ seat: 2, size: 5, bounds }, { x: 0, y: 0 }), { x: 384, y: 876 })
+  assert.deepEqual(cellToTable({ seat: 0, size: 5, bounds }, { x: 0, y: 0 }), { x: 600, y: 204 })
+})
+
+test('a square owns every pixel up to its edges', () => {
+  const south: IslandFrame = { seat: 2, size: 5, bounds: lone }
+  assert.deepEqual(tableToCell(south, { x: 457, y: 839 }), { x: 0, y: 0 })
+  assert.deepEqual(tableToCell(south, { x: 455, y: 841 }), { x: -1, y: 1 })
+  const north: IslandFrame = { seat: 0, size: 5, bounds: lone }
+  assert.deepEqual(tableToCell(north, { x: 455, y: 313 }), { x: 1, y: -1 })
+})
+
+test('every cell survives the round trip from every seat', () => {
+  const shapes = [lone, { minX: -3, maxX: 0, minY: -1, maxY: 1 }, { minX: -1, maxX: 3, minY: 0, maxY: 3 }]
+  for (const seat of seats) {
+    for (const size of [5, 7] as const) {
+      for (const bounds of shapes) {
+        const frame = { seat, size, bounds }
+        for (let y = -6; y <= 6; y++) {
+          for (let x = -6; x <= 6; x++) assert.deepEqual(tableToCell(frame, cellToTable(frame, { x, y })), { x, y })
+        }
+      }
+    }
+  }
+})
+
+test('the island window holds 7 squares, or 9 in the 7×7 game', () => {
+  assert.equal(7 * squareSize(5), 504)
+  assert.equal(9 * squareSize(7), 504)
+})
+
+test('a rectangle contains its first pixel and not the one past its end', () => {
+  const area = box(10, 20, 30, 40)
+  assert.equal(contains(area, { x: 10, y: 20 }), true)
+  assert.equal(contains(area, { x: 39, y: 59 }), true)
+  assert.equal(contains(area, { x: 40, y: 30 }), false)
+  assert.equal(contains(area, { x: 20, y: 60 }), false)
+})
