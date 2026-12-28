@@ -79,8 +79,8 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
             Kind.Active -> {
                 val pokemon = enter(player, (picks.single() as PickCard).card)
                 change(player) { copy(active = pokemon) }
-                val basics = side(player).hand.filter(::isBasic)
-                if (basics.isNotEmpty()) ask(player, Kind.Bench, basics.map(::PickCard), 0, BENCH)
+                // Asked even without another Basic, because the others would learn that from a missing question.
+                ask(player, Kind.Bench, side(player).hand.filter(::isBasic).map(::PickCard), 0, BENCH)
             }
             Kind.Bench -> for (pick in picks) bench(player, (pick as PickCard).card)
             Kind.Menu -> act(player, picks.single())

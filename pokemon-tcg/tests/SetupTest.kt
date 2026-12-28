@@ -100,10 +100,24 @@ class SetupTest {
         chance.assertUsedUp()
     }
 
-    @Test fun nobodyIsAskedForABenchWithoutMoreBasics() {
-        val game = start(Script(true, tops = listOf(near, "46 98 98 98 98 24 94")))
-        game.choose(1, "46")
-        assertEquals(listOf(0 to Kind.Active), game.kinds())
+    @Test fun nobodyElseLearnsWhetherAPlayerHasAnotherBasic() {
+        fun seenByOthers(hand: String): List<Any> {
+            val game = start(Script(true, tops = listOf(near, hand)))
+            val seen = mutableListOf<Any>()
+            fun look() { seen.addAll(listOf(boardView(emptyList(), game, null), phoneView(0, emptyList(), game, null))) }
+            game.choose(1, "46")
+            look()
+            game.choose(0, "44")
+            look()
+            game.choose(0)
+            look()
+            assertEquals(listOf(1 to Kind.Bench), game.kinds())
+            game.choose(1)
+            look()
+            assertEquals(listOf(0 to Kind.Menu), game.kinds())
+            return seen
+        }
+        assertEquals(seenByOthers("46 28 98 98 98 24 94"), seenByOthers("46 98 98 98 98 24 94"))
     }
 
     @Test fun atMostFiveGoOnTheOpeningBench() {

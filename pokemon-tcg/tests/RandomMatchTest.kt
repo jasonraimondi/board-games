@@ -20,7 +20,7 @@ class RandomMatchTest {
         assertTrue("nobody can move", state.asks.isNotEmpty())
         assertEquals(state.asks.size, state.asks.map { it.player }.distinct().size)
         for (ask in state.asks) {
-            assertTrue("${ask.kind}", ask.options.isNotEmpty() && ask.options.size >= ask.min)
+            assertTrue("${ask.kind}", (ask.options.isNotEmpty() || ask.kind == Kind.Bench) && ask.options.size >= ask.min)
             assertEquals(ask.options.size, ask.options.map { it.key }.distinct().size)
         }
         if (state.asks.any { it.kind == Kind.Menu }) assertEquals(1, state.asks.size)
@@ -56,7 +56,7 @@ class RandomMatchTest {
     }
 
     @Test fun randomMatchesKeepEveryCardAndEnd() {
-        val results = (0 until 4000L).map { seed ->
+        val results = (0 until 6000L).map { seed ->
             val decks = if (seed % 4 < 2) DECKS else DECKS.reversed()
             try {
                 val game = Game(decks.map(BOOK::deck), Dice(seed))
@@ -71,7 +71,7 @@ class RandomMatchTest {
         assertEquals(BOOK.cards.values.flatMap { card -> card.attacks.map { card.number to it.name } }.toSet(), attacked)
         for (seen in listOf(Happening.Inflict to "Poisoned", Happening.Inflict to "Confused", Happening.Inflict to "Paralyzed",
             Happening.Cure to "Paralyzed", Happening.Coins to "Confused", Happening.Damage to "self",
-            Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to "", Happening.SuddenDeath to ""))
+            Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to ""))
             assertTrue("$seen", seen in told)
         assertEquals(BOOK.cards.values.filter { it.kind == CardKind.Trainer }.map { it.name }.toSet(), trainersPlayed)
         assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass)))

@@ -242,7 +242,10 @@ class AttackTest {
         val table = bothFall(chance = chance)
         assertNull(table.state.result)
         assertEquals(Happening.SuddenDeath, table.state.events.last().kind)
-        for (player in 0..1) table.choose(player, table.keys(player).single())
+        for (player in 0..1) {
+            table.choose(player, table.keys(player).single())
+            table.choose(player)
+        }
         assertEquals(listOf(1, 1), table.state.sides.map { it.prizes.size })
         chance.assertUsedUp()
     }

@@ -394,6 +394,7 @@
 
     function readyText({ kind, max }) {
       const count = picked.length;
+      if (!view.ask.options.length) return 'Continue';
       if (kind === 'Bench') return count ? `Ready · ${count} on Bench` : 'Ready · empty Bench';
       return count ? `Take back ${count} of ${max}` : 'Take none';
     }
@@ -420,7 +421,7 @@
       if (screen === 'result') return 'Match over';
       if (looking) return looking === 'retreat' ? 'Retreat' : 'Your hand';
       return {
-        Menu: 'Your turn', Active: 'Choose your Active Pokémon', Bench: 'Choose your Bench', Trade: 'Choose a card to trade',
+        Menu: 'Your turn', Active: 'Choose your Active Pokémon', Bench: ask?.options.length ? 'Choose your Bench' : 'No other Basic Pokémon', Trade: 'Choose a card to trade',
         Lure: `Choose ${other}’s new Active`, Mulligan: `${other} has no Basic`, Bonus: 'Take extra cards?', Prize: 'Take a Prize',
         Replace: 'Choose a new Active', Energy: 'Choose an Energy', Retrieve: 'Take back Energy', Lass: `${other}’s hand`
       }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
@@ -438,7 +439,7 @@
       if (looking === 'retreat') return choosingPayment() ? 'Choose the Energy to pay' : 'Choose your new Active · nothing paid yet';
       const own = {
         Menu: `${attacks().length ? 'Attack here or on Board · ' : ''}Energy ${table.sides[player].energyUsed ? 'used' : 'not used'}`,
-        Active: 'Tap a bright card', Bench: 'Tap Basic Pokémon, or leave it empty', Trade: 'It goes to the discard pile',
+        Active: 'Tap a bright card', Bench: ask?.options.length ? 'Tap Basic Pokémon, or leave it empty' : 'Your Bench stays empty for now', Trade: 'It goes to the discard pile',
         Lure: 'Tap one here or on Board', Mulligan: `${other} shows this hand and draws a new one`,
         Bonus: `${other} had no Basic Pokémon`, Prize: 'Tap one here or on Board', Replace: 'Tap one here or on Board',
         Energy: 'Tap one here or on Board', Retrieve: `Choose up to ${ask?.max} cards`, Lass: 'Trainers go back into both decks'

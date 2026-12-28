@@ -75,14 +75,14 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Mulligan` | The opponent of a player without a Basic. `shown` holds the seven cards | `Seen` | 1 | Phone |
 | `Bonus` | Same player, after the redraw | `PickNumber` 0 to 2 | 1 | Phone |
 | `Active` | Both at once, once both have a Basic | `PickCard` | 1 | Phone |
-| `Bench` | Each after their own `Active`, unless the hand holds no more Basics. Pick order is Bench order | `PickCard` | 0–5 | Phone |
+| `Bench` | Each after their own `Active`. Pick order is Bench order. With no more Basics it has no options and is answered with an empty pick, so that nobody else can tell | `PickCard` | 0–5 | Phone |
 | `Menu` | The turn player | `Play`, `Attack`, `Retreat`, `EndTurn` | 1 | Phone: everything. Board: `Attack`, `Retreat`, `EndTurn` |
 | `Prize` | The player who takes a Prize | `PickPrize` | 1 | Both |
 | `Replace` | The player whose Active is gone | `PickPokemon` from the Bench | 1 | Both |
 | `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Both |
 | `Energy` | Super Potion or Energy Removal, if types differ | `PickEnergy` | 1 | Both |
 | `Trade` | Energy Retrieval: the card to give up | `PickCard` from the hand | 1 | Phone |
-| `Retrieve` | Energy Retrieval: Energy to take back | `PickCard` from the discard pile | 0–2 | Phone |
+| `Retrieve` | Energy Retrieval: Energy to take back. Not asked if the discard pile held none before the trade | `PickCard` from the discard pile | 0–2 | Phone |
 | `Lass` | Both at once. `shown` holds the other hand | `Seen` | 1 | Phone |
 
 The phone of the asked player gets every option. `Ask.onBoard()` leaves out what would show a hidden card, so an ask with no options on Board is answered on the phone: say who Board waits for. Board and phone have equal standing, and the first accepted answer counts. The later one is refused because its ask is closed.

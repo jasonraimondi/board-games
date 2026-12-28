@@ -523,7 +523,6 @@ func _every_pokemon() -> void:
 	for type in needed:
 		if not board.ENERGY.has(type) or board._shape(type).is_empty():
 			_fail("No symbol for " + type)
-	var later := []
 	for number in board.faces:
 		var face: Dictionary = board.faces[number]
 		if face.kind != "Pokemon":
@@ -536,11 +535,6 @@ func _every_pokemon() -> void:
 		for attack in face.attacks:
 			if not attack.name in board.words:
 				_fail("%s does not show %s" % [face.name, attack.name])
-		if "Coming in the next build" in board.words:
-			later.append(face.name)
-	later.sort()
-	if later != []:
-		_fail("Attacks of the next build are on %s" % [later])
 
 func _menu() -> void:
 	await _show("turn")

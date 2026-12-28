@@ -11,7 +11,7 @@ class BrowserTest : Phones() {
     @Test fun twoPhonesTakeTwoSeats() {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
         val server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(),
-            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { decks, _ -> Game(decks, Script(tops = listOf("65 35 44 102 102 6 91", "55 46 98 98 24 75 94"))) }) }
+            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { decks, _ -> Game(decks, Script(tops = listOf("65 35 44 102 102 6 91", "46 98 98 98 24 75 94"))) }) }
         val (a, b, late) = List(3) { "p$it-" + nonce().take(6) }
         server.start()
         var running = true
@@ -50,6 +50,16 @@ class BrowserTest : Phones() {
             assertTrue(server.act("start"))
             wait(a, "document.querySelectorAll('#hand .card').length === 7")
             wait(b, "document.querySelectorAll('#hand .card').length === 7")
+
+            tapCard(b, "Staryu")
+            tap(b, "Make Active")
+            tap(b, "Ready · empty Bench")
+            tapCard(a, "Charmander")
+            tap(a, "Make Active")
+            title(a, "No other Basic Pokémon")
+            says(b, "status", "$markup chooses a Bench")
+            tap(a, "Continue")
+            wait(a, "view.ask === null")
 
             assertTrue(server.act("close"))
             says(a, "title", "Table closed")

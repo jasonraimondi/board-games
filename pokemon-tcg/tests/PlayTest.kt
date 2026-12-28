@@ -76,7 +76,8 @@ class PlayTest : Phones() {
                 phone("title", "Match over")
             } else if (own != null) {
                 board(own.board)
-                if (!reading) phone("title", own.phone)
+                val onlyContinue = now.asks.any { it.player == player && it.options.isEmpty() }
+                if (!reading) phone("title", if (onlyContinue) "No other Basic Pokémon" else own.phone)
             } else {
                 val waits = prompts.getValue(awaited!!.kind)
                 board(waits.boardWaits)
@@ -319,9 +320,9 @@ class PlayTest : Phones() {
                 ?: ask.options.filterIsInstance<Retreat>().lastOrNull()
                 ?: EndTurn
             Kind.Bonus, Kind.Prize -> ask.options.last()
-            else -> ask.options.first()
+            else -> ask.options.firstOrNull()
         }
-        return Choice(ask, listOf(pick))
+        return Choice(ask, listOfNotNull(pick))
     }
 
     /** Plays any match to its end. Whatever Board offers is done there if [onBoard] says so, and on the phone otherwise. */
@@ -351,7 +352,7 @@ class PlayTest : Phones() {
     }
 
     private fun nameOf(card: Int) = DEALT[card].name.substringBefore(" ♂")
-    private fun nameOf(choice: Choice) = when (val pick = choice.picks.single()) {
+    private fun nameOf(choice: Choice) = when (val pick = choice.picks.singleOrNull()) {
         is Attack -> "Attack"
         is Retreat -> "Retreat"
         is Play -> if (pick.target == null) "Play" else "Target"
@@ -366,7 +367,7 @@ class PlayTest : Phones() {
     private fun carryOut(state: State, choice: Choice, onBoard: Boolean) {
         val ask = choice.ask
         val session = phones[ask.player]
-        val pick = choice.picks.single()
+        val pick = choice.picks.singleOrNull() ?: return tap(session, "Continue")
         if (onBoard && pick is Retreat) {
             table.tap("retreat")
             val payments = ask.options.filterIsInstance<Retreat>().map { it.pay }.distinct()

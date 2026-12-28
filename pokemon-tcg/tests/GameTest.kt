@@ -293,7 +293,10 @@ class GameTest {
             assertTrue(table.state.asks.all { it.id > menu })
             assertWholeDecks(table.state)
 
-            for (player in 0..1) table.choose(player, table.keys(player).single())
+            for (player in 0..1) {
+                table.choose(player, table.keys(player).single())
+                table.choose(player)
+            }
             assertEquals(listOf(1, 1), table.state.sides.map { it.prizes.size })
             assertEquals(listOf(51, 52), table.state.sides.map { it.deck.size })
             assertEquals(listOf(1, 0), table.state.let { listOf(it.turn, it.player) })

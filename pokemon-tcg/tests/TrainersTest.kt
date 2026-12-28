@@ -377,12 +377,14 @@ class TrainersTest {
         assertEquals(emptyList<String>(), retrieval(hand = "81", discard = "98 98").plays(1, "81"))
     }
 
-    @Test fun energyRetrievalWithoutEnergyInTheDiscardPileKeepsTheOtherCard() {
-        val table = retrieval(hand = "81 98", discard = "94")
+    @Test fun energyRetrievalWithoutEnergyInTheDiscardPileStillCostsACard() {
+        val table = retrieval(hand = "81 98 24", discard = "94")
         assertEquals(listOf(null to false), offers(table, 1, "81"))
         table.play(1, "81")
-        assertEquals(listOf("98"), numbers(table.side(1).hand))
-        assertEquals(listOf("94", "81"), numbers(table.side(1).discard))
+        assertEquals(listOf(1 to Kind.Trade), table.kinds())
+        table.choose(1, "card:${table.inHand(1, "98")}")
+        assertEquals(listOf("24"), numbers(table.side(1).hand))
+        assertEquals(listOf("94", "81", "98"), numbers(table.side(1).discard))
         assertEquals(listOf(1 to Kind.Menu), table.kinds())
     }
 

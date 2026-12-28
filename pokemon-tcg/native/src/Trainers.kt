@@ -39,7 +39,7 @@ internal fun Game.playTrainer(player: Int, play: Play) {
         "Gust of Wind" -> if (play.target != null) switchActive(1 - player, play.target)
         "Switch" -> if (play.target != null) switchActive(player, play.target)
         "Bill" -> draw(player, minOf(BILL_CARDS, side(player).deck.size))
-        "Energy Retrieval" -> if (play.effect) ask(player, Kind.Trade, side(player).hand.map(::PickCard))
+        "Energy Retrieval" -> ask(player, Kind.Trade, side(player).hand.map(::PickCard))
         "Lass" -> {
             next(Step.ShuffleTrainers)
             for (viewer in 0..1) ask(viewer, Kind.Lass, listOf(Seen), shown = side(1 - viewer).hand)
@@ -58,7 +58,7 @@ internal fun Game.answerTrainer(ask: Ask, picks: List<Option>) {
             val traded = (picks.single() as PickCard).card
             val offered = side(player).discard.filter(::isEnergy)
             change(player) { copy(hand = hand - traded, discard = discard + traded) }
-            ask(player, Kind.Retrieve, offered.map(::PickCard), 0, RETRIEVED_ENERGY)
+            if (offered.isNotEmpty()) ask(player, Kind.Retrieve, offered.map(::PickCard), 0, RETRIEVED_ENERGY)
         }
         Kind.Retrieve -> for (pick in picks) {
             val energy = (pick as PickCard).card

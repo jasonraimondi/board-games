@@ -729,9 +729,6 @@ func _attack(rect: Rect2, attack: Dictionary, command: String) -> void:
 	var place := rect.position
 	_text(place.x + 18, place.y + 40, 290, attack.name, 34, color, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(place.x + 312, place.y + 58, 92, attack.damage, 46, color, HORIZONTAL_ALIGNMENT_RIGHT)
-	if command.is_empty() and not attack.built:
-		_text(place.x + 18, place.y + 72, 300, "Coming in the next build", 24, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
-		return
 	for i in attack.cost.size():
 		_energy(attack.cost[i], place + Vector2(32 + 32 * i, 63), 13)
 
