@@ -11,14 +11,49 @@ const BASE := Color("0c1c2d")
 const COLORS := ["ffd890", "9fd9ff"]
 # Board OS draws its settings button over x 1824-1904, y 16-96. The SDK cannot move, hide or locate it.
 const EXIT := Rect2(1636, 58, 164, 82)
-const SOUND := Rect2(1010, 58, 82, 82)
-const JOIN := Rect2(1106, 58, 214, 82)
+const SOUND := Rect2(1106, 58, 214, 82)
 const CLOSE := Rect2(1334, 58, 288, 82)
 const POPUP := Rect2(180, 148, 1560, 872)
+const GLOW := Color("8dff6a")
+const RED := Color("c62f2f")
+const SHADE := Color("08131f")
+const SMALLEST := 24
+const NEAR := Transform2D(Vector2(1, 0), Vector2(0, 1), Vector2(0, 540))
+const FAR := Transform2D(Vector2(-1, 0), Vector2(0, -1), Vector2(1920, 540))
+# Areas of one half: x from the player's left, y from the center line to the player's edge.
+const NAME := Rect2(40, 36, 508, 248)
+const DETAILS := Rect2(560, 36, 278, 308)
+const ACTIVE := Rect2(850, 36, 220, 307)
+const ACTIONS := Rect2(1082, 36, 418, 308)
+const ATTACKS := [Rect2(1082, 36, 418, 84), Rect2(1082, 140, 418, 84)]
+const RETREAT := Rect2(1082, 260, 199, 84)
+const END := Rect2(1301, 260, 199, 84)
+const NEWS := Rect2(1528, 36, 364, 308)
+const PRIZE := Rect2(128, 296, 80, 112)
+const BENCH := Rect2(406, 356, 212, 172)
+const DECK := Rect2(1540, 356, 123, 172)
+const DISCARD := Rect2(1675, 356, 123, 172)
+const MENU := Rect2(1816, 428, 88, 100)
+const RESULT := Rect2(1082, 36, 810, 308)
+const ENERGY := {"Grass": Color("2f8f3a"), "Fire": Color("d6452a"), "Water": Color("2878c8"), "Colorless": Color("e9e4d4")}
+const PROMPTS := {
+	"Mulligan": ["Look at your phone", "%s has no Basic Pokémon. See the hand, then tap Seen."],
+	"Bonus": ["Extra cards", "Choose 0, 1 or 2 on your phone."],
+	"Active": ["Choose your Active", "Use your phone. Nobody sees it until both are ready."],
+	"Bench": ["Choose your Bench", "Use your phone. Pick up to five Basic Pokémon."],
+	"Prize": ["Take a Prize", "Tap a glowing Prize, or use your phone."],
+	"Replace": ["Choose a new Active", "Tap a glowing Pokémon on your Bench, or use your phone."],
+	"Lure": ["Lure", "Tap a glowing Pokémon on %s's Bench."],
+	"Trade": ["Energy Retrieval", "Choose the card to trade on your phone."],
+	"Retrieve": ["Energy Retrieval", "Choose up to two Energy on your phone."],
+	"Lass": ["Look at your phone", "It shows %s's hand. Tap Seen when you are done."],
+}
+const WAITS := {"Mulligan": "looking at your hand", "Bonus": "extra cards", "Active": "opening Pokémon", "Bench": "opening Bench",
+	"Prize": "taking a Prize", "Replace": "new Active", "Lure": "Lure", "Energy": "choosing an Energy",
+	"Trade": "Energy Retrieval", "Retrieve": "Energy Retrieval", "Lass": "looking at your hand"}
 
 var plugin: Object
 var view: Dictionary = {}
-var joining := true
 var code: ImageTexture
 var failure := "Board SDK unavailable"
 var active := {}
@@ -27,6 +62,10 @@ var previous := ""
 var targets := {}
 var block_until := 0
 var modal := ""
+var retreating := false
+var payment: Variant
+var faces := {}
+var pictures := {}
 var base := Transform2D.IDENTITY
 var motion := Motion.new()
 var sound := Sound.new()
@@ -34,6 +73,7 @@ var resumed := false
 
 func _ready() -> void:
 	add_child(sound)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	get_tree().create_timer(30.0, true, false, true).timeout.connect(_exit_if_failed)
 	if not Board.is_on_device:
 		return
@@ -53,6 +93,10 @@ func _ready() -> void:
 		failure = "Cannot host table. Check Wi-Fi and restart."
 		plugin = null
 		return
+	_host()
+
+func _host() -> void:
+	faces = JSON.parse_string(plugin.cardFaces())
 	_read_code()
 	_refresh()
 
@@ -100,6 +144,8 @@ func _refresh() -> void:
 		if incoming.table:
 			block_until = maxi(block_until, Time.get_ticks_msec() + 450)
 		motion.play(known, incoming)
+	if incoming.step != view.get("step") or incoming.aim or incoming.table == null:
+		_stay()
 	previous = snapshot
 	view = incoming
 	targets.clear()
@@ -108,10 +154,14 @@ func _refresh() -> void:
 func _send(command: String) -> void:
 	block_until = Time.get_ticks_msec() + 450
 	modal = ""
+	_stay()
 	if plugin.tableAct(command) and command == "close":
-		joining = true
 		_read_code()
 	_refresh()
+
+func _stay() -> void:
+	retreating = false
+	payment = null
 
 func _contacts(contacts: Array) -> void:
 	var current := {}
@@ -133,10 +183,7 @@ func _who(player: int) -> String:
 	return "Player %d" % (player + 1) if given.is_empty() else given
 
 func _tap(point: Vector2) -> void:
-	if EXIT.has_point(point):
-		Board.application.quit()
-		return
-	if view.is_empty() or Time.get_ticks_msec() < block_until:
+	if Time.get_ticks_msec() < block_until:
 		return
 	for key in targets:
 		if targets[key].has_point(point):
@@ -146,25 +193,37 @@ func _tap(point: Vector2) -> void:
 
 func _activate(key: String) -> void:
 	_settle()
-	match key:
+	match key.get_slice(" ", 0):
+		"exit":
+			Board.application.quit()
 		"sound":
 			sound.toggle()
-		"join":
-			joining = not joining
-			block_until = Time.get_ticks_msec() + 260
-		"close":
-			modal = key
-			block_until = Time.get_ticks_msec() + 450
-		"cancel":
-			modal = ""
-			block_until = Time.get_ticks_msec() + 260
-		"confirm":
-			_send("close")
-		"start":
-			joining = false
-			_send(key)
+		"menu", "players", "ask-close", "ask-release":
+			_open(key)
+		"back":
+			_open("")
+		"retreat":
+			retreating = true
+			var costs := _costs()
+			payment = costs[0] if costs.size() == 1 else null
+			_hold()
+		"pay":
+			payment = _costs()[int(key.get_slice(" ", 1))]
+			_hold()
+		"stay":
+			_stay()
+			_hold()
+		"rematch":
+			_send("rematch")
 		_:
 			_send(key)
+
+func _open(name: String) -> void:
+	modal = name
+	_hold()
+
+func _hold() -> void:
+	block_until = Time.get_ticks_msec() + 450
 
 func _box(rect: Rect2, color: Color, radius := 22, border := Color.TRANSPARENT) -> void:
 	var style := StyleBoxFlat.new()
@@ -175,20 +234,446 @@ func _box(rect: Rect2, color: Color, radius := 22, border := Color.TRANSPARENT) 
 		style.border_color = border
 	draw_style_box(style, rect)
 
-func _text(x: float, y: float, width: float, message: String, size: int, color := CREAM, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-	var font := ThemeDB.fallback_font
-	while size > 17 and font.get_string_size(message, align, -1, size).x > width:
+func _fit(message: String, width: float, size: int) -> int:
+	while size > SMALLEST and ThemeDB.fallback_font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
 		size -= 1
-	draw_string(font, Vector2(x, y), message, align, width, size, color)
+	return size
 
-func _place(pos := Vector2.ZERO, angle := 0.0, zoom := 1.0) -> void:
-	draw_set_transform_matrix(base * Transform2D(angle, Vector2.ONE * zoom, 0, pos))
+func _text(x: float, y: float, width: float, message: String, size: int, color := CREAM, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+	draw_string(ThemeDB.fallback_font, Vector2(x, y), message, align, width, _fit(message, width, size), color)
+
+func _paragraph(x: float, y: float, width: float, message: String, size: int, lines: int, color := CREAM) -> void:
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(x, y), message, HORIZONTAL_ALIGNMENT_LEFT, width, size, lines, color)
 
 func _button(key: String, rect: Rect2, caption: String, fill := INK, size := 34) -> void:
 	if not key.is_empty():
 		targets[key] = base * rect
 	_box(rect, fill, 20, MUTED if fill == INK else Color.TRANSPARENT)
-	_text(rect.position.x + 14, rect.get_center().y + size * 0.34, rect.size.x - 28, caption, size, INK if fill == GOLD else CREAM)
+	_text(rect.position.x + 8, rect.get_center().y + size * 0.34, rect.size.x - 16, caption, size, INK if fill == GOLD else CREAM)
+
+static func _shape(kind: String) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	match kind:
+		"Grass":
+			points = [Vector2(-.7, .7), Vector2(-.66, -.05), Vector2(-.2, -.55), Vector2(.7, -.7), Vector2(.55, .2), Vector2(.05, .66)]
+		"Fire":
+			points = [Vector2(.05, -.85), Vector2(.3, -.35), Vector2(.48, -.5), Vector2(.65, .15), Vector2(.45, .6), Vector2(.15, .8),
+				Vector2(-.2, .8), Vector2(-.5, .55), Vector2(-.62, .1), Vector2(-.42, -.3), Vector2(-.22, -.1)]
+		"Water":
+			points.append(Vector2(0, -.85))
+			for i in 17:
+				points.append(Vector2(0, .25) + Vector2.from_angle(lerpf(-.5, PI + .5, i / 16.0)) * .54)
+		"Colorless":
+			for i in 10:
+				points.append(Vector2.from_angle(-PI / 2 + i * PI / 5) * (.36 if i % 2 else .8))
+		"Paralyzed":
+			points = [Vector2(.2, -.85), Vector2(-.5, .15), Vector2(-.05, .15), Vector2(-.2, .85), Vector2(.5, -.2), Vector2(.05, -.2)]
+		"Protected":
+			points = [Vector2(0, -.8), Vector2(.65, -.55), Vector2(.58, .25), Vector2(0, .85), Vector2(-.58, .25), Vector2(-.65, -.55)]
+	return points
+
+func _symbol(kind: String, center: Vector2, radius: float, color: Color) -> void:
+	draw_colored_polygon(Transform2D(0, Vector2.ONE * radius, 0, center) * _shape(kind), color)
+
+func _energy(type: String, center: Vector2, radius: float) -> void:
+	draw_circle(center, radius, CREAM, true, -1, true)
+	draw_circle(center, radius - 2, ENERGY[type], true, -1, true)
+	_symbol(type, center, radius - 3, INK if type == "Colorless" else CREAM)
+
+func _picture(rect: Rect2, card: Variant) -> void:
+	if card == null:
+		_back(rect)
+		return
+	if not pictures.has(card):
+		var picture := Image.new()
+		var bytes: PackedByteArray = plugin.cardImage(card)
+		if bytes.is_empty() or picture.load_jpg_from_buffer(bytes) != OK:
+			pictures[card] = null
+		else:
+			picture.generate_mipmaps()
+			pictures[card] = ImageTexture.create_from_image(picture)
+	if pictures[card]:
+		draw_texture_rect(pictures[card], rect, false)
+	else:
+		_box(rect, INK, 10, MUTED)
+		_paragraph(rect.position.x + 10, rect.position.y + 40, rect.size.x - 20, _card_name(card), SMALLEST, 4)
+
+func _back(rect: Rect2) -> void:
+	_box(rect, Color("27568a"), 8, MUTED)
+	_box(rect.grow(-rect.size.x * .09), INK, 6, GOLD)
+	draw_arc(rect.get_center(), rect.size.x * .22, 0, TAU, 40, GOLD, rect.size.x * .05, true)
+
+func _glow(rect: Rect2) -> void:
+	var style := StyleBoxFlat.new()
+	style.draw_center = false
+	style.border_color = GLOW
+	style.set_border_width_all(7)
+	style.set_corner_radius_all(12)
+	draw_style_box(style, rect.grow(5))
+
+func _card_name(card: String) -> String:
+	# The fallback font has no male sign.
+	return faces[card].name.replace("♂", "(male)")
+
+func _ask(player: int) -> Variant:
+	for ask in view.asks:
+		if int(ask.player) == player:
+			return ask
+	return null
+
+func _menu(player: int) -> Array:
+	var ask: Variant = _ask(player)
+	return ask.options if ask and ask.kind == "Menu" else []
+
+func _retreats() -> Array:
+	return _menu(int(view.table.player)).filter(func(option): return option.pokemon != null)
+
+func _costs() -> Array:
+	var costs := []
+	for option in _retreats():
+		if option.energy not in costs:
+			costs.append(option.energy)
+	return costs
+
+func _answer(ask: Dictionary, option: Dictionary) -> String:
+	return "answer %d %s" % [ask.id, option.key]
+
+func _pokemon_command(id: int) -> String:
+	if view.aim:
+		return "target %d %d" % [view.aim.id, id] if view.aim.targets.any(func(target): return int(target) == id) else ""
+	if retreating:
+		for option in _retreats():
+			if int(option.pokemon) == id and option.energy == payment:
+				return _answer(_ask(int(view.table.player)), option)
+		return ""
+	for ask in view.asks:
+		if ask.kind in ["Lure", "Replace"]:
+			for option in ask.options:
+				if int(option.pokemon) == id:
+					return _answer(ask, option)
+	return ""
+
+func _offer(rect: Rect2, command: String) -> void:
+	if not command.is_empty():
+		_glow(rect)
+		targets[command] = base * rect
+
+func _half(player: int) -> void:
+	base = FAR if player else NEAR
+	draw_set_transform_matrix(base)
+	var side: Dictionary = view.table.sides[player]
+	var over: bool = view.table.result != null
+	var turn: bool = view.table.player != null and int(view.table.player) == player and not over
+	draw_rect(Rect2(0, 0, 1920, 540), Color("16324f") if _ask(player) else BASE)
+	if turn:
+		draw_rect(Rect2(6, 6, 1908, 528), Color(COLORS[player]), false, 12)
+	_name_area(player, side, turn)
+	_active(side)
+	if over:
+		_result(player)
+	else:
+		_actions(player, side, turn)
+		_news(player)
+	_prizes(player, side)
+	for i in 5:
+		var tile := Rect2(BENCH.position + Vector2(224 * i, 0), BENCH.size)
+		if i < side.bench.size():
+			_benched(tile, side.bench[i])
+		else:
+			_box(Rect2(tile.position, Vector2(123, 172)), Color(SHADE, .45), 10, DIM)
+	_pile(DECK, "Deck", int(side.deck), null)
+	_pile(DISCARD, "Discard", side.discard.size(), side.discard.back() if side.discard else null)
+
+func _name_area(player: int, side: Dictionary, turn: bool) -> void:
+	var color := INK if turn else CREAM
+	_box(NAME, Color(COLORS[player]) if turn else SHADE, 18)
+	var x := NAME.position.x + 24
+	var width := NAME.size.x - 48
+	_text(x, 92, width, _who(player), 50, INK if turn else Color(COLORS[player]), HORIZONTAL_ALIGNMENT_LEFT)
+	var headline := ""
+	var detail := ""
+	var other := 1 - player
+	var waiting: Variant = _ask(other)
+	if view.table.result:
+		headline = "Match over"
+	elif turn:
+		headline = "Your turn"
+	elif view.table.phase == "Setup":
+		headline = "Setup"
+	else:
+		headline = "%s's turn" % _who(other)
+	if _ask(player) == null and waiting and waiting.kind != "Menu":
+		detail = "Waiting for %s: %s" % [_who(other), WAITS[waiting.kind]]
+	elif turn:
+		detail = "Energy this turn: %s" % ("used" if side.energyUsed else "not used yet")
+	_text(x, 144, width, headline, 38, color, HORIZONTAL_ALIGNMENT_LEFT)
+	_paragraph(x, 186, width, detail, 28, 2, color)
+	var away: bool = not view.players[player].present
+	_text(x, 266, width, "Phone away" if away else "%d in hand" % side.hand, 28, RED if away and turn else GOLD if away else color, HORIZONTAL_ALIGNMENT_LEFT)
+
+func _active(side: Dictionary) -> void:
+	if side.active == null:
+		_box(ACTIVE, Color(SHADE, .45), 14, DIM)
+		_text(ACTIVE.position.x + 10, 200, 200, "No Active", 32, MUTED)
+		return
+	_picture(ACTIVE, side.active.card)
+	_offer(ACTIVE, _pokemon_command(int(side.active.id)))
+	if side.active.card == null:
+		return
+	var pokemon: Dictionary = side.active
+	var x := DETAILS.position.x
+	_box(DETAILS, SHADE, 18)
+	_text(x + 14, 116, 160, str(int(pokemon.left)), 92, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(x + 184, 78, 90, "HP left", 26, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(x + 184, 114, 90, "of %d" % pokemon.hp, 28, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	if pokemon.damage:
+		_box(Rect2(x + 14, 134, 170, 40), RED, 12)
+		_text(x + 18, 164, 162, "%d damage" % pokemon.damage, 28)
+		_damage(Vector2(ACTIVE.end.x - 40, ACTIVE.position.y + 118), int(pokemon.damage), 34)
+	if pokemon.plusPower:
+		_box(Rect2(x + 192, 134, 74, 40), GOLD, 12)
+		_text(x + 194, 164, 70, "+%d" % (10 * pokemon.plusPower), 28, INK)
+	_energies(pokemon.energy, Vector2(x + 36, 204), Vector2(91, 0), 21, 30)
+	var marks := []
+	if pokemon.condition:
+		marks.append(pokemon.condition)
+	if pokemon.poisoned:
+		marks.append("Poisoned")
+	if pokemon.shielded:
+		marks.append("Protected")
+	for i in marks.size():
+		_mark(Rect2(x + 14, 235 + 36 * i, 250, 33), marks[i])
+
+func _mark(rect: Rect2, mark: String) -> void:
+	_box(rect, {"Poisoned": Color("7a3d9c"), "Confused": Color("a8580f"), "Paralyzed": Color("8a7400"), "Protected": Color("2c6f78")}[mark], 10)
+	var center := rect.position + Vector2(22, rect.size.y / 2)
+	if mark == "Confused":
+		_text(center.x - 14, center.y + 10, 28, "?", 30)
+	else:
+		_symbol("Water" if mark == "Poisoned" else mark, center, 15, CREAM)
+	_text(rect.position.x + 46, rect.position.y + 26, rect.size.x - 54, mark, 27, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+
+func _damage(center: Vector2, amount: int, radius: float) -> void:
+	draw_circle(center, radius + 3, CREAM, true, -1, true)
+	draw_circle(center, radius, RED, true, -1, true)
+	_text(center.x - radius, center.y + radius * .36, radius * 2, str(amount), int(radius))
+
+func _energies(energy: Dictionary, first: Vector2, step: Vector2, radius: float, size: int) -> void:
+	var center := first
+	for type in energy:
+		_energy(type, center, radius)
+		_text(center.x + radius + 5, center.y + size * .36, 40, str(int(energy[type])), size, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		center += step
+
+func _benched(tile: Rect2, pokemon: Dictionary) -> void:
+	_box(tile, SHADE, 12)
+	var card := Rect2(tile.position, Vector2(123, 172))
+	_picture(card, pokemon.card)
+	if pokemon.card != null:
+		_text(tile.position.x + 127, tile.position.y + 42, 82, str(int(pokemon.left)), 44)
+		_text(tile.position.x + 127, tile.position.y + 66, 82, "HP left", 24, MUTED)
+		_energies(pokemon.energy, tile.position + Vector2(149, 88), Vector2(0, 34), 16, 28)
+		if pokemon.damage:
+			_damage(card.position + Vector2(96, 72), int(pokemon.damage), 25)
+	_offer(tile, _pokemon_command(int(pokemon.id)))
+
+func _prizes(player: int, side: Dictionary) -> void:
+	var ask: Variant = _ask(player)
+	var offered: Array = ask.options if ask and ask.kind == "Prize" else []
+	for slot in side.prizes.size():
+		var rect := Rect2(PRIZE.position + Vector2(92 * (slot % 3), 120 * floori(slot / 3.0)), PRIZE.size)
+		if side.prizes[slot]:
+			_back(rect)
+		else:
+			_box(rect, Color(SHADE, .45), 8, DIM)
+		for option in offered:
+			if int(option.number) == slot:
+				_offer(rect, _answer(ask, option))
+
+func _pile(rect: Rect2, title: String, count: int, card: Variant) -> void:
+	if count:
+		_picture(rect, card)
+	else:
+		_box(rect, Color(SHADE, .45), 10, DIM)
+	_box(Rect2(rect.position + Vector2(0, 104), Vector2(123, 68)), SHADE, 8)
+	_text(rect.position.x + 4, rect.position.y + 136, 115, str(count), 34)
+	_text(rect.position.x + 4, rect.position.y + 163, 115, title, 24, MUTED)
+
+func _actions(player: int, side: Dictionary, turn: bool) -> void:
+	var ask: Variant = _ask(player)
+	if view.aim and int(view.aim.player) == player:
+		_prompt("Play your card", "Tap a glowing Pokémon. To cancel, use your phone.")
+	elif turn and retreating:
+		_retreat()
+	elif ask and ask.kind == "Energy":
+		_prompt("Energy on %s" % _pokemon_name(ask.options[0].pokemon), "")
+		for i in ask.options.size():
+			var type: String = ask.options[i].energy[0]
+			var rect := Rect2(1102, 108 + 76 * i, 378, 70)
+			_button(_answer(ask, ask.options[i]), rect, type, INK, 32)
+			_energy(type, rect.position + Vector2(44, 35), 23)
+	elif ask and ask.kind != "Menu":
+		var words: Array = PROMPTS[ask.kind]
+		_prompt(words[0], words[1].replace("%s", _who(1 - player)))
+	elif side.active and side.active.card != null:
+		_moves(player, faces[side.active.card], turn)
+
+func _prompt(title: String, detail: String) -> void:
+	_box(ACTIONS, SHADE, 18, GLOW)
+	_text(1106, 88, 370, title, 38, GLOW, HORIZONTAL_ALIGNMENT_LEFT)
+	_paragraph(1106, 142, 370, detail, 32, 4)
+
+func _retreat() -> void:
+	if payment == null:
+		_prompt("Retreat: pay with", "")
+		var costs := _costs()
+		for i in costs.size():
+			var rect := Rect2(1102 + 194 * (i % 2), 104 + 78 * floori(i / 2.0), 184, 70)
+			_button("pay %d" % i, rect, "")
+			for n in costs[i].size():
+				_energy(costs[i][n], rect.get_center() + Vector2(52 * (n - (costs[i].size() - 1) / 2.0), 0), 23)
+	else:
+		_prompt("Retreat", "Tap your new Active. Nothing is paid until then.")
+	_button("stay", Rect2(1102, 266, 184, 70), "Cancel", INK, 30)
+
+func _moves(player: int, face: Dictionary, turn: bool) -> void:
+	var ask: Variant = _ask(player)
+	var attacks := {}
+	var end := ""
+	for option in _menu(player):
+		if option.number != null:
+			attacks[int(option.number)] = _answer(ask, option)
+		elif option.pokemon == null:
+			end = _answer(ask, option)
+	for i in face.attacks.size():
+		_attack(ATTACKS[i], face.attacks[i], attacks.get(i, ""))
+	var cost: Array = []
+	cost.resize(int(face.retreat))
+	cost.fill("Colorless")
+	var can_retreat := not _menu(player).is_empty() and not _retreats().is_empty()
+	_plate(RETREAT, "retreat" if can_retreat else "", INK)
+	_text(RETREAT.position.x + 8, 300 if cost else 314, 183, "Retreat", 32, CREAM if can_retreat else MUTED)
+	for i in cost.size():
+		_energy("Colorless", Vector2(RETREAT.get_center().x + 32 * (i - (cost.size() - 1) / 2.0), 324), 13)
+	if turn:
+		_plate(END, end, INK)
+		_text(END.position.x + 8, 314, 183, "End turn", 32, CREAM if end else MUTED)
+
+func _plate(rect: Rect2, command: String, fill: Color) -> void:
+	if command.is_empty():
+		_box(rect, Color(SHADE, .6), 18)
+	else:
+		targets[command] = base * rect
+		_box(rect, fill, 18, MUTED if fill == INK else Color.TRANSPARENT)
+
+func _attack(rect: Rect2, attack: Dictionary, command: String) -> void:
+	_plate(rect, command, GOLD)
+	var color := INK if command else MUTED
+	var place := rect.position
+	_text(place.x + 18, place.y + 40, 290, attack.name, 34, color, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(place.x + 312, place.y + 58, 92, attack.damage, 46, color, HORIZONTAL_ALIGNMENT_RIGHT)
+	if command.is_empty() and not attack.built:
+		_text(place.x + 18, place.y + 72, 300, "Coming in the next build", 24, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+		return
+	for i in attack.cost.size():
+		_energy(attack.cost[i], place + Vector2(32 + 32 * i, 63), 13)
+
+func _coins() -> Dictionary:
+	var latest := {}
+	var turns := 0
+	for event in view.events:
+		if event.kind == "Coins":
+			latest = event
+			turns = 0
+		elif event.kind == "Turn":
+			turns += 1
+		if event.kind == "Attack" or turns > 1:
+			latest = {}
+	return latest
+
+func _news(player: int) -> void:
+	var opponent: Variant = view.table.sides[1 - player].active
+	if opponent and opponent.card != null:
+		_box(Rect2(NEWS.position, Vector2(NEWS.size.x, 60)), SHADE, 14)
+		_text(NEWS.position.x + 14, 78, 200, _card_name(opponent.card), 28, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(NEWS.position.x + 216, 80, 134, "%d HP" % opponent.left, 38, CREAM, HORIZONTAL_ALIGNMENT_RIGHT)
+	var coins := _coins()
+	if not coins.is_empty():
+		for i in coins.coins.size():
+			_coin(Vector2(NEWS.position.x + 66 + 136 * i, 170), coins.coins[i])
+	var top := 238 if not coins.is_empty() else 112
+	var font := ThemeDB.fallback_font
+	var lines := []
+	var room := NEWS.end.y - top
+	for i in range(view.events.size() - 1, -1, -1):
+		var line := _line(view.events[i])
+		if line.is_empty():
+			continue
+		var height := font.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, NEWS.size.x, 27).y + 8
+		if lines.size() == 3 or height > room:
+			break
+		room -= height
+		lines.push_front([line, height])
+	var y := top + font.get_ascent(27)
+	for line in lines:
+		_paragraph(NEWS.position.x + 4, y, NEWS.size.x, line[0], 27, 2)
+		y += line[1]
+
+func _coin(center: Vector2, heads: bool) -> void:
+	var color := GOLD if heads else Color("b9c4cf")
+	draw_circle(center, 60, CREAM, true, -1, true)
+	draw_circle(center, 55, color, true, -1, true)
+	draw_arc(center, 47, 0, TAU, 60, INK, 2, true)
+	_text(center.x - 46, center.y + 11, 92, "Heads" if heads else "Tails", 28, INK)
+
+func _pokemon_name(id: Variant) -> String:
+	for side in view.table.sides:
+		for pokemon in [side.active] + side.bench:
+			if pokemon and pokemon.id == id and pokemon.card != null:
+				return _card_name(pokemon.card)
+	for event in view.events:
+		if event.pokemon == id and event.kind in ["Bench", "Evolve", "Active", "KnockOut"]:
+			return _card_name(event.card)
+	return "Pokémon"
+
+func _line(event: Dictionary) -> String:
+	var who := _who(int(event.player))
+	var pokemon := _pokemon_name(event.pokemon) if event.pokemon != null else ""
+	var card := _card_name(event.card) if event.card != null else ""
+	match event.kind:
+		"Mulligan": return "%s has no Basic Pokémon" % who
+		"First": return "%s goes first" % who
+		"Draw": return "%s drew %d" % [who, event.amount] if event.amount > 1 else ""
+		"Bench": return "%s joined the Bench" % card
+		"Evolve": return "Evolved into %s" % card
+		"Attach": return "%s: %s" % [pokemon, card]
+		"Trainer": return "%s played %s" % [who, card]
+		"Retreat": return "%s retreats" % pokemon
+		"Active": return "%s is Active" % card
+		"Attack": return "%s: %s" % [pokemon, event.text]
+		"Coins": return "%s: %s" % [event.text, ", ".join(event.coins.map(func(heads): return "heads" if heads else "tails"))]
+		"Damage": return "%s took %d%s" % [pokemon, event.amount, " from poison" if event.text == "poison" else " damage"]
+		"Heal": return "%s healed %d" % [pokemon, event.amount]
+		"Inflict": return "%s is %s" % [pokemon, event.text]
+		"Cure": return "%s: no longer %s" % [pokemon, event.text]
+		"Shield": return "%s is protected" % pokemon
+		"Discard": return "%s lost %s" % [pokemon, card]
+		"KnockOut": return "%s Knocked Out" % card
+		"Prize": return "%s took a Prize" % who
+		"Retrieve": return "%s took back %s" % [who, card]
+		"SuddenDeath": return "Sudden Death: one Prize each"
+	return ""
+
+func _result(player: int) -> void:
+	var result: Dictionary = view.table.result
+	var winner := int(result.winner)
+	var won := winner == player
+	_box(RESULT, SHADE, 24, Color(COLORS[winner]))
+	_text(1112, 122, 750, "You won!" if won else "%s won" % _who(winner), 72, Color(COLORS[winner]), HORIZONTAL_ALIGNMENT_LEFT)
+	var words := {"Prizes": "%s took the last Prize." % _who(winner), "NoPokemon": "%s has no Pokémon left." % _who(1 - winner),
+		"EmptyDeck": "%s could not draw a card." % _who(1 - winner)}
+	_paragraph(1112, 170, 750, "\n".join(result.reasons.map(func(reason): return words[reason])), 30, 2)
+	_button("rematch %d" % player, Rect2(1112, 236, 418, 88), "Rematch", GOLD, 42)
 
 func _join() -> void:
 	_box(POPUP, INK, 36, GOLD)
@@ -200,50 +685,73 @@ func _join() -> void:
 		var y := 252 + 230 * player
 		var entry: Dictionary = view.players[player]
 		_box(Rect2(820, y, 880, 200), BASE, 20, DIM)
-		_text(850, y + 80, 560, _who(player), 48, Color(COLORS[player]), HORIZONTAL_ALIGNMENT_LEFT)
-		_text(850, y + 150, 560, "%s side  ·  %s" % ["Far" if player else "Near", entry.deck], 34, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(1430, y + 112, 240, "Open" if not entry.joined else "Here" if entry.present else "Phone away", 34, MUTED)
-	if view.table == null:
+		_text(850, y + 80, 480, _who(player), 48, Color(COLORS[player]), HORIZONTAL_ALIGNMENT_LEFT)
+		_text(850, y + 150, 480, "%s side  ·  %s" % ["Far" if player else "Near", entry.deck], 34, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(1340, y + (76 if view.table else 112), 330, "Open" if not entry.joined else "Here" if entry.present else "Phone away", 34, MUTED)
+		if view.table and entry.joined:
+			_button("ask-release %d" % player, Rect2(1340, y + 100, 330, 80), "Connect new phone", INK, 30)
+	if view.table:
+		_button("back", Rect2(820, 860, 880, 120), "Back to the match", GOLD, 44)
+	else:
 		var ready: bool = view.players.all(func(entry): return entry.joined)
 		_button("swap-sides", Rect2(820, 730, 430, 100), "Swap sides")
 		_button("swap-decks", Rect2(1270, 730, 430, 100), "Swap decks")
 		_button("start" if ready else "", Rect2(820, 860, 880, 120), "Start", GOLD if ready else DIM, 48)
 
-func _confirm() -> void:
-	_box(Rect2(560, 380, 800, 340), INK, 36, GOLD)
-	_text(600, 480, 720, "Close this table?", 48)
-	_text(600, 540, 720, "Both phones lose their seats.", 32, MUTED)
-	_button("cancel", Rect2(600, 590, 350, 100), "Cancel")
-	_button("confirm", Rect2(970, 590, 350, 100), "Close table", GOLD)
+func _confirm(title: String, detail: String, command: String, caption: String) -> void:
+	_box(Rect2(520, 380, 880, 340), INK, 36, GOLD)
+	_text(550, 480, 820, title, 46)
+	_text(550, 540, 820, detail, 30, MUTED)
+	_button("back", Rect2(560, 590, 380, 100), "Cancel")
+	_button(command, Rect2(980, 590, 380, 100), caption, GOLD)
 
-func _speaker() -> void:
-	var color := CREAM if sound.on else MUTED
-	var c := SOUND.get_center()
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-24, -9), c + Vector2(-12, -9), c + Vector2(4, -23),
-		c + Vector2(4, 23), c + Vector2(-12, 9), c + Vector2(-24, 9)]), color)
-	if sound.on:
-		draw_arc(c + Vector2(4, 0), 14, -PI / 3, PI / 3, 20, color, 4, true)
-	else:
-		draw_line(c + Vector2(-26, 26), c + Vector2(26, -26), color, 5, true)
+func _pause_menu() -> void:
+	_box(Rect2(660, 200, 600, 680), INK, 36, GOLD)
+	_text(690, 280, 540, "Menu", 48)
+	var rows := [["players", "Players and phones"], ["sound", _sound_caption()], ["ask-close", "Close table"], ["exit", "Exit"]]
+	for i in rows.size():
+		_button(rows[i][0], Rect2(710, 316 + 106 * i, 500, 90), rows[i][1])
+	_button("back", Rect2(710, 756, 500, 94), "Back to the match", GOLD)
+
+func _sound_caption() -> String:
+	return "Sound: on" if sound.on else "Sound: off"
+
+func _header() -> void:
+	_text(76, 117, 360, "Pokémon TCG", 51, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(446, 110, 640, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, GOLD)
+	_button("exit", EXIT, "Exit")
 
 func _draw() -> void:
 	targets.clear()
+	base = Transform2D.IDENTITY
 	draw_rect(Rect2(0, 0, 1920, 1080), BASE)
-	_text(76, 117, 360, "Pokémon TCG", 51, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(446, 110, 550, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, GOLD)
-	_button("exit", EXIT, "Exit")
 	if view.is_empty():
+		_header()
 		_text(0, 500, 1920, failure, 48)
 		_text(0, 590, 1920, "Automatic exit after 30 seconds", 33, MUTED)
 		return
-	if not modal.is_empty():
-		_confirm()
-		return
-	_button("sound", SOUND, "")
-	_speaker()
-	_button("join", JOIN, "Hide" if joining else "Players")
-	_button("close", CLOSE, "Close table")
-	if joining:
+	if view.table:
+		_half(1)
+		_half(0)
+		_button("menu", MENU, "Menu", INK, 26)
+		base = Transform2D.IDENTITY
+		draw_set_transform_matrix(base)
+		draw_line(Vector2(0, 540), Vector2(1920, 540), DIM, 2)
+	else:
+		_header()
+		_button("sound", SOUND, _sound_caption(), INK, 30)
+		_button("ask-close", CLOSE, "Close table")
 		_join()
-	elif view.table:
-		_text(0, 580, 1920, "%s against %s" % [_who(0), _who(1)], 60)
+	if not modal.is_empty():
+		targets.clear()
+	match modal.get_slice(" ", 0):
+		"menu":
+			_pause_menu()
+		"players":
+			_join()
+		"ask-close":
+			_confirm("Close this table?", "Both phones lose their seats.", "close", "Close table")
+		"ask-release":
+			var player := int(modal.get_slice(" ", 1))
+			_confirm("Connect a new phone for %s?" % _who(player), "The old phone stops working. The next scan takes this side.",
+				"release %d" % player, "Connect")
