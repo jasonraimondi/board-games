@@ -42,7 +42,7 @@ class Half(private val player: Int, private val dealt: List<CardDef> = DEALT) {
     }
 }
 
-class Table(turn: Int, player: Int, chance: Chance = Script(), decks: List<String> = DECKS, sides: (Half, Half) -> List<Side>) {
+class Table(turn: Int, player: Int, chance: Chance = Script(), decks: List<String> = FIRST_DECKS, sides: (Half, Half) -> List<Side>) {
     private val dealt = decks.flatMap(BOOK::deck)
     val game = Game(decks.map(BOOK::deck), chance, State(
         sides(Half(0, dealt), Half(1, dealt)), turn, player, Phase.Turn, listOf(Step.OpenMenu), nextPokemon = 100
@@ -74,4 +74,4 @@ fun assertWholeDecks(state: State) {
 }
 
 /** Every ordered pair of decks in turn, also the same deck on both sides. */
-fun pairing(seed: Long) = (seed % 16).toInt().let { listOf(ALL_DECKS[it / 4], ALL_DECKS[it % 4]) }
+fun pairing(seed: Long) = (seed % 16).toInt().let { listOf(DECKS[it / 4], DECKS[it % 4]) }

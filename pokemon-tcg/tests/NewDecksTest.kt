@@ -612,7 +612,7 @@ class NewDecksTest {
             val pair = pairing(seed)
             val game = Game(pair.map(BOOK::deck), Dice(seed))
             assertWholeDecks(game.state)
-            assertEquals(pair, game.cards.chunked(60).map { deck -> ALL_DECKS.single { BOOK.deck(it) == deck } })
+            assertEquals(pair, game.cards.chunked(60).map { deck -> DECKS.single { BOOK.deck(it) == deck } })
         }
     }
 }

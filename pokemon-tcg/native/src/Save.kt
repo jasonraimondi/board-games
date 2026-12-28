@@ -5,7 +5,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import kotlinx.serialization.Serializable
 
-const val ENGINE_VERSION = 4
+const val ENGINE_VERSION = 5
 
 @Serializable
 data class Save(
@@ -15,7 +15,8 @@ data class Save(
     val names: List<String>,
     val seats: List<SavedSeat>,
     val released: Set<String>,
-    val game: SavedGame?
+    val game: SavedGame?,
+    val computer: Int? = null
 )
 
 @Serializable

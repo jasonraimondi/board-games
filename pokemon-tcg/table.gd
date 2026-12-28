@@ -21,6 +21,9 @@ const NEAR := Transform2D(Vector2(1, 0), Vector2(0, 1), Vector2(0, 540))
 const FAR := Transform2D(Vector2(-1, 0), Vector2(0, -1), Vector2(1920, 540))
 const AROUND := Transform2D(Vector2(-1, 0), Vector2(0, -1), Vector2(1920, 1080))
 const HOLD := 450
+const COMPUTER := "Computer"
+# How long a person can look at one step of the computer, after its motion, before the next.
+const COMPUTER_PAUSE := 900
 # Areas of one half: x from the player's left, y from the center line to the player's edge.
 const NAME := Rect2(40, 36, 508, 248)
 const DETAILS := Rect2(560, 36, 278, 308)
@@ -90,6 +93,8 @@ var facing := 0
 var retreating := false
 var payment: Variant
 var faces := {}
+var decks := []
+var calm_since := 0
 var pictures := {}
 var base := Transform2D.IDENTITY
 var motion := Motion.new()
@@ -125,6 +130,7 @@ func _ready() -> void:
 
 func _host() -> void:
 	faces = JSON.parse_string(plugin.cardFaces())
+	decks = JSON.parse_string(plugin.deckList())
 	_read_code()
 	_refresh()
 
@@ -165,6 +171,7 @@ func _process(delta: float) -> void:
 		_advance(delta)
 	if plugin and Time.get_ticks_msec() >= next_refresh:
 		_refresh()
+		_let_computer_move()
 
 func _advance(delta: float) -> void:
 	motion.advance(delta, faces)
@@ -189,11 +196,21 @@ func _refresh() -> void:
 		if incoming.table:
 			block_until = maxi(block_until, Time.get_ticks_msec() + HOLD)
 		motion.play(known, incoming, faces)
+		calm_since = Time.get_ticks_msec()
 	if incoming.step != latest.get("step") or incoming.aim or incoming.table == null:
 		_stay()
 	previous = snapshot
 	latest = incoming
 	_show_view()
+
+func _is_computer(player: int) -> bool:
+	return view.players[player].name == COMPUTER
+
+func _let_computer_move() -> void:
+	if motion.running() or latest.asks.is_empty():
+		calm_since = Time.get_ticks_msec()
+	elif Time.get_ticks_msec() - calm_since >= COMPUTER_PAUSE and latest.asks.any(func(ask): return _is_computer(int(ask.player))):
+		plugin.tableAct("think")
 
 func _send(command: String) -> void:
 	block_until = Time.get_ticks_msec() + HOLD
@@ -475,7 +492,34 @@ func _awaited(player: int) -> Variant:
 	var ask: Variant = _ask(1 - player)
 	return ask if ask and ask.kind != "Menu" and _ask(player) == null else null
 
+# What the computer did last in this turn, for the person who plays against it.
+func _computer_does() -> String:
+	for i in range(view.events.size() - 1, -1, -1):
+		var event: Dictionary = view.events[i]
+		if event.kind == "Turn":
+			break
+		var line := _line(event)
+		if event.kind == "Attach":
+			line = "Attached %s to %s" % [_card_name(event.card), _pokemon_name(event.pokemon)]
+		if not line.is_empty():
+			return line
+	return "Thinking…"
+
+# The computer has no reader on its side, so its half speaks to the person across the table.
+func _computer_area(player: int, side: Dictionary) -> void:
+	var acts := _acts(player)
+	var own := Color(COLORS[player])
+	_box(NAME, own if acts else SHADE, 18)
+	var headline := "Match over" if view.table.result else "Computer plays" if acts else "Waits for you"
+	_opposite(NAME.get_center(), func():
+		_text(-230, -80, 460, COMPUTER, 38, INK if acts else own, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(-230, 4, 460, headline, 66, INK if acts else own, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(-230, 100, 460, "%d in hand" % side.hand, 28, INK if acts else CREAM, HORIZONTAL_ALIGNMENT_LEFT))
+
 func _name_area(player: int, side: Dictionary) -> void:
+	if _is_computer(player):
+		_computer_area(player, side)
+		return
 	var acts := _acts(player)
 	var other := 1 - player
 	var own := Color(COLORS[player])
@@ -500,11 +544,11 @@ func _name_area(player: int, side: Dictionary) -> void:
 	var x := NAME.position.x + 24
 	var width := NAME.size.x - 48
 	var chip := _turn_chip(player) if ask and ask.kind != "Menu" or _awaited(player) else ""
-	_text(x, 80, width - (206 if chip else 0), _who(player), 38, INK if acts else own, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(x, 80, width - (238 if chip else 0), _who(player), 38, INK if acts else own, HORIZONTAL_ALIGNMENT_LEFT)
 	if chip:
 		var whose: Variant = view.table.player
-		_box(Rect2(338, 48, 194, 44), INK if acts else SHADE if whose == null else Color(COLORS[int(whose)]), 22, MUTED if whose == null else Color.TRANSPARENT)
-		_text(348, 80, 174, chip, 26, INK if not acts and whose != null else CREAM if whose == null else Color(COLORS[int(whose)]))
+		_box(Rect2(306, 48, 226, 44), INK if acts else SHADE if whose == null else Color(COLORS[int(whose)]), 22, MUTED if whose == null else Color.TRANSPARENT)
+		_text(314, 80, 210, chip, 26, INK if not acts and whose != null else CREAM if whose == null else Color(COLORS[int(whose)]))
 	var size := 66
 	var font := ThemeDB.fallback_font
 	while size > 46 and font.get_string_size(headline, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
@@ -694,7 +738,12 @@ func _pile(rect: Rect2, title: String, count: int, card: Variant) -> void:
 
 func _actions(player: int, side: Dictionary, turn: bool) -> void:
 	var ask: Variant = _ask(player)
-	if view.aim and int(view.aim.player) == player:
+	if _is_computer(player):
+		if side.active and side.active.card != null:
+			_moves(player, faces[side.active.card], false)
+	elif _is_computer(1 - player) and _acts(1 - player) and _has_turn(1 - player) and ask == null:
+		_prompt("Computer plays", _computer_does(), Color(COLORS[1 - player]))
+	elif view.aim and int(view.aim.player) == player:
 		_prompt("Play your card", "Tap a glowing Pokémon. To cancel, use your phone.")
 	elif turn and retreating:
 		_retreat()
@@ -891,48 +940,77 @@ func _result(player: int) -> void:
 	_button("rematch %d" % player, Rect2(1112, 236, 418, 88), "Rematch", GOLD, 42)
 
 func _lobby(player: int) -> void:
-	_place(FAR if player else NEAR)
+	var computer := _is_computer(player)
+	if computer:
+		# Turned to the person, who chooses the computer's deck.
+		_place(Transform2D.IDENTITY if player else AROUND)
+	else:
+		_place(FAR if player else NEAR)
 	var mark := "@far" if player else ""
+	var other := 1 - player
+	var ready: bool = view.players.all(func(entry): return entry.joined)
+	var color := Color(COLORS[player])
 	draw_rect(Rect2(0, 0, 1920, 540), INK)
 	draw_line(Vector2.ZERO, Vector2(1920, 0), GOLD, 2)
-	_text(130, 66, 384, "Scan to join", 44)
-	draw_texture_rect(code, Rect2(130, 92, 384, 384), false)
-	_text(560, 66, 620, "Pokémon TCG", 48, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	for i in 2:
-		_seat(Rect2(560, 92 + 142 * i, 620, 128), absi(player - i), i == 0)
-	_text(560, 418, 620, "Two phones, one for each side", 32, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(560, 458, 620, "Use the same Wi-Fi. Rescan to recover your seat.", 25, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(560, 494, 620, "Trusted family Wi-Fi only · Unencrypted HTTP", 25, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(130, 62, 370, "Scan to join", 40)
+	draw_texture_rect(code, Rect2(145, 80, 340, 340), false)
 	if view.get("notice"):
-		_paragraph(1226, 40, 648, NOTICES[view.notice], 28, 2, GOLD)
-	_button("swap-sides" + mark, Rect2(1226, 92, 314, 92), "Swap sides")
-	_button("swap-decks" + mark, Rect2(1560, 92, 314, 92), "Swap decks")
-	var ready: bool = view.players.all(func(entry): return entry.joined)
-	_button("start" + mark if ready else "", Rect2(1226, 210, 648, 150), "Start", GOLD if ready else DIM, 52)
-	_button("sound" + mark, Rect2(1226, 392, 204, 84), _sound_caption(), INK, 28)
-	_button("ask-close" + mark, Rect2(1448, 392, 204, 84), "Close table", INK, 28)
-	_button("exit" + mark, Rect2(1670, 392, 204, 84), "Exit", INK, 28)
+		_paragraph(130, 452, 370, NOTICES[view.notice], 26, 3, GOLD)
+	else:
+		_paragraph(130, 450, 370, "Use the same Wi-Fi. Rescan to recover your seat.", 24, 2, MUTED)
+		_text(130, 520, 370, "Trusted Wi-Fi · Not encrypted", 24, MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	_seat(Rect2(540, 24, 480, 128), player, "against %s" % _who(other))
+	if computer:
+		_button("computer" + mark, Rect2(540, 172, 480, 84), "Play a person", INK, 32)
+	elif view.players[player].joined and not view.players[other].joined:
+		_button("computer %d" % other + mark, Rect2(540, 172, 480, 84), "Play the computer", GOLD, 38)
+	else:
+		_button("swap-sides" + mark, Rect2(540, 172, 480, 84), "Swap sides", INK, 34)
+	if ready:
+		_button("start" + mark, Rect2(540, 276, 480, 130), "Start", GOLD, 60)
+	else:
+		_box(Rect2(540, 276, 480, 130), SHADE, 20, GOLD)
+		var joined: bool = view.players[player].joined
+		_text(556, 332, 448, "Waiting for" if joined else "Scan the code", 40, GOLD)
+		_text(556, 382, 448, "a second phone" if joined else "to take this side", 34)
+	_button("sound" + mark, Rect2(540, 426, 150, 84), _sound_caption(), INK, 26)
+	_button("ask-close" + mark, Rect2(705, 426, 150, 84), "Close table", INK, 26)
+	_button("exit" + mark, Rect2(870, 426, 150, 84), "Exit", INK, 26)
+	_text(1060, 62, 740, "Computer's deck" if computer else "Your deck", 40, color, HORIZONTAL_ALIGNMENT_LEFT)
+	_deck_tiles(player, mark)
 
-func _seat(rect: Rect2, player: int, own: bool) -> void:
+func _deck_tiles(player: int, mark: String) -> void:
+	var rows := ceili(decks.size() / 2.0)
+	var height := minf(120, (430 - 10 * (rows - 1)) / float(rows))
+	for i in decks.size():
+		var deck: Dictionary = decks[i]
+		var rect := Rect2(1060 + 375 * (i % 2), 84 + (height + 10) * floori(i / 2.0), 365, height)
+		var chosen: bool = view.players[player].deck == deck.name
+		_target("deck %d %s" % [player, deck.name] + mark, rect)
+		_box(rect, GOLD if chosen else BASE, 16, MUTED)
+		_text(rect.position.x + 18, rect.get_center().y - 5, 329, ("✓ " if chosen else "") + deck.name, 32, INK if chosen else CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		for n in deck.energy.size():
+			_energy(deck.energy[n], Vector2(rect.position.x + 32 + 34 * n, rect.get_center().y + 18), 13)
+
+func _seat(rect: Rect2, player: int, detail: String) -> void:
 	var entry: Dictionary = view.players[player]
 	var place := rect.position
 	_box(rect, BASE, 20, DIM)
-	_text(place.x + 24, place.y + 56, 400, _who(player), 44, Color(COLORS[player]), HORIZONTAL_ALIGNMENT_LEFT)
-	_text(place.x + 24, place.y + 104, 400, "%s side  ·  %s" % ["This" if own else "Other", entry.deck], 30, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(place.x + rect.size.x - 190, place.y + 56, 166, "Open" if not entry.joined else "Here" if entry.present else "Phone away", 30, MUTED,
-		HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(place.x + 24, place.y + 56, rect.size.x - 48, _who(player), 46, Color(COLORS[player]), HORIZONTAL_ALIGNMENT_LEFT)
+	var status := "Open seat" if not entry.joined else "Ready" if _is_computer(player) else "Phone here" if entry.present else "Phone away"
+	_text(place.x + 24, place.y + 104, rect.size.x - 48, "%s  ·  %s" % [status, detail], 30, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 
 func _players() -> void:
 	_box(POPUP, INK, 36, GOLD)
 	_text(210, 221, 560, "Scan to join", 48)
 	draw_texture(code, Vector2(234, 252))
-	_text(210, 820, 560, "Two phones, one for each side", 35, GOLD)
+	_text(210, 820, 560, "One phone for each person", 35, GOLD)
 	_text(210, 868, 560, "Use the same Wi-Fi. Rescan to recover your seat.", 24, MUTED)
 	for i in 2:
 		var player := absi(facing - i)
 		var y := 252 + 280 * i
-		_seat(Rect2(820, y, 880, 128), player, i == 0)
-		if view.players[player].joined:
+		_seat(Rect2(820, y, 880, 128), player, view.players[player].deck)
+		if view.players[player].joined and not _is_computer(player):
 			_button("ask-release %d" % player, Rect2(1340, y + 142, 360, 84), "Connect new phone", INK, 30)
 	_button("back", Rect2(820, 860, 880, 120), "Back to the match", GOLD, 44)
 
@@ -988,7 +1066,7 @@ func _draw() -> void:
 		"players":
 			_players()
 		"ask-close":
-			_confirm("Close this table?", "Both phones lose their seats.", "close", "Close table")
+			_confirm("Close this table?", "Every phone loses its seat.", "close", "Close table")
 		"ask-release":
 			var player := int(modal.get_slice(" ", 1))
 			_confirm("Connect a new phone for %s?" % _who(player), "The old phone stops working. The next scan takes this side.",

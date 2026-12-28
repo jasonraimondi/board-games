@@ -515,11 +515,11 @@ func _facing() -> void:
 		for mark in ["Paralyzed", "Poisoned", "Protected", "Defender", "Harden", "Sand"]:
 			if words.count(mark) != 2:
 				_fail("Player %d reads %s %d times, not on both sides" % [player, mark, words.count(mark)])
-	await _show("lobby")
-	for words in board.upright:
-		for word in ["Scan to join", "Start", "Close table", "Ash"]:
-			if word not in words:
-				_fail("The lobby shows %s to one side only" % word)
+	await _show("lobby", func(state): state.players[1].merge({"name": "Misty", "joined": true, "present": true}, true))
+	for player in 2:
+		for word in ["Scan to join", "Start", "Close table", ["Ash", "Misty"][player], "Phone here  ·  against %s" % ["Misty", "Ash"][player]]:
+			if word not in board.upright[player]:
+				_fail("Player %d cannot read %s in the lobby" % [player, word])
 	await _show("turn")
 	await _tap_half(1, 1860, 481)
 	await _capture("menu-far")
@@ -596,16 +596,116 @@ func _menu() -> void:
 func _lobby() -> void:
 	for player in 2:
 		await _show("lobby")
-		await _expect(player, 1550, 285, "")
-		await _expect(player, 1383, 138, "swap-sides")
-		await _expect(player, 1717, 138, "swap-decks")
+		await _expect(player, 780, 340, "")
+		await _expect(player, 780, 214, "swap-sides" if player else "computer 1")
+		await _expect(player, 1200, 140, "deck %d Overgrowth" % player)
+		await _expect(player, 1600, 140, "deck %d Zap!" % player)
+		await _expect(player, 1200, 270, "deck %d Brushfire" % player)
 		await _show("lobby", func(state): state.players[1].merge({"name": "Misty", "joined": true, "present": true}, true))
 		await _capture("lobby-ready")
-		await _expect(player, 1550, 285, "start")
-		await _tap_half(player, 1550, 434)
+		await _expect(player, 780, 214, "swap-sides")
+		await _expect(player, 780, 340, "start")
+		await _tap_half(player, 780, 468)
 		await _touch(Vector2(750, 440) if player else Vector2(1170, 640))
 		if bridge.sent != ["start", "close"]:
 			_fail("Close from the lobby failed: %s" % [bridge.sent])
+
+func _seat_computer(state: Dictionary) -> void:
+	state.players[1].merge({"name": "Computer", "joined": true, "present": true}, true)
+	for ask in state.asks:
+		if int(ask.player) == 1:
+			ask.options = []
+
+func _computers_turn(state: Dictionary) -> void:
+	state.asks[0].player = 1
+	state.table.player = 1
+	_seat_computer(state)
+
+func _many_decks() -> Array:
+	var types := [["Grass"], ["Fire", "Water"], ["Grass", "Fire", "Water"], ["Water"]]
+	return range(10).map(func(i): return {"name": bridge.decks[i].name if i < 4 else "Longest Deck Name %d" % i, "energy": types[i % 4]})
+
+func _computer() -> void:
+	var few: Array = bridge.decks
+	var many := _many_decks()
+	for count in [4, 10]:
+		board.decks = many.slice(0, count)
+		await _show("lobby", _seat_computer)
+		await _capture("computer-lobby-%d" % count)
+		await _kept_empty("computer-lobby")
+		for deck in board.decks:
+			for player in 2:
+				if not ("deck %d %s" % [player, deck.name] + ("@far" if player else "")) in board.targets:
+					_fail("Player %d cannot choose %s" % [player, deck.name])
+		for word in ["Computer", "Computer's deck", "Your deck"]:
+			if word not in board.upright[0]:
+				_fail("The person cannot read %s" % word)
+	board.decks = few
+	bridge.swapped = true
+	await _show("lobby", _seat_computer)
+	await _capture("computer-lobby-far")
+	await _kept_empty("computer-lobby-far")
+	if not "Computer's deck" in board.upright[1]:
+		_fail("The far person cannot read the computer's deck")
+	bridge.sent.clear()
+	await _touch(board.targets["computer"].get_center())
+	if bridge.sent != ["computer"]:
+		_fail("The computer cannot be sent away: %s" % [bridge.sent])
+
+	await _show("turn", _computers_turn)
+	await _capture("computer-turn")
+	for word in ["Computer's turn", "Computer plays"]:
+		if word not in board.upright[1]:
+			_fail("The person cannot read %s: %s" % [word, board.upright[1]])
+	for key in board.targets:
+		if key.begins_with("answer") or key.begins_with("retreat"):
+			_fail("A person can answer for the computer: " + key)
+	bridge.swapped = false
+	await _paced()
+	for kind in board.HEADLINES:
+		await _show("turn", func(state):
+			state.asks = [{"id": 70, "player": 1, "kind": kind, "min": 1, "max": 1, "options": [], "shown": []}]
+			_seat_computer(state))
+		if not "Wait for Computer" in board.upright[0]:
+			_fail("The person is not told to wait for the computer's %s" % kind)
+	await _show("knockout", func(state):
+		state.asks = [{"id": 71, "player": 0, "kind": "Replace", "min": 1, "max": 1, "shown": [], "options": [{"key": "pokemon:3", "from": null,
+			"card": null, "pokemon": 3, "energy": [], "number": null, "effect": true}]}]
+		state.table.player = 1
+		_seat_computer(state))
+	if board.upright[0].count("Computer's turn") != 1:
+		_fail("The person who chooses does not see whose turn it is")
+	await _show("turn", _seat_computer)
+	board._open("players")
+	await _capture("computer-players")
+	if "ask-release 1" in board.targets:
+		_fail("The computer has a phone to replace")
+	board._open("")
+
+func _paced() -> void:
+	board.set_process(false)
+	bridge.sent.clear()
+	await _show("turn")
+	board.set_process(false)
+	board.calm_since = Time.get_ticks_msec() - 10000
+	board._let_computer_move()
+	if not bridge.sent.is_empty():
+		_fail("The computer moves for a person")
+	await _show("turn", _computers_turn)
+	board.set_process(false)
+	bridge.sent.clear()
+	board.calm_since = Time.get_ticks_msec() - 10000
+	board.motion.length = 1.0
+	board._let_computer_move()
+	board.motion.finish()
+	board._let_computer_move()
+	if not bridge.sent.is_empty():
+		_fail("The computer moves during the motion, or right after it")
+	board.calm_since -= board.COMPUTER_PAUSE
+	board._let_computer_move()
+	if bridge.sent != ["think"]:
+		_fail("The computer does not move: %s" % [bridge.sent])
+	board.set_process(true)
 
 func _run() -> void:
 	viewport = SubViewport.new()
@@ -655,9 +755,11 @@ func _run() -> void:
 	await _every_pokemon()
 	await _menu()
 	await _lobby()
+	await _computer()
 	if failed:
 		quit(1)
 		return
 	print("Board table passed, %d frames" % Engine.get_process_frames())
+	await _show("lobby")
 	create_timer(0.5).timeout.connect(func(): quit(1))
-	await _touch(Vector2(1772, 974))
+	await _touch(Vector2(945, 1008))

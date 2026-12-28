@@ -45,6 +45,9 @@ class TablePlugin(godot: Godot) : GodotPlugin(godot) {
     fun tableAct(command: String) = server!!.act(command)
 
     @UsedByGodot
+    fun deckList() = server!!.deckList
+
+    @UsedByGodot
     fun cardFaces() = faces
 
     @UsedByGodot

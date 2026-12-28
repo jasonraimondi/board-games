@@ -1,6 +1,6 @@
 # Pokémon Trading Card Game (1999 Base Set)
 
-A game for two on Board with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in the four decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
+A game for one or two on Board, against another person or the computer, with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in the four decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
 
 A match is saved after every answer. Close the app and open it again, and both phones carry on without scanning. An update that changes the rules ends a match in progress: phones, names and decks stay, and **Start** begins a new one.
 
@@ -45,7 +45,7 @@ board-connect install build/pokemon-debug.apk --launch
 
 ## Play
 
-1. Put Board and two phones on the same non-isolated home Wi-Fi. No internet is needed. Each phone scans the code on Board and may set a name. The first phone gets the near side. **Swap sides** and **Swap decks** work until **Start**.
+1. Put Board and one or two phones on the same non-isolated home Wi-Fi. No internet is needed. Each phone scans the code on Board and may set a name. The first phone gets the near side. For a match alone, one phone is enough: choose **Play the computer** on Board or **Computer** on the phone. Each side then chooses its deck, also the same one twice, and the person chooses for the computer. **Start** and **Swap sides** are on Board and on the phone.
 2. **Setup.** If one player has no Basic Pokémon, the other sees that hand and may take up to two extra cards. Then both choose an Active and a Bench on their phones, face down until both are ready.
 3. **Your turn.** Tap a card on the phone. Basic Pokémon go straight to the Bench. For Energy, Evolution cards and Trainers that need a target, tap a glowing Pokémon on Board or its button on the phone.
 4. **Attack**, **Retreat** and **End turn** are on Board and on the phone. Use either; the first tap counts. An attack ends the turn at once, with no second question.

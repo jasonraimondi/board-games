@@ -11,6 +11,7 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.readRemaining
 import java.io.IOException
+import java.util.concurrent.Executors
 import kotlinx.io.readString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -28,6 +29,9 @@ class TableServer(
     @Volatile private var match = open()
     private var kept: Save? = null
     private val faces = json.encodeToString(book.cards)
+    val deckList = json.encodeToString(book.deckViews())
+    private val thinker = Executors.newSingleThreadExecutor()
+    private var thinking = false
     val url get() = "http://$authority/table/${match.code}/"
 
     private val server = embeddedServer(CIO, host = host, port = port) {
@@ -36,6 +40,10 @@ class TableServer(
             get("/cards.json") {
                 call.response.header("Cache-Control", "no-store")
                 call.respondText(faces, ContentType.Application.Json)
+            }
+            get("/decks.json") {
+                call.response.header("Cache-Control", "no-store")
+                call.respondText(deckList, ContentType.Application.Json)
             }
             get("/cards/{file}") {
                 val number = call.parameters["file"].orEmpty().removeSuffix(".jpg")
@@ -91,9 +99,25 @@ class TableServer(
     @Synchronized fun board() = match.board()
 
     @Synchronized fun act(command: String): Boolean {
+        if (command == "think") return think()
         if (command != "close") return match.act(command).also { keep() }
         match = newMatch(null)
         keep()
+        return true
+    }
+
+    private fun think(): Boolean {
+        if (thinking) return false
+        val asked = match
+        val thought = asked.thought() ?: return false
+        thinking = true
+        thinker.execute {
+            val answer = thought()
+            synchronized(this) {
+                thinking = false
+                if (match === asked && match.answerForComputer(answer)) keep()
+            }
+        }
         return true
     }
 
@@ -103,7 +127,10 @@ class TableServer(
     }
 
     fun start() { server.start(wait = false) }
-    fun stop() { server.stop(0, 1000) }
+    fun stop() {
+        thinker.shutdown()
+        server.stop(0, 1000)
+    }
 }
 
 private fun Application.localRequests(authority: String) {

@@ -54,7 +54,7 @@ class MatchTest {
         }
     }
 
-    @Test fun boardSwapsSidesAndDecksAndStartsWithTwoPhones() {
+    @Test fun boardSwapsSidesChoosesDecksAndStartsWithTwoPhones() {
         val a = join()
         assertFalse(match.act("start"))
         val b = join()
@@ -62,15 +62,86 @@ class MatchTest {
         assertTrue(match.act("swap-sides"))
         assertEquals(listOf("", "Ash"), names())
         assertEquals(1, view(a).player)
-        assertTrue(match.act("swap-decks"))
+        assertTrue(match.act("deck 0 Brushfire"))
+        assertEquals(listOf("Brushfire", "Brushfire"), board().players.map { it.deck })
+        assertTrue(match.act("deck 1 Overgrowth"))
         assertEquals(listOf("Brushfire", "Overgrowth"), board().players.map { it.deck })
+        for (bad in listOf("deck 1 Nothing", "deck 2 Overgrowth", "deck Overgrowth", "deck")) assertFalse(bad, match.act(bad))
         assertFalse(match.act("dance"))
         assertTrue(match.act("start"))
         assertFalse(match.act("swap-sides"))
+        assertFalse(match.act("deck 0 Overgrowth"))
         val hands = listOf(a, b).map { view(it).hand }
         assertEquals(listOf(7, 7), hands.map { it.size })
         assertTrue(hands[0].map { it.card }.all { number -> BOOK.deck("Overgrowth").any { it.number == number } })
         assertTrue(hands[1].map { it.card }.all { number -> BOOK.deck("Brushfire").any { it.number == number } })
+    }
+
+    private fun ask(token: String, action: String, text: String = "") = match.phone(action, token, text).status
+
+    @Test fun aPhoneChoosesTheComputerBothDecksAndStarts() {
+        val a = join()
+        assertEquals(409, ask(a, "start"))
+        assertEquals(422, ask(a, "deck", "1 Overgrowth"))
+        assertEquals(409, ask(a, "computer", "0"))
+        assertEquals(200, ask(a, "computer", "1"))
+        assertEquals(PlayerView("Computer", "Brushfire", joined = true, present = true), board().players[1])
+        assertEquals(200, ask(a, "deck", "1 Overgrowth"))
+        assertEquals(409, ask(a, "deck", "1 Nothing"))
+        assertEquals(200, ask(a, "deck", "0 Brushfire"))
+        assertEquals(200, ask(a, "swap-sides"))
+        assertEquals(1, view(a).player)
+        assertEquals(listOf("Computer", ""), names())
+        assertEquals(listOf("Brushfire", "Overgrowth"), board().players.map { it.deck })
+        assertEquals(200, ask(a, "start"))
+        assertEquals(409, ask(a, "computer"))
+        assertEquals(409, match.phone("join", null).status)
+        assertNotNull(board().table)
+    }
+
+    @Test fun aSecondPhoneInTheLobbyTakesTheComputersPlace() {
+        assertFalse(match.act("computer 1"))
+        val a = join()
+        assertTrue(match.act("computer 1"))
+        assertTrue(match.act("computer"))
+        assertFalse(board().players[1].joined)
+        assertTrue(match.act("computer 1"))
+        val b = join()
+        assertEquals(listOf(0, 1), listOf(a, b).map { view(it).player })
+        assertEquals(listOf("", ""), names())
+        assertFalse(match.act("computer 1"))
+    }
+
+    @Test fun nobodyElseIsCalledComputer() {
+        val a = join()
+        for (name in listOf("Computer", " computer ", "COMPUTER")) assertEquals(422, rename(a, name))
+        assertEquals(200, rename(a, "Computer 2"))
+    }
+
+    @Test fun onlyTheComputerAnswersForItself() {
+        val state = MOMENTS.first { it.name == "turn" }.state!!
+        val table = Match(BOOK, { now }, { _, _ -> Rehearsal(listOf(state)) })
+        val a = table.phone("join", null).cookie!!
+        assertTrue(table.act("swap-sides"))
+        assertTrue(table.act("computer 0"))
+        assertTrue(table.act("start"))
+        val ask = json.decodeFromString<BoardView>(table.board()).asks.single()
+        assertEquals(0 to emptyList<OptionView>(), ask.player to ask.options)
+        assertFalse(table.act("answer ${ask.id} end"))
+        assertEquals(409, table.phone("answer", a, "${ask.id} end").status)
+        val answer = table.thought()!!()
+        assertTrue(table.answerForComputer(answer))
+        assertFalse(table.answerForComputer(answer))
+        assertNull(table.thought())
+    }
+
+    @Test fun aComputerThatFailsStillAnswers() {
+        val broken = State(List(2) { Side(emptyList()) }, phase = Phase.Turn, asks = listOf(Ask(5, 1, Kind.Menu, listOf(Attack(0), EndTurn))))
+        val table = Match(BOOK, { now }, { _, _ -> Rehearsal(listOf(broken)) })
+        table.phone("join", null)
+        assertTrue(table.act("computer 1") && table.act("start"))
+        assertThrows(Exception::class.java) { Computer(FIRST_DECKS.map(BOOK::deck), 1).decide(broken) }
+        assertTrue(table.answerForComputer(table.thought()!!()))
     }
 
     private val deals = mutableListOf<List<State>>()

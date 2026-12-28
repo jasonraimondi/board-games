@@ -12,7 +12,7 @@ Types are in `native/src/State.kt` and `native/src/Views.kt`. This page says wha
 
 Nobody in slice 2 edits `TablePlugin.kt`, `build.sh`, `prepare.sh`, `native/table.gradle`, `export_presets.cfg`, `project.godot` or this page. If one of them, or a file another agent owns, must change, report it to the coordinator. State and view types may only gain fields, each with a default. Never rename, remove or change the meaning of one.
 
-`Game.kt` is a placeholder: it shuffles and deals seven cards to each side, opens no asks and refuses every answer. 2a replaces the class body and keeps its constructor. `Match` handles `join`, `status`, `name`, `start`, `swap-sides` and `swap-decks`. 2c adds the rest below. `table.gd` draws only the lobby. `hand.html` shows the seat and a plain hand; its `send('answer' or 'aim', text)` already guards taps and resends.
+`Game.kt` is a placeholder: it shuffles and deals seven cards to each side, opens no asks and refuses every answer. 2a replaces the class body and keeps its constructor. `Match` handles `join`, `status`, `name`, `start`, and `swap-sides`. 2c adds the rest below. `table.gd` draws only the lobby. `hand.html` shows the seat and a plain hand; its `send('answer' or 'aim', text)` already guards taps and resends.
 
 ## Signatures
 
@@ -46,6 +46,7 @@ openTable(page: String, cards: String, decks: String) -> bool
 tableQr() -> PackedByteArray            # 512x512, L8
 tableBoard() -> String                  # BoardView as JSON
 tableAct(command: String) -> bool       # false: refused, nothing changed
+deckList() -> String                    # name and Energy types of each deck, as JSON
 cardFaces() -> String                   # card number to CardDef, as JSON
 cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 ```
@@ -99,7 +100,7 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 **Retreat** options are complete: one for each new Active and each distinct way to pay, with `pay` in enum order. Board asks for Energy only if the offered `energy` lists differ, then for the Pokémon, and sends one key. A Trainer goes to the discard pile before its effect.
 
-`ALL_DECKS` names the four decks that `CardBook.deck` can load. `DECKS` is the pair a new table starts with.
+`DECKS` names every deck that `CardBook.deck` can load and the lobby offers. `FIRST_DECKS` is the pair a new table starts with.
 
 `AttackInfo.built` and `CardDef.built` are true for every card in the four decks. An attack with text but no entry in `ATTACKS` would be false and is never offered.
 
@@ -129,7 +130,10 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 | Command | When |
 |---|---|
-| `start`, `swap-sides`, `swap-decks` | Lobby. `start` needs both seats taken |
+| `start`, `swap-sides` | Lobby. `start` needs both seats taken, by people or the computer |
+| `computer <player>` | Lobby. The computer takes this open side if a person has the other. Without a player it leaves again |
+| `deck <player> <name>` | Lobby. A name from `DECKS`; both sides may have the same |
+| `think` | The computer answers its open ask, a moment later. False if nobody waits for it or it already thinks |
 | `answer <ask> <key> <key>…` | Only keys from `onBoard()`. Board answers for whichever player owns the ask |
 | `target <aim id> <pokemon>` | Plays the aimed card on that Pokémon |
 | `release <player>` | Connect a new phone: the old cookie gets 410 and the next new scan takes that side. The name stays |
@@ -142,7 +146,9 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 | Action | Body |
 |---|---|
-| `join`, `status`, `rematch` | Empty |
+| `join`, `status`, `rematch`, `start`, `swap-sides` | Empty |
+| `computer` | The open side, or empty for a second person |
+| `deck` | `<player> <name>`, for the own side or the computer's |
 | `name` | The name |
 | `answer` | `<ask> <key> <key>…`; only the ask ID for an empty pick |
 | `aim` | `<ask> <card>` with the physical card; only the ask ID to cancel |
@@ -157,6 +163,16 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 | 422 | The ask is open but the picks or the card are not allowed, or the name is refused |
 
 Phones poll `status` every 400 ms and count as away after 4 seconds without contact.
+
+## Computer
+
+The computer is a side without a phone. Its `PlayerView.name` is `Computer`, which no person may take, and that is how Board and phone recognize it. In the lobby a second phone takes its place. Its asks reach Board without options, and only the computer answers them.
+
+`Computer.decide(state)` first removes everything its player may not see. It then deals those cards at random in eight copies of the match and tries every answer in each copy with the real `Game`: the answer, then quick play to the end of the other side's turn, then a score for Prizes, HP, attacks and their Energy, conditions and cards in hand. The best average wins. It knows no card by name, so a new card needs no change here. It retreats once a turn at most, so a free Retreat cannot go on forever.
+
+`table.gd` sets the pace: it sends `think` when its motion has ended and the last step has been visible for `COMPUTER_PAUSE`. `TableServer` finds the answer on its own thread, outside the lock, so Board and phones go on. The answers are saved like those of a person, so a replay never thinks again.
+
+`GET /decks.json` and the plugin's `deckList()` give the names and Energy types of `DECKS` for the lobby.
 
 ## Events
 

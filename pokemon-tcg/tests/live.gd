@@ -17,6 +17,9 @@ class Bridge extends RefCounted:
 	func tableQr() -> PackedByteArray:
 		return ask("qr")
 
+	func deckList() -> String:
+		return ask("decks").get_string_from_utf8()
+
 	func cardFaces() -> String:
 		return ask("faces").get_string_from_utf8()
 

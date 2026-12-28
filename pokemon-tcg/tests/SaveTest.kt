@@ -84,7 +84,7 @@ class SaveTest {
     @Test fun aRestartAfterEveryAnswerChangesNothing() = hosting {
         val phones = List(2) { join() }
         assertEquals(200, status("name", phones[0], "Ash"))
-        assertTrue(server.act("swap-decks"))
+        assertTrue(server.act("deck 0 Brushfire") && server.act("deck 1 Overgrowth"))
         assertTrue(server.act("swap-sides"))
         assertTrue(server.act("start"))
         val url = server.url
@@ -149,6 +149,51 @@ class SaveTest {
         assertEquals(listOf(false, false), board().players.map { it.joined })
         assertNull(board().table)
         assertNull(board().notice)
+    }
+
+    @Test fun aMatchAgainstTheComputerGoesOnAfterEveryRestartAndRematch() = hosting {
+        val phone = join()
+        assertTrue(server.act("computer 1") && server.act("deck 1 Overgrowth") && server.act("start"))
+        val random = Random(5)
+        var answers = 0
+        fun playToTheEnd() {
+            while (board().table!!.result == null) {
+                assertTrue("no result", answers++ < 2000)
+                val before = body(phone) to server.board()
+                if (answers % 5 == 0) {
+                    restart()
+                    assertEquals(before, body(phone) to server.board())
+                }
+                val step = board().step
+                val ask = phone(phone).ask
+                if (ask != null) {
+                    val keys = ask.options.map { it.key }.shuffled(random).take(ask.max)
+                    assertEquals(200, status("answer", phone, (listOf("${ask.id}") + keys).joinToString(" ")))
+                } else {
+                    assertTrue(server.act("think"))
+                    val deadline = System.currentTimeMillis() + 10_000
+                    while (board().step == step) {
+                        assertTrue("the computer did not answer", System.currentTimeMillis() < deadline)
+                        Thread.sleep(1)
+                    }
+                    assertEquals(1, saved().game!!.answers.last().player)
+                }
+            }
+        }
+        playToTheEnd()
+        assertFalse(server.act("think"))
+        assertEquals(200, status("rematch", phone))
+        assertEquals(listOf("Computer" to "Overgrowth"), board().players.drop(1).map { it.name to it.deck })
+        playToTheEnd()
+    }
+
+    @Test fun aSaveFromBeforeTheComputerStillOpens() = hosting {
+        val phones = List(2) { join() }
+        assertTrue(server.act("start"))
+        val hand = phone(phones[0]).hand
+        restart { file.writeText(file.readText().replace(",\"computer\":null", "").also { assertFalse("computer" in it) }) }
+        assertNull(board().notice)
+        assertEquals(hand, phone(phones[0]).hand)
     }
 
     @Test fun manySavedMatchesReplayToTheSameViews() {

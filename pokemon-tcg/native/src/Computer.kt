@@ -1,0 +1,217 @@
+package pokemon
+
+import java.util.Random
+import kotlin.math.pow
+
+/** The name of the seat that the computer plays. [Seats] refuses it to people, so views and screens can go by it. */
+const val COMPUTER = "Computer"
+
+private const val WORLDS = 8
+private const val MOST_CHOICES = 80
+private const val MOST_ANSWERS = 120
+private const val TURNS_AHEAD = 2
+
+private const val WIN = 10_000.0
+private const val PRIZE = 90.0
+private const val IN_PLAY = 15.0
+private const val PER_STAGE = 12.0
+private const val HP = 0.35
+private const val EFFECT = 12.0
+private const val BENCHED_ATTACK = 0.7
+private const val PER_MISSING_ENERGY = 0.55
+private const val SPARE_ENERGY = 2.0
+private const val AFFLICTED = 12.0
+private const val NO_BENCH = 40.0
+private const val TRAINER_IN_HAND = 6.0
+private const val ENERGY_IN_HAND = 1.5
+private const val POKEMON_IN_HAND = 3.0
+private const val LOW_DECK = 6
+private const val PER_CARD_BELOW_LOW_DECK = 8.0
+private const val ROLLOUT_BENCH = 3
+
+/**
+ * Chooses among the legal answers by trying each one on copies of the match. Every copy deals the cards that [player] cannot see
+ * at random and plays quickly through the next turns, by the real rules.
+ */
+class Computer(private val decks: List<List<CardDef>>, private val player: Int) {
+    private val cards = decks.flatten()
+
+    fun decide(state: State): List<String> {
+        val known = known(state)
+        val ask = known.asks.first { it.player == player }
+        val choices = choices(ask, retreated(state))
+        if (choices.size == 1) return choices.single()
+        val worlds = List(WORLDS) { n -> Random(state.step * 7919L + n).let { deal(known, ask, it) to it.nextLong() } }
+        return choices.maxByOrNull { picks -> worlds.sumOf { (world, seed) -> outlook(world, seed, ask, picks) } }!!
+    }
+
+    /** The match without anything [player] may not see: hidden cards of one side lie sorted in its deck, and only their number is kept elsewhere. */
+    private fun known(state: State): State {
+        val setup = state.phase == Phase.Setup
+        return state.copy(
+            events = emptyList(),
+            asks = state.asks.filter { it.player == player || !setup },
+            sides = state.sides.mapIndexed { owner, side ->
+                val theirs = owner != player
+                val faceDown = if (theirs && setup) side.inPlay().flatMap { it.stack } else emptyList()
+                val held = if (theirs) side.hand + faceDown else emptyList()
+                val hidden = (side.deck + side.prizes.filterNotNull() + held).sorted()
+                side.copy(
+                    deck = hidden,
+                    hand = if (theirs) List(held.size) { UNKNOWN } else side.hand,
+                    prizes = side.prizes.map { if (it == null) null else UNKNOWN },
+                    active = side.active.takeIf { faceDown.isEmpty() },
+                    bench = if (faceDown.isEmpty()) side.bench else emptyList()
+                )
+            }
+        )
+    }
+
+    private fun deal(known: State, ask: Ask, random: Random): State {
+        val offered = ask.options.filterIsInstance<PickCard>().map { it.card }.toSet()
+        val opening = ask.kind == Kind.Active || ask.kind == Kind.Bench
+        var next = known.nextPokemon
+        val sides = known.sides.mapIndexed { owner, side ->
+            val hidden = side.deck.shuffled(random).toMutableList()
+            fun take(count: Int, from: List<Int> = hidden) = from.take(count).also { hidden -= it.toSet() }
+            val lead = if (opening && owner != player) take(1, hidden.filter(::isBasic)).single() else null
+            val prizes = take(side.prizes.count { it != null }, hidden.filter { it !in offered }).iterator()
+            side.copy(
+                prizes = side.prizes.map { if (it == null) null else prizes.next() },
+                hand = if (owner == player) side.hand else take(side.hand.size - if (lead == null) 0 else 1),
+                active = if (lead == null) side.active else InPlay(next++, listOf(lead)),
+                deck = hidden
+            )
+        }
+        return known.copy(sides = sides, nextPokemon = next)
+    }
+
+    private fun retreated(state: State) = state.events.takeLastWhile { it.kind != Happening.Turn }
+        .any { it.kind == Happening.Retreat && it.player == player }
+
+    /** Without a second retreat in one turn, so that a free Retreat cannot go back and forth forever, and without plays that do nothing. */
+    private fun choices(ask: Ask, retreated: Boolean): List<List<String>> {
+        val options = ask.options.filter { !(retreated && it is Retreat) && !(it is Play && !it.effect) }.sortedBy { it is Play || it is Retreat }
+        val alike = options.groupBy(::looks)
+        var sets = listOf(emptyList<Option>())
+        val found = mutableListOf(sets)
+        repeat(minOf(ask.max, options.size)) {
+            sets = sets.flatMap { set ->
+                alike.values.mapNotNull { same -> same.firstOrNull { it !in set } }.map { set + it }
+            }.distinctBy { set -> set.map { looks(it).toString() }.sorted() }.take(MOST_CHOICES)
+            found += sets
+        }
+        return found.drop(ask.min).reversed().flatten().take(MOST_CHOICES).map { set -> set.map { it.key } }
+    }
+
+    private fun looks(option: Option): Any = when (option) {
+        is Play -> listOf(cards[option.card].number, option.target)
+        is PickCard -> cards[option.card].number
+        is PickPrize -> PickPrize::class
+        else -> option
+    }
+
+    private fun outlook(world: State, seed: Long, ask: Ask, picks: List<String>): Double {
+        val game = Game(decks, Dice(seed), world)
+        check(game.answer(ask.id, player, picks))
+        val end = world.turn + TURNS_AHEAD + if (world.phase == Phase.Setup) 1 else 0
+        var answers = 0
+        while (game.state.result == null && game.state.turn < end && answers++ < MOST_ANSWERS) {
+            val open = game.state.asks.first()
+            check(game.answer(open.id, open.player, instinct(game.state, open)))
+        }
+        return value(game.state)
+    }
+
+    /** A quick, sensible answer for either side, to carry a tried match on. */
+    private fun instinct(state: State, ask: Ask): List<String> {
+        if (ask.kind == Kind.Menu) return listOf(act(state, ask).key)
+        val side = state.sides[ask.player]
+        fun appeal(option: Option): Double = when (option) {
+            is PickPokemon -> side.bench.find { it.id == option.id }?.let { strength(it, state.sides[1 - ask.player].active) }
+                ?: -left(state.sides[1 - ask.player].inPlay().first { it.id == option.id }).toDouble()
+            is PickCard -> cards[option.card].hp * if (state.phase == Phase.Turn && option.card in side.hand) -1.0 else 1.0
+            is PickEnergies -> option.types.size.toDouble()
+            is PickNumber -> option.n.toDouble()
+            else -> 0.0
+        }
+        return ask.options.sortedByDescending(::appeal).take(ask.max).map { it.key }
+    }
+
+    private fun act(state: State, menu: Ask): Option {
+        val side = state.sides[menu.player]
+        val active = side.active!!
+        val foe = state.sides[1 - menu.player].active!!
+        fun gain(play: Play): Double {
+            val def = cards[play.card]
+            if (def.kind == CardKind.Trainer) return 0.0
+            if (play.target == null) return if (side.bench.size < ROLLOUT_BENCH) IN_PLAY else 0.0
+            val target = side.inPlay().first { it.id == play.target }
+            val after = if (def.kind == CardKind.Energy) target.copy(energy = target.energy + play.card)
+                else target.copy(stack = target.stack + play.card)
+            val against = foe.takeIf { target.id == active.id }
+            return strength(after, against) - strength(target, against) - if (def.kind == CardKind.Energy) SPARE_ENERGY else 0.0
+        }
+        val play = menu.options.filterIsInstance<Play>().maxByOrNull(::gain)
+        if (play != null && gain(play) > 0) return play
+        val attacks = menu.options.filterIsInstance<Attack>()
+        if (attacks.isNotEmpty()) return attacks.maxByOrNull { power(top(active).attacks[it.index], active, foe) }!!
+        val ready = menu.options.filterIsInstance<Retreat>().filter { retreat ->
+            val next = side.bench.first { it.id == retreat.target }
+            top(next).attacks.any { missing(it, next) == 0 && power(it, next, foe) > 0 }
+        }
+        return ready.firstOrNull() ?: EndTurn
+    }
+
+    private fun value(state: State): Double {
+        state.result?.let { return if (it.winner == player) WIN else -WIN }
+        return worth(state, player) - worth(state, 1 - player)
+    }
+
+    private fun worth(state: State, owner: Int): Double {
+        val side = state.sides[owner]
+        return side.bench.sumOf { strength(it, null) } +
+            (side.active?.let { strength(it, state.sides[1 - owner].active) } ?: 0.0) +
+            side.hand.sumOf(::held) -
+            PRIZE * side.prizes.count { it != null } -
+            (if (side.bench.isEmpty()) NO_BENCH else 0.0) -
+            PER_CARD_BELOW_LOW_DECK * maxOf(0, LOW_DECK - side.deck.size)
+    }
+
+    private fun held(card: Int) = when (cards[card].kind) {
+        CardKind.Trainer -> TRAINER_IN_HAND
+        CardKind.Energy -> ENERGY_IN_HAND
+        CardKind.Pokemon -> POKEMON_IN_HAND
+    }
+
+    /** What a Pokémon is good for. With [foe] it is Active and fights that Pokémon. */
+    private fun strength(pokemon: InPlay, foe: InPlay?): Double {
+        val attack = top(pokemon).attacks.maxOfOrNull { power(it, pokemon, foe) * PER_MISSING_ENERGY.pow(missing(it, pokemon)) } ?: 0.0
+        val afflictions = listOf(pokemon.condition != null, pokemon.poisoned).count { it }
+        return IN_PLAY + PER_STAGE * top(pokemon).stage + HP * left(pokemon) + attack * (if (foe == null) BENCHED_ATTACK else 1.0) +
+            SPARE_ENERGY * pokemon.energy.size - AFFLICTED * afflictions
+    }
+
+    private fun power(attack: AttackInfo, attacker: InPlay, foe: InPlay?): Double {
+        val rules = ATTACKS[top(attacker).number to attack.name]
+        val useless = rules != null && (rules.once && attacker.usedUp || rules.onlyAsleep && foe != null && foe.condition != Condition.Asleep)
+        if (!attack.built || useless) return 0.0
+        val damage = if (foe == null) attack.base else attackDamage(attack.base, top(attacker), top(foe), attacker.plusPower.size)
+        return damage + if (attack.text.isEmpty()) 0.0 else EFFECT
+    }
+
+    private fun missing(attack: AttackInfo, pokemon: InPlay): Int {
+        val attached = pokemon.energy.map { cards[it].type }
+        val typed = attack.cost.filter { it != Energy.Colorless }.distinct()
+            .sumOf { type -> maxOf(0, attack.cost.count { it == type } - attached.count { it == type }) }
+        return maxOf(typed, attack.cost.size - attached.size)
+    }
+
+    private fun top(pokemon: InPlay) = cards[pokemon.stack.last()]
+    private fun left(pokemon: InPlay) = maxOf(0, top(pokemon).hp - pokemon.damage)
+    private fun isBasic(card: Int) = cards[card].kind == CardKind.Pokemon && cards[card].stage == 0
+
+    private companion object {
+        const val UNKNOWN = -1
+    }
+}

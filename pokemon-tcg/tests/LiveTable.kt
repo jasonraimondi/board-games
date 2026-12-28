@@ -33,6 +33,7 @@ class LiveTable(private val server: TableServer) {
                 "board" -> server.board().toByteArray()
                 "act" -> server.act(rest).toString().toByteArray()
                 "qr" -> server.qr()
+                "decks" -> server.deckList.toByteArray()
                 "faces" -> json.encodeToString(BOOK.cards).toByteArray()
                 "image" -> picture(rest) ?: byteArrayOf()
                 "order" -> orders.poll().orEmpty().toByteArray()

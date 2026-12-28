@@ -7,6 +7,8 @@ var moment := "lobby"
 var swapped := false
 var change := func(_board: Dictionary) -> void: pass
 var sent := []
+var decks := [{"name": "Overgrowth", "energy": ["Grass", "Water"]}, {"name": "Zap!", "energy": ["Lightning", "Psychic"]},
+	{"name": "Brushfire", "energy": ["Grass", "Fire"]}, {"name": "Blackout", "energy": ["Water", "Fighting"]}]
 
 func tableBoard() -> String:
 	var board: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/samples/%s.json" % moment)).board
@@ -47,6 +49,9 @@ func tableAct(command: String) -> bool:
 
 func cardImage(number: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes("res://card-images/assets/cards/%s.jpg" % number)
+
+func deckList() -> String:
+	return JSON.stringify(decks)
 
 func cardFaces() -> String:
 	return FileAccess.get_file_as_string("res://tests/samples/cards.json")

@@ -3,7 +3,7 @@ package pokemon
 import java.io.File
 
 val BOOK = CardBook(File("../../cards.json").readText(), File("../../decks.json").readText())
-val DEALT = DECKS.flatMap(BOOK::deck)
+val DEALT = FIRST_DECKS.flatMap(BOOK::deck)
 
 class Moment(val name: String, val state: State?, val aim: Aim? = null)
 

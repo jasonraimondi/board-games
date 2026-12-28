@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SetupTest {
-    private fun start(chance: Chance) = Game(DECKS.map(BOOK::deck), chance)
+    private fun start(chance: Chance) = Game(FIRST_DECKS.map(BOOK::deck), chance)
     private fun Game.choose(player: Int, vararg numbers: String) {
         val ask = state.asks.single { it.player == player }
         val left = state.sides[player].hand.toMutableList()

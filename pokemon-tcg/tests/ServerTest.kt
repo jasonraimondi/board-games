@@ -74,6 +74,9 @@ class ServerTest {
             assertEquals("image/jpeg", picture.contentType)
             assertEquals(listOf("public, max-age=31536000, immutable"), picture.headerFields["Cache-Control"])
             assertEquals(listOf(404, 404, 404), listOf("/cards/12.jpg", "/cards/1.jpg", "/cards/..%2F6.jpg").map { get(it).responseCode })
+            assertEquals("""[{"name":"Overgrowth","energy":["Grass","Water"]},{"name":"Zap!","energy":["Lightning","Psychic"]},""" +
+                """{"name":"Brushfire","energy":["Grass","Fire"]},{"name":"Blackout","energy":["Water","Fighting"]}]""",
+                get("/decks.json").inputStream.reader().readText())
             assertTrue(get("/cards.json").inputStream.reader().readText().contains("\"name\":\"Gyarados\""))
         } finally {
             server.stop()

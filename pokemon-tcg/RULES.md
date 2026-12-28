@@ -233,7 +233,7 @@ Only an Active Pokémon can have these. Moving to the Bench or evolving removes 
 
 **Confused and attacking:** flip a coin. On heads the attack works. On tails the Pokémon does 20 damage to itself instead, even if the attack normally does no damage. Weakness, Resistance, and other modifiers apply to this damage, and Defender reduces it by 20. **House rule:** PlusPower does not add to it. No official source settles this.
 
-**Confused and retreating:** pay the Retreat Cost first, then flip. On tails the retreat fails, the Energy is gone, and that Pokémon cannot try again this turn.
+**Confused and retreating:** pay the Retreat Cost first, then flip. On tails the retreat fails, the Energy is gone, and that Pokémon cannot try again this turn, unless it evolves first, which removes the Confusion (Wizards of the Coast rules chat, 29 August 2002, question 91).
 
 **Combining conditions:** Asleep, Confused, and Paralyzed replace one another, so only the newest counts. Poison sits alongside any of them. A second Poison replaces the first and does not stack. Nidoking's Toxic is a stronger Poison that does 20 instead of 10.
 

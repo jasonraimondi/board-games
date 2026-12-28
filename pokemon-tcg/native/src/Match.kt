@@ -1,9 +1,19 @@
 package pokemon
 
 import java.security.SecureRandom
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 
+@Serializable
+class DeckView(val name: String, val energy: List<Energy>)
+
+fun CardBook.deckViews() = DECKS.map { name ->
+    DeckView(name, deck(name).filter { it.kind == CardKind.Energy }.mapNotNull { it.type }.distinct().sorted())
+}
+
 class Reply(val status: Int, val body: String = "", val cookie: String? = null)
+
+val FIRST_DECKS = listOf("Overgrowth", "Brushfire")
 
 class Match(
     private val book: CardBook,
@@ -14,7 +24,8 @@ class Match(
     val code = saved?.code ?: nonce()
     var notice: Notice? = null
     private val seats = if (saved == null) Seats() else Seats(saved.names, saved.seats, saved.released)
-    private var decks = saved?.decks ?: DECKS
+    private var decks = saved?.decks ?: FIRST_DECKS
+    private var computer = saved?.computer
     private var game: Engine? = null
     private var record: SavedGame? = null
     private var aim: Aim? = null
@@ -28,11 +39,30 @@ class Match(
         }
     }
 
-    fun save() = Save(ENGINE_VERSION, code, decks, seats.names, seats.saved(), seats.released, record)
+    fun save() = Save(ENGINE_VERSION, code, decks, seats.names, seats.saved(), seats.released, record, computer)
 
     fun board(): String {
         dropLostAim()
-        return json.encodeToString(boardView(players(), game, aim, notice))
+        val view = boardView(players(), game, aim, notice)
+        // Board offers every option of an ask to whoever touches it, and nobody may answer for the computer.
+        return json.encodeToString(view.copy(asks = view.asks.map { if (it.player == computer) it.copy(options = emptyList()) else it }))
+    }
+
+    /** Finds the computer's next answer without touching this match, so that it can run while the phones are served. Null if nobody waits for it. */
+    fun thought(): (() -> Answer)? {
+        val state = game?.state ?: return null
+        val ask = state.asks.find { it.player == computer } ?: return null
+        val brain = Computer(decks.map(book::deck), ask.player)
+        return {
+            // A poor answer is better than a match that waits forever for a computer that failed.
+            val picks = try { brain.decide(state) } catch (_: Exception) { ask.options.take(ask.min).map { it.key } }
+            Answer(ask.id, ask.player, picks)
+        }
+    }
+
+    fun answerForComputer(answer: Answer): Boolean {
+        val ask = openAsk(answer.ask)?.takeIf { it.player == computer } ?: return false
+        return accept(ask, answer.picks)
     }
 
     fun act(command: String): Boolean {
@@ -41,8 +71,9 @@ class Match(
         val numbers = words.drop(1).map(String::toIntOrNull)
         return when (words.first()) {
             "start" -> start()
-            "swap-sides" -> inLobby { seats.swap() }
-            "swap-decks" -> inLobby { decks = decks.reversed() }
+            "swap-sides" -> swapSides()
+            "computer" -> seatComputer(numbers.firstOrNull())
+            "deck" -> chooseDeck(command.removePrefix("deck "))
             "answer" -> answerOnBoard(numbers.firstOrNull(), words.drop(2))
             "target" -> target(numbers.firstOrNull(), numbers.getOrNull(1))
             "release" -> numbers.firstOrNull()?.let(seats::release) ?: false
@@ -57,7 +88,8 @@ class Match(
         val released = seats.wasReleased(token)
         if (released && !joining) return Reply(410)
         val newcomer = joining && (token == null || released)
-        val seat = seats.identify(token.takeUnless { released }, joining, clock())
+        if (newcomer && game == null && (0..1).none { seats[it] == null && it != computer }) computer = null
+        val seat = seats.identify(token.takeUnless { released }, joining, clock(), computer)
             ?: return Reply(if (released) 410 else if (newcomer) 409 else 403)
         val status = when (action) {
             "join", "status" -> 200
@@ -65,6 +97,10 @@ class Match(
             "answer" -> answer(seat, text)
             "aim" -> aim(seat, text)
             "rematch" -> if (rematch()) 200 else 409
+            "start" -> if (start()) 200 else 409
+            "swap-sides" -> if (swapSides()) 200 else 409
+            "computer" -> if (seatComputer(text.toIntOrNull())) 200 else 409
+            "deck" -> if (text.startsWith("${seat.player} ") || text.startsWith("$computer ")) (if (chooseDeck(text)) 200 else 409) else 422
             else -> 403
         }
         if (status != 200) return Reply(status)
@@ -77,7 +113,22 @@ class Match(
         return true
     }
 
-    private fun start() = (0..1).all { seats[it] != null } && inLobby(::deal)
+    private fun swapSides() = inLobby {
+        seats.swap()
+        computer = computer?.let { 1 - it }
+    }
+
+    /** Gives [side] to the computer if a person sits on the other side and it is free, or no side if it is null. */
+    private fun seatComputer(side: Int?) = (side == null || side in 0..1 && seats[side] == null && seats[1 - side] != null) &&
+        inLobby { computer = side }
+
+    private fun chooseDeck(text: String): Boolean {
+        val side = text.substringBefore(' ').toIntOrNull()
+        val name = text.substringAfter(' ')
+        return side in 0..1 && name in DECKS && inLobby { decks = decks.mapIndexed { i, old -> if (i == side) name else old } }
+    }
+
+    private fun start() = (0..1).all { seats[it] != null || it == computer } && inLobby(::deal)
 
     private fun rematch(): Boolean {
         if (game?.state?.result == null) return false
@@ -120,7 +171,7 @@ class Match(
     }
 
     private fun answerOnBoard(id: Int?, picks: List<String>): Boolean {
-        val ask = openAsk(id) ?: return false
+        val ask = openAsk(id)?.takeIf { it.player != computer } ?: return false
         return picks.isNotEmpty() && ask.onBoard().map { it.key }.containsAll(picks) && accept(ask, picks)
     }
 
@@ -164,7 +215,8 @@ class Match(
         val now = clock()
         return decks.mapIndexed { player, deck ->
             val seat = seats[player]
-            PlayerView(seats.name(player), deck, seat != null, seat?.present(now) ?: false)
+            if (player == computer) PlayerView(COMPUTER, deck, joined = true, present = true)
+            else PlayerView(seats.name(player), deck, seat != null, seat?.present(now) ?: false)
         }
     }
 }

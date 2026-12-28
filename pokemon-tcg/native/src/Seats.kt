@@ -38,17 +38,17 @@ class Seats(
 
     fun rename(player: Int, text: String): Boolean {
         val clean = Normalizer.normalize(text, Normalizer.Form.NFC).trim()
-        if (!NAME.matches(clean)) return false
+        if (!NAME.matches(clean) || clean.equals(COMPUTER, ignoreCase = true)) return false
         names = names.mapIndexed { i, old -> if (i == player) clean else old }
         return true
     }
 
-    fun identify(token: String?, join: Boolean, now: Long): Seat? {
+    fun identify(token: String?, join: Boolean, now: Long, computer: Int? = null): Seat? {
         val seat = when {
             token != null -> byToken[token] ?: return null
             !join -> return null
             else -> {
-                val free = (0..1).firstOrNull { this[it] == null } ?: return null
+                val free = (0..1).firstOrNull { this[it] == null && it != computer } ?: return null
                 Seat(free).also { byToken[it.token] = it }
             }
         }

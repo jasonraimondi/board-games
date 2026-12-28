@@ -199,7 +199,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
             change(player, play.target) { copy(energy = energy + card) }
             happen(Happening.Attach, player, play.target, number)
         } else {
-            change(player, play.target) { withoutEffects().copy(stack = stack + card, evolvedTurn = state.turn) }
+            change(player, play.target) { withoutEffects().copy(stack = stack + card, evolvedTurn = state.turn, failedRetreatTurn = null) }
             happen(Happening.Evolve, player, play.target, number)
         }
     }

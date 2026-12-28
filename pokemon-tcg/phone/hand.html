@@ -61,8 +61,8 @@
     .targets button:only-child { grid-column: 1 / -1; }
     .targets small { display: block; font-weight: normal; }
 
-    #lobby { display: flex; flex-direction: column; align-items: center; gap: .75rem; text-align: center; }
-    #seat { margin-top: auto; color: var(--side); font-size: 2rem; }
+    #lobby { display: flex; flex-direction: column; align-items: center; gap: 1rem; text-align: center; }
+    #seat { color: var(--side); font-size: 2rem; }
     #identity { display: grid; justify-items: center; gap: .75rem; }
     #player { font-size: 1.5rem; font-weight: bold; overflow-wrap: anywhere; }
     #player:empty, #name-error:empty { display: none; }
@@ -71,6 +71,13 @@
     #name { width: 100%; padding: .8rem; border: 2px solid var(--line); border-radius: var(--round); background: var(--text); color: var(--ink); font: bold 1.3rem system-ui; text-align: center; }
     #name-error { color: var(--alarm); }
     #lobby footer { margin-top: auto; font-size: .85rem; color: var(--soft); }
+    #choices { display: grid; gap: 1rem; width: 100%; }
+    #choices section { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+    #choices h3 { grid-column: 1 / -1; font-size: 1.15rem; text-align: left; }
+    #choices button { min-height: 4rem; overflow-wrap: anywhere; }
+    #choices [aria-pressed=true] { border-color: var(--gold); box-shadow: inset 0 0 0 3px var(--gold); }
+    #choices [aria-pressed=true]::before { content: '✓ '; color: var(--gold); }
+    .energies { display: block; margin-top: .25rem; font-size: .85rem; }
 
     .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
     .card { position: relative; display: grid; place-items: center; width: 100%; min-height: 0; padding: 0; aspect-ratio: var(--card-shape); overflow: hidden;
@@ -139,7 +146,7 @@
         <button type="button" id="cancel-name">Cancel</button>
         <button class="main">Save name</button>
       </form>
-      <p>Deck: <b id="deck"></b></p>
+      <div id="choices"></div>
       <footer>Trusted family Wi-Fi only · Unencrypted HTTP<br>Others on the network could read your cards.</footer>
     </section>
     <div id="hand" class="screen" hidden></div>
@@ -154,14 +161,15 @@
     const title = byId('title'), message = byId('status'), notice = byId('notice');
     const naming = byId('naming'), nameField = byId('name'), nameError = byId('name-error');
     const allowedName = /^[ -~\u00a1-\u00ac\u00ae-\u017f\u01a0\u01a1\u01af\u01b0\u0386\u0388-\u038a\u038c\u038e-\u03a1\u03a3-\u03ce\u0400-\u0481\u048a-\u0513\u1ea0-\u1ef9\u2018\u2019]{0,12}$/;
-    const badName = 'Use up to 12 letters, numbers or simple punctuation. No emoji.';
+    const badName = 'Use up to 12 letters, numbers or simple punctuation. No emoji, and not “Computer”.';
+    const COMPUTER = 'Computer';
     const colors = ['#ffd890', '#9fd9ff'];
     const TAP_GUARD = 450, RESEND_FOR = 6000, HOLD_NEWS_FOR = 2000;
     const FROM_HAND = ['Menu', 'Active', 'Bench', 'Trade', 'Discard'];
     const UNMET = { 'Leek Slap': 'Already used', 'Dream Eater': 'Target is not Asleep' };
     const screens = ['lobby', 'hand', 'question', 'table', 'reader', 'result'];
     const drawn = {}, scrolled = {};
-    let faces, view, timer, noticeTimer, sequence = 0, guardedUntil = 0;
+    let faces, decks, view, timer, noticeTimer, sequence = 0, guardedUntil = 0;
     let stopped = false, sending = false, offline = false, resending = false, pressed = null, lift;
     let screen, reading = null, looking = null, paying = null, hidden = false, picked = [];
 
@@ -181,6 +189,7 @@
     const guard = () => { guardedUntil = performance.now() + TAP_GUARD; };
     const button = (text, onclick, className = '') => el('button', { type: 'button', onclick, className }, text);
     const playerName = player => view.players[player].name || `Player ${player + 1}`;
+    const isComputer = player => view.players[player].name === COMPUTER;
     const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
     const optionsOf = card => view.ask?.options.filter(option => option.from === card) ?? [];
     const answer = option => send('answer', `${view.ask.id} ${option.key}`);
@@ -211,13 +220,13 @@
         ...effects, plusPower && `PlusPower ×${plusPower}`, defenders && `Defender ×${defenders}`].filter(Boolean).join(' · ');
     }
 
-    function energyChips(energy) {
-      return Object.entries(energy).map(([type, count]) => {
-        const chip = el('span', { className: 'energy' }, `${count} ${type}`);
-        chip.style.setProperty('--type', `var(--${type})`);
-        return chip;
-      });
+    function energyChip(type, text = type) {
+      const chip = el('span', { className: 'energy' }, text);
+      chip.style.setProperty('--type', `var(--${type})`);
+      return chip;
     }
+
+    const energyChips = energy => Object.entries(energy).map(([type, count]) => energyChip(type, `${count} ${type}`));
 
     function pokemonRow({ pokemon, place }, onclick) {
       if (!pokemon.card) return el('div', { className: 'pokemon' }, cardBack(), el('span', {}, 'Face down'), el('small', {}, place));
@@ -282,6 +291,27 @@
         }),
         move('Retreat', grouped(cost), null, reason(!bench.length ? 'No Benched Pokémon' : short(cost) ? 'Not enough' :
           active.condition === 'Confused' ? 'Already tried this turn' : ''), canRetreat && (() => look('retreat'))));
+    }
+
+    function choice(chosen, action, body, ...content) {
+      const node = el('button', { type: 'button', onclick: () => { if (!chosen) send(action, body); } }, ...content);
+      node.ariaPressed = chosen;
+      return node;
+    }
+
+    function drawLobby() {
+      const other = 1 - view.player, own = view.players[view.player], rival = view.players[other];
+      byId('seat').textContent = `Player ${view.player + 1}`;
+      byId('player').textContent = own.name;
+      byId('rename').textContent = own.name ? 'Rename' : 'Add your name';
+      const deckChoice = (player, title) => el('section', {}, el('h3', {}, title), ...decks.map(({ name, energy }) =>
+        choice(view.players[player].deck === name, 'deck', `${player} ${name}`, name, el('span', { className: 'energies' }, ...energy.map(type => energyChip(type))))));
+      draw('choices', [view.player, view.players.map(({ name, deck, joined }) => [name, deck, joined])], () => [
+        el('section', {}, el('h3', {}, 'Play against'), ...rival.joined && !isComputer(other) ? [el('p', {}, playerName(other))] : [
+          choice(isComputer(other), 'computer', `${other}`, COMPUTER),
+          choice(!isComputer(other), 'computer', '', 'A second phone')]),
+        deckChoice(view.player, 'Your deck'),
+        ...isComputer(other) ? [deckChoice(other, 'Computer’s deck')] : []]);
     }
 
     function drawHand() {
@@ -413,7 +443,11 @@
 
     function dockActions() {
       if (screen === 'reader') return readerActions();
-      if (screen === 'lobby') return [];
+      if (screen === 'lobby') {
+        const begin = button('Start', () => send('start'), 'main');
+        begin.disabled = !view.players.every(({ joined }) => joined);
+        return [button('Swap sides', () => send('swap-sides')), begin];
+      }
       if (looking) return [button(looking === 'retreat' ? 'Cancel' : 'Back', () => look(null))];
       const { ask } = view, actions = [button('Table', () => look('table'))];
       if (screen === 'result') return [...actions, button('Rematch', () => send('rematch'), 'main')];
@@ -431,7 +465,7 @@
 
     function headline() {
       const { ask, table, waiting, player } = view, other = playerName(1 - player);
-      if (screen === 'lobby') return 'Pokémon TCG';
+      if (screen === 'lobby') return view.players[1 - player].joined ? 'Ready to start' : 'Who do you play?';
       if (screen === 'reader') return faces[reading.card].name;
       if (screen === 'table') return 'Table';
       if (screen === 'result') return 'Match over';
@@ -444,11 +478,21 @@
       }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
     }
 
+    function computerDoes() {
+      const { events, table } = view, found = places();
+      const since = events.slice(events.findLastIndex(({ kind }) => kind === 'Turn') + 1);
+      const { kind, card, pokemon } = since.findLast(({ kind }) => ['Bench', 'Evolve', 'Attach', 'Trainer', 'Retreat', 'Attack'].includes(kind)) ?? {};
+      if (table.player === view.player || !kind) return 'Thinking…';
+      const name = card && faces[card].name, target = found[pokemon] ? faces[found[pokemon].pokemon.card].name : 'a Pokémon';
+      return { Bench: `Put ${name} on the Bench`, Evolve: `Evolved into ${name}`, Attach: `Attached ${name} to ${target}`, Trainer: `Played ${name}`,
+        Retreat: `${target} retreats`, Attack: `${target} attacks` }[kind];
+    }
+
     function situation() {
       const { ask, table, waiting, player, players, aim } = view, rival = players[1 - player], other = playerName(1 - player);
       if (resending) return 'No answer. Sending again…';
       if (offline) return 'Reconnecting…';
-      if (!table) return rival.joined ? 'Tap Start on Board' : 'Waiting for the other player';
+      if (!table) return rival.joined ? 'Tap Start here or on Board' : 'Choose the computer, or scan the code with a second phone';
       if (screen === 'reader' && reading.from !== null && ask?.kind === 'Menu' && optionsOf(reading.from)[0]?.pokemon) {
         if (faces[reading.card].name === 'Super Energy Removal') return 'Tap your Pokémon that pays 1 Energy, on Board or here';
         return aim ? 'Tap a glowing Pokémon on Board, or here' : 'Choose a Pokémon';
@@ -466,6 +510,7 @@
       }[ask?.kind];
       if (own) return own;
       if (!table.result && !rival.joined) return `${other} must scan the code on Board`;
+      if (waiting === 'Menu' && isComputer(1 - player)) return computerDoes();
       if (waiting && !rival.present) return `${other}’s phone is away`;
       return {
         Mulligan: `${other} looks at your hand`, Bonus: `${other} may take extra cards`, Active: `${other} chooses an Active Pokémon`,
@@ -488,19 +533,13 @@
     function render() {
       const before = screen;
       screen = currentScreen();
-      const own = view.players[view.player];
-      if (screen === 'lobby') {
-        byId('seat').textContent = `Player ${view.player + 1}`;
-        byId('player').textContent = own.name;
-        byId('rename').textContent = own.name ? 'Rename' : 'Add your name';
-        byId('deck').textContent = own.deck;
-      } else ({ hand: drawHand, question: drawQuestion, table: drawTable, reader: drawReader, result: drawResult })[screen]();
+      ({ lobby: drawLobby, hand: drawHand, question: drawQuestion, table: drawTable, reader: drawReader, result: drawResult })[screen]();
       const active = view.table && !view.table.result ? view.table.player : view.player;
       document.body.style.setProperty('--side', colors[view.player]);
       document.body.style.setProperty('--bar', colors[active] ?? '');
       title.textContent = headline();
       message.textContent = situation();
-      draw('dock', [screen, looking, hidden, picked, reading, view.ask, reading && view.table], dockActions);
+      draw('dock', [screen, looking, hidden, picked, reading, view.ask, reading && view.table, screen === 'lobby' && view.players.map(({ joined }) => joined)], dockActions);
       if (screen === before) return;
       if (before) scrolled[before] = byId(before).scrollTop;
       for (const id of screens) byId(id).hidden = id !== screen;
@@ -647,7 +686,7 @@
 
     async function start() {
       try {
-        faces = await (await fetch('/cards.json')).json();
+        [faces, decks] = await Promise.all(['/cards.json', '/decks.json'].map(async file => (await fetch(file)).json()));
         sync('join');
       } catch { timer = setTimeout(start, 400); }
     }

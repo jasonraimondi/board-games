@@ -6,7 +6,7 @@ import org.junit.Test
 class CardsTest {
     @Test fun allDecksAreReadInFull() {
         assertEquals(53, BOOK.cards.size)
-        assertEquals(listOf(60, 60, 60, 60), ALL_DECKS.map { BOOK.deck(it).size })
+        assertEquals(listOf(60, 60, 60, 60), DECKS.map { BOOK.deck(it).size })
         assertEquals(18, BOOK.deck("Brushfire").count { it.name == "Fire Energy" })
         assertEquals(12, BOOK.deck("Zap!").count { it.name == "Lightning Energy" })
         assertEquals(4, BOOK.deck("Blackout").count { it.name == "Machop" })

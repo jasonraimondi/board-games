@@ -332,6 +332,17 @@ class AttackTest {
         assertTrue("retreat:3:Water,Water,Water" in table.keys(0))
     }
 
+    @Test fun evolvingAfterAFailedRetreatAllowsAnotherTry() {
+        val table = Table(9, 0, Script(false)) { a, b -> listOf(
+            a.side(confused(a.pokemon(1, "65", "102 102 102")), a.pokemon(3, "44"), hand = "64"), b.side(b.pokemon(2, "46")))
+        }
+        table.choose(0, "retreat:3:Water")
+        assertTrue(table.keys(0).none { it.startsWith("retreat") })
+        table.play(0, "64", 1)
+        table.choose(0, "retreat:3:Water")
+        assertEquals(3, table.active(0).id)
+    }
+
     @Test fun aConfusedRetreatOnHeadsWorksAndCuresIt() {
         val table = confusedGyarados(true)
         assertEquals(3, table.active(0).id)

@@ -66,10 +66,10 @@ class PlayTest : Phones() {
         Kind.Strip to Prompt("Remove up to 2 Energy", "Remove up to 2 Energy", "% chooses Energy to remove.", "% chooses Energy to remove")
     )
 
-    private fun assertBoardAndPhonesSayTheSame() {
+    private fun assertBoardAndPhonesSayTheSame(people: List<Int> = listOf(0, 1), names: List<String> = listOf("Ash", "Misty")) {
         val now = state
-        for (player in 0..1) {
-            val other = listOf("Ash", "Misty")[1 - player]
+        for (player in people) {
+            val other = names[1 - player]
             val own = now.asks.find { it.player == player }?.let { prompts.getValue(it.kind) }
             val awaited = now.asks.find { it.player != player }
             val table = table.words(player)
@@ -107,10 +107,12 @@ class PlayTest : Phones() {
         assertEquals("the match moved during $name", step, board().step)
     }
 
-    private fun play(vararg chances: Chance, match: () -> Unit) =
-        host(chances.map { chance -> { decks -> Game(decks, chance) } }, match)
+    private val both get() = phones.zip(listOf("Ash", "Misty"))
 
-    private fun host(starts: List<(List<List<CardDef>>) -> Game>, match: () -> Unit) {
+    private fun play(vararg chances: Chance, people: List<Pair<String, String>> = both, match: () -> Unit) =
+        host(chances.map { chance -> { decks -> Game(decks, chance) } }, people, match)
+
+    private fun host(starts: List<(List<List<CardDef>>) -> Game>, people: List<Pair<String, String>> = both, match: () -> Unit) {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
         val left = starts.toMutableList()
         server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(), ::picture) {
@@ -119,7 +121,7 @@ class PlayTest : Phones() {
         server.start()
         table = LiveTable(server)
         try {
-            for ((session, name) in phones.zip(listOf("Ash", "Misty"))) {
+            for ((session, name) in people) {
                 browser(session, "open", server.url)
                 browser(session, "set", "viewport", "390", "844", "2")
                 wait(session, "!document.querySelector('#rename').closest('[hidden]')")
@@ -131,7 +133,7 @@ class PlayTest : Phones() {
             match()
             table.assertNoErrors()
         } finally {
-            for (session in phones) browser(session, "close")
+            for ((session, _) in people) browser(session, "close")
             server.stop()
             table.close()
         }
@@ -523,4 +525,86 @@ class PlayTest : Phones() {
         takePrizeAndReplace(a, 1, b, "Squirtle")
         title(b, "Your turn")
     }
+
+    private fun captureSolo(name: String, vararg screens: String) {
+        val folder = System.getenv("MATCH_CAPTURES") ?: return
+        table.capture("computer-$name")
+        for (selector in screens) {
+            browser(a, "scrollintoview", selector)
+            browser(a, "screenshot", "$folder/match-computer-$name-phone-${screens.indexOf(selector) + 1}.png")
+        }
+    }
+
+    private fun tapDeck(section: Int, name: String) {
+        wait(a, "performance.now() > guardedUntil && !sending")
+        browser(a, "eval", "[...document.querySelectorAll('#choices section')[$section].querySelectorAll('button')].find(one => one.textContent.startsWith('$name')).dataset.deck = $section")
+        browser(a, "click", "[data-deck='$section']")
+    }
+
+    /** One person with one phone. Nothing here answers for the computer: only the table asks it to move. */
+    private fun againstTheComputer(name: String, own: String, theirs: String, seed: Long, onBoard: Boolean) = play(Dice(seed), Dice(seed + 1), people = listOf(a to "Ash")) {
+        title(a, "Who do you play?")
+        captureSolo("$name-lobby", "#app")
+        if (onBoard) {
+            table.tap("computer 1")
+            table.tap("deck 1 $theirs@far")
+            table.tap("deck 0 $own")
+        } else {
+            tap(a, COMPUTER)
+            wait(a, "document.querySelectorAll('#choices section').length === 3")
+            tapDeck(2, theirs)
+            wait(a, "view.players[1].deck === '$theirs'")
+            tapDeck(1, own)
+        }
+        wait(a, "view.players[0].deck === '$own' && view.players[1].deck === '$theirs'")
+        title(a, "Ready to start")
+        captureSolo("$name-decks", "#seat", "#choices section:last-child")
+        if (onBoard) table.tap("start") else tap(a, "Start")
+        wait(a, "view.table")
+        repeat(2) { round ->
+            var seenTurn = false
+            var lastStep = -1
+            var changed = System.currentTimeMillis()
+            while (state.result == null) {
+                val now = state
+                if (now.step != lastStep) {
+                    lastStep = now.step
+                    changed = System.currentTimeMillis()
+                }
+                val asked = now.asks.find { it.player == 0 }
+                if (asked == null) {
+                    assertTrue("the computer waits at ${now.asks}", System.currentTimeMillis() - changed < 20_000)
+                    if (!seenTurn && now.turn > 2 && now.player == 1 && now.asks.any { it.kind == Kind.Menu } && now.events.last().kind in listOf(Happening.Bench, Happening.Evolve, Happening.Attach, Happening.Trainer)) {
+                        seenTurn = true
+                        assertTrue(table.words(0).containsAll(listOf("Computer's turn", "Computer plays")))
+                        wait(a, "/^(Put|Evolved|Attached|Played|.* retreats)/.test(document.querySelector('#status').textContent)")
+                        captureSolo("$name-turn", "#app")
+                    }
+                    Thread.sleep(100)
+                    continue
+                }
+                wait(a, "view.table && view.step >= ${now.step}")
+                if (state.step != now.step) continue
+                if (now.asks.size == 1) assertBoardAndPhonesSayTheSame(listOf(0), listOf("Ash", COMPUTER))
+                val choice = decide(now.copy(asks = listOf(asked)))
+                carryOut(now, choice, onBoard)
+                val deadline = System.currentTimeMillis() + 10_000
+                while (state.asks.any { it.id == asked.id }) {
+                    assertTrue("$asked was not answered", System.currentTimeMillis() < deadline)
+                    Thread.sleep(20)
+                }
+            }
+            title(a, "Match over")
+            assertTrue(seenTurn)
+            println("$name against the computer: ${state.result} on turn ${state.turn} after ${state.step} answers")
+            if (round == 0) {
+                if (onBoard) table.tap("rematch 0") else tap(a, "Rematch")
+                wait(a, "view.table.result === null")
+            }
+        }
+    }
+
+    @Test fun onePersonPlaysTheComputerWithTheBattleOnBoard() = againstTheComputer("board", "Zap!", "Blackout", 21, true)
+
+    @Test fun onePersonPlaysTheComputerWithOnlyThePhone() = againstTheComputer("phone", "Blackout", "Zap!", 31, false)
 }
