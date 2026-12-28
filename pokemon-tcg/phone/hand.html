@@ -376,7 +376,7 @@
       }
       const [option] = options;
       if (ask.kind === 'Active') return [back, button('Make Active', () => answer(option), 'main')];
-      if (ask.kind === 'Trade') return [back, button('Give up this card', () => answer(option), 'main')];
+      if (ask.kind === 'Trade') return [back, button('Trade this card', () => answer(option), 'main')];
       if (ask.max > 1) {
         const taken = picked.includes(option.key), bench = ask.kind === 'Bench';
         const choose = button(taken ? (bench ? 'Take off Bench' : 'Leave it') : bench ? 'Put on Bench' : 'Take back', () => toggle(option), 'main');
@@ -420,7 +420,7 @@
       if (screen === 'result') return 'Match over';
       if (looking) return looking === 'retreat' ? 'Retreat' : 'Your hand';
       return {
-        Menu: 'Your turn', Active: 'Choose your Active Pokémon', Bench: 'Choose your Bench', Trade: 'Choose a card to give up',
+        Menu: 'Your turn', Active: 'Choose your Active Pokémon', Bench: 'Choose your Bench', Trade: 'Choose a card to trade',
         Lure: `Choose ${other}’s new Active`, Mulligan: `${other} has no Basic`, Bonus: 'Take extra cards?', Prize: 'Take a Prize',
         Replace: 'Choose a new Active', Energy: 'Choose an Energy', Retrieve: 'Take back Energy', Lass: `${other}’s hand`
       }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
@@ -449,7 +449,7 @@
       return {
         Mulligan: `${other} looks at your hand`, Bonus: `${other} may take extra cards`, Active: `${other} chooses an Active Pokémon`,
         Bench: `${other} chooses a Bench`, Prize: `${other} takes a Prize`, Replace: `${other} chooses a new Active`,
-        Lure: `${other} chooses from your Bench`, Energy: `${other} chooses an Energy`, Trade: `${other} chooses a card`,
+        Lure: `${other} chooses from your Bench`, Energy: `${other} chooses an Energy`, Trade: `${other} chooses a card to trade`,
         Retrieve: `${other} takes back Energy`, Lass: `${other} looks at your hand`
       }[waiting] ?? '';
     }

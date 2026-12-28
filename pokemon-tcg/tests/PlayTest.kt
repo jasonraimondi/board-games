@@ -43,7 +43,52 @@ class PlayTest : Phones() {
         { tapPokemon(loser, place) }
     )
 
+    private class Prompt(val board: String, val phone: String, val boardWaits: String, val phoneWaits: String)
+
+    private val prompts = mapOf(
+        Kind.Mulligan to Prompt("Look at your phone", "% has no Basic", "% is looking at your hand.", "% looks at your hand"),
+        Kind.Bonus to Prompt("Choose extra cards", "Take extra cards?", "% chooses extra cards.", "% may take extra cards"),
+        Kind.Active to Prompt("Choose your Active", "Choose your Active Pokémon", "% chooses an Active Pokémon.", "% chooses an Active Pokémon"),
+        Kind.Bench to Prompt("Choose your Bench", "Choose your Bench", "% chooses Pokémon for the Bench.", "% chooses a Bench"),
+        Kind.Menu to Prompt("Your turn", "Your turn", "%'s turn", ""),
+        Kind.Prize to Prompt("Take a Prize", "Take a Prize", "% takes a Prize.", "% takes a Prize"),
+        Kind.Replace to Prompt("Choose a new Active", "Choose a new Active", "% chooses a new Active.", "% chooses a new Active"),
+        Kind.Lure to Prompt("Choose for Lure", "Choose %’s new Active", "% chooses from your Bench.", "% chooses from your Bench"),
+        Kind.Energy to Prompt("Choose an Energy", "Choose an Energy", "% chooses an Energy.", "% chooses an Energy"),
+        Kind.Trade to Prompt("Choose a card to trade", "Choose a card to trade", "% chooses a card to trade.", "% chooses a card to trade"),
+        Kind.Retrieve to Prompt("Take back Energy", "Take back Energy", "% takes back Energy.", "% takes back Energy"),
+        Kind.Lass to Prompt("Look at your phone", "%’s hand", "% is looking at your hand.", "% looks at your hand")
+    )
+
+    private fun assertBoardAndPhonesSayTheSame() {
+        val now = state
+        for (player in 0..1) {
+            val other = listOf("Ash", "Misty")[1 - player]
+            val own = now.asks.find { it.player == player }?.let { prompts.getValue(it.kind) }
+            val awaited = now.asks.find { it.player != player }
+            val table = table.words(player)
+            val session = phones[player]
+            fun board(text: String) = assertTrue("$text is not on side $player: $table", text.replace("%", other) in table)
+            fun phone(id: String, text: String) = says(session, id, text.replace("%", other))
+            val reading = browser(session, "eval", "screen === 'reader'") == "true"
+            if (now.result != null) {
+                board("Match over")
+                phone("title", "Match over")
+            } else if (own != null) {
+                board(own.board)
+                if (!reading) phone("title", own.phone)
+            } else {
+                val waits = prompts.getValue(awaited!!.kind)
+                board(waits.boardWaits)
+                if (awaited.kind != Kind.Menu) board("Wait for %")
+                phone("status", waits.phoneWaits)
+                wait(session, "document.querySelector('#title').textContent.includes('$other')")
+            }
+        }
+    }
+
     private fun shot(name: String) {
+        if (board().table != null) assertBoardAndPhonesSayTheSame()
         val folder = System.getenv("MATCH_CAPTURES") ?: return
         val step = board().step
         for (session in phones) wait(session, "view.step === $step && !document.body.classList.contains('sending')")
@@ -290,6 +335,7 @@ class PlayTest : Phones() {
                 turns = now.turn
                 if (turns in listOf(1, 6)) shot("$name-turn-$turns")
             }
+            assertBoardAndPhonesSayTheSame()
             val choice = decide(now)
             carryOut(now, choice, onBoard(now))
             done += nameOf(choice)
@@ -335,7 +381,7 @@ class PlayTest : Phones() {
                 when (ask.kind) {
                     Kind.Active -> tap(session, "Make Active")
                     Kind.Bench -> { tap(session, "Put on Bench"); tap(session, "Ready · 1 on Bench") }
-                    Kind.Trade -> tap(session, "Give up this card")
+                    Kind.Trade -> tap(session, "Trade this card")
                     else -> { tap(session, "Take back"); tap(session, "Take back 1 of 2") }
                 }
             }

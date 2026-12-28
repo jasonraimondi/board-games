@@ -55,6 +55,7 @@ class LiveTable(private val server: TableServer) {
     /** Touches the middle of the control or Pokémon that would send [key]. */
     fun tap(key: String) { order("tap $key") }
     fun words() = order("words").split("\n")
+    fun words(player: Int) = order("side $player").split("\n")
     fun capture(name: String) { if (captures != null) order("capture $captures/match-$name-table.png") }
 
     fun assertNoErrors() = log.readText().let { assertFalse(it, "ERROR" in it) }

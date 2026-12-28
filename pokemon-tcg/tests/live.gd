@@ -62,11 +62,12 @@ func _carry_out(order: String) -> String:
 	match order.get_slice(" ", 0):
 		"tap":
 			reply = await _tap(rest)
-		"words":
+		"words", "side":
 			board._refresh()
+			board._settle()
 			await process_frame
 			await process_frame
-			reply = "\n".join(board.words)
+			reply = "\n".join(board.words if order == "words" else board.upright[int(rest)])
 		"capture":
 			board._refresh()
 			board._settle()

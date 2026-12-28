@@ -27,7 +27,7 @@ bash build.sh apk      # build/pokemon-debug.apk
 
 `jvm` passes further arguments to Gradle, such as `--tests 'pokemon.MatchTest'`. Tests pick a free port, so several worktrees can run them at once.
 
-`PlayTest` joins the real rules, server, phone page and Board table: two browsers and simulated touches on `table.gd` play whole matches to a win, one with every battle action on Board, one with everything on the phones, and a planned match and rematch that mix both. It takes about five minutes. `MATCH_CAPTURES=<folder> bash build.sh test --tests pokemon.PlayTest` opens a window and saves the table and both phones at the same moments.
+`PlayTest` joins the real rules, server, phone page and Board table: two browsers and simulated touches on `table.gd` play whole matches to a win, one with every battle action on Board, one with everything on the phones, and a planned match and rematch that mix both. It takes about five minutes. At every step it checks that Board and both phones name the same player and the same next choice. `MATCH_CAPTURES=<folder> bash build.sh test --tests pokemon.PlayTest` opens a window and saves the table and both phones at the same moments.
 
 `prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
 
@@ -47,7 +47,7 @@ board-connect install build/pokemon-debug.apk --launch
 
 1. Put Board and two phones on the same non-isolated home Wi-Fi. No internet is needed. Each phone scans the code on Board and may set a name. The first phone gets the near side. **Swap sides** and **Swap decks** work until **Start**.
 2. **Setup.** If one player has no Basic Pokémon, the other sees that hand and may take up to two extra cards. Then both choose an Active and a Bench on their phones, face down until both are ready.
-3. **Your turn.** Tap a card on the phone. Basic Pokémon go straight to the Bench. For Energy and Evolution cards, tap a glowing Pokémon on Board or its button on the phone.
+3. **Your turn.** Tap a card on the phone. Basic Pokémon go straight to the Bench. For Energy, Evolution cards and Trainers that need a target, tap a glowing Pokémon on Board or its button on the phone.
 4. **Attack**, **Retreat** and **End turn** are on Board and on the phone. Use either; the first tap counts. An attack ends the turn at once, with no second question.
 5. **After a Knock Out,** one player takes a Prize and the other chooses a new Active, on Board or phone, in any order.
 6. **Rematch** on either phone or Board keeps sides and decks and shuffles again.
