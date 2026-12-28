@@ -28,6 +28,46 @@ There is no central board, only a shared drafting area and one personal grid per
 
 Common terrain is easy to connect but has few stars. Rare terrain is the reverse.
 
+## Tile distribution
+
+Each number is one tile. A range means that many identical tiles.
+
+| Tile | One square | Other square |
+|---|---|---|
+| 1–2 | Field | Field |
+| 3–6 | Forest | Forest |
+| 7–9 | Water | Water |
+| 10–11 | Meadow | Meadow |
+| 12 | Marsh | Marsh |
+| 13 | Field | Forest |
+| 14 | Field | Water |
+| 15 | Field | Meadow |
+| 16 | Field | Marsh |
+| 17 | Forest | Water |
+| 18 | Forest | Meadow |
+| 19 | Field 1★ | Forest |
+| 20 | Field 1★ | Water |
+| 21 | Field 1★ | Meadow |
+| 22 | Field 1★ | Marsh |
+| 23 | Field 1★ | Mine |
+| 24–27 | Forest 1★ | Field |
+| 28 | Forest 1★ | Water |
+| 29 | Forest 1★ | Meadow |
+| 30–31 | Water 1★ | Field |
+| 32–35 | Water 1★ | Forest |
+| 36 | Field | Meadow 1★ |
+| 37 | Water | Meadow 1★ |
+| 38 | Field | Marsh 1★ |
+| 39 | Meadow | Marsh 1★ |
+| 40 | Mine 1★ | Field |
+| 41 | Field | Meadow 2★ |
+| 42 | Water | Meadow 2★ |
+| 43 | Field | Marsh 2★ |
+| 44 | Meadow | Marsh 2★ |
+| 45 | Mine 2★ | Field |
+| 46–47 | Marsh | Mine 2★ |
+| 48 | Field | Mine 3★ |
+
 ## Setup
 
 | Players | Tiles used | Pawns each | Tiles per column | Tiles each |
