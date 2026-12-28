@@ -321,8 +321,8 @@
       const options = from === null ? [] : optionsOf(from);
       const back = button(options.length ? 'Cancel' : 'Back', closeReader);
       if (!options.length) {
-        const blocked = ask?.kind === 'Menu' && from !== null && (!face.built ? 'Coming in the next build' :
-          face.kind === 'Energy' && view.table.sides[view.player].energyUsed ? 'You already attached an Energy this turn' : 'You cannot play this now');
+        const blocked = from !== null && (!face.built ? 'Coming in the next build' : ask?.kind === 'Menu' &&
+          (face.kind === 'Energy' && view.table.sides[view.player].energyUsed ? 'You already attached an Energy this turn' : 'You cannot play this now'));
         return blocked ? [el('p', { className: 'wide' }, blocked), back] : [back];
       }
       const [option] = options;

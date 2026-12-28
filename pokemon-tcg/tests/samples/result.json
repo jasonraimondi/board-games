@@ -177,6 +177,16 @@
             },
             {
                 "n": 213,
+                "kind": "Prize",
+                "player": 0,
+                "pokemon": null,
+                "card": null,
+                "amount": 5,
+                "coins": [],
+                "text": ""
+            },
+            {
+                "n": 214,
                 "kind": "Win",
                 "player": 0,
                 "pokemon": null,
@@ -386,6 +396,16 @@
                 },
                 {
                     "n": 213,
+                    "kind": "Prize",
+                    "player": 0,
+                    "pokemon": null,
+                    "card": null,
+                    "amount": 5,
+                    "coins": [],
+                    "text": ""
+                },
+                {
+                    "n": 214,
                     "kind": "Win",
                     "player": 0,
                     "pokemon": null,
@@ -590,6 +610,16 @@
                 },
                 {
                     "n": 213,
+                    "kind": "Prize",
+                    "player": 0,
+                    "pokemon": null,
+                    "card": null,
+                    "amount": 5,
+                    "coins": [],
+                    "text": ""
+                },
+                {
+                    "n": 214,
                     "kind": "Win",
                     "player": 0,
                     "pokemon": null,

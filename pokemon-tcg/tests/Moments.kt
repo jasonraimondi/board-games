@@ -154,8 +154,9 @@ private fun result(): State {
             Event(210, Happening.Attack, 0, pokemon = 4, text = "Dragon Rage"),
             Event(211, Happening.Damage, 1, pokemon = 2, amount = 100, text = "attack"),
             Event(212, Happening.KnockOut, 1, pokemon = 2, card = "23"),
-            Event(213, Happening.Win, 0)
-        ), step = 118, nextAsk = 131, nextPokemon = 9, nextEvent = 214)
+            Event(213, Happening.Prize, 0, amount = 5),
+            Event(214, Happening.Win, 0)
+        ), step = 118, nextAsk = 131, nextPokemon = 9, nextEvent = 215)
 }
 
 val MOMENTS = turn().let { main ->

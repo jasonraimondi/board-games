@@ -37,7 +37,7 @@ table() {
 mode="${1:-}"
 [ $# -eq 0 ] || shift
 case "$mode" in
-    test) TEST_BROWSERS=1 jvm; table ;;
+    test) table; GODOT="$godot" TEST_BROWSERS=1 jvm "$@" ;;
     jvm) jvm "$@" ;;
     table) table ;;
     apk)

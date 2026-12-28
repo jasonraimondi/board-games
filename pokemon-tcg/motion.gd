@@ -12,8 +12,9 @@ static func between(before: Dictionary, after: Dictionary) -> Array:
 	if before.is_empty():
 		return []
 	var seen := 0
-	for event in before.events:
-		seen = maxi(seen, int(event.n))
+	if after.step >= before.step:
+		for event in before.events:
+			seen = maxi(seen, int(event.n))
 	return after.events.filter(func(event): return event.n > seen and SOUNDS.has(event.kind)) \
 		.map(func(event): return {"kind": event.kind, "at": 0.0, "time": 0.0, "sound": SOUNDS[event.kind]})
 

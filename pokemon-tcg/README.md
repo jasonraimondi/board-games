@@ -1,6 +1,8 @@
 # Pokémon Trading Card Game (1999 Base Set)
 
-A game for two on Board, Overgrowth against Brushfire, with reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. So far two phones can take their seats and see a dealt hand; the rules are being built.
+A game for two on Board, Overgrowth against Brushfire, with reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. This is the first playable version: setup with mulligans, Energy, evolving, retreating, Weakness, Knock Outs, six Prizes, a winner and a rematch.
+
+The next build adds the rest. Until then all Trainers and the attacks Lure, Stiffen, Recover, Twineedle and Flail say "Coming in the next build". Every other attack does only its printed damage: no coin flips, no Poison or other conditions, no damage to itself, and no Energy discarded. A match is not saved, so quitting the app ends it.
 
 **Private home use only.** The card names and art are not ours: never publish or distribute the APK or the card images. Phones use unencrypted HTTP on Board's private address, port 8767, so play only on a network and with people you trust.
 
@@ -19,17 +21,38 @@ Use Godot 4.6.3 and its matching Android export templates, Temurin 17, and the A
 ```sh
 bash build.sh jvm      # Kotlin tests, without browsers
 bash build.sh table    # Board table test in Godot
-bash build.sh test     # both, plus two phones in agent-browser
+bash build.sh test     # both, plus whole matches with two phones in agent-browser
 bash build.sh apk      # build/pokemon-debug.apk
 ```
 
 `jvm` passes further arguments to Gradle, such as `--tests 'pokemon.MatchTest'`. Tests pick a free port, so several worktrees can run them at once.
+
+`PlayTest` joins the real rules, server, phone page and Board table: two browsers and simulated touches on `table.gd` play one planned match and one shuffled rematch to a win. It takes about two minutes. `MATCH_CAPTURES=<folder> bash build.sh test --tests pokemon.PlayTest` opens a window and saves the table and both phones at the same moments.
 
 `prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
 
 **Card images** stay out of git. `bash fetch-cards.sh` downloads the 29 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
 
 **Signing key.** Copy `build/home/Library/Application Support/Godot/keystores/debug.keystore` from `texas-holdem/` in the main checkout to the same path here before building an APK. Updates install only with this key, so `build.sh apk` refuses any other. Build every APK for Board in one checkout.
+
+## Install
+
+Only after approval, use the paired Board Connect CLI from this directory:
+
+```sh
+board-connect install build/pokemon-debug.apk --launch
+```
+
+## Play
+
+1. Put Board and two phones on the same non-isolated home Wi-Fi. No internet is needed. Each phone scans the code on Board and may set a name. The first phone gets the near side. **Swap sides** and **Swap decks** work until **Start**.
+2. **Setup.** If one player has no Basic Pokémon, the other sees that hand and may take up to two extra cards. Then both choose an Active and a Bench on their phones, face down until both are ready.
+3. **Your turn.** Tap a card on the phone. Basic Pokémon go straight to the Bench. For Energy and Evolution cards, tap a glowing Pokémon on Board or its button on the phone.
+4. **Attack** and **Retreat** are on Board only. An attack ends the turn at once, with no second question. **End turn** is on both.
+5. **After a Knock Out,** one player takes a Prize and the other chooses a new Active, on Board or phone, in any order.
+6. **Rematch** on either phone or Board keeps sides and decks and shuffles again.
+
+A phone that reloads, locks or loses Wi-Fi keeps its seat; the match waits. For a lost phone, use **Menu → Players and phones → Connect new phone** on Board and scan again.
 
 ## Downloads
 

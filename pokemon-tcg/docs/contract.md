@@ -58,7 +58,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - **Turn** counts both players' turns from 1. It is 0 during setup. Nobody may evolve in turns 1 and 2. `shieldUntil` is the last turn in which the shield works. `energyTurn`, `enteredTurn`, `evolvedTurn` and `failedRetreatTurn` hold the turn in which that happened.
 - `InPlay.stack` runs from the Basic to the top card. The last card in `discard` is on top. The first card in `deck` is drawn next.
 - `prizes` is empty until setup ends. Then it has 6 slots, or 1 in Sudden Death. A taken slot becomes null and keeps its place.
-- `State.step` goes up by one with each accepted answer. `nextAsk` and `nextEvent` never go back, also not for Sudden Death.
+- `State.step` goes up by one with each accepted answer. `nextAsk` and `nextEvent` never go back, also not for Sudden Death. A rematch is a new `Game`, so all of them, and Pokémon IDs, start again.
 - JSON numbers arrive in Godot as floats. Every field is always present; "none" is `null`, or `[]` for lists.
 
 ## Asks
@@ -74,7 +74,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Mulligan` | The opponent of a player without a Basic. `shown` holds the seven cards | `Seen` | 1 | Phone |
 | `Bonus` | Same player, after the redraw | `PickNumber` 0 to 2 | 1 | Phone |
 | `Active` | Both at once, once both have a Basic | `PickCard` | 1 | Phone |
-| `Bench` | Each after their own `Active`. Pick order is Bench order | `PickCard` | 0–5 | Phone |
+| `Bench` | Each after their own `Active`, unless the hand holds no more Basics. Pick order is Bench order | `PickCard` | 0–5 | Phone |
 | `Menu` | The turn player | `Play`, `Attack`, `Retreat`, `EndTurn` | 1 | Phone: `Play`, `EndTurn`. Board: `Attack`, `Retreat`, `EndTurn` |
 | `Prize` | The player who takes a Prize | `PickPrize` | 1 | Both |
 | `Replace` | The player whose Active is gone | `PickPokemon` from the Bench | 1 | Both |

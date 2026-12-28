@@ -196,6 +196,50 @@ func _guards() -> void:
 	if "6" in board.cards or board.words.any(func(word): return "Gyarados" in word):
 		_fail("Board shows a hidden card")
 
+func _rematch() -> void:
+	bridge.moment = "result"
+	var before: Dictionary = JSON.parse_string(bridge.tableBoard())
+	var after := before.duplicate(true)
+	after.step = 3
+	after.events = [{"n": 1, "kind": "First", "player": 1}, {"n": 2, "kind": "Turn", "player": 1}, {"n": 3, "kind": "Draw", "player": 1}]
+	var sounds: Array = board.Motion.between(before, after).map(func(event): return event.sound)
+	if sounds != ["next", "card"]:
+		_fail("A rematch starts with the sounds %s" % [sounds])
+
+func _every_pokemon() -> void:
+	var types := {}
+	for face in board.faces.values():
+		if face.kind == "Energy":
+			types[face.type] = true
+		for attack in face.attacks:
+			for type in attack.cost:
+				types[type] = true
+	var needed := types.keys()
+	needed.sort()
+	if needed != ["Colorless", "Fire", "Grass", "Water"]:
+		_fail("The decks need symbols for %s" % [needed])
+	for type in needed:
+		if not board.ENERGY.has(type) or board._shape(type).is_empty():
+			_fail("No symbol for " + type)
+	var later := []
+	for number in board.faces:
+		var face: Dictionary = board.faces[number]
+		if face.kind != "Pokemon":
+			continue
+		await _show("turn", func(state):
+			state.table.sides[0].active.merge({"card": number, "energy": {"Grass": 1, "Fire": 1, "Water": 1}}, true)
+			state.asks[0].options = state.asks[0].options.filter(func(option): return option.key == "end"))
+		if not "End turn" in board.words:
+			_fail("Drawing stopped at " + face.name)
+		for attack in face.attacks:
+			if not attack.name in board.words:
+				_fail("%s does not show %s" % [face.name, attack.name])
+		if "Coming in the next build" in board.words:
+			later.append(face.name)
+	later.sort()
+	if later != ["Beedrill", "Kakuna", "Magikarp", "Ninetales", "Starmie"]:
+		_fail("Attacks of the next build are on %s" % [later])
+
 func _menu() -> void:
 	await _show("turn")
 	await _touch(Vector2(1860, 1018))
@@ -268,6 +312,8 @@ func _run() -> void:
 		await _both_sides(int(swapped))
 	bridge.swapped = false
 	await _guards()
+	_rematch()
+	await _every_pokemon()
 	await _menu()
 	await _lobby()
 	if failed:
