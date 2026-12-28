@@ -4,6 +4,7 @@ Games for [Board](https://board.fun). Each folder is a separate app with its own
 
 | Game | Folder | What it is |
 |---|---|---|
+| Hex Isle | [`hex-isle/`](hex-isle/) | An island settlement game for three or four people, with private hands on phones. Rules and research only so far |
 | Reef Pairs | [`reef-pairs/`](reef-pairs/) | A matching game for one or two players |
 | Rune & Rook | [`rune-rook/`](rune-rook/) | Wizard chess and checkers for two players |
 | Scrap Salvo | [`scrap-salvo/`](scrap-salvo/) | A two-player artillery game for Board Arcade Pieces |
