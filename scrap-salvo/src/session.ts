@@ -5,7 +5,7 @@ export function session(device: boolean) {
   let match = start()
   let input: Input = {}
   let released = false
-  let armed: number | undefined
+  let armed: { finger: number; move: boolean; aim: boolean } | undefined
   let paused = false
   let lastFrame = 0
   let contacts: Contact[] = []
@@ -47,8 +47,11 @@ export function session(device: boolean) {
     const state = controls(frame, side, arc[side])
     if (device && state.toggle && !match.charge) arc[side] = !arc[side]
     const next = state.input
-    if (next.fire === 'press' && armed === undefined) armed = state.finger
-    if (!next.fire || state.finger !== armed) {
+    if (next.fire === 'press' && state.finger !== undefined && !armed) {
+      armed = { finger: state.finger, move: !!state.move, aim: !!state.aim }
+    }
+    if (!next.fire || !armed || state.finger !== armed.finger ||
+      (armed.move && !state.move) || (armed.aim && !state.aim)) {
       armed = undefined
       match.charge = 0
       next.fire = undefined

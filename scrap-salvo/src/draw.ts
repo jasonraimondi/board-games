@@ -154,6 +154,10 @@ export function draw(c: CanvasRenderingContext2D, m: Match, contacts: Contact[],
     box(54, 1027, 242, 12, ink, 6)
     if (active) box(54, 1027, m.travel * 1.1, 12, color, 6)
     label(device ? arc[s] ? 'ARC  /  TAP TO ROTATE' : 'ROTATE  /  TAP FOR ARC' : 'DRAG TO AIM', pads.aim, 1035, 17)
+    if (device) {
+      label('TAP', pads.jump, 848, 19, color)
+      label('HOLD FINGER', pads.fire, 848, 19, color)
+    }
     dot(pads.jump, 943, 70, active && m.jumped ? ink : steel)
     label(active && m.jumped ? 'USED' : 'JUMP', pads.jump, 943, 24)
     dot(pads.fire, 943, 78, ink)
