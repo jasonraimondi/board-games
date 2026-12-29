@@ -48,7 +48,7 @@ case "$mode" in
     play) "$godot" --import --headless; exec "$godot" ;;
     pictures)
         "$godot" --headless --import
-        run 'Pictures saved\|median\|Hz' --script res://tests/pictures.gd -- "${2:?Name a folder}"
+        run 'Pictures saved\|median\|Hz\|MB' --script res://tests/pictures.gd -- "${2:?Name a folder}"
         ;;
     apk)
         apk="$PWD/build/2048-debug.apk"

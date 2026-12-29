@@ -151,6 +151,11 @@ func _leaning() -> void:
 	check.same(swipes.lean(), Vector2.ZERO, "a finger that came to rest")
 
 func _skins() -> void:
+	check.same(Skins.list[0].id, "numbers", "numbers is the first tile set")
+	check.same(Saved.new().skin, "numbers", "and the one at the start")
+	for value in [2, 4, 8, 16, 32, 64, 128, 2048]:
+		var picture := Skins.picture("egypt", value)
+		check.same(picture.get_size() if picture else Vector2.ZERO, Vector2(400, 400), "the Egyptian picture for %d" % value)
 	Skins.folder = "res://tests/skins"
 	Skins.list.append({"id": "fruit", "name": "Fruit"})
 	check.yes(Skins.has("fruit") and Skins.name_of("fruit") == "Fruit", "one entry in the list")

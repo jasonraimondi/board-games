@@ -7,6 +7,7 @@ const MIDDLE := [256, 64, 8, 2, 128, 32, 4, 0, 16, 8, 2, 0, 4, 2, 0, 0]
 const MERGING := [2, 2, 4, 4, 32, 32, 8, 8, 128, 64, 64, 16, 512, 256, 256, 2]
 const WINNING := [1024, 1024, 8, 2, 128, 32, 4, 0, 16, 8, 2, 0, 4, 2, 0, 0]
 const ENDING := [0, 64, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 128]
+const EGYPT := [2048, 32, 8, 2, 128, 64, 4, 2, 16, 8, 0, 0, 4, 0, 0, 0]
 const VALUES := [2, 4, 8, 16, 256, 128, 64, 32, 512, 1024, 2048, 4096, 0, 131072, 16384, 8192]
 
 var folder := ""
@@ -52,11 +53,20 @@ func _run() -> void:
 	await _picture("values", 400)
 	main._press("skins")
 	await _picture("skins", 100)
+	main._press("skin egypt")
+	await _picture("egypt-choose", 100)
+	main._press("close")
+	_deal(EGYPT, 9364, 18432)
+	await _picture("egypt-playing", 400)
+	main._press("skin numbers")
 	main._press("close")
 	main._press("restart")
 	await _picture("new-game", 100)
 	main._press("start")
 	main.set_process(true)
+	await _measure()
+	main._press("skin egypt")
+	main._press("close")
 	await _measure()
 	DirAccess.remove_absolute(Saved.path)
 	print("Pictures saved")
@@ -70,7 +80,7 @@ func _deal(cells: Array, score: int, best: int) -> void:
 	main.saved.best = best
 	main.shown_score = score
 	main.shown_best = best
-	main.panel.open("", 0, "numbers")
+	main.panel.open("", 0, main.saved.skin)
 	main.grid.deal(main.game)
 	main.queue_redraw()
 
@@ -85,7 +95,7 @@ func _picture(title: String, milliseconds: int) -> void:
 	var image := root.get_texture().get_image()
 	if image.get_size() != Vector2i(1920, 1080):
 		push_error("The picture is %s" % image.get_size())
-	image.save_png("%s/2048-godot-%s.png" % [folder, title])
+	image.save_png("%s/%s.png" % [folder, title if title.begins_with("egypt") else "2048-godot-" + title])
 
 func _touch(at: Vector2, pressed: bool) -> void:
 	var event := InputEventScreenTouch.new()
@@ -124,6 +134,7 @@ func _measure() -> void:
 		frames.append((Time.get_ticks_usec() - last) / 1000.0)
 		last = Time.get_ticks_usec()
 		draws.append(RenderingServer.viewport_get_measured_render_time_cpu(view) + RenderingServer.get_frame_setup_time_cpu())
+	print("%s, %.1f MB of pictures" % [main.saved.skin, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6])
 	print("Screen %.0f Hz, %s" % [DisplayServer.screen_get_refresh_rate(), RenderingServer.get_video_adapter_name()])
 	for entry in [["frame to frame", frames.slice(5)], ["drawing, CPU", draws.slice(5)], ["one swipe with its save", swipes]]:
 		entry[1].sort()

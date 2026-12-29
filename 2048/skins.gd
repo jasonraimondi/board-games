@@ -3,6 +3,7 @@ extends RefCounted
 ## `id` is also the name of the folder with the pictures: skins/<id>/2.png, 4.png, 8.png and so on.
 static var list := [
 	{"id": "numbers", "name": "Numbers"},
+	{"id": "egypt", "name": "Ancient Egypt"},
 ]
 
 static var folder := "res://skins"

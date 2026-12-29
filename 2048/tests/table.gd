@@ -306,11 +306,23 @@ func _buttons() -> void:
 	check.same(board.quits, 1, "Exit")
 
 func _skins() -> void:
+	_deal(MERGING)
+	_tap(TILES)
+	_tap(Vector2(1155, 335))
+	check.same([main.panel.kind, main.saved.skin], ["skins", "egypt"], "choose Ancient Egypt")
+	_tap(Vector2(960, 898))
+	_reopen()
+	check.same(main.saved.skin, "egypt", "Ancient Egypt is remembered")
+	_deal(WINNING)
+	_swipe(L)
+	_wait(300)
+	var top: Texture2D = main.grid.tiles[0].picture.texture
+	check.same([main.grid.tiles[0].value, top.resource_path], [2048, "res://skins/egypt/2048.webp"], "a merge shows the next picture")
 	Skins.folder = "res://tests/skins"
 	Skins.list.append({"id": "fruit", "name": "Fruit"})
 	_deal(MERGING)
 	_tap(TILES)
-	_tap(Vector2(1155, 335))
+	_tap(Vector2(765, 525))
 	check.same([main.panel.kind, main.saved.skin], ["skins", "fruit"], "choose a skin")
 	_tap(Vector2(960, 898))
 	check.same(main.panel.kind, "", "Done")

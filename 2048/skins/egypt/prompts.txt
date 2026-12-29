@@ -1,0 +1,49 @@
+The pictures were painted by Nano Banana through the Antigravity command line. To make one again, give it the reference pictures and three texts: SAME, STYLE and the text of the picture. 2048 was made first, without SAME. Then scale the square result to 400x400.
+
+SAME: The references show the same plot of land at another time in its life. Keep from them, exactly: the camera, the square slab of earth with its size, corners and cut sides, the place of the sun disc, the painting style and the light. Only the house, what stands on the plot, and the color of the sky change.
+
+STYLE: a hand-painted storybook illustration in gouache, with rich brush texture, warm glowing sunlight, soft deep shadows and thin dark-brown contour lines. One palette throughout: golden sand, honey mud-brick, cream limestone, lapis blue, turquoise, carnelian red, palm green, gold.
+VIEW: isometric bird's-eye view, 45 degrees turned. One square plot of land, a thick slab of earth with visible cut sides, seen as a wide diamond: its left corner touches the left edge of the picture, its right corner touches the right edge, its nearest corner points down at the bottom middle. The house stands on this plot. The camera, the slab and its size never change.
+LIGHT: the sun shines from the upper left. The left-facing walls are bright, the right-facing walls are in warm shade, and shadows fall to the right.
+FRAME: a square picture. Behind the plot is only a smooth painted sky of one color with one large round sun disc in the upper middle, partly behind the house. The bottom right corner of the picture is empty sky color.
+NEVER: no text, no letters, no hieroglyphs, no numbers, no border, no watermark, no people, no extra landscape beyond the plot.
+
+
+2. References: 2048.
+the very beginning, the most basic home there is. One single small round hut of golden reed bundles tied with rope, with a dark doorway, alone in the middle of the plot on bare pale sand. Beside it only one clay pot and a tiny campfire. No other building, no wall, no trees, no water, no paving. The hut is simple and chunky, a third as wide as the plot. Sky: pale dawn cream. Sun disc: soft white-yellow, without rays.
+
+4. References: 2.
+the hut is gone, and in its place stands the first real house: one plain rectangular room of honey-brown mud brick with a flat roof, round palm-log beam ends under the roof edge, one dark doorway with a wooden lintel, one small window, and a wooden ladder up to the roof. Two clay pots and a tuft of reeds beside it. The house is chunky, nearly half as wide as the plot. Bare sand all around. No wall, no palms, no water. Sky: soft peach pink. Sun disc: pale yellow, without rays.
+
+4 again, for the sky. References: 4.
+exactly reference-1, unchanged in every detail of the plot and the house. Only the sky is repainted: a full, warm coral pink, from the top edge to the bottom edge, strong and even, not pale, not fading to white. The sun disc stays.
+
+8. References: 4 and 2.
+the same mud-brick house, now with a second, lower room built on at its right side, and in front of it a big awning of red and cream striped cloth on four poles with a rug, baskets and pots in its shade. One tall date palm stands at the left. The rest of the plot is bare sand. No wall, no water. Sky: warm sunflower yellow. Sun disc: pale cream, without rays.
+
+8 again, for the sky. References: 8.
+exactly reference-1, unchanged in every detail of the plot and the house. Only the sky is repainted: a full, saturated sunflower yellow, from the top edge to the bottom edge, strong and even, not pale, not fading to white. The sun disc stays.
+
+16. References: 8 and 2.
+the same mud-brick house with its two rooms, striped awning and date palm, now inside a courtyard: a mud-brick wall runs along all four edges of the plot, waist high at the front so that the yard is open to see, with a cream plastered gate in the left front side. In the yard a domed clay oven, a second palm, storage jars and two white geese. On the roof a small turquoise and cream shade cloth. Sky: strong terracotta orange. Sun disc: golden yellow, without rays.
+
+32. References: 16 and 2.
+the mud-brick house is rebuilt as a fine white town house, clearly TALLER and bigger than in reference-1: two full floors one above the other, the upper floor set back a little, and on the top roof a tall wooden pergola with a turquoise and cream cloth, so that the top of the house covers the lower half of the sun disc. Bright white plaster, carnelian red bands along both floors, red door and window frames, an outside stair up to the first roof. The house is half as wide as the plot. The courtyard walls are white with a red top. In the yard are green vegetable beds in rows, a grape vine on a trellis and three palms. Sky: strong fresh leaf green, even, not pale. Sun disc: pale yellow, without rays.
+
+64. References: 32 and 2.
+the white two-floor house is wider, with turquoise bands and a flared turquoise cornice along the roof edges, and a stone terrace. The front yard is now a garden around one big rectangular turquoise pool with pink lotus flowers and a stone rim, which fills most of the yard, with green hedges, a small wooden boat and five palms. The courtyard wall is low, white and turquoise. Keep the tall two-floor house at least as tall as in reference-1. Sky: deep strong teal turquoise, even, not pale. Sun disc: pale gold, without rays.
+
+128. References: 64 and 2.
+now a villa of cream limestone: along its whole front stands a tall portico of six thick painted lotus columns in red, blue and green, under a wide lapis blue cornice. Behind it rises the upper floor with its own blue cornice. The whole yard is paved with limestone, with two smaller lotus pools, flower beds and palms. The villa takes more than half of the plot. The villa is taller and wider than the house in reference-1. Sky: strong bright sky blue, even, not pale. Sun disc: warm yellow, without rays.
+
+256. References: 128 and 2.
+now a grand house of cream limestone in the shape of a U: the columned middle part is three floors high, and two long lower wings with red and gold cornices reach forward on both sides around a paved court with one long lotus pool. Painted friezes in blue, red and gold, roof gardens with green plants on the wings, tall turquoise banners on two poles, palms outside the walls. The house takes about two thirds of the plot. It is clearly bigger and taller than in reference-1. Sky: deep carnelian red. Sun disc: golden orange, without rays.
+
+512. References: 256, 2 and 2048.
+now a palace: the U-shaped house of three floors with its columned wings, and in the left front side a mighty temple-like gateway, two leaning towers with a gate between them, blue and gold cornices and four long red banners on gold-tipped poles. Behind the gate the court with lotus pools, more painted columns all around, gold capitals, roof gardens. The palace takes about four fifths of the plot. It is clearly bigger than in reference-1. Sky: rich royal purple. Sun disc: bright gold with a soft glow, without rays.
+
+1024. References: 512, 2 and 2048.
+now a great palace, nearly the whole plot: two stepped terraces with painted lotus columns on every side, blue and gold cornices, hanging gardens, a square central tower of four floors with a flat gold roof edge, the leaning gateway towers with red banners, two seated stone statues and two small sphinxes at the front stairs, several lotus pools. No pyramid shape on any roof yet. It is clearly bigger and taller than in reference-1. Sky: deep dark malachite green. Sun disc: bright gold with a wide glow.
+
+2048. References: none, it came first.
+the most magnificent mansion of ancient Egypt, which fills the whole square plot. Three stepped terraces with painted lotus columns, lapis and gold cornices, hanging gardens, a central tower with a shining gold pyramid roof that rises almost to the top of the picture, four corner pavilions with gold tops, two seated stone statues and two small sphinxes at the front stairs, turquoise pools with lotus flowers, long red banners, palms. Clear big shapes and a strong silhouette, because it is seen very small. Sky: deep night-lapis blue. Sun disc: bright gold, with broad pale gold rays.
