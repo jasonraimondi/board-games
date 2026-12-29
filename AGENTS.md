@@ -14,6 +14,7 @@
 - **Give Board's settings button a menu.** Every game sets a pause context at start and handles Quit; without a context a tap on the button does nothing. In Godot, wait until `Board.session.are_services_ready()` is true: a context set earlier, as the guide's `_ready()` example does, is dropped without an error.
 - **Keep x 1824–1904, y 16–96 clear on every 1920×1080 screen.** Board draws the settings button there, over the game, and it cannot be moved.
 - **Give every Godot build an Exit that works even when start-up fails**, diagnostic builds too. `board-connect stop <id>` frees a stuck app.
+- **Arcade Pieces:** `docs/arcade-pieces.md` says which `glyphId` is which Robot or Spaceship, its color, and what its angle means. Read it before a game reacts to a certain Piece, its color or its direction.
 - **Web taps:** one finger tap on Board can arrive twice, from the SDK and as a WebView click. Act on one of them, as `reef-pairs/src/board.ts` does. Set `touch-action` on the root element, because a tap in a gap between buttons can zoom the page.
 - **Web dragging:** contacts arrive about 60 times a second. Keep rule calculations and layout or style reads out of that handler, and measure four simultaneous drags at 6x CPU slowdown after any change to drawing or motion.
 
