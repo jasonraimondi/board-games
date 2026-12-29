@@ -15,7 +15,7 @@ bash build.sh family-test
 bash build.sh family
 ```
 
-The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v13-debug.apk` (version 13). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
+The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v14-debug.apk` (version 14). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
 
 ## Playing a hand
 
@@ -52,7 +52,7 @@ The speaker button beside **Join · Players** turns sound off and on. Board reme
 Only after approval, from this directory:
 
 ```sh
-board-connect install build/family-v13-debug.apk --launch
+board-connect install build/family-v14-debug.apk --launch
 ```
 
 1. Put Board and two phones on the same non-isolated home Wi-Fi. Try without internet or mobile data. Scan the single code in two browsers. Check that the seat numbers and colors match Board. Set the same name on both phones and check that Board still tells them apart by number and color. Rename one, and check that an emoji is refused.
