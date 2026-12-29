@@ -1,23 +1,25 @@
-import type { App, Settling } from './app.ts'
+import { isRefused, type App, type Settling } from './app.ts'
 import type { Change } from './changes.ts'
-import { seatNames, trayGuide, turnGuide, type Target, type TrayGuide, type TurnGuide } from './guide.ts'
+import { nameOf, trayGuide, turnGuide, type Target, type TrayGuide, type TurnGuide } from './guide.ts'
 import { bounds, cellOf, cellsOf, createIsland, isLegal, keyOf, score } from './island.ts'
 import {
-  cellToTable, contains, controls, draftSlots, firstSquareCenter, homes, isTurned, quarters, rowArea, seatAreas, seats, sides, squareSize,
+  cellToTable, contains, controls, draftSlots, firstSquareCenter, homes, isTurned, rowArea, seatAreas, seats, sides, squareSize,
   type Point, type Rect, type Side,
 } from './layout.ts'
 import { result, tileToPlace } from './match.ts'
 import * as motion from './motion.ts'
-import { aimMs, ownerOf, pieceOf, type Aim } from './pieces.ts'
+import { aimMs, pieceOf, type Aim } from './pieces.ts'
 import { dragOf, isTileHeld, moveOf } from './plan.ts'
 import {
-  choicesOf, cornerMarkup, finalTrayMarkup, noteMarkup, pawn, resultMarkup, soundMarkup, stripMarkup, titleMarkup, type PieceState,
+  choicesOf, cornerMarkup, finalTrayMarkup, noteMarkup, pawn, pieceCornerMarkup, refusalText, resultMarkup, soundMarkup, stripMarkup, titleMarkup, type PieceState,
 } from './screens.ts'
 import { canStart } from './setup.ts'
 import { claimColumn, doneButton } from './table.ts'
 import type { Cell, Island, Match, Placement, Player, Seat, Slot, Square, Tile } from './types.ts'
 
-export type Scene = Pick<App, 'setup' | 'match' | 'plan' | 'isAgain' | 'asking' | 'isMuted' | 'settling' | 'pieces' | 'strays'>
+const seatPaints = ['coral', 'amber', 'indigo', 'plum'] as const
+
+export type Scene = Pick<App, 'setup' | 'match' | 'plan' | 'isAgain' | 'asking' | 'isMuted' | 'settling' | 'pieces' | 'strays' | 'colors'>
 
 const outerStars = [{ x: 22, y: 23 }, { x: 22, y: 77 }] as const
 const cornerStars = [{ x: 20, y: 21 }, { x: 80, y: 21 }, { x: 20, y: 79 }] as const
@@ -165,7 +167,7 @@ export function createView(root: HTMLElement) {
     const window = add('div', 'island', areas.island)
     window.innerHTML = '<svg viewBox="0 0 504 504"><rect class="deep" width="504" height="504"/><rect width="504" height="504" fill="url(#soundings)"/><g class="chart"></g></svg>'
     const tray = add('section', 'tray', areas.tray)
-    tray.setAttribute('aria-label', seatNames[seat])
+    tray.setAttribute('aria-label', nameOf({}, seat))
     const badge = add('div', 'badge', areas.badge)
     badge.innerHTML = pawn(seat)
     for (const element of [window, tray, badge]) {
@@ -282,6 +284,20 @@ export function createView(root: HTMLElement) {
     element.style.translate = `${x - width / 2}px ${y - height / 2}px`
   }
 
+  let slotsOf: Seat | undefined
+  let painted = ''
+  /** Changes the seats only when a color changes, because it restyles the whole table. */
+  function paintSeats({ setup, colors }: Scene) {
+    const paints = seats.map(seat => setup.pickWith === 'fingers' ? seatPaints[seat] : colors.get(seat) ?? 'neutral')
+    if (painted === paints.join()) return
+    painted = paints.join()
+    root.classList.toggle('by-piece', setup.pickWith === 'pieces')
+    for (const [seat, paint] of paints.entries()) {
+      root.style.setProperty(`--seat-${seat}`, `var(--${paint})`)
+      root.style.setProperty(`--on-seat-${seat}`, `var(--on-${paint})`)
+    }
+  }
+
   function renderPieces({ setup, match, pieces, strays }: Scene) {
     const isUsed = setup.pickWith === 'pieces' && match?.phase.kind !== 'over'
     for (const seat of seats) {
@@ -296,29 +312,31 @@ export function createView(root: HTMLElement) {
     }
     for (const [index, notice] of notices.entries()) {
       const stray = strays[index]
-      notice.hidden = !isUsed || !stray
+      notice.hidden = !isUsed || !match || !stray
       if (!stray) continue
       const { seat, advice, x, y } = stray
+      const size = isRefused(stray) ? { width: 208, height: 92 } : { width: 156, height: 84 }
+      Object.assign(notice.style, { width: `${size.width}px`, height: `${size.height}px` })
       const isNorth = seat === undefined ? y < 540 : isTurned(seat)
       if (seat === undefined) delete notice.dataset.seat
       else notice.dataset.seat = String(seat)
       notice.classList.toggle('turned', isNorth)
-      fill(notice, advice === 'again' ? 'Lift it. Then put it on a tile' : 'Take this Piece back')
-      const isOnRow = contains(rowArea, stray)
-      const spot = isOnRow ? { x: x + (x < 960 ? -168 : 168), y } : { x, y: y + (isNorth ? -130 : 130) }
-      centerOn(notice, spot, { width: 156, height: 84 })
+      notice.classList.toggle('refused', isRefused(stray))
+      fill(notice, isRefused(stray) ? refusalText(stray) : advice === 'again' ? 'Lift it. Then put it on a tile' : 'Take this Piece back')
+      const spot = isRefused(stray) ? { x: x + (x < 960 ? 200 : -200), y: y + (isNorth ? 20 : -20) }
+        : contains(rowArea, stray) ? { x: x + (x < 960 ? -168 : 168), y } : { x, y: y + (isNorth ? -130 : 130) }
+      centerOn(notice, spot, size)
     }
   }
 
-  function pieceStateOf({ pieces, setup }: Scene, seat: Seat): PieceState | undefined {
-    if (setup.pickWith === 'fingers') return undefined
+  function pieceCorner({ colors, pieces, strays }: Scene, seat: Seat, isSeated: boolean) {
     const own = pieceOf(pieces, seat)
-    if (own) return own.isHere ? 'here' : 'ready'
-    const isTaken = [...pieces.seen].some(([glyph, sighting]) => {
-      const owner = ownerOf(pieces, glyph)
-      return sighting.isHere && owner !== undefined && owner !== seat && contains(quarters[seat]!, sighting)
+    const refused = strays.filter(isRefused).find(stray => stray.seat === seat)
+    return pieceCornerMarkup({ colors }, seat, {
+      isSeated,
+      piece: !own ? 'none' : own.isHere ? 'here' : 'away',
+      refusal: refused && refusalText(refused),
     })
-    return isTaken ? 'taken' : 'none'
   }
 
   function renderStart(scene: Scene) {
@@ -331,7 +349,7 @@ export function createView(root: HTMLElement) {
       window.classList.remove('acts', 'places', 'rests', 'busy', 'lit')
       button.classList.toggle('seated', isSeated)
       button.setAttribute('aria-pressed', String(isSeated))
-      fill(button, cornerMarkup(seat, isSeated, pieceStateOf(scene, seat)))
+      fill(button, setup.pickWith === 'pieces' ? pieceCorner(scene, seat, isSeated) : cornerMarkup(scene, seat, isSeated))
       fill(chart, isSeated ? chartMarkup(island, '') : '')
       chart.style.transform = slidePosition(island)
     }
@@ -346,7 +364,7 @@ export function createView(root: HTMLElement) {
     for (const button of startButtons) button.toggleAttribute('disabled', !canStart(setup))
   }
 
-  function renderSeats({ match, plan, isAgain, settling, pieces, strays }: Scene & { match: Match }, turn: TurnGuide | undefined, bonuses: Scene['setup']['bonuses']) {
+  function renderSeats({ match, plan, isAgain, settling, pieces, strays, colors }: Scene & { match: Match }, turn: TurnGuide | undefined, bonuses: Scene['setup']['bonuses']) {
     const winners = turn ? [] : result(match, bonuses).winners
     const wantedSlot = turn && (pieces.aim?.slot ?? moveOf(plan, turn.seat).claim)
     const wanted = wantedSlot === undefined ? undefined : match[claimColumn(match)][wantedSlot]?.tile
@@ -354,7 +372,7 @@ export function createView(root: HTMLElement) {
       const player = match.players.find(player => player.seat === seat)
       window.hidden = tray.hidden = badge.hidden = !player
       if (!player) continue
-      const guide = trayGuide({ match, plan, isAgain, pieces, strays }, seat)
+      const guide = trayGuide({ match, plan, isAgain, pieces, strays, colors }, seat)
       const role = turn ? guide.role : winners.includes(seat) ? 'acts' : undefined
       for (const element of [window, tray, badge]) {
         for (const name of ['acts', 'places', 'rests'] as const) element.classList.toggle(name, role === name)
@@ -377,7 +395,7 @@ export function createView(root: HTMLElement) {
         isOut: drag !== undefined || placement !== undefined,
         leaving: seat === turn.seat && turn.target === undefined ? settling : undefined,
         guide,
-      }) : finalTrayMarkup(match, bonuses, seat))
+      }) : finalTrayMarkup({ colors }, match, bonuses, seat))
 
       const isSnapped = placement !== undefined
       if (!drag || !tile || isSnapped) continue
@@ -392,7 +410,7 @@ export function createView(root: HTMLElement) {
     }
   }
 
-  function renderDraft({ match, plan, settling, pieces: { aim } }: Scene & { match: Match }, turn: TurnGuide | undefined) {
+  function renderDraft({ match, plan, settling, colors, pieces: { aim } }: Scene & { match: Match }, turn: TurnGuide | undefined) {
     const active = turn?.seat
     const claim = active === undefined ? undefined : moveOf(plan, active).claim
     const isPicking = turn?.target === 'slots'
@@ -411,6 +429,7 @@ export function createView(root: HTMLElement) {
       for (const mark of orders[name]) fill(mark, isLit ? pawn(turn.seat) : '')
     }
     root.classList.toggle('picking', isPicking)
+    if (active !== undefined && slotsOf !== active) root.dataset.active = String(slotsOf = active)
     root.classList.toggle('picked', isPicking && claim !== undefined)
     const done = doneButton(match, plan)
     doneTile.hidden = !done
@@ -429,7 +448,7 @@ export function createView(root: HTMLElement) {
         button.classList.toggle('lit', isPicking && name === column && slot.claimedBy === undefined && claim === undefined)
         const isClaim = name === column && index === claim
         const isLitSlot = name === column && index === aim?.slot
-        const owner = slot.claimedBy === undefined ? 'open' : `claimed by ${seatNames[slot.claimedBy]}`
+        const owner = slot.claimedBy === undefined ? 'open' : `claimed by ${nameOf({ colors }, slot.claimedBy)}`
         button.setAttribute('aria-label', `${describe(slot.tile)}, ${owner}`)
         fill(button, slotMarkup(slot, { state, claim: isClaim ? active : undefined, settling, aim: isLitSlot && !isClaim ? aim : undefined }))
       }
@@ -512,6 +531,7 @@ export function createView(root: HTMLElement) {
       button.setAttribute('aria-label', isMuted ? 'Turn sound on' : 'Turn sound off')
     }
     for (const { tile } of floating) tile.style.display = 'none'
+    paintSeats(scene)
     renderPieces(scene)
 
     if (!match) {
@@ -524,8 +544,8 @@ export function createView(root: HTMLElement) {
     renderSeats({ ...scene, match }, turn, setup.bonuses)
     renderDraft({ ...scene, match }, turn)
     for (const note of notes) fill(note, noteMarkup(match))
-    for (const strip of strips) fill(strip, stripMarkup(match, setup.bonuses, turn))
-    if (isOver) for (const element of results) fill(element, resultMarkup(match, setup.bonuses))
+    for (const strip of strips) fill(strip, stripMarkup(scene, match, setup.bonuses, turn))
+    if (isOver) for (const element of results) fill(element, resultMarkup(scene, match, setup.bonuses))
     for (const change of changes) animate(change, match, slidFrom)
   }
 }

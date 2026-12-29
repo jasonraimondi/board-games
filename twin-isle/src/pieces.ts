@@ -94,11 +94,13 @@ export function forgetContacts(pieces: Pieces, now: number): Pieces {
 }
 
 /** The free Piece that has come to rest in a seat which has none, or whose own Piece is missing. */
-export function newcomer(pieces: Pieces, seat: Seat, isAt: (point: Point) => boolean, now: number): number | undefined {
+export function newcomer(
+  pieces: Pieces, seat: Seat, { isAt, isWelcome }: { isAt: (point: Point) => boolean; isWelcome: (glyph: number) => boolean }, now: number,
+): number | undefined {
   const own = pieceOf(pieces, seat)
   if (own && !own.isMissing) return undefined
   return [...pieces.seen].find(([glyph, sighting]) =>
-    isResting(sighting, now) && isAt(sighting) && ownerOf(pieces, glyph) === undefined)?.[0]
+    isResting(sighting, now) && isAt(sighting) && isWelcome(glyph) && ownerOf(pieces, glyph) === undefined)?.[0]
 }
 
 export const give = (pieces: Pieces, seat: Seat, glyph: number): Pieces =>

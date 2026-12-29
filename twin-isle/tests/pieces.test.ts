@@ -2,12 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Board } from '@board.fun/web-sdk'
 import { cancelAll, createApp, nextAlarm, type App } from '../src/app.ts'
+import { arcadeColors, type GlyphColors } from '../src/colors.ts'
 import type { Change } from '../src/changes.ts'
 import { fromBoard, piecesOn } from '../src/contacts.ts'
 import { playFrame } from '../src/frame.ts'
 import { trayGuide, turnGuide } from '../src/guide.ts'
 import { homes, seatAreas, slotUnder } from '../src/layout.ts'
-import { start } from '../src/match.ts'
+import { start, turnOf } from '../src/match.ts'
+import { createPlan } from '../src/plan.ts'
 import { tiles } from '../src/tiles.ts'
 import type { Seat } from '../src/types.ts'
 
@@ -22,6 +24,12 @@ const corner: Record<Seat, Spot> = { 0: [492, 276], 1: [1428, 276], 2: [492, 804
 /** The middle of each open tile in the opening. */
 const row: readonly Spot[] = [[856, 288], [856, 456], [856, 624], [856, 792]]
 const next: readonly Spot[] = [[1064, 288], [1064, 456], [1064, 624], [1064, 792]]
+/** Made-up numbers. Two Pieces of each color, as in the set. */
+const colors: GlyphColors = new Map([
+  [31, 'purple'], [51, 'purple'], [7, 'orange'], [22, 'orange'], [32, 'pink'], [23, 'pink'], [33, 'yellow'], [41, 'yellow'],
+])
+const newApp = (match?: App['match']) => createApp(match, createPlan(), colors)
+
 const arcade: Spot = [1060, 706]
 const fingers: Spot = [860, 706]
 const startButton: Spot = [1004, 1008]
@@ -30,7 +38,7 @@ const startButton: Spot = [1004, 1008]
 let clearTable = () => {}
 
 /** Sends what Board's own bridge sends, 60 times a second, through the SDK and into the game. */
-function board(app: App = createApp()) {
+function board(app: App = newApp()) {
   clearTable()
   let now = 10_000
   const down = new Map<number, Raw & { phase: number }>()
@@ -91,8 +99,9 @@ function board(app: App = createApp()) {
 
 /** Indigo and Amber are about to pick in the opening. Their Pieces, 23 and 22, wait at home. */
 function playing(pawns: readonly Seat[] = [2, 1]) {
-  const app = createApp(start(tiles, pawns, 5))
-  const table = board({ ...app, setup: { ...app.setup, pickWith: 'pieces' } })
+  const app = newApp(start(tiles, pawns, 5))
+  const owners = new Map<Seat, number>([[1, 22], [2, 23]])
+  const table = board({ ...app, setup: { ...app.setup, pickWith: 'pieces' }, pieces: { ...app.pieces, owners } })
   table.put(23, home[2])
   table.put(22, home[1])
   table.wait(620)
@@ -115,21 +124,123 @@ test('each player gets the first free Piece that stands still in their corner, a
   assert.deepEqual(table.changes.filter(({ kind }) => kind === 'took'), [{ kind: 'took', seat: 0 }, { kind: 'took', seat: 3 }])
 })
 
-test('two players cannot take the same Piece, and a second Piece does not replace the first', () => {
+test('a Piece put in another corner takes its player along, also when two players change places', () => {
   const table = board()
   table.tap(arcade)
   table.put(31, home[0])
+  table.put(7, home[3])
   table.wait(700)
   table.lift(31)
   table.wait(100)
   table.put(31, home[1])
-  table.wait(5000)
+  table.wait(700)
+  assert.deepEqual(table.owners, [[1, 31], [3, 7]])
+  assert.deepEqual(table.app.setup.seats, [1, 3])
+  table.lift(31)
+  table.lift(7)
+  table.wait(300)
+  table.put(31, home[3])
+  table.put(7, home[1])
+  table.wait(700)
+  assert.deepEqual(table.owners, [[1, 7], [3, 31]])
+  assert.deepEqual(table.app.setup.seats, [1, 3])
+  assert.deepEqual([...table.app.colors].sort(), [[1, 'orange'], [3, 'purple']])
+})
+
+test('the eight Arcade Pieces have the colors that were read on Board', () => {
+  assert.equal(arcadeColors.size, 8)
+  const colorsOf = [1, 2, 3, 4, 5, 6, 7, 8].map(glyph => arcadeColors.get(glyph))
+  assert.deepEqual(colorsOf, ['yellow', 'purple', 'orange', 'pink', 'pink', 'yellow', 'purple', 'orange'])
+})
+
+test('a player has the color and the name of their Piece', () => {
+  const table = board()
+  table.tap(arcade)
+  assert.equal(table.app.colors.size, 0)
+  table.put(41, home[0])
+  table.put(51, home[2])
+  table.wait(700)
+  assert.deepEqual([...table.app.colors], [[0, 'yellow'], [2, 'purple']])
+  table.tap(startButton)
+  table.wait(400)
+  const match = table.app.match!
+  const seat = turnOf(match)!.seat
+  assert.equal(turnGuide({ ...table.app, match })?.title, seat === 0 ? 'Yellow' : 'Purple')
+  assert.equal(trayGuide({ ...table.app, match }, seat === 0 ? 2 : 0).heading, seat === 0 ? 'Purple' : 'Yellow')
+})
+
+test('a second Piece of the same color is refused, and becomes welcome when the first player leaves', () => {
+  const table = board()
+  table.tap(arcade)
+  table.put(31, home[0])
+  table.wait(700)
+  table.put(51, home[1])
+  table.wait(4000)
   assert.deepEqual(table.owners, [[0, 31]])
   assert.deepEqual(table.app.setup.seats, [0])
-  table.put(32, home[1])
-  table.put(33, home[1], 200)
+  assert.deepEqual(table.app.strays, [{ seat: 1, x: 1690, y: 68, advice: 'taken', color: 'purple' }])
+  table.lift(31)
+  table.wait(1100)
+  table.tap(corner[0])
+  table.wait(16)
+  assert.deepEqual(table.owners, [[1, 51]])
+  assert.deepEqual(table.app.strays, [])
+})
+
+test('a Piece that is not in the table is refused, and with an empty table every Piece is', () => {
+  const table = board()
+  table.tap(arcade)
+  table.put(99, home[2])
   table.wait(700)
-  assert.deepEqual(table.owners, [[0, 31], [1, 32]])
+  assert.deepEqual(table.owners, [])
+  assert.deepEqual(table.app.strays, [{ seat: 2, x: 164, y: 1012, advice: 'unknown' }])
+  const empty = board(createApp(undefined, createPlan(), new Map()))
+  empty.tap(arcade)
+  empty.put(31, home[2])
+  empty.wait(700)
+  assert.deepEqual([empty.owners, empty.app.strays[0]?.advice], [[], 'unknown'])
+})
+
+test('a player who sits down with a finger gets a free color, and gives it up for a Piece of that color', () => {
+  const table = board()
+  table.tap(arcade)
+  table.tap(corner[0])
+  table.tap(corner[3])
+  assert.deepEqual([...table.app.colors], [[0, 'purple'], [3, 'orange']])
+  table.put(31, home[1])
+  table.wait(700)
+  assert.deepEqual([...table.app.colors].sort(), [[0, 'pink'], [1, 'purple'], [3, 'orange']])
+  table.put(41, home[0])
+  table.wait(700)
+  assert.equal(table.app.colors.get(0), 'yellow')
+})
+
+test('during a match a new Piece of the own color or of a free color is taken, and a color in use is refused', () => {
+  const table = playing()
+  assert.deepEqual([...table.app.colors].sort(), [[1, 'orange'], [2, 'pink']])
+  table.lift(23)
+  table.wait(3100)
+  assert.equal(table.app.colors.get(2), 'pink', 'the color stays while the Piece is away')
+  table.put(7, home[2])
+  table.wait(700)
+  assert.deepEqual(table.app.strays, [{ seat: 2, x: 164, y: 1012, advice: 'taken', color: 'orange' }])
+  table.lift(7)
+  table.put(32, home[2])
+  table.wait(700)
+  assert.deepEqual([table.owners, table.app.colors.get(2)], [[[1, 22], [2, 32]], 'pink'])
+  table.lift(32)
+  table.wait(3100)
+  table.put(41, home[2])
+  table.wait(700)
+  assert.deepEqual([table.owners, table.app.colors.get(2)], [[[1, 22], [2, 41]], 'yellow'])
+})
+
+test('with fingers every seat keeps its own name', () => {
+  const table = board(newApp(start(tiles, [2, 1], 5)))
+  table.put(23, home[2])
+  table.wait(700)
+  assert.equal(table.app.colors.size, 0)
+  assert.equal(turnGuide({ ...table.app, match: table.app.match! })?.title, 'Indigo')
 })
 
 test('the hand that brings or takes a Piece does not tap the corner', () => {
@@ -389,7 +500,7 @@ test('in a round a Piece picks only after the own tile is placed by finger', () 
 
 for (const pickWith of ['fingers', 'pieces'] as const) {
   test(`with ${pickWith}, another player drags and places during a pick, and neither disturbs the other`, () => {
-    const app = createApp(start(tiles, [2, 1], 5))
+    const app = newApp(start(tiles, [2, 1], 5))
     const table = board({ ...app, setup: { ...app.setup, pickWith } })
     const pick = (glyph: number, spot: Spot, seat: Seat) => {
       if (pickWith === 'fingers') return table.tap(spot)

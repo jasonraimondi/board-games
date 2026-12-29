@@ -19,8 +19,10 @@ export function toggleSeat(setup: Setup, seat: Seat): Setup {
   const seats = setup.seats.includes(seat)
     ? setup.seats.filter(other => other !== seat)
     : [...setup.seats, seat].sort((a, b) => a - b)
-  return chooseSize({ ...setup, seats }, setup.size)
+  return seatPlayers(setup, seats)
 }
+
+export const seatPlayers = (setup: Setup, seats: readonly Seat[]): Setup => chooseSize({ ...setup, seats }, setup.size)
 
 export const chooseSize = (setup: Setup, size: Setup['size']): Setup =>
   ({ ...setup, size: allowsLargeIslands(setup) ? size : 5 })

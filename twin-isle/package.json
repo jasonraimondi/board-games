@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build --base=./",
-    "pack": "shasum -a 256 -c arcade.sha256 && npm run build && web-pack dist --package-id fun.twinisle.game --name \"Twin Isle\" -o twin-isle.webapp.zip",
+    "pack": "shasum -a 256 -c arcade.sha256 && node scripts/check-colors.ts && npm run build && web-pack dist --package-id fun.twinisle.game --name \"Twin Isle\" -o twin-isle.webapp.zip",
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {

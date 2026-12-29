@@ -23,11 +23,13 @@ The speaker button turns the sound off and on. `src/sound.ts` makes the sounds, 
 
 **Pick with** on the start screen has two choices, Fingers and Arcade Pieces. With Arcade Pieces:
 
-- **Taking a Piece:** each player puts any Piece in the ring at their corner. After 0.6 seconds at rest it is theirs, and they are seated. Board reports only a number for a Piece, so the game learns the number and never names a color or shape. A Piece that already belongs to someone is refused.
+- **Taking a Piece:** each player puts any Piece in the ring at their corner. After 0.6 seconds at rest it is theirs, and they are seated. The player takes the color and the name of the Piece: Purple, Orange, Pink or Yellow. `colorNames` in `src/colors.ts` holds these names. The symbol belongs to the corner and stays, so nobody depends on color alone. On the start screen a Piece put in another corner takes its player along.
+- **One player per color:** a second Piece of a color is refused at its ring, and so is a Piece that the game does not know. During a match a player whose Piece is away can take another one of their own color or of a free color.
+- **Which Piece has which color:** Board reports only a number. `arcadeColors` in `src/colors.ts` holds the color for each number, as read on Board. `npm run pack` stops while it is empty.
 - **Picking:** the Piece picks an open tile after 0.8 seconds at rest on it. At rest means within 24 pixels (7 mm). A tile reaches 104 pixels to each side and 72 up and down from its middle. The usual 2 seconds to change the pick follow, and moving the Piece to another tile changes it.
 - **Afterwards** the Piece goes home to its ring, and the player's symbol on the screen marks the tile. The printed game leaves the pawn on the tile. Here a Piece would hide the whole tile, the next column moves over after each round, and two players would need two Pieces each. A Piece left on the row or on an island gets a sign that asks its player to take it back.
 - **What never picks:** another player's Piece, an unknown Piece, a lifted or lost Piece, one that stood on the row before the pick opened, and a finger while the player's Piece is in use.
-- **Without a Piece:** a player who never took one, or whose Piece Board has not seen for 3 seconds, can tap a tile. A new Piece in the ring then becomes theirs.
+- **Without a Piece:** a player can tap a corner to sit, gets a free color, and gives it up on the start screen when someone brings a Piece of that color. A player who never took a Piece, or whose Piece Board has not seen for 3 seconds, can tap a tile. A new Piece in the ring then becomes theirs.
 
 Amber's ring stands further from the corner than the others, over the edge of the island, because Board draws its settings button there.
 

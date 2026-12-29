@@ -1,3 +1,4 @@
+import { arcadeColors, colorSeats, type GlyphColors, type PieceColor } from './colors.ts'
 import type { Contact } from './contacts.ts'
 import { dealGame } from './deal.ts'
 import { contains, controls, homes, quarters, rowArea, seatAreas, seats, sides, slotUnder, type Point, type Rect, type Side } from './layout.ts'
@@ -7,7 +8,7 @@ import {
   type Piece, type Pieces,
 } from './pieces.ts'
 import { canPick, cancelTouches, claimSlot, commit, createPlan, pauseDraft, settlingMove, touch, type Commit, type Move, type Plan } from './plan.ts'
-import { canStart, chooseSize, newSetup, toggleBonus, toggleSeat, type Bonuses, type Setup } from './setup.ts'
+import { canStart, chooseSize, newSetup, seatPlayers, toggleBonus, toggleSeat, type Bonuses, type Setup } from './setup.ts'
 import { claimColumn, tableOf, turnState } from './table.ts'
 import type { Match, Seat } from './types.ts'
 
@@ -24,7 +25,11 @@ type Button = { readonly area: Rect; readonly command: Command }
 export type Settling = { readonly key: string; readonly endsAt: number; readonly length: number }
 
 /** A Piece that stands in the way. Its player has to lift it, and then keep it (`back`) or put it on a tile (`again`). */
-export type Stray = Point & { readonly seat?: Seat; readonly advice: 'back' | 'again' }
+type Obstacle = Point & { readonly seat?: Seat; readonly advice: 'back' | 'again' }
+/** A Piece that this seat cannot have, because another player has its color (`taken`) or the game does not know it. */
+export type Refused = Point & { readonly seat: Seat; readonly advice: 'taken' | 'unknown'; readonly color?: PieceColor }
+export type Stray = Obstacle | Refused
+export const isRefused = (stray: Stray): stray is Refused => stray.advice === 'taken' || stray.advice === 'unknown'
 
 export type App = {
   readonly setup: Setup
@@ -40,6 +45,9 @@ export type App = {
   /** Empty while players pick with their fingers. */
   readonly pieces: Pieces
   readonly strays: readonly Stray[]
+  readonly glyphColors: GlyphColors
+  /** The color and name of each player. Empty while players pick with their fingers: then each seat has its own. */
+  readonly colors: ReadonlyMap<Seat, PieceColor>
   readonly buttonTouches: ReadonlyMap<number, Button>
   readonly buttonsOpenAt: number
 }
@@ -50,11 +58,13 @@ const discardMs = 4000
 /** Pixels. The hand that holds a Piece also touches Board, up to about 3 cm from it. */
 const handReach = 110
 
-export function createApp(match?: Match, plan: Plan = createPlan()): App {
+export function createApp(match?: Match, plan: Plan = createPlan(), glyphColors: GlyphColors = arcadeColors): App {
   const setup = match
     ? { ...newSetup, seats: match.players.map(({ seat }) => seat), size: match.players[0]?.island.size ?? 5 }
     : newSetup
-  return { setup, match, plan, isAgain: false, isMuted: false, pieces: createPieces(), strays: [], buttonTouches: new Map(), buttonsOpenAt: 0 }
+  return {
+    setup, match, plan, glyphColors, isAgain: false, isMuted: false, pieces: createPieces(), strays: [], colors: new Map(), buttonTouches: new Map(), buttonsOpenAt: 0,
+  }
 }
 
 /** Also gives a finished move its whole time again. */
@@ -91,19 +101,84 @@ export const see = (app: App, found: readonly Piece[], now: number): App =>
 
 function watch(app: App, now: number): App {
   if (app.setup.pickWith !== 'pieces') return app
-  const picked = pickWithPiece(takePieces({ ...app, pieces: markMissing(app.pieces, now) }, now), now)
-  return { ...picked, strays: straysOf(picked, now) }
+  const seen = { ...app, pieces: markMissing(app.pieces, now) }
+  const picked = pickWithPiece(withColors(seen.match ? replacePieces(seen, seen.match, now) : seatPieces(seen, now)), now)
+  return { ...picked, strays: [...straysOf(picked, now), ...refusedPieces(picked, now)] }
 }
 
-function takePieces(app: App, now: number): App {
-  const candidates = app.match ? app.match.players.map(({ seat }) => seat) : seats
-  return candidates.reduce((app, seat) => {
-    const area = (app.match ? homes : quarters)[seat]!
-    const glyph = newcomer(app.pieces, seat, point => contains(area, point), now)
-    if (glyph === undefined) return app
-    const setup = app.match || app.setup.seats.includes(seat) ? app.setup : toggleSeat(app.setup, seat)
-    return { ...app, setup, pieces: give(app.pieces, seat, glyph) }
+function withColors(app: App): App {
+  const playing = app.match?.players.map(({ seat }) => seat) ?? app.setup.seats
+  const colorOfPiece = (seat: Seat) => app.glyphColors.get(app.pieces.owners.get(seat) ?? 0)
+  return { ...app, colors: colorSeats(playing, colorOfPiece, app.colors) }
+}
+
+/** Whether another seat has a different Piece of the same color. */
+const isColorTaken = ({ glyphColors }: App, owners: Pieces['owners'], seat: Seat, glyph: number) =>
+  [...owners].some(([other, owned]) => other !== seat && owned !== glyph && glyphColors.get(owned) === glyphColors.get(glyph))
+
+/** On the start screen a Piece takes its player along: put in another corner, it moves them there. */
+function seatPieces(app: App, now: number): App {
+  const { seen } = app.pieces
+  const owners = new Map(app.pieces.owners)
+  const restsIn = (seat: Seat, glyph: number) => {
+    const sighting = seen.get(glyph)
+    return sighting !== undefined && isResting(sighting, now) && contains(quarters[seat]!, sighting)
+  }
+  const needsPiece = (seat: Seat) => {
+    const own = owners.get(seat)
+    return own === undefined || seen.get(own)?.isMissing || seats.some(other => other !== seat && restsIn(other, own))
+  }
+  const left = new Set<Seat>()
+  for (const seat of seats.filter(needsPiece)) {
+    const glyph = [...seen.keys()].find(glyph => restsIn(seat, glyph) && app.glyphColors.has(glyph) && !isColorTaken(app, owners, seat, glyph))
+    if (glyph === undefined) continue
+    const before = [...owners].find(([, owned]) => owned === glyph)?.[0]
+    if (before !== undefined) {
+      owners.delete(before)
+      left.add(before)
+    }
+    owners.set(seat, glyph)
+    left.delete(seat)
+  }
+  if ([...owners].every(([seat, glyph]) => app.pieces.owners.get(seat) === glyph)) return app
+  const taken = seats.filter(seat => owners.has(seat) || app.setup.seats.includes(seat) && !left.has(seat))
+  return { ...app, setup: seatPlayers(app.setup, taken), pieces: { ...app.pieces, owners } }
+}
+
+/** During a match only a player whose own Piece is away takes a new one, in a color that nobody has. */
+function replacePieces(app: App, match: Match, now: number): App {
+  return match.players.reduce((app, { seat }) => {
+    const glyph = newcomer(app.pieces, seat, {
+      isAt: point => contains(homes[seat]!, point),
+      isWelcome: glyph => refusalOf(app, seat, glyph) === undefined,
+    }, now)
+    return glyph === undefined ? app : withColors({ ...app, pieces: give(app.pieces, seat, glyph) })
   }, app)
+}
+
+function refusalOf(app: App, seat: Seat, glyph: number): Pick<Refused, 'advice' | 'color'> | undefined {
+  const color = app.glyphColors.get(glyph)
+  if (!color) return { advice: 'unknown' }
+  const isTaken = app.match
+    ? [...app.colors].some(([other, taken]) => other !== seat && taken === color)
+    : isColorTaken(app, app.pieces.owners, seat, glyph)
+  return isTaken ? { advice: 'taken', color } : undefined
+}
+
+function refusedPieces(app: App, now: number): readonly Refused[] {
+  const { match, pieces } = app
+  if (match?.phase.kind === 'over') return []
+  const playing = match?.players.map(({ seat }) => seat) ?? seats
+  return playing.flatMap(seat => {
+    const area = (match ? homes : quarters)[seat]!
+    const isInside = (sighting: Point & { readonly isHere: boolean } | undefined) => sighting?.isHere && contains(area, sighting)
+    if (isInside(pieceOf(pieces, seat))) return []
+    const refused = [...pieces.seen].flatMap(([glyph, sighting]) => {
+      const refusal = isInside(sighting) && isResting(sighting, now) ? refusalOf(app, seat, glyph) : undefined
+      return refusal ? [{ seat, x: sighting.x, y: sighting.y, ...refusal }] : []
+    })
+    return refused.slice(0, 1)
+  })
 }
 
 function pickWithPiece(app: App, now: number): App {
@@ -221,7 +296,7 @@ function run(app: App, command: Command, now: number, random: () => number): App
       if (wasPieceIn(app, quarters[seat]!, now)) return app
       return { ...app, setup: toggleSeat(app.setup, seat), pieces: release(app.pieces, seat) }
     }
-    case 'pickWith': return { ...app, setup: { ...app.setup, pickWith: command.pickWith }, pieces: createPieces() }
+    case 'pickWith': return { ...app, setup: { ...app.setup, pickWith: command.pickWith }, pieces: createPieces(), strays: [], colors: new Map() }
     case 'size': return { ...app, setup: chooseSize(app.setup, command.size) }
     case 'bonus': return { ...app, setup: toggleBonus(app.setup, command.bonus) }
     case 'sound': return { ...app, isMuted: !app.isMuted }

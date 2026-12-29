@@ -1,10 +1,17 @@
 import { hasPieceToPick, type App } from './app.ts'
+import { colorNames } from './colors.ts'
 import { isLegal, legalPlacements } from './island.ts'
 import { tileToPlace, turnOf } from './match.ts'
 import { dragOf, moveOf, type Plan } from './plan.ts'
 import type { Match, Seat } from './types.ts'
 
 export const seatNames = ['Coral', 'Amber', 'Indigo', 'Plum'] as const
+
+/** A player is called by the color of their Piece, or by the name of their seat. */
+export const nameOf = ({ colors }: Partial<Pick<App, 'colors'>>, seat: Seat): string => {
+  const color = colors?.get(seat)
+  return color ? colorNames[color] : seatNames[seat]
+}
 
 type Step = 'pick' | 'picked' | 'pickPiece' | 'pickEitherWay' | 'aiming' | 'pickAgain' | 'pickedPiece' | 'drag' | 'drop' | 'fix' | 'done' | 'pickInstead' | 'goesAway'
 /** What to touch next. `island` is where a tile in the hand should go. */
@@ -28,7 +35,7 @@ const steps: Readonly<Record<Step, Lines>> = {
   goesAway: { action: 'No room', hint: 'The tile goes away', say: 'No room. This tile goes away' },
 }
 
-type Moment = Pick<App, 'match' | 'plan' | 'isAgain'> & Partial<Pick<App, 'pieces' | 'strays'>> & { readonly match: Match }
+type Moment = Pick<App, 'match' | 'plan' | 'isAgain'> & Partial<Pick<App, 'pieces' | 'strays' | 'colors'>> & { readonly match: Match }
 
 /** Where the seat's own tile is, whether or not it is the seat's turn. */
 function tileState(match: Match, plan: Plan, seat: Seat) {
@@ -98,9 +105,9 @@ export function turnGuide(moment: Moment): TurnGuide | undefined {
   const { action, hint, target } = steps[activeStep(moment, seat)]
   if (isSharedStep(moment)) {
     const placing = match.players.map(player => player.seat).filter(seat => canPlace(match, moment.plan, seat))
-    return { seat, title: placing.length > 1 ? 'Last round' : seatNames[seat], action: 'Place your tile', target, then: [], placing }
+    return { seat, title: placing.length > 1 ? 'Last round' : nameOf(moment, seat), action: 'Place your tile', target, then: [], placing }
   }
-  return { seat, title: isAgain ? `${seatNames[seat]} again` : seatNames[seat], action, hint, target, then: seatsAfter(match) }
+  return { seat, title: isAgain ? `${nameOf(moment, seat)} again` : nameOf(moment, seat), action, hint, target, then: seatsAfter(match) }
 }
 
 /** `acts`: the one seat whose turn it is. `places`: free to place its tile now. `rests`: nothing to do. */
@@ -110,7 +117,7 @@ export type TrayGuide = { readonly role: Role; readonly heading: string; readonl
 export function trayGuide(moment: Moment, seat: Seat): TrayGuide {
   const { match, plan, isAgain } = moment
   if (turnOf(match)?.seat !== seat || isSharedStep(moment)) {
-    return { role: canPlace(match, plan, seat) ? 'places' : 'rests', heading: seatNames[seat], say: ownWords(moment, seat) }
+    return { role: canPlace(match, plan, seat) ? 'places' : 'rests', heading: nameOf(moment, seat), say: ownWords(moment, seat) }
   }
   const { say, target } = steps[activeStep(moment, seat)]
   const isPick = match.phase.kind === 'opening' || match.next.length > 0
@@ -119,7 +126,7 @@ export function trayGuide(moment: Moment, seat: Seat): TrayGuide {
 
 /** For a seat that acts for itself, not for the table. */
 function ownWords({ match, plan, strays = [] }: Moment, seat: Seat) {
-  if (strays.some(stray => stray.seat === seat)) return 'Take your Piece back'
+  if (strays.some(stray => stray.seat === seat && stray.advice === 'back')) return 'Take your Piece back'
   switch (tileState(match, plan, seat)) {
     case 'waiting': return 'Place your tile'
     case 'held': return steps.drop.say
