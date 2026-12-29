@@ -27,7 +27,7 @@ Report these as "not tested on Board" until someone has tried them there since y
 
 - End a playable change with a packed build (`.webapp.zip` or `.apk`) and its path. Commit its source, or say plainly that it is uncommitted.
 - Install, push and merge only after the user approves it for that build. In the same question, ask whether Board is awake.
-- Take a screenshot after every launch. A sleeping Board still reports `ready` and "Launched". A black screenshot with OnStop within about 100 ms of OnResume in the logs means asleep, not a crash: ask the user to wake Board, then run `board-connect launch <id>`. If Board does not answer at all, ask whether it is plugged in.
+- Install with `scripts/board-install <file> <id>`. It checks an APK's signer, launches, and says running, asleep, crashed, not reachable or not sure. Look at the screenshot it names, also when it says running. A sleeping Board still reports `ready` and "Launched": ask the user to wake Board, then run `board-connect launch <id>` and take a new screenshot.
 - **All Godot games share one signing key**, and Board accepts an update only with that key. It is in the main checkout, ignored by git: `texas-holdem/build/home/Library/Application Support/Godot/keystores/debug.keystore`. Never delete or clean `texas-holdem/build/` there. If the key is missing, stop and ask; a new key cannot replace it.
 
 ## What the user wants from every game

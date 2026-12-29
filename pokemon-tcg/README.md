@@ -40,7 +40,7 @@ bash build.sh apk      # build/pokemon-debug.apk
 Only after approval, use the paired Board Connect CLI from this directory:
 
 ```sh
-board-connect install build/pokemon-debug.apk --launch
+../scripts/board-install build/pokemon-debug.apk fun.boardtable.pokemon
 ```
 
 ## Play

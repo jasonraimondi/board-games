@@ -52,7 +52,7 @@ The speaker button beside **Join · Players** turns sound off and on. Board reme
 Only after approval, from this directory:
 
 ```sh
-board-connect install build/family-v14-debug.apk --launch
+../scripts/board-install build/family-v14-debug.apk fun.boardtable.symbols
 ```
 
 1. Put Board and two phones on the same non-isolated home Wi-Fi. Try without internet or mobile data. Scan the single code in two browsers. Check that the seat numbers and colors match Board. Set the same name on both phones and check that Board still tells them apart by number and color. Rename one, and check that an emoji is refused.

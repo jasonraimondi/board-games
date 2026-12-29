@@ -1,0 +1,69 @@
+#!/bin/bash
+# Usage: board-install <file.apk | file.webapp.zip> <app id>
+# Installs and launches one app on Board, then says what became of it. The id is the APK's package name, or a web app's appId UUID.
+# Exit: 0 running, 1 not installed or launched, 2 usage, 3 not reachable, 4 crashed, 5 asleep, 6 not sure.
+set -eu
+umask 077
+if [ $# -ne 2 ] || [ ! -f "$1" ]; then sed -n 2,4p "$0" >&2; exit 2; fi
+file=$1
+id=$2
+if [[ $file == *.apk ]]; then bash "$(dirname "$0")/signer.sh" apk "$file"; fi
+
+say() { code=$1; shift; echo "$*"; exit "$code"; }
+# board-connect has hung before, and macOS has no timeout command.
+limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+if ! ready=$(limited 40 board-connect status 2>&1) || [[ $ready != *"ready: true"* ]]; then
+    echo "$ready" >&2
+    say 3 "NOT REACHABLE: nothing was installed. Ask whether Board is plugged in and on."
+fi
+
+seen=$(mktemp -d "${TMPDIR:-/tmp}/board-install.XXXXXX")
+limited 40 board-connect logs "$id" > "$seen/before.log" 2>/dev/null || true
+board-connect install "$file" || say 1 "NOT INSTALLED"
+limited 60 board-connect launch "$id" || say 1 "INSTALLED, BUT NOT LAUNCHED: is $id the right id?"
+sleep 5
+limited 40 board-connect screenshot --out "$seen/screen.png" > /dev/null || true
+limited 40 board-connect logs "$id" > "$seen/after.log" || true
+echo "Screenshot and log, which may show the join link: $seen"
+
+# The log still holds earlier runs of the app.
+awk 'FILENAME == ARGV[1] { old[$0]; next } !($0 in old)' "$seen/before.log" "$seen/after.log" > "$seen/new.log"
+
+screen=unknown
+if [ -f "$seen/screen.png" ] && sips -s format bmp "$seen/screen.png" --out "$seen/screen.bmp" > /dev/null 2>&1; then
+    screen=$(perl -0777 -ne '
+        my ($start, $bits) = unpack "x10 V x14 v";
+        my $pixels = substr $_, $start;
+        $pixels =~ s/(...)./$1/gs if $bits == 32;
+        print $pixels =~ /[^\0-\x0f]/ ? "lit" : "black"' "$seen/screen.bmp")
+    rm "$seen/screen.bmp"
+fi
+
+# "unseen", "up", or the milliseconds from the last resume to the stop after it.
+life=$(awk '
+    function ms(time, part) { split(time, part, /[:.]/); return ((part[1] * 60 + part[2]) * 60 + part[3]) * 1000 + part[4] }
+    / V\/Godot .*: OnResume:/ { resumed = ms($2); life = "up" }
+    / V\/Godot .*: OnStop:/ && life == "up" { life = (ms($2) - resumed + 86400000) % 86400000 }
+    END { print (life == "" ? "unseen" : life) }' "$seen/new.log")
+
+if grep -E 'FATAL EXCEPTION|Fatal signal' "$seen/new.log"; then
+    say 4 "CRASHED: see $seen/new.log"
+fi
+# In the five sleeping launches with a kept log, the app stopped 63 to 68 ms after it resumed.
+if [ "$screen" = black ] && [[ $life =~ ^[0-9]+$ ]] && [ "$life" -le 150 ]; then
+    say 5 "ASLEEP: black screen, and the app was stopped after $life ms. It is installed. Ask the user to wake Board, then run: board-connect launch $id"
+fi
+if [ "$screen" = lit ] && [ "$life" = up ]; then say 0 "RUNNING"; fi
+
+case "$life" in
+    unseen) log="the log shows no start or stop, which is normal for a web app" ;;
+    up) log="the log shows a start and no stop" ;;
+    *) log="the log shows that the app stopped after $life ms" ;;
+esac
+case "$screen" in
+    lit) guess="Perhaps it runs, perhaps this is another screen" ;;
+    black) guess="Perhaps Board is asleep" ;;
+    *) guess="There is no usable screenshot" ;;
+esac
+say 6 "NOT SURE: the screen is $screen, and $log. $guess. Look at $seen/screen.png, and ask the user what Board shows."
