@@ -1,6 +1,9 @@
 package `fun`.boardtable.symbols
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.util.Log
 import kotlin.concurrent.thread
@@ -28,6 +31,12 @@ import java.net.NetworkInterface
 class SymbolPlugin(godot: Godot) : GodotPlugin(godot) {
     private var server: SymbolServer? = null
     private var family: FamilyServer? = null
+    @Volatile private var menuOpen = false
+    private val overlay = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            menuOpen = intent.getBooleanExtra("visible", false)
+        }
+    }
 
     override fun getPluginName() = "SymbolTable"
 
@@ -147,6 +156,8 @@ class SymbolPlugin(godot: Godot) : GodotPlugin(godot) {
         return try {
             family = FamilyServer(privateAddress(), page)
             family!!.start()
+            // Board's menu lies over a running game, so Android may send no pause. The SDK gets this broadcast but does not pass it on.
+            activity!!.applicationContext.registerReceiver(overlay, IntentFilter("co.harrishill.action.OVERLAY_VISIBILITY_CHANGED"))
             true
         } catch (_: Exception) {
             family?.stop()
@@ -154,6 +165,9 @@ class SymbolPlugin(godot: Godot) : GodotPlugin(godot) {
             false
         }
     }
+
+    @UsedByGodot
+    fun menuOpen() = menuOpen
 
     @UsedByGodot
     fun familyMix(total: Int) = chipMix(total.toLong()).map { it.toInt() }.toIntArray()

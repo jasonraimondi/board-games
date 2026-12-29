@@ -33,14 +33,29 @@ func _frame() -> void:
 				_fail("Overlap: " + key + " / " + other)
 		seen.append(key)
 
+func _kept_empty(name: String) -> void:
+	var before := [bridge.index, board.modal, board.joining]
+	for x in range(1824, 1905, 16):
+		for y in range(16, 97, 16):
+			board.block_until = 0
+			board._tap(Vector2(x, y))
+	if [bridge.index, board.modal, board.joining] != before:
+		_fail("Tappable under the Board OS button: " + name)
+
 func _capture(name: String) -> void:
 	board._settle()
 	await _frame()
+	_kept_empty(name)
 	if not output.is_empty():
 		await RenderingServer.frame_post_draw
 		var image := viewport.get_texture().get_image()
 		if image.save_png(output.path_join(name + ".png")) != OK:
 			_fail("Capture failed")
+		var kept := image.get_region(Rect2i(SYSTEM_BUTTON.grow(-4)))
+		var empty := Image.create(72, 72, false, kept.get_format())
+		empty.fill(kept.get_pixel(0, 0))
+		if kept.get_data() != empty.get_data():
+			_fail("Something is drawn under the Board OS button: " + name)
 
 func _press(key: String) -> void:
 	if not board.targets.has(key):
@@ -333,6 +348,72 @@ func _phone_action() -> bool:
 		_fail("Board could not act after a phone")
 	return true
 
+func _contact(id: int, phase: int, point: Vector2) -> Dictionary:
+	var pixel := viewport.get_screen_transform() * point
+	return {"contact_id": id, "glyph_id": 0, "type_id": 1, "phase_id": phase, "x": pixel.x, "y": pixel.y}
+
+func _board_menu() -> bool:
+	var fixture := load("res://tests/board_fixture.gd")
+	var system = fixture.System.new()
+	Engine.register_singleton("BoardSDK", system)
+	bridge = fixture.new()
+	board.free()
+	board = load("res://family.tscn").instantiate()
+	viewport.add_child(board)
+	await _frame()
+	system.bound = true
+	await _frame()
+	if system.contexts != [{"gameName": "Texas Hold’em", "offerSaveOption": false}]:
+		_fail("Board's settings button has nothing to open: %s" % [system.contexts])
+
+	bridge.index = 1
+	board.plugin = bridge
+	board._read_code()
+	board.joining = false
+	board._refresh()
+	await _step(2)
+	if not board.motion.running() or not _audible():
+		_fail("Deal is not animated and heard")
+	var fold: Vector2 = board.targets.fold.get_center()
+	board._contacts([_contact(51, 1, Vector2(960, 540))])
+	bridge.menu = true
+	await _frame()
+	if board.motion.running() or _audible():
+		_fail("Motion or sound goes on under Board's menu")
+	if not board.active.is_empty():
+		_fail("A touch is still held under Board's menu")
+	board.block_until = 0
+	board._contacts([_contact(52, 1, fold)])
+	board._contacts([])
+	await _step(3)
+	if _audible() or bridge.index != 3:
+		_fail("The game goes on under Board's menu")
+	bridge.menu = false
+	await _frame()
+	board._contacts([_contact(53, 1, board.EXIT.get_center())])
+	board._contacts([])
+	if system.quits:
+		_fail("The touch that closed Board's menu reached the game")
+	if board.motion.running() or _audible():
+		_fail("Changes under Board's menu were replayed")
+	board.touch_from = 0
+	await _press("fold")
+	if bridge.index != 4:
+		_fail("The game does not go on after Board's menu")
+	_choose("RESUME")
+	if system.quits:
+		_fail("Resume left the game")
+	_choose("EXIT_GAME_UNSAVED")
+	if system.quits != 1 or bridge.index != 4:
+		_fail("Quit does not leave the game cleanly")
+	Engine.unregister_singleton("BoardSDK")
+	return bridge.failure.is_empty()
+
+func _choose(action: String) -> void:
+	var result := BoardPauseResult.new()
+	result.action = action
+	root.get_node("Board").pause.pause_result_received.emit(result)
+
 func _run() -> void:
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(1920, 1080)
@@ -421,7 +502,7 @@ func _run() -> void:
 	if bridge.index != bridge.steps.size() - 1 or not board.joining:
 		_fail("Incomplete sequence or missing reset code")
 		return
-	if not await _results() or not await _removal() or not await _evening() or not await _liveliness() or not await _phone_action():
+	if not await _results() or not await _removal() or not await _evening() or not await _liveliness() or not await _phone_action() or not await _board_menu():
 		_fail("Results or removal did not finish")
 		return
 	print("Family Board controls passed")

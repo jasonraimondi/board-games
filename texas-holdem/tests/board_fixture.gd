@@ -3,6 +3,10 @@ extends RefCounted
 var steps := FileAccess.get_file_as_string("res://build/board-flow.txt").split("\n", false)
 var index := 0
 var failure := ""
+var menu := false
+
+func menuOpen() -> bool:
+	return menu
 
 func familyBoard() -> String:
 	return steps[index].get_slice("\t", 1)
@@ -20,3 +24,30 @@ func familyAction(command: String, revision: int) -> bool:
 
 func familyMix(_amount: int) -> PackedInt32Array:
 	return PackedInt32Array([10, 8, 6, 8])
+
+class System extends RefCounted:
+	signal on_contacts(contacts: Array)
+	signal pause_result_received(action: String, button: String, tracks: Array)
+
+	var bound := false
+	var contexts := []
+	var quits := 0
+
+	func initialize(_app_id: String) -> void:
+		pass
+
+	func are_services_ready() -> bool:
+		return bound
+
+	func set_pause_context(context: String) -> void:
+		if bound:
+			contexts.append(JSON.parse_string(context))
+
+	func activate_touch(_model: String, _position: float, _rotation: float, _persistence: int, _fast: bool) -> bool:
+		return true
+
+	func subscribe_touch() -> void:
+		pass
+
+	func terminate_application() -> void:
+		quits += 1

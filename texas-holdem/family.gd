@@ -12,7 +12,8 @@ const RED := Color("803b3d")
 const CHIPS := [1, 5, 25, 100]
 const PAINT := ["eeeae0", "b72e43", "117957", "1c2230"]
 const COLORS := ["ffd890", "9fd9ff", "ffb6c9", "bcf599", "e4b5ff", "96f9e8"]
-# Board OS draws its settings button over x 1824-1904, y 16-96. The SDK cannot move, hide or locate it.
+# Board OS draws its settings button here. The SDK cannot move, hide or locate it.
+const KEPT := Rect2(1824, 16, 80, 80)
 const EXIT := Rect2(1636, 58, 164, 82)
 const SOUND := Rect2(1010, 58, 82, 82)
 const JOIN := Rect2(1106, 58, 214, 82)
@@ -51,6 +52,9 @@ var sound := Sound.new()
 var overlay := Node2D.new()
 var pen: CanvasItem = self
 var resumed := false
+var menu_offered := false
+var menu_open := false
+var touch_from := 0
 
 func _ready() -> void:
 	add_child(sound)
@@ -86,6 +90,25 @@ func _pause(result: BoardPauseResult) -> void:
 	if result.action in [Board.pause.ACTION_QUIT, Board.pause.ACTION_SAVE_AND_QUIT]:
 		Board.application.quit()
 
+func _offer_menu() -> void:
+	# The SDK drops a context that is set before Board's services are bound, soon after initialize().
+	if menu_offered or not Board.session.are_services_ready():
+		return
+	menu_offered = true
+	Board.pause.set_context({"game_name": "Texas Hold’em", "offer_save_option": false})
+
+func _follow_menu() -> void:
+	if not plugin or plugin.menuOpen() == menu_open:
+		return
+	menu_open = not menu_open
+	if menu_open:
+		_settle()
+		sound.hush()
+		active.clear()
+	else:
+		resumed = true
+		touch_from = Time.get_ticks_msec() + 450
+
 func _read_code() -> void:
 	var pixels: PackedByteArray = plugin.familyQr()
 	code = ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_L8, pixels))
@@ -103,6 +126,10 @@ func _settle() -> void:
 	overlay.queue_redraw()
 
 func _process(delta: float) -> void:
+	_offer_menu()
+	_follow_menu()
+	if menu_open:
+		return
 	if motion.running():
 		if motion.advance(delta):
 			queue_redraw()
@@ -144,6 +171,8 @@ func _send(command: String) -> void:
 	_refresh()
 
 func _contacts(contacts: Array) -> void:
+	if menu_open:
+		return
 	var current := {}
 	var press := Vector2(-1, -1)
 	for raw in contacts:
@@ -155,7 +184,7 @@ func _contacts(contacts: Array) -> void:
 			press = Vector2(raw.get("x", -1), raw.get("y", -1))
 	var released := active.is_empty()
 	active = current
-	if released and current.size() == 1 and press.x >= 0:
+	if released and current.size() == 1 and press.x >= 0 and Time.get_ticks_msec() >= touch_from:
 		_tap(get_viewport().get_screen_transform().affine_inverse() * press)
 
 func _seat_rect(number: int) -> Rect2:
@@ -174,6 +203,8 @@ func _titled(number: int, title: String) -> String:
 	return "Seat %d" % number if title.is_empty() else "%s (Seat %d)" % [title, number]
 
 func _tap(point: Vector2) -> void:
+	if KEPT.grow(8).has_point(point):
+		return
 	if EXIT.has_point(point):
 		Board.application.quit()
 		return
@@ -619,6 +650,10 @@ func _turn_frame(shown := 1.0) -> void:
 		pen.draw_rect(Rect2(-length / 2.0, -FRAME, length, FRAME), color)
 		_text(-length / 2.0 + 120, -13, length - 240, caption, 40, INK)
 	_place()
+	_clear_kept()
+
+func _clear_kept() -> void:
+	pen.draw_rect(KEPT.grow(16), BASE)
 
 func _win_text(win: Dictionary) -> String:
 	var who: String = "Seat %d" % win.seat if win.name.is_empty() else win.name
@@ -1029,6 +1064,7 @@ func _draw() -> void:
 			_turn_frame()
 		elif motion.events[-1].from:
 			draw_rect(Rect2(0, 0, 1920, 1080).grow(-FRAME / 2.0), Color(COLORS[motion.events[-1].from - 1]), false, FRAME)
+			_clear_kept()
 	if not covered:
 		return
 	if joining:
