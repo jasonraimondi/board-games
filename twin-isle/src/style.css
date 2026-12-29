@@ -20,11 +20,11 @@
   --on-amber: var(--ink);
   --on-indigo: #fff;
   --on-plum: #fff;
-  /* The plastic of the Arcade Pieces. */
-  --purple: #6d48c0;
-  --orange: #ee6a1c;
-  --pink: #d6246e;
-  --yellow: #f0bd0a;
+  /* Measured from the product picture of the Arcade Pieces: docs/arcade-pieces.md. */
+  --purple: #5b3be0;
+  --orange: #f06f00;
+  --pink: #e82c86;
+  --yellow: #efc314;
   --neutral: var(--paper-dim);
   --on-purple: #fff;
   --on-orange: var(--ink);
