@@ -7,6 +7,7 @@ var moment := "lobby"
 var swapped := false
 var change := func(_board: Dictionary) -> void: pass
 var sent := []
+var menu := false
 var decks := [{"name": "Overgrowth", "energy": ["Grass", "Water"]}, {"name": "Zap!", "energy": ["Lightning", "Psychic"]},
 	{"name": "Brushfire", "energy": ["Grass", "Fire"]}, {"name": "Blackout", "energy": ["Water", "Fighting"]}]
 
@@ -38,6 +39,9 @@ func happen(state: Dictionary, happenings: Array) -> void:
 			event.merge(happening[2], true)
 		state.events.append(event)
 
+func menuOpen() -> bool:
+	return menu
+
 func tableQr() -> PackedByteArray:
 	var pixels := PackedByteArray()
 	pixels.resize(512 * 512)
@@ -55,6 +59,33 @@ func deckList() -> String:
 
 func cardFaces() -> String:
 	return FileAccess.get_file_as_string("res://tests/samples/cards.json")
+
+class System extends RefCounted:
+	signal on_contacts(contacts: Array)
+	signal pause_result_received(action: String, button: String, tracks: Array)
+
+	var bound := false
+	var contexts := []
+	var quits := 0
+
+	func initialize(_app_id: String) -> void:
+		pass
+
+	func are_services_ready() -> bool:
+		return bound
+
+	func set_pause_context(context: String) -> void:
+		if bound:
+			contexts.append(JSON.parse_string(context))
+
+	func activate_touch(_model: String, _position: float, _rotation: float, _persistence: int, _fast: bool) -> bool:
+		return true
+
+	func subscribe_touch() -> void:
+		pass
+
+	func terminate_application() -> void:
+		quits += 1
 
 class Recorder extends "res://table.gd":
 	var problems := []

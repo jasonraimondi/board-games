@@ -151,6 +151,28 @@ class SaveTest {
         assertNull(board().notice)
     }
 
+    @Test fun theComputerMakesNoMoveUnderBoardsMenu() = hosting {
+        join()
+        assertTrue(server.act("computer 1") && server.act("start"))
+        fun waitFor(what: String, happened: () -> Boolean) {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!happened()) {
+                assertTrue(what, System.currentTimeMillis() < deadline)
+                Thread.sleep(1)
+            }
+        }
+        val before = server.board()
+        server.menuOpen = true
+        assertTrue(server.act("think"))
+        waitFor("the thought did not end") { server.act("think") }
+        assertEquals(before, server.board())
+        server.menuOpen = false
+        waitFor("the computer did not go on") {
+            server.act("think")
+            server.board() != before
+        }
+    }
+
     @Test fun aMatchAgainstTheComputerGoesOnAfterEveryRestartAndRematch() = hosting {
         val phone = join()
         assertTrue(server.act("computer 1") && server.act("deck 1 Overgrowth") && server.act("start"))

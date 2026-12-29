@@ -14,6 +14,9 @@ class Bridge extends RefCounted:
 	func tableAct(command: String) -> bool:
 		return ask("act " + command).get_string_from_utf8() == "true"
 
+	func menuOpen() -> bool:
+		return false
+
 	func tableQr() -> PackedByteArray:
 		return ask("qr")
 

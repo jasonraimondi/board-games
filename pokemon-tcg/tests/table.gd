@@ -741,6 +741,86 @@ func _paced() -> void:
 		_fail("The computer does not move: %s" % [bridge.sent])
 	board.set_process(true)
 
+func _down(id: int, point: Vector2) -> void:
+	var pixel: Vector2 = viewport.get_screen_transform() * point
+	board._contacts([{"contact_id": id, "glyph_id": 0, "type_id": 1, "phase_id": 1, "x": pixel.x, "y": pixel.y}])
+
+func _audible() -> bool:
+	return board.sound.players.values().any(func(player): return player.playing)
+
+func _choose(action: String) -> void:
+	var result := BoardPauseResult.new()
+	result.action = action
+	root.get_node("Board").pause.pause_result_received.emit(result)
+
+func _board_menu() -> void:
+	var fixture := load("res://tests/board_fixture.gd")
+	var system = fixture.System.new()
+	Engine.register_singleton("BoardSDK", system)
+	var running: Node = board
+	running.set_process(false)
+	board = load("res://table.tscn").instantiate()
+	board.set_script(fixture.Recorder)
+	viewport.add_child(board)
+	await _frame()
+	system.bound = true
+	await _frame()
+	if system.contexts != [{"gameName": "Pokémon TCG", "offerSaveOption": false}]:
+		_fail("Board's settings button has nothing to open: %s" % [system.contexts])
+
+	bridge.moment = "turn"
+	bridge.change = _computers_turn
+	board.plugin = bridge
+	board._host()
+	board._settle()
+	_continue([["Attach", 1, {"pokemon": 2, "card": "98"}]])
+	board.sound.play("win")
+	if not board.motion.running() or not _audible():
+		_fail("Nothing to pause")
+	board.set_process(true)
+	_down(51, Vector2(960, 540))
+	bridge.menu = true
+	await _frame()
+	if board.motion.running() or _audible():
+		_fail("Motion or sound goes on under Board's menu")
+	if not board.active.is_empty():
+		_fail("A touch is still held under Board's menu")
+	bridge.sent.clear()
+	var menu: Vector2 = board.targets.menu.get_center()
+	board.block_until = 0
+	_down(52, menu)
+	board.calm_since = Time.get_ticks_msec() - 10000
+	board.next_refresh = 0
+	await _frame()
+	if not bridge.sent.is_empty() or not board.modal.is_empty():
+		_fail("The game goes on under Board's menu: %s" % [bridge.sent])
+	bridge.menu = false
+	board.next_refresh = 0
+	await _frame()
+	_down(53, menu)
+	board._contacts([])
+	if not board.modal.is_empty():
+		_fail("The touch that closed Board's menu reached the game")
+	if not bridge.sent.is_empty():
+		_fail("The computer moves as soon as Board's menu closes")
+	_choose("RESUME")
+	board.calm_since = Time.get_ticks_msec() - 10000
+	board.next_refresh = 0
+	await _frame()
+	if bridge.sent != ["think"] or system.quits:
+		_fail("The game does not go on after Board's menu: %s" % [bridge.sent])
+	await _touch(menu)
+	if board.modal != "menu":
+		_fail("Touch does not work after Board's menu")
+	bridge.sent.clear()
+	_choose("EXIT_GAME_UNSAVED")
+	if system.quits != 1 or not bridge.sent.is_empty():
+		_fail("Quit does not leave the match as it is: %s" % [bridge.sent])
+	Engine.unregister_singleton("BoardSDK")
+	board.free()
+	board = running
+	board.set_process(true)
+
 func _run() -> void:
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(1920, 1080)
@@ -791,6 +871,7 @@ func _run() -> void:
 	await _change_decks()
 	await _lobby()
 	await _computer()
+	await _board_menu()
 	if failed:
 		quit(1)
 		return

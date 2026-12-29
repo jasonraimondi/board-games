@@ -1,5 +1,9 @@
 package `fun`.boardtable.pokemon
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.util.Log
 import java.io.File
 import java.io.FileNotFoundException
@@ -17,6 +21,11 @@ import pokemon.json
 class TablePlugin(godot: Godot) : GodotPlugin(godot) {
     private var server: TableServer? = null
     private var faces = ""
+    private val overlay = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            server?.menuOpen = intent.getBooleanExtra("visible", false)
+        }
+    }
 
     override fun getPluginName() = "PokemonTable"
 
@@ -27,6 +36,8 @@ class TablePlugin(godot: Godot) : GodotPlugin(godot) {
         server = TableServer(privateAddress(), page, book, image = ::image,
             saveFile = SaveFile(File(activity!!.filesDir, "match.json")))
         server!!.start()
+        // Board's menu lies over a running game, so Android may send no pause. The SDK gets this broadcast but does not pass it on.
+        activity!!.applicationContext.registerReceiver(overlay, IntentFilter("co.harrishill.action.OVERLAY_VISIBILITY_CHANGED"))
         true
     } catch (e: Exception) {
         Log.e("PokemonTable", "Cannot host table", e)
@@ -43,6 +54,9 @@ class TablePlugin(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun tableAct(command: String) = server!!.act(command)
+
+    @UsedByGodot
+    fun menuOpen() = server!!.menuOpen
 
     @UsedByGodot
     fun deckList() = server!!.deckList

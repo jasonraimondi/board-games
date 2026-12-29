@@ -101,6 +101,8 @@ var motion := Motion.new()
 var sound := Sound.new()
 var light := Node2D.new()
 var resumed := false
+var menu_offered := false
+var menu_open := false
 
 func _ready() -> void:
 	add_child(sound)
@@ -142,6 +144,26 @@ func _pause(result: BoardPauseResult) -> void:
 	if result.action in [Board.pause.ACTION_QUIT, Board.pause.ACTION_SAVE_AND_QUIT]:
 		Board.application.quit()
 
+func _offer_menu() -> void:
+	# The SDK drops a context that is set before Board's services are bound, soon after initialize().
+	if menu_offered or not Board.session.are_services_ready():
+		return
+	menu_offered = true
+	Board.pause.set_context({"game_name": "Pokémon TCG", "offer_save_option": false})
+
+func _follow_menu() -> void:
+	if not plugin or plugin.menuOpen() == menu_open:
+		return
+	menu_open = not menu_open
+	if menu_open:
+		_settle()
+		sound.hush()
+		active.clear()
+	else:
+		resumed = true
+		calm_since = Time.get_ticks_msec()
+		_hold()
+
 func _read_code() -> void:
 	var pixels: PackedByteArray = plugin.tableQr()
 	code = ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_L8, pixels))
@@ -166,6 +188,10 @@ func _show_view() -> void:
 	light.queue_redraw()
 
 func _process(delta: float) -> void:
+	_offer_menu()
+	_follow_menu()
+	if menu_open:
+		return
 	light.queue_redraw()
 	if motion.running():
 		_advance(delta)
@@ -226,6 +252,8 @@ func _stay() -> void:
 	payment = null
 
 func _contacts(contacts: Array) -> void:
+	if menu_open:
+		return
 	var current := {}
 	var press := Vector2(-1, -1)
 	for raw in contacts:
@@ -245,14 +273,14 @@ func _who(player: int) -> String:
 	return "Player %d" % (player + 1) if given.is_empty() else given
 
 func _tap(point: Vector2) -> void:
-	if Time.get_ticks_msec() < block_until:
+	if Time.get_ticks_msec() < block_until or KEPT.grow(8).has_point(point):
 		return
 	for key in targets:
 		if targets[key].has_point(point):
 			_activate(key)
 			queue_redraw()
 			return
-	if motion.running() and modal.is_empty() and not KEPT.grow(8).has_point(point):
+	if motion.running() and modal.is_empty():
 		_settle()
 		_hold()
 

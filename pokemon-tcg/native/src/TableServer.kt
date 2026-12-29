@@ -32,6 +32,7 @@ class TableServer(
     val deckList = json.encodeToString(book.deckViews())
     private val thinker = Executors.newSingleThreadExecutor()
     private var thinking = false
+    @Volatile var menuOpen = false
     val url get() = "http://$authority/table/${match.code}/"
 
     private val server = embeddedServer(CIO, host = host, port = port) {
@@ -115,7 +116,7 @@ class TableServer(
             val answer = thought()
             synchronized(this) {
                 thinking = false
-                if (match === asked && match.answerForComputer(answer)) keep()
+                if (!menuOpen && match === asked && match.answerForComputer(answer)) keep()
             }
         }
         return true
