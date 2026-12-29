@@ -10,13 +10,15 @@ data class EnergyCard(val type: Energy, val units: Int = 1) : Comparable<EnergyC
     override fun toString() = if (units == 1) type.name else "$type$units"
 }
 
+const val BUZZAP_UNITS = 2
+
 enum class Condition { Confused, Paralyzed, Asleep }
 enum class Lasting(val label: String) {
     Barrier("Barrier"), Harden("Harden"), SandAttack("Sand-attack"), DestinyBond("Destiny Bond")
 }
 enum class Phase { Setup, Turn, Over }
 enum class Reason { Prizes, NoPokemon, EmptyDeck }
-enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find, Offer, Fetch, Weakness, Resistance, Return }
+enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find, Offer, Fetch, Weakness, Resistance, Return, Buzzap }
 
 data class Ask(
     val id: Int,
@@ -43,6 +45,8 @@ data class Retreat(val target: Int, val pay: List<EnergyCard>) : Option {
 }
 /** Moves [amount] damage between two Pokémon of one side. */
 data class Swap(val from: Int, val to: Int, val amount: Int) : Option { override val key = "swap:$from:$to:$amount" }
+/** Turns the Pokémon [from] into Energy for [to]. */
+data class Buzz(val from: Int, val to: Int, val loses: Boolean) : Option { override val key = "buzzap:$from:$to" }
 data object EndTurn : Option { override val key = "end" }
 data class PickCard(val card: Int) : Option { override val key = "card:$card" }
 data class PickPokemon(val id: Int) : Option { override val key = "pokemon:$id" }
@@ -50,7 +54,7 @@ data class PickEnergy(val pokemon: Int, val card: EnergyCard) : Option { overrid
 data class PickEnergies(val pokemon: Int, val cards: List<EnergyCard>) : Option {
     override val key = "energies:$pokemon" + if (cards.isEmpty()) "" else cards.joinToString(",", ":")
 }
-data class PickType(val type: Energy, val pokemon: Int) : Option { override val key = "type:$type" }
+data class PickType(val type: Energy, val pokemon: Int, val units: Int = 1) : Option { override val key = "type:$type" }
 data class PickPrize(val slot: Int) : Option { override val key = "prize:$slot" }
 data class PickNumber(val n: Int) : Option { override val key = "number:$n" }
 data object Seen : Option { override val key = "seen" }
@@ -74,8 +78,11 @@ data class InPlay(
     val weakness: Energy? = null,
     val resistance: Energy? = null,
     /** The last turn in which Damage Swap put damage here. */
-    val swapTurn: Int? = null
+    val swapTurn: Int? = null,
+    /** The type that an Electrode among [energy] gives since its Buzzap. */
+    val buzzed: Map<Int, Energy> = emptyMap()
 ) {
+    fun energyCards(cards: List<CardDef>) = energy.map { card -> buzzed[card]?.let { EnergyCard(it, BUZZAP_UNITS) } ?: cards[card].energy }
     fun powerWorks() = condition == null
     fun has(effect: Lasting, turn: Int) = effects[effect].let { it != null && turn <= it }
 }
@@ -101,6 +108,7 @@ sealed interface Step {
     data object OpenMenu : Step
     data class Strike(val attack: Int) : Step
     data class Resolve(val attack: Int, val chosen: Option? = null) : Step
+    data class Buzz(val electrode: Int, val chosen: PickType? = null) : Step
     data object BetweenTurns : Step
     data object KnockOuts : Step
     data class TakePrize(val player: Int) : Step
@@ -132,7 +140,7 @@ data class Event(
 enum class Happening {
     Mulligan, First, Turn, Draw, Bench, Attach, Evolve, Trainer, Retreat, Active, Attack, Coins, Damage, Heal,
     Inflict, Cure, Shield, Discard, KnockOut, Prize, Retrieve, SuddenDeath, Win,
-    Lasting, Bond, Toss, Search, ScoopUp, Trade, Weakness, Resistance, Swap, Return
+    Lasting, Bond, Toss, Search, ScoopUp, Trade, Weakness, Resistance, Swap, Return, Buzzap
 }
 
 const val EVENTS_KEPT = 30

@@ -9,16 +9,16 @@ const FOLLOW := {"Turn Draw": 0.75, "Discard Discard": 0.12, "Retrieve Retrieve"
 const TIMES := {"First": 1.1, "Turn": 1.2, "Draw": 0.4, "Bench": 0.45, "Attach": 0.45, "Evolve": 0.7, "Trainer": 1.8, "Active": 0.55,
 	"Attack": 0.9, "Damage": 0.7, "Heal": 0.7, "Inflict": 0.8, "Shield": 0.8, "Discard": 0.3, "KnockOut": 0.9, "Prize": 0.5,
 	"Retrieve": 0.4, "SuddenDeath": 1.6, "Win": 1.4, "Lasting": 0.8, "Bond": 1.0, "Toss": 0.4, "Search": 0.4, "ScoopUp": 0.6, "Trade": 2.6,
-	"Weakness": 1.0, "Resistance": 1.0, "Swap": 0.45, "Return": 0.5}
+	"Weakness": 1.0, "Resistance": 1.0, "Swap": 0.45, "Return": 0.5, "Buzzap": 1.6}
 # The part of the time after which the table shows the event as done. The others show it from the start.
 const LANDS := {"Draw": 1.0, "Bench": 1.0, "Attach": 1.0, "Evolve": 0.5, "Trainer": 1.0, "Coins": 1.0, "Damage": 0.2, "Heal": 0.2,
-	"Discard": 1.0, "KnockOut": 1.0, "Search": 1.0, "ScoopUp": 1.0, "Swap": 1.0}
+	"Discard": 1.0, "KnockOut": 1.0, "Search": 1.0, "ScoopUp": 1.0, "Swap": 1.0, "Buzzap": 1.0}
 const CUES := {"First": [0.35, "card"], "Turn": [0.0, "next"], "Draw": [0.0, "card"], "Bench": [0.35, "card"], "Attach": [0.35, "attach"],
 	"Evolve": [0.0, "evolve"], "Trainer": [0.0, "trainer"], "Active": [0.4, "card"], "Attack": [0.05, "attack"], "Damage": [0.05, "hit"],
 	"Heal": [0.05, "heal"], "Inflict": [0.05, "status"], "Shield": [0.05, "status"], "KnockOut": [0.1, "out"], "Prize": [0.0, "prize"],
 	"Retrieve": [0.0, "card"], "SuddenDeath": [0.0, "sudden"], "Win": [0.0, "win"],
 	"Lasting": [0.05, "status"], "Bond": [0.05, "status"], "Toss": [0.0, "card"], "Search": [0.0, "card"], "ScoopUp": [0.0, "card"], "Trade": [0.0, "trainer"],
-	"Weakness": [0.05, "status"], "Resistance": [0.05, "status"], "Swap": [0.3, "attach"], "Return": [0.0, "card"]}
+	"Weakness": [0.05, "status"], "Resistance": [0.05, "status"], "Swap": [0.3, "attach"], "Return": [0.0, "card"], "Buzzap": [0.05, "out"]}
 
 var due := []
 var timeline := []
@@ -142,6 +142,10 @@ static func find(shown: Dictionary, id: Variant) -> Variant:
 static func energy(face: Dictionary) -> Variant:
 	return null if face.kind != "Energy" else face.type if face.units == 1 else "%s%d" % [face.type, face.units]
 
+# The card that becomes Energy by its Buzzap.
+static func buzzer(faces: Dictionary) -> String:
+	return faces.keys().filter(func(number): return faces[number].power and faces[number].power.name == "Buzzap")[0]
+
 static func _calm(pokemon: Dictionary) -> void:
 	pokemon.merge({"condition": null, "poisoned": false, "shielded": false, "effects": [], "powerWorks": pokemon.power != null,
 		"weakness": null, "resistance": null}, true)
@@ -159,6 +163,10 @@ static func _remains(pokemon: Dictionary, faces: Dictionary) -> Array:
 		elif faces[number].name in ["PlusPower", "Defender"]:
 			for i in int(pokemon.plusPower if faces[number].name == "PlusPower" else pokemon.defenders):
 				cards.append(number)
+	for kind in pokemon.energy:
+		if kind.ends_with("2") and kind != "Colorless2":
+			for i in int(pokemon.energy[kind]):
+				cards.append(buzzer(faces))
 	return cards + pokemon.under + [pokemon.card]
 
 static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> void:
@@ -248,7 +256,7 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 			if event.text not in pokemon.effects:
 				pokemon.effects.append(event.text)
 		"Discard":
-			var type: Variant = energy(faces[event.card])
+			var type: Variant = event.text if event.text else energy(faces[event.card])
 			if type and pokemon.energy.has(type):
 				pokemon.energy[type] -= 1
 				if not pokemon.energy[type]:
@@ -258,8 +266,12 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 			elif type == null:
 				pokemon.plusPower = maxi(0, int(pokemon.plusPower) - 1)
 			side.discard.append(event.card)
-		"KnockOut", "ScoopUp":
+		"KnockOut", "ScoopUp", "Buzzap":
 			var gone := _remains(pokemon, faces)
+			if event.kind == "Buzzap":
+				gone.erase(event.card)
+				var holder: Dictionary = find(shown, event.onto)
+				holder.energy[event.text] = holder.energy.get(event.text, 0) + 1
 			if event.kind == "ScoopUp":
 				gone.erase(event.card)
 				side.hand += 1

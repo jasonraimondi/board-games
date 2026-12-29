@@ -14,7 +14,7 @@ var decks := [{"name": "Overgrowth", "energy": ["Grass", "Water"]}, {"name": "Za
 	{"name": "Haymaker", "energy": ["Lightning", "Fighting"]}, {"name": "Rain Dance", "energy": ["Water"]},
 	{"name": "Better Machamp", "energy": ["Fighting"]},
 	{"name": "Dazed and Confused", "energy": ["Grass", "Psychic"]},
-	{"name": "Damage Swap", "energy": ["Fighting"]}]
+	{"name": "Damage Swap", "energy": ["Fighting"]}, {"name": "Buzzapdos", "energy": ["Lightning"]}]
 
 func tableBoard() -> String:
 	var board: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/samples/%s.json" % moment)).board

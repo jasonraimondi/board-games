@@ -47,11 +47,13 @@ const MARKS := {"Poisoned": Color("7a3d9c"), "Confused": Color("a8580f"), "Paral
 	"Asleep": Color("3f5fa8"), "Defender": Color("4f6b33"), "Barrier": Color("2c6f78"), "Harden": Color("6e5a44"), "Sand-attack": Color("8a6a1e"),
 	"Destiny Bond": Color("5b2d6e"), "Rain Dance": Color("1f63a8"), "Rain Dance off": Color("4a5560"),
 	"Strikes Back": Color("9c3b2a"), "Strikes Back off": Color("4a5560"),
-	"Weak": Color("7a4a1a"), "Resists": Color("2c5f4a"), "Damage Swap": Color("7b3f98"), "Damage Swap off": Color("4a5560")}
+	"Weak": Color("7a4a1a"), "Resists": Color("2c5f4a"), "Damage Swap": Color("7b3f98"), "Damage Swap off": Color("4a5560"),
+	"Buzzap": Color("8a6d00"), "Buzzap off": Color("4a5560")}
 const SHORT := {"Sand-attack": "Sand", "Destiny Bond": "Bond", "Rain Dance": "Rain", "Rain Dance off": "Rain off", "Strikes Back": "Strikes", "Strikes Back off": "Str. off", "Damage Swap": "Swap",
-	"Damage Swap off": "Swap off"}
+	"Damage Swap off": "Swap off", "Buzzap": "Buzz", "Buzzap off": "No Buzz"}
 # What a player can do with a Pokémon Power, for its line under the headline.
-const USES := {"Rain Dance": "any number of Water", "Damage Swap": "move damage freely"}
+const USES := {"Rain Dance": "any number of Water", "Damage Swap": "move damage freely",
+	"Buzzap": "Electrode becomes 2 Energy"}
 const LASTS := {"Barrier": "%s is behind a Barrier", "Harden": "%s hardened", "Sand-attack": "%s has sand in its eyes",
 	"Destiny Bond": "%s made a Destiny Bond"}
 const ENERGY := {"Grass": Color("2f8f3a"), "Fire": Color("d6452a"), "Water": Color("2878c8"), "Lightning": Color("f2c81e"),
@@ -81,7 +83,7 @@ const HEADLINES := {"Mulligan": "Look at your phone", "Bonus": "Choose extra car
 	"Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Lass": "Look at your phone",
 	"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy",
 	"Find": "Take back a Trainer", "Offer": "Choose a Pokémon to trade", "Fetch": "Search your deck",
-	"Weakness": "Choose a Weakness", "Resistance": "Choose a Resistance", "Return": "Put back two cards"}
+	"Weakness": "Choose a Weakness", "Resistance": "Choose a Resistance", "Return": "Put back two cards", "Buzzap": "Choose the Energy type"}
 const WAITS := {"Mulligan": "%s is looking at your hand.", "Bonus": "%s chooses extra cards.", "Active": "%s chooses an Active Pokémon.",
 	"Bench": "%s chooses Pokémon for the Bench.", "Prize": "%s takes a Prize.", "Replace": "%s chooses a new Active.",
 	"Lure": "%s chooses from your Bench.", "Energy": "%s chooses an Energy.", "Trade": "%s chooses a card to trade.",
@@ -89,7 +91,7 @@ const WAITS := {"Mulligan": "%s is looking at your hand.", "Bonus": "%s chooses 
 	"Discard": "%s discards two cards.", "Search": "%s searches the deck.", "Target": "%s chooses one of your Pokémon.",
 	"Strip": "%s chooses Energy to remove.", "Find": "%s takes back a Trainer.", "Offer": "%s chooses a Pokémon to trade.",
 	"Fetch": "%s searches the deck.", "Weakness": "%s chooses a new Weakness.", "Resistance": "%s chooses a new Resistance.",
-	"Return": "%s puts two cards into the deck."}
+	"Return": "%s puts two cards into the deck.", "Buzzap": "%s chooses the type of the Energy."}
 
 var plugin: Object
 # What the table draws. While motion runs it is behind `latest`.
@@ -317,7 +319,7 @@ func _activate(tapped: String) -> void:
 			Board.application.quit()
 		"sound":
 			sound.toggle()
-		"menu", "players", "ask-close", "ask-end", "ask-release":
+		"menu", "players", "ask-close", "ask-end", "ask-release", "ask-lose":
 			_open(key)
 		"back":
 			_open("")
@@ -420,6 +422,9 @@ static func _shape(kind: String) -> PackedVector2Array:
 func _symbol(kind: String, center: Vector2, radius: float, color: Color) -> void:
 	draw_colored_polygon(Transform2D(0, Vector2.ONE * radius, 0, center) * _shape(kind), color)
 
+func _energy_name(kind: String) -> String:
+	return kind if kind in ENERGY else "Double Colorless" if kind == "Colorless2" else "Electrode: 2 %s" % kind.trim_suffix("2")
+
 # `kind` is an Energy type, with a 2 at the end if one card is worth two Energy.
 func _energy(kind: String, center: Vector2, radius: float) -> void:
 	var type := kind.trim_suffix("2")
@@ -485,6 +490,9 @@ func _uses(player: int) -> Array:
 	return _menu(player).filter(func(option): return option.giver != null and power in ["", option.power])
 
 func _giver() -> Variant:
+	if power == "Buzzap" and giver == null:
+		var electrodes := _uses(int(view.table.player)).map(func(option): return option.giver)
+		return electrodes[0] if electrodes and electrodes.count(electrodes[0]) == electrodes.size() else null
 	return giver if motion.running() or _uses(int(view.table.player)).any(func(option): return option.giver == giver) else null
 
 func _taker() -> Variant:
@@ -513,6 +521,8 @@ func _pokemon_command(id: int) -> String:
 		for option in _uses(int(view.table.player)):
 			if _giver() == null and int(option.giver) == id:
 				return "give %d" % id
+			if power == "Buzzap" and option.giver == _giver() and int(option.pokemon) == id:
+				return ("ask-lose " if option.loses else "") + _answer(_ask(int(view.table.player)), option)
 			if option.giver == _giver() and int(option.pokemon) == id and _taker() != option.pokemon:
 				return "take %d" % id
 		return ""
@@ -668,6 +678,8 @@ func _power_line(side: Dictionary) -> String:
 		return "%s is off: %s" % [name, owners[0].condition]
 	if name == "Damage Swap" and ([side.active] + side.bench).all(func(pokemon): return pokemon == null or not pokemon.damage):
 		return "Damage Swap: no damage to move"
+	if name == "Buzzap" and side.bench.is_empty():
+		return "Buzzap: needs another Pokémon"
 	return "%s: %s" % [name, USES[name]]
 
 func _turn_chip(player: int) -> String:
@@ -777,7 +789,7 @@ func _mark(rect: Rect2, mark: String, defenders: int) -> void:
 	elif letter:
 		_text(center.x - 14, center.y + 10, 28, letter, 30)
 	else:
-		_symbol({"Poisoned": "Water", "Rain Dance": "Water", "Rain Dance off": "Water", "Strikes Back": "Fighting", "Strikes Back off": "Fighting", "Damage Swap": "Psychic", "Damage Swap off": "Psychic", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
+		_symbol({"Poisoned": "Water", "Rain Dance": "Water", "Rain Dance off": "Water", "Strikes Back": "Fighting", "Strikes Back off": "Fighting", "Damage Swap": "Psychic", "Damage Swap off": "Psychic", "Buzzap": "Lightning", "Buzzap off": "Lightning", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
 	if mark == "Defender":
 		mark = "Defender -%d" % (20 * defenders)
 	_text(rect.position.x + 42, rect.position.y + 26, rect.size.x - 44, mark, 27, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
@@ -790,7 +802,11 @@ func _damage(center: Vector2, amount: int, radius: float) -> void:
 func _energies(energy: Dictionary, first: Vector2, step: Vector2, radius: float, size: int) -> void:
 	var center := first
 	for type in energy:
-		_energy(type, center, radius)
+		if type in ENERGY or type == "Colorless2":
+			_energy(type, center, radius)
+		else:
+			_picture(Rect2(center - Vector2(1, 1.38) * radius, Vector2(2, 2.76) * radius), Motion.buzzer(faces))
+			_energy(type.trim_suffix("2"), center + Vector2(.35, .7) * radius, .75 * radius)
 		var count := str(int(energy[type]))
 		if type.ends_with("2"):
 			count = "×2" if count == "1" else count + "×2"
@@ -889,13 +905,15 @@ func _actions(player: int, side: Dictionary, turn: bool) -> void:
 			var type: String = ask.options[i].energy[0]
 			var rect := Rect2(1102, 108 + 76 * i, 378, 70)
 			_button(_answer(ask, ask.options[i]), rect, "")
-			_text(1174, rect.position.y + 46, 290, type if type in ENERGY else "Double " + type.trim_suffix("2"), 32)
+			_text(1174, rect.position.y + 46, 290, _energy_name(type), 32)
 			_energy(type, rect.position + Vector2(44, 35), 23)
 	elif ask and ask.kind == "Strip":
 		_energy_choices("From %s" % _pokemon_name(ask.options[0].pokemon), ask.options.map(func(option): return option.energy),
 			ask.options.map(func(option): return _answer(ask, option)), 6)
 	elif ask and ask.kind == "Find":
 		_trainer_choices(ask)
+	elif ask and ask.kind == "Buzzap":
+		_type_choices("2 Energy for %s" % _pokemon_name(ask.options[0].pokemon), ask)
 	elif ask and ask.kind in ["Weakness", "Resistance"]:
 		_type_choices("New %s of %s" % [ask.kind, _pokemon_name(ask.options[0].pokemon)], ask)
 	elif ask and ask.kind != "Menu":
@@ -924,7 +942,12 @@ func _energy_choices(title: String, choices: Array, keys: Array, room: int) -> v
 func _swapping(player: int) -> void:
 	var from: Variant = _giver()
 	var to: Variant = _taker()
-	if from == null:
+	if power == "Buzzap":
+		if from == null:
+			_prompt("Buzzap", "Tap the Electrode to Knock Out.")
+		else:
+			_prompt("Knock Out Electrode?", "The opponent takes a Prize. Tap who gets its 2 Energy.")
+	elif from == null:
 		_prompt("Damage Swap", "Tap the Pokémon that gives its damage away.")
 	elif to == null:
 		_prompt("From %s" % _pokemon_name(from), "Tap the Pokémon that takes the damage.")
@@ -933,9 +956,9 @@ func _swapping(player: int) -> void:
 		var moves := _uses(player).filter(func(option): return option.giver == from and option.pokemon == to)
 		for i in moves.size():
 			_button("swap " + _answer(_ask(player), moves[i]).trim_prefix("answer "), Rect2(1102 + 194 * i, 116, 184, 120), "Move %d" % moves[i].number, GOLD, 34)
-	if from != null:
+	if power != "Buzzap" and from != null:
 		_button("power Damage Swap", Rect2(1102, 266, 184, 70), "Back", INK, 30)
-	_button("stay", Rect2(1296, 266, 184, 70), "Done", INK, 30)
+	_button("stay", Rect2(1296, 266, 184, 70), "Cancel" if power == "Buzzap" else "Done", INK, 30)
 
 func _type_choices(title: String, ask: Dictionary) -> void:
 	_prompt(title, "")
@@ -944,7 +967,7 @@ func _type_choices(title: String, ask: Dictionary) -> void:
 		var rect := Rect2(1102 + 194 * (i % 2), 104 + 78 * floori(i / 2.0), 184, 70)
 		_button(_answer(ask, ask.options[i]), rect, "")
 		_energy(type, rect.position + Vector2(32, 35), 22)
-		_text(rect.position.x + 60, rect.position.y + 45, 118, type, 28, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(rect.position.x + 60, rect.position.y + 45, 118, type.trim_suffix("2"), 28, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 
 func _trainer_choices(ask: Dictionary) -> void:
 	_prompt("Item Finder", "", GLOW, RESULT)
@@ -1115,6 +1138,7 @@ func _line(event: Dictionary) -> String:
 		"Resistance": return "%s now resists %s" % [pokemon, event.text]
 		"Bond": return "Destiny Bond takes %s too" % pokemon
 		"Toss": return "%s discarded %d %s" % [who, event.cards.size(), "card" if event.cards.size() == 1 else "cards"]
+		"Buzzap": return "Electrode: 2 %s Energy for %s" % [event.text.trim_suffix("2"), _pokemon_name(event.onto)]
 		"Swap": return "%d damage: %s to %s" % [event.amount, pokemon, _pokemon_name(event.onto)]
 		"Return": return "%s put %d cards into the deck" % [who, event.amount]
 		"Search": return "%s took a card from the deck" % who
@@ -1267,6 +1291,8 @@ func _draw() -> void:
 			_confirm("Close this table?", "Every phone loses its seat.", "close", "Close table")
 		"ask-end":
 			_confirm("Change decks?", "This match ends. Phones, names and decks stay.", "end-match", "End match")
+		"ask-lose":
+			_confirm("Use Buzzap now?", "%s takes the last Prize, and you lose the match." % _who(1 - int(view.table.player)), modal.trim_prefix("ask-lose "), "Lose the match")
 		"ask-release":
 			var player := int(modal.get_slice(" ", 1))
 			_confirm("Connect a new phone for %s?" % _who(player), "The old phone stops working. The next scan takes this side.",
@@ -1279,7 +1305,7 @@ func _playing(kind: String) -> Dictionary:
 	return {}
 
 func _moving(id: Variant) -> bool:
-	return motion.now().any(func(entry): return entry.event.pokemon == id and entry.event.kind in ["Attack", "Damage", "Evolve", "Active", "KnockOut", "ScoopUp"] \
+	return motion.now().any(func(entry): return entry.event.pokemon == id and entry.event.kind in ["Attack", "Damage", "Evolve", "Active", "KnockOut", "ScoopUp", "Buzzap"] \
 		or entry.event.kind == "Active" and id == _left_active(entry))
 
 func _left_active(entry: Dictionary) -> Variant:
@@ -1363,6 +1389,13 @@ func _play(entry: Dictionary, part: float) -> void:
 				var flown := clampf((part * entry.time - .08 * i) / .4, 0, 1)
 				if flown > 0 and flown < 1:
 					_picture(_between(_card_at(HAND), DISCARD, flown), event.cards[i])
+		"Buzzap":
+			var flown := clampf((part - .35) / .65, 0, 1)
+			var place := _between(spot, Rect2(_spot(event.onto).get_center() - Vector2(40, 56), Vector2(80, 112)), flown)
+			_picture(place, event.card)
+			_energy(event.text, place.get_center(), 24 + 14 * minf(1, part / .35))
+			if flown == 0:
+				_both_ways(spot.get_center() - Vector2(0, 90), "Buzzap: Knocked Out", 32, RED, part)
 		"Swap":
 			_damage(spot.get_center().lerp(_spot(event.onto).get_center(), smoothstep(0, 1, part)), int(event.amount), 44)
 		"Return":
@@ -1394,7 +1427,7 @@ func _play(entry: Dictionary, part: float) -> void:
 				_symbol("Colorless", ACTIVE.get_center() + Vector2.from_angle(TAU * i / 10) * lerpf(60, 210, part), 26 * (1 - part * .5), GOLD)
 
 func _fly_energy(event: Dictionary, spot: Rect2, part: float) -> void:
-	var type: Variant = Motion.energy(faces[event.card])
+	var type: Variant = event.text if event.kind == "Discard" and event.text else Motion.energy(faces[event.card])
 	var pile := DISCARD.get_center()
 	var from: Vector2 = {"Attach": HAND, "Discard": spot.get_center(), "Retrieve": pile}[event.kind]
 	var to: Vector2 = {"Attach": spot.get_center(), "Discard": pile, "Retrieve": HAND}[event.kind]

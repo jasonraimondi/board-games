@@ -761,3 +761,11 @@ A tournament deck of 1999, not a product. This is the "Machamp/Alakazam" list by
 - **Pokémon (21):** 3 Alakazam, 4 Chansey, 2 Machamp, 2 Kadabra, 2 Machoke, 4 Abra, 1 Doduo, 3 Machop
 - **Trainers (23):** 2 Computer Search, 3 Item Finder, 1 Lass, 2 Pokémon Breeder, 2 Pokémon Trader, 4 Energy Retrieval, 1 Maintenance, 2 Pokémon Center, 3 Professor Oak, 3 Switch
 - **Energy (16):** 4 Double Colorless Energy, 12 Fighting Energy
+
+### Buzzapdos (Lightning, 60 cards)
+
+A deck idea of 1999, not a product. This is the list by Jason Klaczynski, [Base Set Only Decks](https://jklaczpokemon.com/base-set-decks/).
+
+- **Pokémon (13):** 4 Zapdos, 4 Electrode, 1 Doduo, 4 Voltorb
+- **Trainers (36):** 4 Computer Search, 4 Item Finder, 3 Lass, 2 Pokémon Trader, 1 Scoop Up, 3 Defender, 1 Energy Retrieval, 1 Full Heal, 3 Maintenance, 3 PlusPower, 4 Professor Oak, 4 Bill, 2 Energy Removal, 1 Gust of Wind
+- **Energy (11):** 11 Lightning Energy

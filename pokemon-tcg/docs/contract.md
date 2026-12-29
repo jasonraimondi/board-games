@@ -57,7 +57,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - **Physical card**: 0 to 119, the index in `Engine.cards`. Player 0 owns 0 to 59, player 1 owns 60 to 119. It tells what the card is, so a view sends it only to the phone that may see that card (`HandCard.id`, `OptionView.from`).
 - **Card number**: the string in `cards.json`, such as `"30"`. Views use it for every visible card. Look up name, HP, attacks and text in the card data.
 - **Pokémon ID** (`InPlay.id`) comes from the counter `State.nextPokemon`, never from the card, because Board shows it for face-down Pokémon. It stays the same through evolving and moving to the Bench.
-- `EnergyCard` is one Energy card: its type and how many `units` it pays. Its text is the type, or `Colorless2` for Double Colorless Energy. `PokemonView.energy` counts cards under these texts, `OptionView.energy` lists them, and keys use them. Costs count units. Everything else counts cards.
+- `EnergyCard` is one Energy card: its type and how many `units` it pays. Its text is the type, or `Colorless2` for Double Colorless Energy. An Electrode after its Buzzap is one card such as `Water2`. `PokemonView.energy` counts cards under these texts, `OptionView.energy` lists them, and keys use them. Costs count units. Everything else counts cards.
 - **Turn** counts both players' turns from 1. It is 0 during setup. Nobody may evolve in turns 1 and 2. `shieldUntil` is the last turn in which the shield works. `energyTurn`, `enteredTurn`, `evolvedTurn` and `failedRetreatTurn` hold the turn in which that happened.
 - `InPlay.stack` runs from the Basic to the top card. The last card in `discard` is on top. The first card in `deck` is drawn next.
 - `prizes` is empty until setup ends. Then it has 6 slots, or 1 in Sudden Death. A taken slot becomes null and keeps its place.
@@ -65,7 +65,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - `effects` maps each `Lasting` effect to the last turn in which it works. Reaching the Bench or evolving clears it. `usedUp` (Leek Slap) stays as long as the Pokémon is in play. `doomed` is a Knock Out by Destiny Bond, whatever the damage.
 - `State.step` goes up by one with each accepted answer. `nextAsk` and `nextEvent` never go back, also not for Sudden Death. A rematch is a new `Game`, so all of them, and Pokémon IDs, start again.
 - `PokemonView.weakness` and `resistance` are null unless an attack changed them.
-- A Pokémon Power is `CardDef.power`, and `powerWorks` tells whether it is on. A Power that only allows more has no option of its own: the ordinary option carries its name in `power`. Rain Dance does that for Water Energy, and such a `Play` leaves `energyTurn` alone. Damage Swap has its own `Swap` options in the `Menu`: `giver`, `pokemon` the taker, and `number` the damage, for 10 and for the most that fits. They have no limit per turn. `PokemonView.under` lists the cards below the top one.
+- A Pokémon Power is `CardDef.power`, and `powerWorks` tells whether it is on. A Power that only allows more has no option of its own: the ordinary option carries its name in `power`. Rain Dance does that for Water Energy, and such a `Play` leaves `energyTurn` alone. Damage Swap has its own `Swap` options in the `Menu`: `giver`, `pokemon` the taker, and `number` the damage, for 10 and for the most that fits. They have no limit per turn. Buzzap has `Buzz` options: `giver` the Electrode, `pokemon` the holder, and `loses` if the opponent then takes the last Prize. `PokemonView.under` lists the cards below the top one.
 - JSON numbers arrive in Godot as floats. Every field is always present; "none" is `null`, or `[]` for lists.
 
 ## Asks
@@ -87,6 +87,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Replace` | The player whose Active is gone, after a Knock Out or Scoop Up | `PickPokemon` from the Bench | 1 | Both |
 | `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Both |
 | `Weakness`, `Resistance` | Porygon's attacks, before any coin flip. Conversion 1 asks only if the Defending Pokémon has a Weakness and no Barrier | `PickType`: `energy` the type, `pokemon` the one that changes | 1 | Both |
+| `Buzzap` | Buzzap, after its `Menu` option: the type that Electrode gives | `PickType`: `energy` such as `Water2`, `pokemon` the holder | 1 | Both |
 | `Energy` | Super Potion, Energy Removal or the cost of Super Energy Removal, if types differ | `PickEnergy` | 1 | Both |
 | `Trade` | Energy Retrieval: the card to give up | `PickCard` from the hand | 1 | Phone |
 | `Retrieve` | Energy Retrieval: Energy to take back. Not asked if the discard pile held none before the trade | `PickCard` from the discard pile | 0–2 | Phone |
@@ -209,10 +210,11 @@ The computer is a side without a phone. Its `PlayerView.name` is `Computer`, whi
 | `Bond` | `pokemon` is Knocked Out by Destiny Bond |
 | `Toss` | `player` discards `cards` from the hand |
 | `Search` | `player` took a card from the deck. The card stays secret |
-| `Discard` | `pokemon` it was attached to, `card` |
+| `Discard` | `pokemon` it was attached to, `card`, `text` the Energy it gave if it was an Electrode, such as `Water2` |
 | `Weakness`, `Resistance` | `pokemon`, `text` its new type |
 | `Swap` | `pokemon` gave `amount` damage to `onto` by Damage Swap |
 | `Return` | `player` shuffled `amount` cards from the hand into the deck. Nobody sees which |
+| `Buzzap` | `pokemon` left play and is now the Energy `text` on `onto`, `card` is Electrode |
 | `KnockOut` | `pokemon`, `card` its top card |
 | `Prize` | `player` who takes it, `amount` slot |
 | `Retrieve` | `player`, `card` one Energy or Trainer taken back |

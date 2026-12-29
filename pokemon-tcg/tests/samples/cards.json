@@ -301,6 +301,49 @@
         "built": true,
         "units": 0
     },
+    "16": {
+        "number": "16",
+        "name": "Zapdos",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 90,
+        "type": "Lightning",
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [
+            {
+                "name": "Thunder",
+                "cost": [
+                    "Lightning",
+                    "Lightning",
+                    "Lightning",
+                    "Colorless"
+                ],
+                "damage": "60",
+                "text": "Flip a coin. If tails, Zapdos does 30 damage to itself.",
+                "built": true
+            },
+            {
+                "name": "Thunderbolt",
+                "cost": [
+                    "Lightning",
+                    "Lightning",
+                    "Lightning",
+                    "Lightning"
+                ],
+                "damage": "100",
+                "text": "Discard all Energy cards attached to Zapdos in order to use this attack.",
+                "built": true
+            }
+        ],
+        "weakness": null,
+        "resistance": "Fighting",
+        "retreat": 3,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
     "17": {
         "number": "17",
         "name": "Beedrill",
@@ -376,6 +419,39 @@
         "weakness": "Fighting",
         "resistance": null,
         "retreat": 2,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
+    "21": {
+        "number": "21",
+        "name": "Electrode",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 80,
+        "type": "Lightning",
+        "evolvesFrom": "Voltorb",
+        "basic": "Voltorb",
+        "power": {
+            "name": "Buzzap",
+            "text": "At any time during your turn (before your attack), you may Knock Out Electrode and attach it to 1 of your other Pokémon. If you do, choose a type of Energy. Electrode is now an Energy card (instead of a Pokémon) that provides 2 energy of that type. You can't use this power if Electrode is Asleep, Confused, or Paralyzed."
+        },
+        "attacks": [
+            {
+                "name": "Electric Shock",
+                "cost": [
+                    "Lightning",
+                    "Lightning",
+                    "Lightning"
+                ],
+                "damage": "50",
+                "text": "Flip a coin. If tails, Electrode does 10 damage to itself.",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": null,
+        "retreat": 1,
         "text": "",
         "built": true,
         "units": 0
@@ -1524,6 +1600,34 @@
         "built": true,
         "units": 0
     },
+    "67": {
+        "number": "67",
+        "name": "Voltorb",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 40,
+        "type": "Lightning",
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [
+            {
+                "name": "Tackle",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "10",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": null,
+        "retreat": 1,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
     "68": {
         "number": "68",
         "name": "Vulpix",
@@ -1740,6 +1844,24 @@
         "resistance": null,
         "retreat": 0,
         "text": "Trade 1 of the other cards in your hand for up to 2 basic Energy cards from your discard pile.",
+        "built": true,
+        "units": 0
+    },
+    "82": {
+        "number": "82",
+        "name": "Full Heal",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Your Active Pokémon is no longer Asleep, Confused, Paralyzed, or Poisoned.",
         "built": true,
         "units": 0
     },

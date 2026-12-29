@@ -174,7 +174,8 @@
       'Pokémon Breeder': 'Needs a Stage 2 card in your hand and its Basic Pokémon, which was in play before this turn. Not in the first two turns',
       'Pokémon Trader': 'Needs a Pokémon in your hand', Maintenance: 'Needs two other cards in your hand' };
     const USES = { 'Rain Dance': 'Tap a Water Energy, then any of your Water Pokémon. Do it as often as you like before you attack.',
-      'Damage Swap': 'Move damage between your Pokémon as often as you like before you attack.' };
+      'Damage Swap': 'Move damage between your Pokémon as often as you like before you attack.',
+      Buzzap: 'Knock Out Electrode to turn it into 2 Energy of one type for another Pokémon. The other player takes a Prize.' };
     const screens = ['lobby', 'hand', 'question', 'table', 'reader', 'result'];
     const drawn = {}, scrolled = {};
     let faces, decks, view, timer, noticeTimer, sequence = 0, guardedUntil = 0;
@@ -237,7 +238,7 @@
 
     // Board counts attached cards by type, with a 2 at the end if one card is worth two Energy.
     const typeOf = kind => kind.replace(/2$/, '');
-    const energyName = kind => kind === typeOf(kind) ? kind : `Double ${typeOf(kind)}`;
+    const energyName = kind => kind === typeOf(kind) ? kind : kind === 'Colorless2' ? 'Double Colorless' : `Electrode (2 ${typeOf(kind)})`;
     const energyChips = energy => Object.entries(energy).map(([kind, count]) => energyChip(typeOf(kind), `${count} ${energyName(kind)}`));
     const units = (energy, type) => Object.entries(energy).filter(([kind]) => !type || typeOf(kind) === type)
       .reduce((sum, [kind, count]) => sum + count * (kind === typeOf(kind) ? 1 : 2), 0);
@@ -330,8 +331,8 @@
     function powerNotes() {
       return Object.keys(USES).filter(name => holders(name).length).map(name => {
         if (!holders(name).some(({ powerWorks }) => powerWorks)) return el('p', { className: 'power' }, `${powerOff(name)}.`);
-        const idle = name === 'Damage Swap' && view.ask?.kind === 'Menu' && !uses(name).length;
-        return el('div', { className: 'power' }, `${name} is on. ${idle ? 'There is no damage to move now.' : USES[name]}`,
+        const idle = name !== 'Rain Dance' && view.ask?.kind === 'Menu' && !uses(name).length;
+        return el('div', { className: 'power' }, `${name} is on. ${!idle ? USES[name] : name === 'Buzzap' ? 'It needs another Pokémon.' : 'There is no damage to move now.'}`,
           ...uses(name).length ? [button(name, () => look(name), 'main')] : []);
       });
     }
@@ -383,9 +384,23 @@
         ...from.filter(({ pokemon }) => pokemon === id).map(option => button(`Move ${option.number}`, () => answer(option), 'main'))));
     }
 
+    const electrode = () => giver ?? (new Set(uses('Buzzap').map(option => option.giver)).size === 1 ? uses('Buzzap')[0].giver : null);
+
+    function buzzChoices(found) {
+      const from = electrode(), options = uses('Buzzap'), other = playerName(1 - view.player);
+      if (from === null) return [el('p', { className: 'power' }, 'Which Electrode is Knocked Out?'),
+        el('div', { className: 'choices' }, ...[...new Set(options.map(option => option.giver))].map(id => pokemonRow(found[id], () => give(id))))];
+      const loses = options[0].loses;
+      return [el('p', { className: 'power' }, loses ? `Electrode is Knocked Out and ${other} takes the last Prize. You lose the match at once.`
+        : `Electrode is Knocked Out and ${other} takes a Prize. Then you choose the type of Energy.`),
+        el('div', { className: 'choices' }, ...options.filter(option => option.giver === from).map(option =>
+          loses ? button(`Lose the match · 2 Energy for ${faces[found[option.pokemon].pokemon.card].name}`, () => answer(option)) : pokemonRow(found[option.pokemon], () => answer(option))))];
+    }
+
     function drawQuestion() {
       const { ask } = view, found = places();
       draw('question', [ask, picked, found, looking, paying, giver], () => {
+        if (looking === 'Buzzap') return buzzChoices(found);
         if (looking === 'Damage Swap') return [el('div', { className: 'choices' }, ...swapChoices(found))];
         if (looking === 'retreat') return [el('div', { className: 'choices' }, ...retreatChoices(found))];
         if (ask.kind === 'Lass' && !ask.shown.length) return [el('p', { className: 'nothing' }, `${playerName(1 - view.player)} has no cards in hand.`)];
@@ -405,6 +420,7 @@
         return [el('div', { className: 'choices' }, ...ask.options.map(option => {
           if (['Replace', 'Lure', 'Target'].includes(ask.kind)) return pokemonRow(found[option.pokemon], () => answer(option));
           if (ask.kind === 'Energy') return button(`${energyName(option.energy[0])} Energy from ${faces[found[option.pokemon].pokemon.card].name}`, () => answer(option));
+          if (ask.kind === 'Buzzap') return el('button', { type: 'button', onclick: () => answer(option) }, energyChip(typeOf(option.energy[0]), `2 ${typeOf(option.energy[0])}`));
           if (['Weakness', 'Resistance'].includes(ask.kind)) return el('button', { type: 'button', onclick: () => answer(option) }, energyChip(option.energy[0]));
           if (ask.kind === 'Strip') return el('button', { type: 'button', onclick: () => answer(option) },
             ...option.energy.length ? ['Remove ', ...energyChips(grouped(option.energy))] : ['Remove nothing']);
@@ -508,7 +524,7 @@
         begin.disabled = !view.players.every(({ joined }) => joined);
         return [button('Swap sides', () => send('swap-sides')), begin];
       }
-      if (USES[looking]) return [...giver === null ? [] : [button('Back', () => give(null))], button('Done', () => look(null), 'main')];
+      if (USES[looking]) return [...giver === null ? [] : [button('Back', () => give(null))], looking === 'Buzzap' ? button('Cancel', () => look(null)) : button('Done', () => look(null), 'main')];
       if (looking) return [button(looking === 'retreat' ? 'Cancel' : 'Back', () => look(null))];
       const { ask } = view, actions = [button('Table', () => look('table'))];
       if (screen === 'result') return [...actions, button('Change decks', () => send('change-decks')), button('Rematch', () => send('rematch'), 'main')];
@@ -537,18 +553,18 @@
         Replace: 'Choose a new Active', Energy: 'Choose an Energy', Retrieve: 'Take back Energy', Lass: `${other}’s hand`,
         Discard: 'Discard two cards', Search: 'Search your deck', Target: `Choose ${other}’s Pokémon`, Strip: 'Remove up to 2 Energy',
         Find: 'Take back a Trainer', Offer: 'Choose a Pokémon to trade', Fetch: 'Choose a Pokémon from your deck',
-        Weakness: 'Choose a Weakness', Resistance: 'Choose a Resistance', Return: 'Put back two cards'
+        Weakness: 'Choose a Weakness', Resistance: 'Choose a Resistance', Return: 'Put back two cards', Buzzap: 'Choose the Energy type'
       }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
     }
 
     function computerDoes() {
       const { events, table } = view, found = places();
       const since = events.slice(events.findLastIndex(({ kind }) => kind === 'Turn') + 1);
-      const { kind, card, pokemon } = since.findLast(({ kind }) => ['Bench', 'Evolve', 'Attach', 'Trainer', 'Retreat', 'Attack', 'Swap'].includes(kind)) ?? {};
+      const { kind, card, pokemon } = since.findLast(({ kind }) => ['Bench', 'Evolve', 'Attach', 'Trainer', 'Retreat', 'Attack', 'Swap', 'Buzzap'].includes(kind)) ?? {};
       if (table.player === view.player || !kind) return 'Thinking…';
       const name = card && faces[card].name, target = found[pokemon] ? faces[found[pokemon].pokemon.card].name : 'a Pokémon';
       return { Bench: `Put ${name} on the Bench`, Evolve: `Evolved into ${name}`, Attach: `Attached ${name} to ${target}`, Trainer: `Played ${name}`,
-        Retreat: `${target} retreats`, Attack: `${target} attacks`, Swap: `Moves damage from ${target}` }[kind];
+        Retreat: `${target} retreats`, Attack: `${target} attacks`, Swap: `Moves damage from ${target}`, Buzzap: 'Turned Electrode into 2 Energy' }[kind];
     }
 
     function situation() {
@@ -564,6 +580,7 @@
         return aim ? 'Tap a glowing Pokémon on Board, or here' : 'Choose a Pokémon';
       }
       if (screen === 'reader') return (reading.pokemon && places()[reading.pokemon]?.place) || 'Scroll down for larger text';
+      if (looking === 'Buzzap') return electrode() === null ? 'Tap an Electrode' : 'Tap the Pokémon that gets the 2 Energy';
       if (looking === 'Damage Swap') return giver === null ? 'Tap the Pokémon that gives its damage away' :
         `From ${faces[places()[giver].pokemon.card].name}, ${plural(places()[giver].pokemon.damage / 10, 'counter')} left. Who takes it?`;
       if (looking === 'retreat') return choosingPayment() ? 'Choose the Energy to pay' : 'Choose your new Active · nothing paid yet';
@@ -576,7 +593,7 @@
         Energy: 'Tap one here or on Board', Retrieve: `Choose up to ${ask?.max} cards`, Lass: 'Trainers go back into both decks',
         Return: 'They are shuffled into your deck. Then you draw one card',
         Discard: `${faces[table.sides[player].discard.at(-1)]?.name} costs two cards from your hand`, Find: 'Tap a card from your discard pile, here or on Board', Search: 'Tap any card. Only you see this', Target: 'Tap one here or on Board',
-        ...ask?.options[0]?.pokemon && ['Weakness', 'Resistance'].includes(ask.kind) && { [ask.kind]: `For ${faces[places()[ask.options[0].pokemon].pokemon.card].name} · here or on Board` },
+        ...ask?.options[0]?.pokemon && ['Weakness', 'Resistance', 'Buzzap'].includes(ask.kind) && { [ask.kind]: `For ${faces[places()[ask.options[0].pokemon].pokemon.card].name} · here or on Board` },
         Strip: ask?.kind === 'Strip' && `From ${faces[places()[ask.options[0].pokemon].pokemon.card].name} · here or on Board`
       }[ask?.kind];
       if (own) return own;
@@ -590,7 +607,7 @@
         Retrieve: `${other} takes back Energy`, Lass: `${other} looks at your hand`,
         Discard: `${other} discards two cards`, Search: `${other} searches the deck`, Target: `${other} chooses one of your Pokémon`,
         Strip: `${other} chooses Energy to remove`, Find: `${other} takes back a Trainer`, Offer: `${other} chooses a Pokémon to trade`, Fetch: `${other} searches the deck`,
-        Weakness: `${other} chooses a new Weakness`, Resistance: `${other} chooses a new Resistance`, Return: `${other} puts two cards into the deck`
+        Weakness: `${other} chooses a new Weakness`, Resistance: `${other} chooses a new Resistance`, Return: `${other} puts two cards into the deck`, Buzzap: `${other} chooses the type of the Energy`
       }[waiting] ?? '';
     }
 

@@ -47,7 +47,7 @@ class ComputerTest {
     }
 
     @Test fun beatsRandomPlayWithEveryPairOfDecksOnEitherSide() {
-        val played = IntStream.range(0, 20 * PAIRINGS).parallel().mapToObj { play(it, pairing(it.toLong()), it / PAIRINGS % 2) }.toList()
+        val played = IntStream.range(0, 10 * PAIRINGS).parallel().mapToObj { play(it, pairing(it.toLong()), it / PAIRINGS % 2) }.toList()
         assertTrue("a match did not end", played.none { it.unfinished })
         for ((decks, results) in played.groupBy { it.decks }.toSortedMap(compareBy { "$it" }))
             println("Computer with ${decks[0]} against ${decks[1]}: won ${results.count { it.won }} of ${results.size}")

@@ -28,8 +28,8 @@ private const val TRAINER_IN_HAND = 6.0
 private const val ENERGY_IN_HAND = 1.5
 private const val POKEMON_IN_HAND = 3.0
 private const val NEXT_CARD_IN_HAND = 0.85
-private const val LOW_DECK = 30
-private const val PER_CARD_BELOW_LOW_DECK = 5.0
+private const val LOW_DECK = 45
+private const val PER_CARD_BELOW_LOW_DECK = 8.0
 private const val TURNS_PER_PRIZE = 2
 private const val SPARE_TURNS = 10
 private const val MISSING_TURN = 3.0
@@ -173,14 +173,19 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int, 
                 ?: -left(state.sides[1 - ask.player].inPlay().first { it.id == option.id }).toDouble()
             is PickCard -> cards[option.card].hp * if (state.phase == Phase.Turn && option.card in side.hand) -1.0 else 1.0
             is PickEnergies -> option.cards.sumOf { it.units }.toDouble()
-            is PickType -> typeAppeal(state, ask, option.type)
+            is PickType -> typeAppeal(state, ask, option)
             is PickNumber -> option.n.toDouble()
             else -> 0.0
         }
         return ask.options.sortedByDescending(::appeal).take(ask.max).map { it.key }
     }
 
-    private fun typeAppeal(state: State, ask: Ask, type: Energy): Double {
+    private fun typeAppeal(state: State, ask: Ask, option: PickType): Double {
+        val type = option.type
+        if (ask.kind == Kind.Buzzap) {
+            val holder = state.sides[ask.player].inPlay().first { it.id == option.pokemon }
+            return top(holder).attacks.maxOf { attack -> attack.cost.count { it == type } - units(holder, type) }.toDouble()
+        }
         val attackers = if (ask.kind == Kind.Weakness) state.sides[ask.player].inPlay() else listOf(state.sides[1 - ask.player].active!!)
         return attackers.count { top(it).type == type }.toDouble()
     }
@@ -253,7 +258,7 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int, 
         val rules = ATTACKS[top(attacker).number to attack.name]
         val useless = rules != null && (rules.once && attacker.usedUp || rules.onlyAsleep && foe != null && foe.condition != Condition.Asleep)
         if (!attack.built || useless) return 0.0
-        val spare = (rules?.damage as? Damage.MorePerSpareEnergy)?.let { spareDamage(it, attack.cost, attacker.energy.map { card -> cards[card].energy }) } ?: 0
+        val spare = (rules?.damage as? Damage.MorePerSpareEnergy)?.let { spareDamage(it, attack.cost, attacker.energyCards(cards)) } ?: 0
         val half = if (rules?.damage == Damage.HalfOfWhatIsLeft) halfOf(foe?.let(::left) ?: USUAL_HP) else 0
         val base = attack.base + spare + half
         val damage = if (foe == null) base else attackDamage(base, top(attacker), top(foe).asIn(foe), attacker.plusPower.size)
@@ -267,7 +272,7 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int, 
     }
 
     private fun units(pokemon: InPlay, type: Energy? = null) =
-        pokemon.energy.map { cards[it] }.filter { type == null || it.type == type }.sumOf { it.units }
+        pokemon.energyCards(cards).filter { type == null || it.type == type }.sumOf { it.units }
 
     private fun top(pokemon: InPlay) = cards[pokemon.stack.last()]
     private fun left(pokemon: InPlay) = maxOf(0, top(pokemon).hp - pokemon.damage)

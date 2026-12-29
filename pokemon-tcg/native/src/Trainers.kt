@@ -32,6 +32,7 @@ internal fun Game.trainerPlays(player: Int, card: Int): List<Play> {
         "Pokémon Breeder" -> side.inPlay().filter { stage2For(side, it) != null }.map { Play(card, it.id) }
         "Pokémon Trader" -> if (side.hand.none(::isPokemon)) emptyList() else listOf(Play(card, effect = side.deck.isNotEmpty()))
         "Maintenance" -> if (side.hand.size <= RETURNED_CARDS) emptyList() else listOf(Play(card))
+        "Full Heal" -> listOf(Play(card, effect = side.active!!.condition != null || side.active.poisoned))
         "Pokémon Center" -> listOf(Play(card, effect = side.inPlay().any { it.damage > 0 }))
         "PlusPower", "Lass" -> listOf(Play(card))
         else -> error("No Trainer named ${cards[card].name}")
@@ -65,6 +66,11 @@ internal fun Game.playTrainer(player: Int, play: Play) {
             ask(player, Kind.Discard, side(player).hand.map(::PickCard), SEARCH_COST, SEARCH_COST)
         }
         "Maintenance" -> ask(player, Kind.Return, side(player).hand.map(::PickCard), RETURNED_CARDS, RETURNED_CARDS)
+        "Full Heal" -> {
+            val active = side(player).active!!
+            change(player, active.id) { copy(condition = null, poisoned = false) }
+            for (cured in listOfNotNull(active.condition?.name, "Poisoned".takeIf { active.poisoned })) happen(Happening.Cure, player, active.id, text = cured)
+        }
         "Pokémon Center" -> for (hurt in side(player).inPlay().filter { it.damage > 0 }) {
             heal(player, hurt, hurt.damage)
             discardEnergy(player, hurt.id, hurt.energy)
@@ -163,7 +169,7 @@ internal fun Game.stripEnergy() {
 }
 
 private fun Game.askStripped(player: Int, pokemon: Int) {
-    val attached = inPlay(1 - player, pokemon).energy.map { cards[it].energy }
+    val attached = inPlay(1 - player, pokemon).energyCards(cards)
     val ways = (0..minOf(STRIPPED_ENERGY, attached.size)).flatMap { count -> waysToPay(count, attached) { 1 } }
     ask(player, Kind.Strip, ways.map { PickEnergies(pokemon, it) })
 }
@@ -192,7 +198,7 @@ private fun Game.attach(player: Int, pokemon: Int, card: Int, edit: InPlay.() ->
 }
 
 private fun Game.chooseEnergy(chooser: Int, owner: Int, pokemon: Int) {
-    val kinds = inPlay(owner, pokemon).energy.map { cards[it].energy }.distinct().sorted()
+    val kinds = inPlay(owner, pokemon).energyCards(cards).distinct().sorted()
     if (kinds.size == 1) discardOne(owner, pokemon, kinds.single())
     else ask(chooser, Kind.Energy, kinds.map { PickEnergy(pokemon, it) })
 }

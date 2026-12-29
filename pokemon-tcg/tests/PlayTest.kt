@@ -9,6 +9,7 @@ import org.junit.Test
 
 private const val FAMOUS_SEED = 30936L
 private const val MAGAZINE_SEED = 27563L
+private const val SWAP_SEED = 13800L
 
 /** Whole matches on the real rules, server, phone page and Board table together. */
 class PlayTest : Phones() {
@@ -75,7 +76,8 @@ class PlayTest : Phones() {
         Kind.Fetch to Prompt("Search your deck", "Choose a Pokémon from your deck", "% searches the deck.", "% searches the deck"),
         Kind.Weakness to Prompt("Choose a Weakness", "Choose a Weakness", "% chooses a new Weakness.", "% chooses a new Weakness"),
         Kind.Resistance to Prompt("Choose a Resistance", "Choose a Resistance", "% chooses a new Resistance.", "% chooses a new Resistance"),
-        Kind.Return to Prompt("Put back two cards", "Put back two cards", "% puts two cards into the deck.", "% puts two cards into the deck")
+        Kind.Return to Prompt("Put back two cards", "Put back two cards", "% puts two cards into the deck.", "% puts two cards into the deck"),
+        Kind.Buzzap to Prompt("Choose the Energy type", "Choose the Energy type", "% chooses the type of the Energy.", "% chooses the type of the Energy")
     )
 
     private fun assertBoardAndPhonesSayTheSame(people: List<Int> = listOf(0, 1), names: List<String> = listOf("Ash", "Misty")) {
@@ -341,6 +343,7 @@ class PlayTest : Phones() {
                 ?: first(CardKind.Trainer)
                 ?: ask.options.filterIsInstance<Swap>().firstOrNull { swap -> swap.from == state.sides[ask.player].active!!.id && state.sides[ask.player].bench.none { it.swapTurn == state.turn } }
                 ?: attack
+                ?: ask.options.filterIsInstance<Buzz>().firstOrNull { !it.loses && it.to == state.sides[ask.player].active!!.id }
                 ?: ask.options.filterIsInstance<Retreat>().lastOrNull { it.pay.isNotEmpty() }
                 ?: EndTurn
             Kind.Discard, Kind.Return -> return Choice(ask, ask.options.takeLast(2))
@@ -381,6 +384,7 @@ class PlayTest : Phones() {
         is Attack -> "Attack"
         is Retreat -> "Retreat"
         is Swap -> "Swap"
+        is Buzz -> "Buzz"
         is Play -> if (pick.target == null) "Play" else "Target"
         else -> if (choice.ask.kind == Kind.Target) "Choose target" else choice.ask.kind.name
     }
@@ -415,6 +419,11 @@ class PlayTest : Phones() {
             table.tap("take ${pick.to}")
             table.tap("swap ${ask.id} ${pick.key}")
             return table.tap("stay")
+        }
+        val electrodes = ask.options.filterIsInstance<Buzz>().map { it.from }.distinct().size
+        if (onBoard && pick is Buzz) {
+            table.tap("power Buzzap")
+            if (electrodes > 1) table.tap("give ${pick.from}")
         }
         if (onBoard && pick in ask.onBoard()) return answerOnBoard(ask.player, pick.key)
         when (pick) {
@@ -458,7 +467,12 @@ class PlayTest : Phones() {
                 wait(session, "view.step > ${state.step}")
                 tap(session, "Done")
             }
-            is PickType -> tap(session, pick.type.name)
+            is Buzz -> {
+                tap(session, "Buzzap")
+                if (electrodes > 1) tapPokemon(session, place(state, pick.from))
+                tapPokemon(session, place(state, pick.to))
+            }
+            is PickType -> tap(session, if (pick.units == 1) pick.type.name else "2 ${pick.type}")
             EndTurn -> tap(session, "End turn")
         }
     }
@@ -470,7 +484,11 @@ class PlayTest : Phones() {
         browser(session, "click", "[data-move]")
     }
 
-    private fun called(card: EnergyCard) = if (card.units == 2) "Double ${card.type}" else card.type.name
+    private fun called(card: EnergyCard) = when {
+        card.units == 1 -> card.type.name
+        card.type == Energy.Colorless -> "Double Colorless"
+        else -> "Electrode (2 ${card.type})"
+    }
 
     private fun chips(cards: List<EnergyCard>) =
         cards.groupingBy(::called).eachCount().map { (name, count) -> "$count $name" }.joinToString(" ")
@@ -826,6 +844,63 @@ class PlayTest : Phones() {
         shot("53-swap-other-turn")
     }
 
+    private val powers = listOf("Damage Swap", "Buzzapdos")
+    private val powerChoices = setOf("Target", "Play", "Attack", "Prize", "Replace", "Swap", "Return", "Buzz", "Buzzap")
+
+    @Test fun aWholeMatchBetweenPowerDecksOnBoard() = host(with(powers, Dice(SWAP_SEED))) {
+        table.tap("start")
+        assertEquals(emptySet<String>(), powerChoices - playOn("54-powers-board") { true })
+    }
+
+    @Test fun aWholeMatchBetweenPowerDecksOnThePhones() = host(with(powers, Dice(SWAP_SEED))) {
+        table.tap("start")
+        assertEquals(emptySet<String>(), powerChoices - playOn("55-powers-phones") { false })
+    }
+
+    @Test fun buzzapIsClearOnBoardAndPhone() = host(listOf { _ ->
+        Table(9, 0, Script(), listOf("Buzzapdos", "Rain Dance")) { a, b -> listOf(
+            a.side(a.pokemon(1, "16", "100 100"), a.pokemon(3, "67 21"), a.pokemon(4, "67 21", "100"), a.pokemon(5, "48"), hand = "82"),
+            b.side(b.pokemon(2, "63", "102"), b.pokemon(6, "63"), prizes = 3))
+        }.game
+    }) {
+        table.tap("start")
+        title(a, "Your turn")
+        assertTrue(table.words(0).containsAll(listOf("Buzzap: Electrode becomes 2 Energy", "Buzzap")))
+        shot("56-buzzap")
+        table.tap("power Buzzap")
+        assertTrue("Tap the Electrode to Knock Out." in table.words(0))
+        table.tap("give 3")
+        assertTrue("The opponent takes a Prize. Tap who gets its 2 Energy." in table.words(0))
+        shot("57-buzzap-holder")
+        answerOnBoard(0, "buzzap:3:1")
+        title(a, "Choose the Energy type")
+        shot("58-buzzap-type")
+        answerOnBoard(0, "type:Lightning")
+        title(b, "Take a Prize")
+        assertTrue("Electrode: 2 Lightning Energy for Zapdos" in table.words(1))
+        shot("59-buzzap-prize")
+        answerOnBoard(1, "prize:0")
+        title(a, "Your turn")
+        wait(a, "document.querySelector('#hand .pokemon').textContent.includes('1 Electrode (2 Lightning)')")
+
+        tap(a, "Buzzap")
+        says(a, "status", "Tap the Pokémon that gets the 2 Energy")
+        assertTrue(browser(a, "eval", "document.querySelector('#question').textContent").contains("Electrode is Knocked Out and Misty takes a Prize."))
+        shot("60-phone-buzzap")
+        tapPokemon(a, "Bench 2")
+        title(a, "Choose the Energy type")
+        shot("61-phone-type")
+        tap(a, "2 Water")
+        title(b, "Take a Prize")
+        tap(b, "Prize 2")
+        title(a, "Your turn")
+        assertEquals(mapOf("Water2" to 1), board().table!!.sides[0].bench.single().energy)
+        shot("62-after-buzzap")
+        tapMove(a, "Thunderbolt")
+        title(a, "Take a Prize")
+        assertEquals(emptyMap<String, Int>(), active(0).energy)
+    }
+
     private fun inDiscard(player: Int, number: String) = state.sides[player].discard.first { cards[it].number == number }
 
     private fun captureSolo(name: String, vararg screens: String) {
@@ -999,6 +1074,10 @@ class PlayTest : Phones() {
     @Test fun betterMachampAgainstTheComputersDazedAndConfusedOnBoard() = againstTheComputer("magazine-board", "Better Machamp", "Dazed and Confused", 41, true, rounds = 1)
 
     @Test fun dazedAndConfusedAgainstTheComputersBetterMachampOnThePhone() = againstTheComputer("magazine-phone", "Dazed and Confused", "Better Machamp", 53, false, rounds = 1)
+
+    @Test fun damageSwapAgainstTheComputersBuzzapdosOnBoard() = againstTheComputer("powers-board", "Damage Swap", "Buzzapdos", 177, true, rounds = 1)
+
+    @Test fun buzzapdosAgainstTheComputersDamageSwapOnThePhone() = againstTheComputer("powers-phone", "Buzzapdos", "Damage Swap", 0, false, rounds = 1)
 
     @Test fun haymakerAgainstTheComputersRainDanceOnThePhone() = againstTheComputer("famous-phone", "Haymaker", "Rain Dance", 53, false, rounds = 1)
 

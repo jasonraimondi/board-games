@@ -935,5 +935,108 @@
         "count": 12
       }
     ]
+  },
+  {
+    "name": "Buzzapdos",
+    "types": [
+      "Lightning"
+    ],
+    "cards": [
+      {
+        "number": "16",
+        "name": "Zapdos",
+        "count": 4
+      },
+      {
+        "number": "21",
+        "name": "Electrode",
+        "count": 4
+      },
+      {
+        "number": "48",
+        "name": "Doduo",
+        "count": 1
+      },
+      {
+        "number": "67",
+        "name": "Voltorb",
+        "count": 4
+      },
+      {
+        "number": "71",
+        "name": "Computer Search",
+        "count": 4
+      },
+      {
+        "number": "74",
+        "name": "Item Finder",
+        "count": 4
+      },
+      {
+        "number": "75",
+        "name": "Lass",
+        "count": 3
+      },
+      {
+        "number": "77",
+        "name": "Pokémon Trader",
+        "count": 2
+      },
+      {
+        "number": "78",
+        "name": "Scoop Up",
+        "count": 1
+      },
+      {
+        "number": "80",
+        "name": "Defender",
+        "count": 3
+      },
+      {
+        "number": "81",
+        "name": "Energy Retrieval",
+        "count": 1
+      },
+      {
+        "number": "82",
+        "name": "Full Heal",
+        "count": 1
+      },
+      {
+        "number": "83",
+        "name": "Maintenance",
+        "count": 3
+      },
+      {
+        "number": "84",
+        "name": "PlusPower",
+        "count": 3
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 4
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 4
+      },
+      {
+        "number": "92",
+        "name": "Energy Removal",
+        "count": 2
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 1
+      },
+      {
+        "number": "100",
+        "name": "Lightning Energy",
+        "count": 11
+      }
+    ]
   }
 ]

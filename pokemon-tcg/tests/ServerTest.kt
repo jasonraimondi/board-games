@@ -78,7 +78,7 @@ class ServerTest {
                 """{"name":"Brushfire","energy":["Grass","Fire"]},{"name":"Blackout","energy":["Water","Fighting"]},""" +
                 """{"name":"Haymaker","energy":["Lightning","Fighting"]},{"name":"Rain Dance","energy":["Water"]},""" +
                 """{"name":"Better Machamp","energy":["Fighting"]},{"name":"Dazed and Confused","energy":["Grass","Psychic"]},""" +
-                """{"name":"Damage Swap","energy":["Fighting"]}]""",
+                """{"name":"Damage Swap","energy":["Fighting"]},{"name":"Buzzapdos","energy":["Lightning"]}]""",
                 get("/decks.json").inputStream.reader().readText())
             assertTrue(get("/cards.json").inputStream.reader().readText().contains("\"name\":\"Gyarados\""))
         } finally {

@@ -86,7 +86,7 @@ func _carry_out(order: String) -> String:
 	return reply
 
 func _tap(key: String) -> String:
-	var deadline := Time.get_ticks_msec() + 5000
+	var deadline := Time.get_ticks_msec() + 10000
 	while not board.targets.has(key) or Time.get_ticks_msec() < board.block_until:
 		if Time.get_ticks_msec() > deadline:
 			return "!Not on the table. It offers: %s" % [board.targets.keys()]

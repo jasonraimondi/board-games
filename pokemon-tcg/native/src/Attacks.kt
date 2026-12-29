@@ -35,6 +35,7 @@ class AttackDef(
     vararg val effects: Effect,
     val damage: Damage = Damage.Printed,
     val discard: Energy? = null,
+    val discardAll: Boolean = false,
     val once: Boolean = false,
     val onlyAsleep: Boolean = false
 )
@@ -53,10 +54,13 @@ val ATTACKS = mapOf(
     ("2" to "Hydro Pump") to AttackDef(damage = Damage.MorePerSpareEnergy(Energy.Water, 2)),
     ("3" to "Scrunch") to shieldOnHeads,
     ("3" to "Double-edge") to AttackDef(Effect.HurtSelf(80)),
+    ("16" to "Thunder") to AttackDef(Effect.OnTails(Effect.HurtSelf(30))),
+    ("16" to "Thunderbolt") to AttackDef(discardAll = true),
     ("17" to "Twineedle") to AttackDef(damage = Damage.PerHeads(2)),
     ("17" to "Poison Sting") to poisonOnHeads,
     ("20" to "Thundershock") to paralyzeOnHeads,
     ("20" to "Thunderpunch") to AttackDef(damage = Damage.MoreOrHurtSelf(10)),
+    ("21" to "Electric Shock") to AttackDef(Effect.OnTails(Effect.HurtSelf(10))),
     ("23" to "Flamethrower") to discardFire,
     ("23" to "Take Down") to AttackDef(Effect.HurtSelf(30)),
     ("24" to "Flamethrower") to discardFire,

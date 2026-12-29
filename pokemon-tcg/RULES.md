@@ -275,6 +275,8 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 - **Damage Swap** has no limit per turn. It moves damage only among your own Pokémon and may never Knock Out the one that takes it. Weakness, Resistance and Defender do not count, because it is no attack. (Wizards, February to September 2000 chats.)
 - **Maintenance** needs two other cards in the hand. You shuffle them into the deck, then draw one card.
 - **Pokémon Center** takes the Energy only from Pokémon that it heals.
+- **Buzzap** Knocks Out Electrode, so the opponent takes a Prize. Voltorb and everything attached go to the discard pile. Electrode is then one Energy card that gives 2 Energy of the chosen type, not Colorless. It is no basic Energy card, and it does not use up the one Energy card of the turn. When it leaves play, it is a Pokémon card again. (Wizards, January to October 2000 chats.) Order here: Knock Out, attach, Prize and new Active, then the turn goes on. (No source found.)
+- **Full Heal** may be played with nothing to heal, like Potion. (House rule, no source found.) It does not allow a second try to retreat. (Wizards, April 2000 chat.)
 - **Double Colorless Energy** is one card wherever a text counts cards, such as Energy Removal or Psychic. It pays for any two Colorless Energy, and may pay a Retreat Cost of one. The rest is lost.
 - **Super Energy Removal** may be played when the opponent has no Energy, and may discard none. The cost is paid anyway. (Wizards, December 2000, "I think you can".)
 - **Both players win at once:** a player who meets two win conditions beats a player who meets one. Otherwise, play Sudden Death.

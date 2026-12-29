@@ -1,6 +1,6 @@
 # Pokémon Trading Card Game (1999 Base Set)
 
-A game for one or two on Board, against another person or the computer, with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, and the constructed decks Haymaker, Rain Dance, Better Machamp, Dazed and Confused and Damage Swap, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in these decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
+A game for one or two on Board, against another person or the computer, with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, and the constructed decks Haymaker, Rain Dance, Better Machamp, Dazed and Confused, Damage Swap and Buzzapdos, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in these decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
 
 A match is saved after every answer. Close the app and open it again, and both phones carry on without scanning. An update that changes the rules ends a match in progress: phones, names and decks stay, and **Start** begins a new one.
 
@@ -12,7 +12,7 @@ A match is saved after every answer. Close the app and open it again, and both p
 | [RULES.md](RULES.md) | Components, card anatomy, setup, turn structure, combat, special conditions, and edge cases |
 | [CARDS.md](CARDS.md) | Checklist, evolution lines, full stats and text for every card, and the preconstructed deck lists |
 | [cards.json](cards.json) | The same cards as structured data, with links to card images |
-| [decks.json](decks.json) | The two 30-card Starter Set decks, four theme decks, Haymaker, Rain Dance, Better Machamp, Dazed and Confused and Damage Swap as structured data, with the bonus Machamp under `extras` |
+| [decks.json](decks.json) | The two 30-card Starter Set decks, four theme decks, Haymaker, Rain Dance, Better Machamp, Dazed and Confused, Damage Swap and Buzzapdos as structured data, with the bonus Machamp under `extras` |
 
 ## Build on this Mac
 
@@ -34,7 +34,7 @@ bash build.sh apk      # build/pokemon-debug.apk
 
 `prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
 
-**Card images** stay out of git. `bash fetch-cards.sh` downloads the 70 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
+**Card images** stay out of git. `bash fetch-cards.sh` downloads the 74 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
 
 **Signing key.** Updates install only with the key that all Godot games share, so `build.sh apk` refuses any other and prints the command that copies the right one from the main checkout. Build every APK for Board in one checkout.
 
@@ -53,6 +53,7 @@ Only after approval, use the paired Board Connect CLI from this directory:
 3. **Your turn.** Tap a card on the phone. Basic Pokémon go straight to the Bench. For Energy, Evolution cards and Trainers that need a target, tap a glowing Pokémon on Board or its button on the phone.
    With Blastoise in play, **Rain Dance** has no button of its own: play Water Energy on your Water Pokémon as often as you like before you attack. It does not use up the one Energy card of the turn. Both screens say when it is on, and why not while Blastoise is Asleep, Confused or Paralyzed.
    With Alakazam in play, **Damage Swap** has a button on Board and on the phone. Tap the Pokémon that gives, then the one that takes, then **Move 10** or all that fits. Repeat as often as you like, then tap **Done**.
+   With Electrode in play, **Buzzap** has a button too. Tap the Pokémon that gets the Energy, then choose the type. Electrode is Knocked Out, the other player takes a Prize, and the card stays under that Pokémon as 2 Energy of that type.
 4. **Attack**, **Retreat** and **End turn** are on Board and on the phone. Use either; the first tap counts. An attack ends the turn at once, with no second question.
 5. **After a Knock Out,** one player takes a Prize and the other chooses a new Active, on Board or phone, in any order.
 6. **Rematch** on either phone or Board keeps sides and decks and shuffles again. **Change decks** goes back to the lobby with the same phones, names, sides, opponent and decks: choose other decks, the computer or a second person, then **Start**. Nobody scans again. During a match, **Menu → Change decks** on Board does the same, but asks first because it ends that match.
