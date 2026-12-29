@@ -40,8 +40,11 @@ const northAreas = (opposite: SeatAreas): SeatAreas => ({
 const southWest = southAreas(24, 240, 120)
 const southEast = southAreas(1704, 1176, 1712)
 
+/** A Piece is about 176 pixels wide, and a hand reaches 110 from its middle. Both stay clear of Board's settings button, which starts at x 1824. */
+const northEastBadge = rect(1646, 24, 88, 88)
+
 /** Seats run north-west, north-east, south-west, south-east. */
-export const seatAreas = [northAreas(southEast), northAreas(southWest), southWest, southEast] as const
+export const seatAreas = [northAreas(southEast), { ...northAreas(southWest), badge: northEastBadge }, southWest, southEast] as const
 
 const column = (x: number) => [244, 412, 580, 748].map(y => rect(x, y, 176, 88))
 export const draftSlots = { current: column(768), next: column(976) } as const
@@ -56,7 +59,7 @@ export function slotUnder(name: keyof typeof draftSlots, point: Point): number |
 
 const southHomes = [rect(0, 960, 232, 120), rect(1688, 960, 232, 120)] as const
 /** Around each large pawn, at the table's edge: where a player's Piece waits during the game. */
-export const homes = [turnAround(southHomes[1]), turnAround(southHomes[0]), ...southHomes] as const
+export const homes = [turnAround(southHomes[1]), rect(1574, 0, 232, 120), ...southHomes] as const
 
 const southCorners = [rect(0, 540, 752, 540), rect(1168, 540, 752, 540)] as const
 export const quarters = [turnAround(southCorners[1]), turnAround(southCorners[0]), ...southCorners] as const

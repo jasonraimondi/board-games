@@ -129,13 +129,13 @@ function slotMarkup(slot: Slot, { state, claim, settling, aim }: { state: string
   return `${draftTile(tile)}${mark}${aim ? aimMarkup(aim) : ''}`
 }
 
-function slotState({ phase, current }: Match, column: 'current' | 'next', index: number, { hasClaim, isPicking }: { hasClaim: boolean; isPicking: boolean }) {
+function slotState({ phase, current }: Match, column: 'current' | 'next', index: number, { isPicking, isPlaced }: { isPicking: boolean; isPlaced: boolean }) {
   if (phase.kind === 'over') return 'gone'
   if (phase.kind === 'opening') return column === 'current' && current[index]?.claimedBy === undefined ? 'open' : 'taken'
   if (column === 'next') return isPicking ? 'open' : 'later'
   if (index < phase.slot) return 'gone'
-  if (index > phase.slot) return current[index]?.claimedBy === undefined ? 'unclaimed' : 'taken'
-  return hasClaim ? 'leaving' : 'active'
+  if (current[index]?.claimedBy === undefined) return 'unclaimed'
+  return isPlaced ? 'leaving' : 'owned'
 }
 
 const dots = (count: number) => Array.from({ length: count }, () => '<i></i>').join('')
@@ -328,7 +328,7 @@ export function createView(root: HTMLElement) {
       const button = seatButtons[seat]!
       const island = createIsland(setup.size)
       window.hidden = false
-      window.classList.remove('active', 'waiting', 'busy', 'lit')
+      window.classList.remove('acts', 'places', 'rests', 'busy', 'lit')
       button.classList.toggle('seated', isSeated)
       button.setAttribute('aria-pressed', String(isSeated))
       fill(button, cornerMarkup(seat, isSeated, pieceStateOf(scene, seat)))
@@ -354,11 +354,10 @@ export function createView(root: HTMLElement) {
       const player = match.players.find(player => player.seat === seat)
       window.hidden = tray.hidden = badge.hidden = !player
       if (!player) continue
-      const isLit = seat === turn?.seat || winners.includes(seat)
+      const guide = trayGuide({ match, plan, isAgain, pieces, strays }, seat)
+      const role = turn ? guide.role : winners.includes(seat) ? 'acts' : undefined
       for (const element of [window, tray, badge]) {
-        element.classList.toggle('active', isLit)
-        element.classList.toggle('waiting', turn !== undefined && !isLit)
-        element.classList.toggle('picking', isLit && turn?.target === 'slots')
+        for (const name of ['acts', 'places', 'rests'] as const) element.classList.toggle(name, role === name)
       }
       const { island } = player
       const { placement } = moveOf(plan, seat)
@@ -369,7 +368,7 @@ export function createView(root: HTMLElement) {
         ? previewMarkup(tile, placement, size, isLegal(island, tile, placement)) : ''
 
       window.classList.toggle('busy', drag !== undefined || placement !== undefined)
-      window.classList.toggle('lit', turn?.seat === seat && turn.target === 'island')
+      window.classList.toggle('lit', turn !== undefined && guide.target === 'island')
       if (isTileHeld(plan, seat)) motion.holdStill(chart)
       fill(chart, chartMarkup(island, preview))
       chart.style.transform = slidePosition(island)
@@ -377,7 +376,7 @@ export function createView(root: HTMLElement) {
         player, tile, wanted,
         isOut: drag !== undefined || placement !== undefined,
         leaving: seat === turn.seat && turn.target === undefined ? settling : undefined,
-        guide: trayGuide({ match, plan, isAgain, pieces, strays }, seat),
+        guide,
       }) : finalTrayMarkup(match, bonuses, seat))
 
       const isSnapped = placement !== undefined
@@ -398,9 +397,16 @@ export function createView(root: HTMLElement) {
     const claim = active === undefined ? undefined : moveOf(plan, active).claim
     const isPicking = turn?.target === 'slots'
     const column = claimColumn(match)
+    const hasPick = turn !== undefined && match[column].some(({ claimedBy }) => claimedBy === undefined)
+    const placedTiles = new Set(match.players.flatMap(({ seat, island }) => {
+      const tile = tileToPlace(match, seat)
+      const { placement } = moveOf(plan, seat)
+      return tile && placement && !dragOf(plan, seat) && isLegal(island, tile, placement) ? [tile] : []
+    }))
     for (const name of ['current', 'next'] as const) {
-      const isLit = isPicking && name === column
+      const isLit = hasPick && name === column
       plates[name].hidden = !isLit
+      plates[name].classList.toggle('closed', !isPicking)
       plates[name].dataset.seat = String(active)
       for (const mark of orders[name]) fill(mark, isLit ? pawn(turn.seat) : '')
     }
@@ -418,7 +424,7 @@ export function createView(root: HTMLElement) {
         const slot = match[name][index]
         button.hidden = !slot
         if (!slot) continue
-        const state = slotState(match, name, index, { hasClaim: claim !== undefined, isPicking })
+        const state = slotState(match, name, index, { isPicking, isPlaced: placedTiles.has(slot.tile) })
         button.dataset.state = state
         button.classList.toggle('lit', isPicking && name === column && slot.claimedBy === undefined && claim === undefined)
         const isClaim = name === column && index === claim

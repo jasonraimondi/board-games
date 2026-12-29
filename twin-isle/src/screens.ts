@@ -60,6 +60,11 @@ export function stripMarkup(match: Match, bonuses: Setup['bonuses'], turn: TurnG
       ? `<p class="verdict">Shared win</p><small>${listOf(names)}</small>` : `<p class="verdict">${listOf(names)} wins</p>`
   }
   const { round, total } = roundOf(match)
+  const { placing = [] } = turn
+  if (placing.length > 1) {
+    return `<div class="banner shared"><p>${turn.title}<b>${turn.action}</b><span>Still to place ${placing.map(seat => pawn(seat)).join('')}</span></p></div>
+    <p class="round">Round ${round}<br>of ${total}</p>`
+  }
   const line = turn.hint ?? (turn.then.length > 0 ? `Then ${turn.then.map(seat => pawn(seat)).join('')}` : '')
   return `<div class="banner" data-seat="${turn.seat}"><i>${pawn(turn.seat)}</i><p>${turn.title}<b>${turn.action}</b><span>${line}</span></p></div>
     <p class="round">Round ${round}<br>of ${total}</p>`

@@ -20,9 +20,9 @@ const steps: Readonly<Record<Step, Lines>> = {
   aiming: { action: 'Pick a tile', hint: 'Keep your Piece still', say: 'Keep your Piece still', target: 'slots' },
   pickAgain: { action: 'Pick a tile', hint: 'Lift your Piece first', say: 'Lift your Piece. Then put it on a tile', target: 'slots' },
   pickedPiece: { action: 'Picked!', hint: 'Move it to change', say: 'Picked! Move your Piece to change', target: 'slots' },
-  drag: { action: 'Place your tile', say: 'Drag this onto your island', target: 'tile' },
-  drop: { action: 'Place your tile', say: 'Drop it where it fits', target: 'island' },
-  fix: { action: 'Place your tile', say: 'It does not fit here. Rotate or move it', target: 'rotate' },
+  drag: { action: 'Picks next', hint: 'Place your tile first', say: 'Place your tile, then pick', target: 'tile' },
+  drop: { action: 'Picks next', hint: 'Place your tile first', say: 'Drop it where it fits', target: 'island' },
+  fix: { action: 'Picks next', hint: 'Place your tile first', say: 'It does not fit here. Rotate or move it', target: 'rotate' },
   done: { action: 'Tap Done', say: 'Tap Done on your island', target: 'done' },
   pickInstead: { action: 'Pick a tile', say: 'No room for your tile. Pick a new one', target: 'slots' },
   goesAway: { action: 'No room', hint: 'The tile goes away', say: 'No room. This tile goes away' },
@@ -73,6 +73,8 @@ export type TurnGuide = {
   readonly target?: Target
   /** The seats that act after this one, in order, until the round ends. */
   readonly then: readonly Seat[]
+  /** Set in the last round while the table waits for all of these seats and not for one alone. */
+  readonly placing?: readonly Seat[]
 }
 
 function seatsAfter({ phase, current }: Match): readonly Seat[] {
@@ -81,30 +83,48 @@ function seatsAfter({ phase, current }: Match): readonly Seat[] {
     : current.slice(phase.slot + 1).flatMap(({ claimedBy }) => claimedBy === undefined ? [] : [claimedBy])
 }
 
+const canPlace = (match: Match, plan: Plan, seat: Seat) =>
+  ['waiting', 'held', 'misfit'].includes(tileState(match, plan, seat))
+
+/** In the last round nobody picks, so the turn matters only from Done on. Until then all players just place. */
+const isSharedStep = ({ match, plan }: Moment) =>
+  match.phase.kind === 'playing' && match.next.length === 0 && canPlace(match, plan, turnOf(match)!.seat)
+
 /** What the whole table is waiting for. Absent when the match is over. */
 export function turnGuide(moment: Moment): TurnGuide | undefined {
   const { match, isAgain } = moment
   const seat = turnOf(match)?.seat
   if (seat === undefined) return undefined
   const { action, hint, target } = steps[activeStep(moment, seat)]
+  if (isSharedStep(moment)) {
+    const placing = match.players.map(player => player.seat).filter(seat => canPlace(match, moment.plan, seat))
+    return { seat, title: placing.length > 1 ? 'Last round' : seatNames[seat], action: 'Place your tile', target, then: [], placing }
+  }
   return { seat, title: isAgain ? `${seatNames[seat]} again` : seatNames[seat], action, hint, target, then: seatsAfter(match) }
 }
 
-export type TrayGuide = { readonly heading: string; readonly say: string; readonly target?: Target }
+/** `acts`: the one seat whose turn it is. `places`: free to place its tile now. `rests`: nothing to do. */
+export type Role = 'acts' | 'places' | 'rests'
+export type TrayGuide = { readonly role: Role; readonly heading: string; readonly say: string; readonly target?: Target }
 
 export function trayGuide(moment: Moment, seat: Seat): TrayGuide {
-  if (turnOf(moment.match)?.seat !== seat) return { heading: seatNames[seat], say: waitingWords(moment, seat) }
+  const { match, plan, isAgain } = moment
+  if (turnOf(match)?.seat !== seat || isSharedStep(moment)) {
+    return { role: canPlace(match, plan, seat) ? 'places' : 'rests', heading: seatNames[seat], say: ownWords(moment, seat) }
+  }
   const { say, target } = steps[activeStep(moment, seat)]
-  return { heading: moment.isAgain ? 'Go again' : 'Your turn', say, target }
+  const isPick = match.phase.kind === 'opening' || match.next.length > 0
+  return { role: 'acts', heading: !isPick ? 'Your turn' : isAgain ? 'Pick again' : 'You pick', say, target }
 }
 
-function waitingWords({ match, plan, strays = [] }: Moment, seat: Seat) {
+/** For a seat that acts for itself, not for the table. */
+function ownWords({ match, plan, strays = [] }: Moment, seat: Seat) {
   if (strays.some(stray => stray.seat === seat)) return 'Take your Piece back'
   switch (tileState(match, plan, seat)) {
-    case 'waiting': return 'You can place this now'
+    case 'waiting': return 'Place your tile'
     case 'held': return steps.drop.say
     case 'misfit': return steps.fix.say
-    case 'fits': return 'Ready'
+    case 'fits': return match.next.length > 0 ? 'Placed. You pick soon' : 'Placed'
     case 'stuck': return 'No room for this tile'
     case 'none':
       if (match.phase.kind === 'opening') return match.phase.pawns.includes(seat) ? 'You pick soon' : 'Picked'

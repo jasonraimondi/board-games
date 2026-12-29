@@ -2,17 +2,20 @@
 
 A tile-drafting island game for two to four players on one screen. Tap a corner to sit there, choose the island size and the bonuses, then tap **Start**. Both long sides have the same controls. [`RULES.md`](RULES.md) has the full rules.
 
-The banners on both long sides wear the active player's color and symbol. They name the player, the one next step, and who comes after. The place to act is lit in the same color, and the waiting corners go dark:
+The banners on both long sides wear the active player's color and symbol. They name the player, the one next step, and who comes after.
 
-| Step | The table waits for | Lit |
+Two things go on at once, and they look different. **Filled with color** means the one player who picks: the row, the banner and that player's tray, and only these move. **Outlined in color** means free to place: every player who still has a tile sees it on a light tray that says "Place your tile", beside a lit island. A corner goes dark only when its player has nothing to do.
+
+| Banner | The table waits for | Lit |
 |---|---|---|
-| Place your tile | the active player's tile on their island | that corner, with a pulsing ring on the tile |
+| Picks next | that player's own tile on their island | their filled tray, with a pulsing ring on the tile; the row has only an outline |
+| Last round: Place your tile | everyone who still has a tile, listed in the banner | the outlined corners |
 | Pick a tile | a tap on an open tile, or the player's Arcade Piece at rest on it | the row of tiles, with an arrow in the corner |
 | Picked! | nothing: the turn ends after 2 seconds, or another tap changes the pick | the picked tile, with a line that runs out around it |
 | Tap Done | a tap, only after placing in the last round | a button beside the placed tile |
 | No room, last round | nothing: the tile goes away after 4 seconds | the tile, with the same line |
 
-Waiting players can already place their own tile. `src/guide.ts` holds all of these words, and `src/app.ts` the two times.
+A tile that is placed early can still be moved until that player's own turn ends. `src/guide.ts` holds all of these words, and `src/app.ts` the two times.
 
 The speaker button turns the sound off and on. `src/sound.ts` makes the sounds, so there are no audio files. A browser plays them only after the first touch.
 
@@ -25,6 +28,8 @@ The speaker button turns the sound off and on. `src/sound.ts` makes the sounds, 
 - **Afterwards** the Piece goes home to its ring, and the player's symbol on the screen marks the tile. The printed game leaves the pawn on the tile. Here a Piece would hide the whole tile, the next column moves over after each round, and two players would need two Pieces each. A Piece left on the row or on an island gets a sign that asks its player to take it back.
 - **What never picks:** another player's Piece, an unknown Piece, a lifted or lost Piece, one that stood on the row before the pick opened, and a finger while the player's Piece is in use.
 - **Without a Piece:** a player who never took one, or whose Piece Board has not seen for 3 seconds, can tap a tile. A new Piece in the ring then becomes theirs.
+
+Amber's ring stands further from the corner than the others, over the edge of the island, because Board draws its settings button there.
 
 Placing tiles is always done with a finger. `src/pieces.ts` holds the times and distances.
 

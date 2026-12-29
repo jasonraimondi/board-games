@@ -128,6 +128,7 @@ function straysOf({ match, pieces }: App, now: number): readonly Stray[] {
   return [...pieces.seen].flatMap(([glyph, sighting]): readonly Stray[] => {
     const { x, y, parked } = sighting
     const isOnRow = contains(rowArea, sighting)
+    if (homes.some(home => contains(home, sighting))) return []
     if (!isResting(sighting, now) || !isOnRow && !match.players.some(({ seat }) => contains(seatAreas[seat].island, sighting))) return []
     const seat = ownerOf(pieces, glyph)
     if (seat === undefined || seat !== picker) return [{ seat, x, y, advice: 'back' }]

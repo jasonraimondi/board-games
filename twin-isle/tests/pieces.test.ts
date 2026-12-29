@@ -6,7 +6,7 @@ import type { Change } from '../src/changes.ts'
 import { fromBoard, piecesOn } from '../src/contacts.ts'
 import { playFrame } from '../src/frame.ts'
 import { trayGuide, turnGuide } from '../src/guide.ts'
-import { homes, slotUnder } from '../src/layout.ts'
+import { homes, seatAreas, slotUnder } from '../src/layout.ts'
 import { start } from '../src/match.ts'
 import { tiles } from '../src/tiles.ts'
 import type { Seat } from '../src/types.ts'
@@ -17,7 +17,7 @@ type Raw = { readonly id: number; readonly g: number; readonly at: Spot }
 const boardTouch = { postMessage() {}, onmessage(_event: { data: string }) {} }
 Object.assign(globalThis, { window: { BoardSDK: {}, boardTouch } })
 
-const home: Record<Seat, Spot> = { 0: [164, 68], 1: [1756, 68], 2: [164, 1012], 3: [1756, 1012] }
+const home: Record<Seat, Spot> = { 0: [164, 68], 1: [1690, 68], 2: [164, 1012], 3: [1756, 1012] }
 const corner: Record<Seat, Spot> = { 0: [492, 276], 1: [1428, 276], 2: [492, 804], 3: [1428, 804] }
 /** The middle of each open tile in the opening. */
 const row: readonly Spot[] = [[856, 288], [856, 456], [856, 624], [856, 792]]
@@ -387,6 +387,54 @@ test('in a round a Piece picks only after the own tile is placed by finger', () 
   assert.deepEqual(table.claim, { seat: 2, slot: 3 })
 })
 
+for (const pickWith of ['fingers', 'pieces'] as const) {
+  test(`with ${pickWith}, another player drags and places during a pick, and neither disturbs the other`, () => {
+    const app = createApp(start(tiles, [2, 1], 5))
+    const table = board({ ...app, setup: { ...app.setup, pickWith } })
+    const pick = (glyph: number, spot: Spot, seat: Seat) => {
+      if (pickWith === 'fingers') return table.tap(spot)
+      table.put(glyph, spot)
+      table.wait(816)
+      table.put(glyph, home[seat])
+    }
+    table.put(23, home[2])
+    table.put(22, home[1])
+    table.wait(620)
+    pick(23, row[0]!, 2)
+    table.wait(2400)
+    pick(22, row[1]!, 1)
+    table.wait(2400)
+    assert.deepEqual(table.app.match?.phase, { kind: 'playing', slot: 0 })
+
+    table.put(0, [84, 688], 1)
+    table.frame()
+    table.put(0, [564, 864], 1)
+    table.frame()
+    table.lift(0, 1)
+    table.wait(16)
+    table.put(0, [1836, 392], 2)
+    table.frame()
+    table.put(0, [1500, 300], 2)
+    table.wait(16)
+    pick(23, next[3]!, 2)
+    assert.deepEqual(table.claim, { seat: 2, slot: 3 })
+    assert.equal(table.app.plan.touches.size, 1, 'Amber still holds the tile')
+    const { endsAt } = table.app.settling!
+    table.put(0, [1356, 216], 2)
+    table.wait(16)
+    table.lift(0, 2)
+    table.wait(100)
+    assert.deepEqual(table.app.plan.previews.get(1)?.placement, { at: { x: 1, y: 0 }, turn: 0 })
+    assert.equal(table.app.settling?.endsAt, endsAt, 'the time to change the pick goes on')
+    table.wait(endsAt - table.now)
+    assert.deepEqual(table.app.match?.phase, { kind: 'playing', slot: 1 })
+    assert.deepEqual(table.app.plan.previews.get(1)?.placement, { at: { x: 1, y: 0 }, turn: 0 })
+    table.wait(400)
+    pick(22, next[2]!, 1)
+    assert.deepEqual(table.claim, { seat: 1, slot: 2 })
+  })
+}
+
 test('a tile reaches 72 pixels up and down and 104 to each side, and the gaps belong to no tile', () => {
   assert.equal(slotUnder('next', { x: 1064, y: 456 + 72 }), 1)
   assert.equal(slotUnder('next', { x: 1064, y: 456 + 84 }), undefined)
@@ -396,9 +444,27 @@ test('a tile reaches 72 pixels up and down and 104 to each side, and the gaps be
   assert.equal(slotUnder('current', { x: 959, y: 456 }), 1)
 })
 
+test('a Piece and the hand on it stay clear of Board\'s settings button in every home', () => {
+  const button = { left: 1824, right: 1904, top: 16, bottom: 96 }
+  const handReach = 110
+  for (const { badge } of seatAreas) {
+    const [x, y] = [badge.x + 44, badge.y + 44]
+    const gapX = Math.max(button.left - x, x - button.right)
+    const gapY = Math.max(button.top - y, y - button.bottom)
+    assert.ok(Math.max(gapX, gapY) >= handReach + 20, `${x}, ${y}`)
+  }
+})
+
+test('a Piece at home is never asked to leave, even over the edge of the island', () => {
+  const table = playing()
+  table.put(22, [1650, 68])
+  table.wait(2000)
+  assert.deepEqual(table.app.strays, [])
+})
+
 test('each home is at the table edge around the large pawn', () => {
   assert.deepEqual(homes, [
-    { x: 0, y: 0, width: 232, height: 120 }, { x: 1688, y: 0, width: 232, height: 120 },
+    { x: 0, y: 0, width: 232, height: 120 }, { x: 1574, y: 0, width: 232, height: 120 },
     { x: 0, y: 960, width: 232, height: 120 }, { x: 1688, y: 960, width: 232, height: 120 },
   ])
 })

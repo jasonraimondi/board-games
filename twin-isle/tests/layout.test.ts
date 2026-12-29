@@ -74,7 +74,7 @@ test('Done never hides land, the tile or the edge of the window, even on a full 
 })
 
 test('each large pawn sits between its tray and its player', () => {
-  assert.deepEqual(seatAreas.map(({ badge }) => badge), [box(120, 24, 88, 88), box(1712, 24, 88, 88), box(120, 968, 88, 88), box(1712, 968, 88, 88)])
+  assert.deepEqual(seatAreas.map(({ badge }) => badge), [box(120, 24, 88, 88), box(1646, 24, 88, 88), box(120, 968, 88, 88), box(1712, 968, 88, 88)])
 })
 
 test('the draft and the center strips fill the middle', () => {
@@ -91,11 +91,18 @@ test('no tappable area overlaps another, the settings button or the table edge',
       assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1920 && area.y + area.height <= 1080, name)
       assert.equal(overlap(area, settingsButton), false, `${name} and settings`)
       for (const [other, otherArea] of areas.slice(index + 1)) {
+        if (name === 'island 1' && other === 'badge 1') continue
         assert.equal(overlap(area, otherArea), false, `${name} and ${other}`)
       }
     }
   }
   for (const { tray } of seatAreas) assert.equal(overlap(tray, settingsButton), false)
+})
+
+test('the north-east badge reaches over the island window, but not over a finished 5×5 island', () => {
+  const finishedRight = 1428 + 2.5 * 72
+  assert.equal(finishedRight, 1608)
+  assert.ok(seatAreas[1].badge.x >= finishedRight)
 })
 
 test('a lone start tile is in the middle of each island window', () => {

@@ -70,13 +70,13 @@
     outline: 6px solid var(--frame);
     transition: outline-color 300ms;
     & > svg { width: 100%; height: 100%; overflow: hidden; }
-    &.active { --frame: var(--seat); outline-width: 14px; box-shadow: 0 0 0 20px var(--paper), 0 0 60px 26px var(--paper); }
-    &.active.picking { outline-width: 8px; box-shadow: none; }
-    &.waiting { --frame: transparent; }
+    &:is(.acts, .places) { --frame: var(--seat); }
+    &.acts { outline-width: 14px; }
+    &.rests { --frame: transparent; }
   }
   .shade { fill: var(--sea); opacity: 0; }
-  .island.waiting .shade { opacity: .6; }
-  .island.waiting.busy .shade { opacity: .2; }
+  .island.rests .shade { opacity: .6; }
+  .island.rests.busy .shade { opacity: .4; }
   .deep { fill: var(--deep); }
   .shallows { fill: var(--shallows); }
   .grid { fill: none; stroke: var(--shallows-line); stroke-width: 1.5; stroke-dasharray: 4 5; }
@@ -96,9 +96,12 @@
     color: var(--text);
     background: var(--surface);
     border-radius: var(--radius);
-    &.active { --surface: var(--paper); --text: var(--ink); box-shadow: 0 0 0 10px var(--seat); }
-    &.waiting { --surface: transparent; }
-    &.waiting header { opacity: .7; }
+    /* Filled with the color: the one player whose turn it is. Outlined: everyone who may place now. */
+    &.acts { --surface: var(--seat); --text: var(--on-seat); box-shadow: 0 0 0 10px var(--paper); }
+    &.places { --surface: var(--paper); --text: var(--ink); box-shadow: 0 0 0 6px var(--seat); }
+    &.rests { --surface: transparent; }
+    &.rests header { opacity: .7; }
+    &.acts header .pawn { padding: 3px; background: var(--paper); border-radius: 50%; }
     & header { display: flex; align-items: center; gap: 6px; width: 100%; padding-inline: 6px; }
     & header .pawn { flex: none; width: 32px; height: 32px; }
     & h2 { font-size: 20px; white-space: nowrap; }
@@ -115,7 +118,7 @@
       font-size: 28px;
     }
     & .rotate svg { width: 34px; height: 34px; }
-    & .rotate.lit { color: var(--on-seat); background: var(--seat); border-color: var(--ink); }
+    & .rotate.lit { color: var(--ink); background: var(--paper); border-color: var(--ink); }
   }
   .well {
     position: relative;
@@ -131,12 +134,15 @@
     text-wrap: balance;
     background: var(--deep);
     border-radius: var(--radius);
-    & .tile { flex: none; width: 144px; height: 72px; }
+    & .tile { flex: none; width: 160px; height: 80px; }
     & .pointer { flex: none; width: 120px; height: 72px; }
     & p { font-size: 26px; line-height: 1.12; }
   }
-  .tray.waiting .well { background: none; & p { font-size: 22px; opacity: .8; } }
-  .tray.active .well { color: var(--ink); background: none; }
+  .tray:is(.acts, .places, .rests) .well { color: var(--text); background: none; }
+  .tray.rests .well { & p { font-size: 22px; opacity: .8; } & .tile { opacity: .5; } }
+  .tray:is(.acts, .places) .well .tile { outline: 5px solid var(--lamp); }
+  .tray.acts { --beckon: var(--paper); }
+  .tray.acts .pointer { --seat: var(--paper); }
   /* The row is to the left of the trays on the right side, as their own players see it. */
   .tray:is([data-seat='0'], [data-seat='3']) .pointer { scale: -1 1; }
 
@@ -145,9 +151,9 @@
     place-items: center;
     border-radius: 50%;
     & .pawn { width: 44px; height: 44px; transition: width 200ms, height 200ms; }
-    &.waiting { opacity: .55; }
-    &.active { background: var(--paper); box-shadow: 0 0 0 8px var(--seat); }
-    &.active .pawn { width: 60px; height: 60px; }
+    &.rests { opacity: .55; }
+    &.acts { background: var(--paper); box-shadow: 0 0 0 8px var(--seat); }
+    &.acts .pawn { width: 60px; height: 60px; }
   }
   .herald { opacity: 0; }
   .herald .pawn { width: 88px; height: 88px; padding: 14px; background: var(--paper); border-radius: 50%; box-shadow: 0 0 0 5px var(--seat); }
@@ -165,20 +171,20 @@
     background: var(--seat);
     border-radius: 16px;
     box-shadow: 0 0 0 8px var(--paper), 0 0 60px 14px var(--paper);
+    &.closed { background: none; box-shadow: inset 0 0 0 10px var(--seat), 0 0 0 5px var(--paper); }
   }
   .slot {
     --beckon: #fff;
     & .tile { width: 176px; height: 88px; }
     & .pawn { position: absolute; inset: 16px 60px; }
     & .pending { inset: 6px 50px; width: 76px; height: 76px; }
-    &[data-state='active'], &[data-state='leaving'] { outline: 6px solid var(--paper); }
+    &[data-state='leaving'] .tile { opacity: .35; }
     &[data-state='taken'] .tile { opacity: .6; }
     &[data-state='gone'] { border: 2px dashed var(--deep); }
     &[data-state='unclaimed'] .tile { opacity: .35; }
     &[data-state='later'] .tile { opacity: .4; }
     .picked &[data-state='open']:not(:has(.pending)) .tile { opacity: .6; }
   }
-  .picking .slot:is([data-state='active'], [data-state='leaving']) { outline: none; & .tile { opacity: .6; } }
   .ring {
     position: absolute;
     inset: -8px;
@@ -192,7 +198,7 @@
     }
   }
   .ring.aim rect { animation-name: fill-up; }
-  .well .ring rect { stroke: var(--seat); }
+  .well .ring rect { stroke: var(--text); }
   .done {
     color: var(--on-seat);
     font-size: 40px;
@@ -236,6 +242,7 @@
       background: var(--seat);
       border-radius: var(--radius);
       box-shadow: inset 0 0 0 5px var(--paper);
+      &.shared { justify-content: center; color: var(--ink); text-align: center; background: var(--paper); & span { justify-content: center; } }
       & i { flex: none; display: grid; place-items: center; width: 88px; height: 88px; background: var(--paper); border-radius: 50%; }
       & i .pawn { width: 60px; height: 60px; }
       & p { font-size: 26px; line-height: 28px; }
