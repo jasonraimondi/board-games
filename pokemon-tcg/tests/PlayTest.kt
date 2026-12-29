@@ -8,6 +8,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 private const val FAMOUS_SEED = 30936L
+private const val MAGAZINE_SEED = 27563L
 
 /** Whole matches on the real rules, server, phone page and Board table together. */
 class PlayTest : Phones() {
@@ -71,7 +72,9 @@ class PlayTest : Phones() {
         Kind.Strip to Prompt("Remove up to 2 Energy", "Remove up to 2 Energy", "% chooses Energy to remove.", "% chooses Energy to remove"),
         Kind.Find to Prompt("Take back a Trainer", "Take back a Trainer", "% takes back a Trainer.", "% takes back a Trainer"),
         Kind.Offer to Prompt("Choose a Pokémon to trade", "Choose a Pokémon to trade", "% chooses a Pokémon to trade.", "% chooses a Pokémon to trade"),
-        Kind.Fetch to Prompt("Search your deck", "Choose a Pokémon from your deck", "% searches the deck.", "% searches the deck")
+        Kind.Fetch to Prompt("Search your deck", "Choose a Pokémon from your deck", "% searches the deck.", "% searches the deck"),
+        Kind.Weakness to Prompt("Choose a Weakness", "Choose a Weakness", "% chooses a new Weakness.", "% chooses a new Weakness"),
+        Kind.Resistance to Prompt("Choose a Resistance", "Choose a Resistance", "% chooses a new Resistance.", "% chooses a new Resistance")
     )
 
     private fun assertBoardAndPhonesSayTheSame(people: List<Int> = listOf(0, 1), names: List<String> = listOf("Ash", "Misty")) {
@@ -437,6 +440,7 @@ class PlayTest : Phones() {
                 tap(session, "${called(pick.card)} Energy from ${cards[holder.stack.last()].name}")
             }
             is PickEnergies -> tap(session, "Remove " + if (pick.cards.isEmpty()) "nothing" else chips(pick.cards))
+            is PickType -> tap(session, pick.type.name)
             EndTurn -> tap(session, "End turn")
         }
     }
@@ -691,6 +695,50 @@ class PlayTest : Phones() {
         assertEquals(60, active(1).damage)
     }
 
+    private val magazine = listOf("Better Machamp", "Dazed and Confused")
+    private val magazineChoices = setOf("Target", "Play", "Attack", "Prize", "Replace", "Weakness", "Resistance")
+
+    @Test fun aWholeMatchBetweenMagazineDecksOnBoard() = host(with(magazine, Dice(MAGAZINE_SEED))) {
+        table.tap("start")
+        assertEquals(emptySet<String>(), magazineChoices - playOn("41-magazine-board") { true })
+    }
+
+    @Test fun aWholeMatchBetweenMagazineDecksOnThePhones() = host(with(magazine, Dice(MAGAZINE_SEED))) {
+        table.tap("start")
+        assertEquals(emptySet<String>(), magazineChoices - playOn("42-magazine-phones") { false })
+    }
+
+    @Test fun aNewWeaknessAndStrikesBackAreShownOnBoardAndPhone() = host(listOf { _ ->
+        Table(9, 0, Script(false, false), halves = listOf(mixed("39 52 34 8 95", "97"), BOOK.deck("Dazed and Confused"))) { a, b -> listOf(
+            a.side(a.pokemon(1, "39", "97 97"), a.pokemon(3, "52 34 8"), hand = "95"), b.side(b.pokemon(2, "51", "99 99")))
+        }.game
+    }) {
+        table.tap("start")
+        title(a, "Your turn")
+        tapMove(a, "Conversion 1")
+        title(a, "Choose a Weakness")
+        says(a, "status", "For Koffing · here or on Board")
+        shot("43-weakness")
+        tap(a, "Fire")
+        title(b, "Your turn")
+        assertTrue(table.words(1).containsAll(listOf("Weak Fire", "Koffing is now weak to Fire")))
+        wait(b, "document.querySelector('#hand .pokemon').textContent.includes('Now weak to Fire')")
+        shot("44-new-weakness")
+        tapMove(b, "Foul Gas")
+        title(a, "Your turn")
+        aim(a, "Switch")
+        aimOnBoard(3)
+        wait(a, "view.table.sides[0].active.card === '8'")
+        answerOnBoard(0, "end")
+        title(b, "Your turn")
+        tapMove(b, "Foul Gas")
+        title(a, "Your turn")
+        assertEquals(listOf(90, 40), listOf(active(0).left, active(1).left))
+        assertTrue("Strikes Back off" in table.words(0))
+        wait(a, "document.querySelector('#hand .pokemon').textContent.includes('Strikes Back off')")
+        shot("45-strikes-back")
+    }
+
     private fun inDiscard(player: Int, number: String) = state.sides[player].discard.first { cards[it].number == number }
 
     private fun captureSolo(name: String, vararg screens: String) {
@@ -860,6 +908,10 @@ class PlayTest : Phones() {
     @Test fun onePersonPlaysTheComputerWithTheBattleOnBoard() = againstTheComputer("board", "Zap!", "Blackout", 21, true)
 
     @Test fun rainDanceAgainstTheComputersHaymakerOnBoard() = againstTheComputer("famous-board", "Rain Dance", "Haymaker", 41, true, rounds = 1)
+
+    @Test fun betterMachampAgainstTheComputersDazedAndConfusedOnBoard() = againstTheComputer("magazine-board", "Better Machamp", "Dazed and Confused", 41, true, rounds = 1)
+
+    @Test fun dazedAndConfusedAgainstTheComputersBetterMachampOnThePhone() = againstTheComputer("magazine-phone", "Dazed and Confused", "Better Machamp", 53, false, rounds = 1)
 
     @Test fun haymakerAgainstTheComputersRainDanceOnThePhone() = againstTheComputer("famous-phone", "Haymaker", "Rain Dance", 53, false, rounds = 1)
 

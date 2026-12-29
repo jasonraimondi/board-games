@@ -156,10 +156,16 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
                 ?: -left(state.sides[1 - ask.player].inPlay().first { it.id == option.id }).toDouble()
             is PickCard -> cards[option.card].hp * if (state.phase == Phase.Turn && option.card in side.hand) -1.0 else 1.0
             is PickEnergies -> option.cards.sumOf { it.units }.toDouble()
+            is PickType -> typeAppeal(state, ask, option.type)
             is PickNumber -> option.n.toDouble()
             else -> 0.0
         }
         return ask.options.sortedByDescending(::appeal).take(ask.max).map { it.key }
+    }
+
+    private fun typeAppeal(state: State, ask: Ask, type: Energy): Double {
+        val attackers = if (ask.kind == Kind.Weakness) state.sides[ask.player].inPlay() else listOf(state.sides[1 - ask.player].active!!)
+        return attackers.count { top(it).type == type }.toDouble()
     }
 
     private fun act(state: State, menu: Ask): Option {
@@ -229,7 +235,7 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         val spare = (rules?.damage as? Damage.MorePerSpareEnergy)?.let { spareDamage(it, attack.cost, attacker.energy.map { card -> cards[card].energy }) } ?: 0
         val half = if (rules?.damage == Damage.HalfOfWhatIsLeft) halfOf(foe?.let(::left) ?: USUAL_HP) else 0
         val base = attack.base + spare + half
-        val damage = if (foe == null) base else attackDamage(base, top(attacker), top(foe), attacker.plusPower.size)
+        val damage = if (foe == null) base else attackDamage(base, top(attacker), top(foe).asIn(foe), attacker.plusPower.size)
         return damage + if (attack.text.isEmpty()) 0.0 else EFFECT
     }
 

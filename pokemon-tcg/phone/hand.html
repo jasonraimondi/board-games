@@ -219,10 +219,10 @@
       return found;
     }
 
-    function condition({ damage, left, hp, condition, poisoned, shielded, plusPower, defenders, effects, power, powerWorks }) {
+    function condition({ damage, left, hp, condition, poisoned, shielded, plusPower, defenders, effects, power, powerWorks, weakness, resistance }) {
       return [`${left} of ${hp} HP left`, damage && `${damage} damage`, condition, poisoned && 'Poisoned', shielded && 'Protected',
         ...effects, plusPower && `PlusPower ×${plusPower}`, defenders && `Defender ×${defenders}`,
-        power && (powerWorks ? power : `${power} off`)].filter(Boolean).join(' · ');
+        power && (powerWorks ? power : `${power} off`), weakness && `Now weak to ${weakness}`, resistance && `Now resists ${resistance}`].filter(Boolean).join(' · ');
     }
 
     function energyChip(type, text = type) {
@@ -380,6 +380,7 @@
         return [el('div', { className: 'choices' }, ...ask.options.map(option => {
           if (['Replace', 'Lure', 'Target'].includes(ask.kind)) return pokemonRow(found[option.pokemon], () => answer(option));
           if (ask.kind === 'Energy') return button(`${energyName(option.energy[0])} Energy from ${faces[found[option.pokemon].pokemon.card].name}`, () => answer(option));
+          if (['Weakness', 'Resistance'].includes(ask.kind)) return el('button', { type: 'button', onclick: () => answer(option) }, energyChip(option.energy[0]));
           if (ask.kind === 'Strip') return el('button', { type: 'button', onclick: () => answer(option) },
             ...option.energy.length ? ['Remove ', ...energyChips(grouped(option.energy))] : ['Remove nothing']);
           return button(option.number ? `Take ${plural(option.number, 'extra card')}` : 'No extra cards', () => answer(option));
@@ -417,7 +418,7 @@
           el('h2', {}, `${attack.name} ${attack.damage}`),
           el('p', {}, `Needs ${attack.cost.join(', ')}. ${attack.text}`));
         if (face.text) lines.push(el('p', {}, face.text));
-        if (face.kind === 'Pokemon') lines.push(el('p', {}, [`Weakness: ${face.weakness ?? 'none'}`, `Resistance: ${face.resistance ?? 'none'}`, `Retreat: ${face.retreat}`].join(' · ')));
+        if (face.kind === 'Pokemon') lines.push(el('p', {}, [`Weakness: ${inPlay?.weakness ?? face.weakness ?? 'none'}`, `Resistance: ${inPlay?.resistance ?? face.resistance ?? 'none'}`, `Retreat: ${face.retreat}`].join(' · ')));
         return lines;
       });
     }
@@ -508,7 +509,8 @@
         Lure: `Choose ${other}’s new Active`, Mulligan: `${other} has no Basic`, Bonus: 'Take extra cards?', Prize: 'Take a Prize',
         Replace: 'Choose a new Active', Energy: 'Choose an Energy', Retrieve: 'Take back Energy', Lass: `${other}’s hand`,
         Discard: 'Discard two cards', Search: 'Search your deck', Target: `Choose ${other}’s Pokémon`, Strip: 'Remove up to 2 Energy',
-        Find: 'Take back a Trainer', Offer: 'Choose a Pokémon to trade', Fetch: 'Choose a Pokémon from your deck'
+        Find: 'Take back a Trainer', Offer: 'Choose a Pokémon to trade', Fetch: 'Choose a Pokémon from your deck',
+        Weakness: 'Choose a Weakness', Resistance: 'Choose a Resistance'
       }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
     }
 
@@ -544,6 +546,7 @@
         Bonus: `${other} had no Basic Pokémon`, Prize: 'Tap one here or on Board', Replace: 'Tap one here or on Board',
         Energy: 'Tap one here or on Board', Retrieve: `Choose up to ${ask?.max} cards`, Lass: 'Trainers go back into both decks',
         Discard: `${faces[table.sides[player].discard.at(-1)]?.name} costs two cards from your hand`, Find: 'Tap a card from your discard pile, here or on Board', Search: 'Tap any card. Only you see this', Target: 'Tap one here or on Board',
+        ...ask?.options[0]?.pokemon && ['Weakness', 'Resistance'].includes(ask.kind) && { [ask.kind]: `For ${faces[places()[ask.options[0].pokemon].pokemon.card].name} · here or on Board` },
         Strip: ask?.kind === 'Strip' && `From ${faces[places()[ask.options[0].pokemon].pokemon.card].name} · here or on Board`
       }[ask?.kind];
       if (own) return own;
@@ -556,7 +559,8 @@
         Lure: `${other} chooses from your Bench`, Energy: `${other} chooses an Energy`, Trade: `${other} chooses a card to trade`,
         Retrieve: `${other} takes back Energy`, Lass: `${other} looks at your hand`,
         Discard: `${other} discards two cards`, Search: `${other} searches the deck`, Target: `${other} chooses one of your Pokémon`,
-        Strip: `${other} chooses Energy to remove`, Find: `${other} takes back a Trainer`, Offer: `${other} chooses a Pokémon to trade`, Fetch: `${other} searches the deck`
+        Strip: `${other} chooses Energy to remove`, Find: `${other} takes back a Trainer`, Offer: `${other} chooses a Pokémon to trade`, Fetch: `${other} searches the deck`,
+        Weakness: `${other} chooses a new Weakness`, Resistance: `${other} chooses a new Resistance`
       }[waiting] ?? '';
     }
 

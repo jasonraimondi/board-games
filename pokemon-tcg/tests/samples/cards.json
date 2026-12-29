@@ -733,6 +733,44 @@
         "built": true,
         "units": 0
     },
+    "39": {
+        "number": "39",
+        "name": "Porygon",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 30,
+        "type": "Colorless",
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [
+            {
+                "name": "Conversion 1",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "",
+                "text": "If the Defending Pokémon has a Weakness, you may change it to a type of your choice other than Colorless.",
+                "built": true
+            },
+            {
+                "name": "Conversion 2",
+                "cost": [
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "",
+                "text": "Change Porygon's Resistance to a type of your choice other than Colorless.",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": "Psychic",
+        "retreat": 1,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
     "40": {
         "number": "40",
         "name": "Raticate",
@@ -979,6 +1017,35 @@
         "weakness": null,
         "resistance": "Fighting",
         "retreat": 0,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
+    "51": {
+        "number": "51",
+        "name": "Koffing",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 50,
+        "type": "Grass",
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [
+            {
+                "name": "Foul Gas",
+                "cost": [
+                    "Grass",
+                    "Grass"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Poisoned; if tails, it is now Confused.",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 1,
         "text": "",
         "built": true,
         "units": 0

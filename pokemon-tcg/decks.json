@@ -733,5 +733,99 @@
         "count": 24
       }
     ]
+  },
+  {
+    "name": "Dazed and Confused",
+    "types": [
+      "Grass",
+      "Psychic"
+    ],
+    "cards": [
+      {
+        "number": "17",
+        "name": "Beedrill",
+        "count": 1
+      },
+      {
+        "number": "29",
+        "name": "Haunter",
+        "count": 2
+      },
+      {
+        "number": "30",
+        "name": "Ivysaur",
+        "count": 1
+      },
+      {
+        "number": "31",
+        "name": "Jynx",
+        "count": 3
+      },
+      {
+        "number": "33",
+        "name": "Kakuna",
+        "count": 2
+      },
+      {
+        "number": "39",
+        "name": "Porygon",
+        "count": 2
+      },
+      {
+        "number": "44",
+        "name": "Bulbasaur",
+        "count": 2
+      },
+      {
+        "number": "50",
+        "name": "Gastly",
+        "count": 4
+      },
+      {
+        "number": "51",
+        "name": "Koffing",
+        "count": 2
+      },
+      {
+        "number": "69",
+        "name": "Weedle",
+        "count": 4
+      },
+      {
+        "number": "71",
+        "name": "Computer Search",
+        "count": 1
+      },
+      {
+        "number": "77",
+        "name": "Pokémon Trader",
+        "count": 1
+      },
+      {
+        "number": "84",
+        "name": "PlusPower",
+        "count": 3
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 1
+      },
+      {
+        "number": "92",
+        "name": "Energy Removal",
+        "count": 3
+      },
+      {
+        "number": "99",
+        "name": "Grass Energy",
+        "count": 16
+      },
+      {
+        "number": "101",
+        "name": "Psychic Energy",
+        "count": 12
+      }
+    ]
   }
 ]

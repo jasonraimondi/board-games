@@ -5,7 +5,7 @@ import kotlinx.serialization.json.*
 
 val json = Json { encodeDefaults = true }
 
-val DECKS = listOf("Overgrowth", "Zap!", "Brushfire", "Blackout", "Haymaker", "Rain Dance", "Better Machamp")
+val DECKS = listOf("Overgrowth", "Zap!", "Brushfire", "Blackout", "Haymaker", "Rain Dance", "Better Machamp", "Dazed and Confused")
 
 enum class CardKind { Pokemon, Trainer, Energy }
 

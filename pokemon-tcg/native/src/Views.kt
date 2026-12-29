@@ -62,7 +62,10 @@ data class PokemonView(
     val usedUp: Boolean = false,
     val under: List<String> = emptyList(),
     val power: String? = null,
-    val powerWorks: Boolean = false
+    val powerWorks: Boolean = false,
+    /** Set only if an attack changed it. */
+    val weakness: Energy? = null,
+    val resistance: Energy? = null
 )
 
 @Serializable
@@ -98,7 +101,7 @@ data class AimView(val id: Int, val player: Int, val from: Int?, val targets: Li
 data class Aim(val id: Int, val player: Int, val ask: Int, val card: Int)
 
 fun Ask.onBoard() = options.filter {
-    it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickEnergies || it is PickPrize ||
+    it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickEnergies || it is PickPrize || it is PickType ||
         kind == Kind.Find
 }
 
@@ -158,7 +161,7 @@ private fun InPlay.view(cards: List<CardDef>, turn: Int): PokemonView {
         energy.map { cards[it].energy }.sorted().groupingBy { "$it" }.eachCount(), plusPower.size, condition, poisoned,
         shieldUntil != null && turn <= shieldUntil,
         defenders.size, Lasting.values().filter { has(it, turn) }.map { it.label }, usedUp,
-        stack.dropLast(1).map { cards[it].number }, card.power?.name, card.power != null && powerWorks())
+        stack.dropLast(1).map { cards[it].number }, card.power?.name, card.power != null && powerWorks(), weakness, resistance)
 }
 
 private fun Ask.view(cards: List<CardDef>, offered: List<Option>, shown: List<Int>) = AskView(
@@ -173,6 +176,7 @@ private fun Option.view(cards: List<CardDef>) = when (this) {
     is PickEnergies -> OptionView(key, pokemon = pokemon, energy = this.cards.map { "$it" })
     is Retreat -> OptionView(key, pokemon = target, energy = pay.map { "$it" })
     is Attack -> OptionView(key, number = index)
+    is PickType -> OptionView(key, pokemon = pokemon, energy = listOf(type.name))
     is PickPrize -> OptionView(key, number = slot)
     is PickNumber -> OptionView(key, number = n)
     EndTurn, Seen -> OptionView(key)

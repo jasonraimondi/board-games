@@ -745,3 +745,11 @@ Daniel Cantu's tournament deck, printed in Top Deck 1, December 1999, p. 31.
 - **Pokémon (24):** 2 Machamp, 4 Machoke, 2 Raticate, 4 Machop, 4 Onix, 4 Rattata, 4 Sandshrew
 - **Trainers (12):** 1 Computer Search, 1 Pokémon Trader, 3 Defender, 1 Professor Oak, 2 Bill, 2 Gust of Wind, 2 Switch
 - **Energy (24):** 24 Fighting Energy
+
+### Dazed and Confused (Grass and Psychic, 60 cards)
+
+From the same page of The Duelist 36, April 1999, p. 75. Not known as a tournament deck.
+
+- **Pokémon (23):** 1 Beedrill, 2 Haunter, 1 Ivysaur, 3 Jynx, 2 Kakuna, 2 Porygon, 2 Bulbasaur, 4 Gastly, 2 Koffing, 4 Weedle
+- **Trainers (9):** 1 Computer Search, 1 Pokémon Trader, 3 PlusPower, 1 Professor Oak, 3 Energy Removal
+- **Energy (28):** 16 Grass Energy, 12 Psychic Energy

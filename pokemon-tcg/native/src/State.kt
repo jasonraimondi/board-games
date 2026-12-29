@@ -16,7 +16,7 @@ enum class Lasting(val label: String) {
 }
 enum class Phase { Setup, Turn, Over }
 enum class Reason { Prizes, NoPokemon, EmptyDeck }
-enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find, Offer, Fetch }
+enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find, Offer, Fetch, Weakness, Resistance }
 
 data class Ask(
     val id: Int,
@@ -48,6 +48,7 @@ data class PickEnergy(val pokemon: Int, val card: EnergyCard) : Option { overrid
 data class PickEnergies(val pokemon: Int, val cards: List<EnergyCard>) : Option {
     override val key = "energies:$pokemon" + if (cards.isEmpty()) "" else cards.joinToString(",", ":")
 }
+data class PickType(val type: Energy, val pokemon: Int) : Option { override val key = "type:$type" }
 data class PickPrize(val slot: Int) : Option { override val key = "prize:$slot" }
 data class PickNumber(val n: Int) : Option { override val key = "number:$n" }
 data object Seen : Option { override val key = "seen" }
@@ -67,7 +68,9 @@ data class InPlay(
     val defenders: List<Int> = emptyList(),
     val effects: Map<Lasting, Int> = emptyMap(),
     val usedUp: Boolean = false,
-    val doomed: Boolean = false
+    val doomed: Boolean = false,
+    val weakness: Energy? = null,
+    val resistance: Energy? = null
 ) {
     fun powerWorks() = condition == null
     fun has(effect: Lasting, turn: Int) = effects[effect].let { it != null && turn <= it }
@@ -93,7 +96,7 @@ sealed interface Step {
     data class StartTurn(val player: Int) : Step
     data object OpenMenu : Step
     data class Strike(val attack: Int) : Step
-    data class Resolve(val attack: Int, val lured: Int? = null) : Step
+    data class Resolve(val attack: Int, val chosen: Option? = null) : Step
     data object BetweenTurns : Step
     data object KnockOuts : Step
     data class TakePrize(val player: Int) : Step
@@ -124,7 +127,7 @@ data class Event(
 enum class Happening {
     Mulligan, First, Turn, Draw, Bench, Attach, Evolve, Trainer, Retreat, Active, Attack, Coins, Damage, Heal,
     Inflict, Cure, Shield, Discard, KnockOut, Prize, Retrieve, SuddenDeath, Win,
-    Lasting, Bond, Toss, Search, ScoopUp, Trade
+    Lasting, Bond, Toss, Search, ScoopUp, Trade, Weakness, Resistance
 }
 
 const val EVENTS_KEPT = 30

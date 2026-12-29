@@ -21,6 +21,9 @@ fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, plusPowers: In
 /** Half of the remaining HP, rounded up to whole counters. */
 fun halfOf(left: Int) = (left + 2 * COUNTER - 1) / (2 * COUNTER) * COUNTER
 
+/** With the Weakness and Resistance that [pokemon] has now, which an attack may have changed. */
+fun CardDef.asIn(pokemon: InPlay) = copy(weakness = pokemon.weakness ?: weakness, resistance = pokemon.resistance ?: resistance)
+
 fun reduced(damage: Int, defenders: Int) = maxOf(0, damage - DEFENDER * defenders)
 
 fun spareDamage(rule: Damage.MorePerSpareEnergy, cost: List<Energy>, attached: List<EnergyCard>) =

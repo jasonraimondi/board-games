@@ -56,7 +56,9 @@
                             "65"
                         ],
                         "power": null,
-                        "powerWorks": false
+                        "powerWorks": false,
+                        "weakness": null,
+                        "resistance": null
                     },
                     "bench": [
                         {
@@ -80,7 +82,9 @@
                                 "44"
                             ],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         }
                     ],
                     "energyUsed": false
@@ -126,7 +130,9 @@
                             "28"
                         ],
                         "power": null,
-                        "powerWorks": false
+                        "powerWorks": false,
+                        "weakness": null,
+                        "resistance": null
                     },
                     "bench": [
                         {
@@ -147,7 +153,9 @@
                             "usedUp": false,
                             "under": [],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         }
                     ],
                     "energyUsed": false
@@ -272,7 +280,9 @@
                                 "65"
                             ],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         },
                         "bench": [
                             {
@@ -296,7 +306,9 @@
                                     "44"
                                 ],
                                 "power": null,
-                                "powerWorks": false
+                                "powerWorks": false,
+                                "weakness": null,
+                                "resistance": null
                             }
                         ],
                         "energyUsed": false
@@ -342,7 +354,9 @@
                                 "28"
                             ],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         },
                         "bench": [
                             {
@@ -363,7 +377,9 @@
                                 "usedUp": false,
                                 "under": [],
                                 "power": null,
-                                "powerWorks": false
+                                "powerWorks": false,
+                                "weakness": null,
+                                "resistance": null
                             }
                         ],
                         "energyUsed": false
@@ -515,7 +531,9 @@
                                 "65"
                             ],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         },
                         "bench": [
                             {
@@ -539,7 +557,9 @@
                                     "44"
                                 ],
                                 "power": null,
-                                "powerWorks": false
+                                "powerWorks": false,
+                                "weakness": null,
+                                "resistance": null
                             }
                         ],
                         "energyUsed": false
@@ -585,7 +605,9 @@
                                 "28"
                             ],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         },
                         "bench": [
                             {
@@ -606,7 +628,9 @@
                                 "usedUp": false,
                                 "under": [],
                                 "power": null,
-                                "powerWorks": false
+                                "powerWorks": false,
+                                "weakness": null,
+                                "resistance": null
                             }
                         ],
                         "energyUsed": false

@@ -5,8 +5,8 @@ import org.junit.Test
 
 class CardsTest {
     @Test fun allDecksAreReadInFull() {
-        assertEquals(63, BOOK.cards.size)
-        assertEquals(List(7) { 60 }, DECKS.map { BOOK.deck(it).size })
+        assertEquals(65, BOOK.cards.size)
+        assertEquals(List(8) { 60 }, DECKS.map { BOOK.deck(it).size })
         assertEquals(18, BOOK.deck("Brushfire").count { it.name == "Fire Energy" })
         assertEquals(12, BOOK.deck("Zap!").count { it.name == "Lightning Energy" })
         assertEquals(4, BOOK.deck("Blackout").count { it.name == "Machop" })
@@ -18,6 +18,9 @@ class CardsTest {
         assertEquals(mapOf("Machop" to 4, "Onix" to 4, "Rattata" to 4, "Sandshrew" to 4, "Machoke" to 4, "Raticate" to 2, "Machamp" to 2, "Bill" to 2,
             "Computer Search" to 1, "Defender" to 3, "Gust of Wind" to 2, "Pokémon Trader" to 1, "Professor Oak" to 1, "Switch" to 2,
             "Fighting Energy" to 24), copies("Better Machamp"))
+        assertEquals(mapOf("Bulbasaur" to 2, "Gastly" to 4, "Jynx" to 3, "Koffing" to 2, "Porygon" to 2, "Weedle" to 4, "Haunter" to 2, "Ivysaur" to 1,
+            "Kakuna" to 2, "Beedrill" to 1, "Computer Search" to 1, "Energy Removal" to 3, "PlusPower" to 3, "Pokémon Trader" to 1, "Professor Oak" to 1,
+            "Grass Energy" to 16, "Psychic Energy" to 12), copies("Dazed and Confused"))
         assertEquals("Squirtle", BOOK.cards.getValue("2").basic)
     }
 
@@ -41,7 +44,7 @@ class CardsTest {
 
     @Test fun everyAttackWithTextHasItsEffect() {
         val withText = BOOK.cards.values.flatMap { card -> card.attacks.filter { it.text.isNotEmpty() }.map { card.number to it.name } }
-        assertEquals(47, withText.size)
+        assertEquals(50, withText.size)
         assertEquals(withText.toSet(), ATTACKS.keys)
         assertTrue(BOOK.cards.values.all { card -> card.attacks.all { it.built } })
     }

@@ -11,7 +11,8 @@ var menu := false
 var decks := [{"name": "Overgrowth", "energy": ["Grass", "Water"]}, {"name": "Zap!", "energy": ["Lightning", "Psychic"]},
 	{"name": "Brushfire", "energy": ["Grass", "Fire"]}, {"name": "Blackout", "energy": ["Water", "Fighting"]},
 	{"name": "Haymaker", "energy": ["Lightning", "Fighting"]}, {"name": "Rain Dance", "energy": ["Water"]},
-	{"name": "Better Machamp", "energy": ["Fighting"]}]
+	{"name": "Better Machamp", "energy": ["Fighting"]},
+	{"name": "Dazed and Confused", "energy": ["Grass", "Psychic"]}]
 
 func tableBoard() -> String:
 	var board: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/samples/%s.json" % moment)).board

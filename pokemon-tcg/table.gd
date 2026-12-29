@@ -44,7 +44,8 @@ const RESULT := Rect2(1082, 36, 810, 308)
 const MARKS := {"Poisoned": Color("7a3d9c"), "Confused": Color("a8580f"), "Paralyzed": Color("8a7400"), "Protected": Color("2c6f78"),
 	"Asleep": Color("3f5fa8"), "Defender": Color("4f6b33"), "Barrier": Color("2c6f78"), "Harden": Color("6e5a44"), "Sand-attack": Color("8a6a1e"),
 	"Destiny Bond": Color("5b2d6e"), "Rain Dance": Color("1f63a8"), "Rain Dance off": Color("4a5560"),
-	"Strikes Back": Color("9c3b2a"), "Strikes Back off": Color("4a5560")}
+	"Strikes Back": Color("9c3b2a"), "Strikes Back off": Color("4a5560"),
+	"Weak": Color("7a4a1a"), "Resists": Color("2c5f4a")}
 const SHORT := {"Sand-attack": "Sand", "Destiny Bond": "Bond", "Rain Dance": "Rain", "Rain Dance off": "Rain off", "Strikes Back": "Strikes", "Strikes Back off": "Str. off"}
 const LASTS := {"Barrier": "%s is behind a Barrier", "Harden": "%s hardened", "Sand-attack": "%s has sand in its eyes",
 	"Destiny Bond": "%s made a Destiny Bond"}
@@ -73,14 +74,15 @@ const HEADLINES := {"Mulligan": "Look at your phone", "Bonus": "Choose extra car
 	"Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure", "Energy": "Choose an Energy",
 	"Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Lass": "Look at your phone",
 	"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy",
-	"Find": "Take back a Trainer", "Offer": "Choose a Pokémon to trade", "Fetch": "Search your deck"}
+	"Find": "Take back a Trainer", "Offer": "Choose a Pokémon to trade", "Fetch": "Search your deck",
+	"Weakness": "Choose a Weakness", "Resistance": "Choose a Resistance"}
 const WAITS := {"Mulligan": "%s is looking at your hand.", "Bonus": "%s chooses extra cards.", "Active": "%s chooses an Active Pokémon.",
 	"Bench": "%s chooses Pokémon for the Bench.", "Prize": "%s takes a Prize.", "Replace": "%s chooses a new Active.",
 	"Lure": "%s chooses from your Bench.", "Energy": "%s chooses an Energy.", "Trade": "%s chooses a card to trade.",
 	"Retrieve": "%s takes back Energy.", "Lass": "%s is looking at your hand.",
 	"Discard": "%s discards two cards.", "Search": "%s searches the deck.", "Target": "%s chooses one of your Pokémon.",
 	"Strip": "%s chooses Energy to remove.", "Find": "%s takes back a Trainer.", "Offer": "%s chooses a Pokémon to trade.",
-	"Fetch": "%s searches the deck."}
+	"Fetch": "%s searches the deck.", "Weakness": "%s chooses a new Weakness.", "Resistance": "%s chooses a new Resistance."}
 
 var plugin: Object
 # What the table draws. While motion runs it is behind `latest`.
@@ -690,17 +692,31 @@ func _marks(pokemon: Dictionary) -> Array:
 		marks.append("Defender")
 	if pokemon.power:
 		marks.append(pokemon.power + ("" if pokemon.powerWorks else " off"))
+	if pokemon.weakness:
+		marks.append("Weak " + pokemon.weakness)
+	if pokemon.resistance:
+		marks.append("Resists " + pokemon.resistance)
 	return marks + pokemon.effects
 
 func _small_mark(rect: Rect2, mark: String) -> void:
-	_box(rect, MARKS[mark], 10)
-	_text(rect.position.x + 2, rect.position.y + 25, rect.size.x - 4, SHORT.get(mark, mark), 24)
+	_box(rect, _mark_color(mark), 10)
+	var type := mark.get_slice(" ", 1)
+	if type in ENERGY:
+		_text(rect.position.x + 6, rect.position.y + 25, rect.size.x - 38, mark.get_slice(" ", 0), 24)
+		_energy(type, Vector2(rect.end.x - 18, rect.get_center().y), 13)
+	else:
+		_text(rect.position.x + 2, rect.position.y + 25, rect.size.x - 4, SHORT.get(mark, mark), 24)
+
+func _mark_color(mark: String) -> Color:
+	return MARKS.get(mark, MARKS.get(mark.get_slice(" ", 0), DIM))
 
 func _mark(rect: Rect2, mark: String, defenders: int) -> void:
-	_box(rect, MARKS[mark], 10)
+	_box(rect, _mark_color(mark), 10)
 	var center := rect.position + Vector2(22, rect.size.y / 2)
 	var letter: String = {"Confused": "?", "Asleep": "Z", "Sand-attack": "?", "Destiny Bond": "!"}.get(mark, "")
-	if letter:
+	if mark.get_slice(" ", 1) in ENERGY:
+		_energy(mark.get_slice(" ", 1), center, 14)
+	elif letter:
 		_text(center.x - 14, center.y + 10, 28, letter, 30)
 	else:
 		_symbol({"Poisoned": "Water", "Rain Dance": "Water", "Rain Dance off": "Water", "Strikes Back": "Fighting", "Strikes Back off": "Fighting", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
@@ -819,6 +835,8 @@ func _actions(player: int, side: Dictionary, turn: bool) -> void:
 			ask.options.map(func(option): return _answer(ask, option)), 6)
 	elif ask and ask.kind == "Find":
 		_trainer_choices(ask)
+	elif ask and ask.kind in ["Weakness", "Resistance"]:
+		_type_choices("New %s of %s" % [ask.kind, _pokemon_name(ask.options[0].pokemon)], ask)
 	elif ask and ask.kind != "Menu":
 		var words: Array = PROMPTS[ask.kind]
 		_prompt(words[0], words[1].replace("%s", _who(1 - player)))
@@ -841,6 +859,15 @@ func _energy_choices(title: String, choices: Array, keys: Array, room: int) -> v
 		var rect := Rect2(1102 + 194 * (i % columns), 104 + 78 * floori(i / float(columns)), 184, 70)
 		_button(keys[i], rect, "" if choices[i] else "Nothing", INK, 30)
 		_energy_row(choices[i], rect.get_center())
+
+func _type_choices(title: String, ask: Dictionary) -> void:
+	_prompt(title, "")
+	for i in ask.options.size():
+		var type: String = ask.options[i].energy[0]
+		var rect := Rect2(1102 + 194 * (i % 2), 104 + 78 * floori(i / 2.0), 184, 70)
+		_button(_answer(ask, ask.options[i]), rect, "")
+		_energy(type, rect.position + Vector2(32, 35), 22)
+		_text(rect.position.x + 60, rect.position.y + 45, 118, type, 28, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 
 func _trainer_choices(ask: Dictionary) -> void:
 	_prompt("Item Finder", "", GLOW, RESULT)
@@ -996,6 +1023,8 @@ func _line(event: Dictionary) -> String:
 		"Cure": return "%s: no longer %s" % [pokemon, event.text]
 		"Shield": return "%s is protected" % pokemon
 		"Lasting": return LASTS[event.text] % pokemon
+		"Weakness": return "%s is now weak to %s" % [pokemon, event.text]
+		"Resistance": return "%s now resists %s" % [pokemon, event.text]
 		"Bond": return "Destiny Bond takes %s too" % pokemon
 		"Toss": return "%s discarded %d %s" % [who, event.cards.size(), "card" if event.cards.size() == 1 else "cards"]
 		"Search": return "%s took a card from the deck" % who
@@ -1236,6 +1265,9 @@ func _play(entry: Dictionary, part: float) -> void:
 			_both_ways(spot.get_center(), event.text, 38, MARKS[event.text], part)
 		"Bond":
 			_both_ways(spot.get_center(), "Destiny Bond", 38, MARKS["Destiny Bond"], part)
+		"Weakness", "Resistance":
+			var short: String = {"Weakness": "Weak", "Resistance": "Resists"}[event.kind]
+			_both_ways(spot.get_center(), "%s %s" % [short, event.text], 38, MARKS[short], part)
 		"Toss":
 			for i in event.cards.size():
 				var flown := clampf((part * entry.time - .08 * i) / .4, 0, 1)

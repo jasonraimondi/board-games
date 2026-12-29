@@ -64,6 +64,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - `defenders` holds attached Defenders. They go at the end of the opponent's turn, PlusPower at the end of its owner's.
 - `effects` maps each `Lasting` effect to the last turn in which it works. Reaching the Bench or evolving clears it. `usedUp` (Leek Slap) stays as long as the Pokémon is in play. `doomed` is a Knock Out by Destiny Bond, whatever the damage.
 - `State.step` goes up by one with each accepted answer. `nextAsk` and `nextEvent` never go back, also not for Sudden Death. A rematch is a new `Game`, so all of them, and Pokémon IDs, start again.
+- `PokemonView.weakness` and `resistance` are null unless an attack changed them.
 - A Pokémon Power is `CardDef.power`, and `powerWorks` tells whether it is on. A Power that only allows more has no option of its own: the ordinary option carries its name in `power`. Rain Dance does that for Water Energy, and such a `Play` leaves `energyTurn` alone. `PokemonView.under` lists the cards below the top one.
 - JSON numbers arrive in Godot as floats. Every field is always present; "none" is `null`, or `[]` for lists.
 
@@ -85,6 +86,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Prize` | The player who takes a Prize | `PickPrize` | 1 | Both |
 | `Replace` | The player whose Active is gone, after a Knock Out or Scoop Up | `PickPokemon` from the Bench | 1 | Both |
 | `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Both |
+| `Weakness`, `Resistance` | Porygon's attacks, before any coin flip. Conversion 1 asks only if the Defending Pokémon has a Weakness and no Barrier | `PickType`: `energy` the type, `pokemon` the one that changes | 1 | Both |
 | `Energy` | Super Potion, Energy Removal or the cost of Super Energy Removal, if types differ | `PickEnergy` | 1 | Both |
 | `Trade` | Energy Retrieval: the card to give up | `PickCard` from the hand | 1 | Phone |
 | `Retrieve` | Energy Retrieval: Energy to take back. Not asked if the discard pile held none before the trade | `PickCard` from the discard pile | 0–2 | Phone |
@@ -207,6 +209,7 @@ The computer is a side without a phone. Its `PlayerView.name` is `Computer`, whi
 | `Toss` | `player` discards `cards` from the hand |
 | `Search` | `player` took a card from the deck. The card stays secret |
 | `Discard` | `pokemon` it was attached to, `card` |
+| `Weakness`, `Resistance` | `pokemon`, `text` its new type |
 | `KnockOut` | `pokemon`, `card` its top card |
 | `Prize` | `player` who takes it, `amount` slot |
 | `Retrieve` | `player`, `card` one Energy or Trainer taken back |

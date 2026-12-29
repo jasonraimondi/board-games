@@ -41,7 +41,9 @@
                         "usedUp": false,
                         "under": [],
                         "power": null,
-                        "powerWorks": false
+                        "powerWorks": false,
+                        "weakness": null,
+                        "resistance": null
                     },
                     "bench": [],
                     "energyUsed": false
@@ -126,7 +128,9 @@
                             "usedUp": false,
                             "under": [],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         },
                         "bench": [],
                         "energyUsed": false
@@ -248,7 +252,9 @@
                             "usedUp": false,
                             "under": [],
                             "power": null,
-                            "powerWorks": false
+                            "powerWorks": false,
+                            "weakness": null,
+                            "resistance": null
                         },
                         "bench": [],
                         "energyUsed": false

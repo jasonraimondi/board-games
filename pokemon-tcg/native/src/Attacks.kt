@@ -16,6 +16,7 @@ sealed interface Damage {
 sealed interface Effect {
     data class OnHeads(val effect: Effect) : Effect
     data class OnTails(val effect: Effect) : Effect
+    data class EitherWay(val heads: Effect, val tails: Effect) : Effect
     data class Inflict(val condition: Condition) : Effect
     data object Poison : Effect
     data class HurtSelf(val amount: Int) : Effect
@@ -23,6 +24,8 @@ sealed interface Effect {
     data object Recover : Effect
     data object Shield : Effect
     data object Lure : Effect
+    data object ChangeWeakness : Effect
+    data object ChangeResistance : Effect
     data class Last(val by: Lasting) : Effect
     data object SandAttack : Effect
     data class HurtBenches(val amount: Int) : Effect
@@ -77,12 +80,15 @@ val ATTACKS = mapOf(
     ("32" to "Recover") to AttackDef(Effect.Recover, discard = Energy.Psychic),
     ("34" to "Karate Chop") to AttackDef(damage = Damage.LessPerOwnCounter),
     ("34" to "Submission") to AttackDef(Effect.HurtSelf(20)),
+    ("39" to "Conversion 1") to AttackDef(Effect.ChangeWeakness),
+    ("39" to "Conversion 2") to AttackDef(Effect.ChangeResistance),
     ("40" to "Super Fang") to AttackDef(damage = Damage.HalfOfWhatIsLeft),
     ("42" to "Withdraw") to shieldOnHeads,
     ("43" to "Psyshock") to paralyzeOnHeads,
     ("49" to "Confuse Ray") to confuseOnHeads,
     ("50" to "Sleeping Gas") to AttackDef(Effect.OnHeads(Effect.Inflict(Condition.Asleep))),
     ("50" to "Destiny Bond") to AttackDef(Effect.Last(Lasting.DestinyBond), discard = Energy.Psychic),
+    ("51" to "Foul Gas") to AttackDef(Effect.EitherWay(Effect.Poison, Effect.Inflict(Condition.Confused))),
     ("53" to "Thunder Wave") to paralyzeOnHeads,
     ("53" to "Selfdestruct") to AttackDef(Effect.HurtBenches(10), Effect.HurtSelf(40)),
     ("56" to "Harden") to AttackDef(Effect.Last(Lasting.Harden)),
