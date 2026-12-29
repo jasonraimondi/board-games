@@ -30,7 +30,18 @@ const connects = (island: Island, cell: Cell, terrain: Terrain) =>
     return isStart(neighbor) || island.squares.get(keyOf(neighbor))?.terrain === terrain
   })
 
+const knownPlacements = new WeakMap<Island, Map<Tile, readonly Placement[]>>()
+
+/** Remembered, because the view asks many times for every contact frame of a drag. */
 export function legalPlacements(island: Island, tile: Tile): readonly Placement[] {
+  const known = knownPlacements.get(island) ?? new Map<Tile, readonly Placement[]>()
+  knownPlacements.set(island, known)
+  const placements = known.get(tile) ?? findPlacements(island, tile)
+  known.set(tile, placements)
+  return placements
+}
+
+function findPlacements(island: Island, tile: Tile): readonly Placement[] {
   const { minX, maxX, minY, maxY } = bounds(island)
   const reach = island.size - 1
   const isOpen = (cell: Cell) =>

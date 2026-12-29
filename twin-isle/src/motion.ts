@@ -3,7 +3,7 @@ import type { Point } from './layout.ts'
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 function play(element: Element, frames: Keyframe[], timing: KeyframeAnimationOptions) {
-  if (!calm.matches) element.animate(frames, { easing: 'ease-out', ...timing })
+  if (!calm.matches) return element.animate(frames, { easing: 'ease-out', ...timing })
 }
 
 export const settle = (square: SVGElement, middle: Point) => {
@@ -11,12 +11,20 @@ export const settle = (square: SVGElement, middle: Point) => {
   play(square, [{ scale: 1.16, offset: 0 }, { scale: 0.97, offset: 0.7 }, { scale: 1, offset: 1 }], { duration: 260 })
 }
 
-export const slide = (chart: Element, from: string, to: string) =>
-  play(chart, [{ transform: from }, { transform: to }], { duration: 250 })
+const slides = new WeakMap<Element, Animation>()
 
-/** Ends a slide at once, so a tile is never aimed at an island that is still moving. */
+export function slide(chart: Element, from: string, to: string) {
+  const animation = play(chart, [{ transform: from }, { transform: to }], { duration: 250 })
+  if (animation) slides.set(chart, animation)
+}
+
+/**
+ * Ends a slide at once, so a tile is never aimed at an island that is still moving.
+ * It runs on every frame of a drag, so it must not call getAnimations(), which recalculates styles.
+ */
 export function holdStill(chart: Element) {
-  for (const animation of chart.getAnimations()) animation.finish()
+  slides.get(chart)?.finish()
+  slides.delete(chart)
 }
 
 export const moveOver = (slot: Element, distance: number) =>

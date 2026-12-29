@@ -185,3 +185,10 @@ test('a 7×7 island needs three squares on every side and 48 placed squares', ()
   const full = [row, row, row, 'P0 P0 P0 S P0 P0 P0', row, row, row].join('\n')
   assert.deepEqual(bonuses(island(full, 7)), { centered: 10, complete: 5 })
 })
+
+test('an island works out the places for a tile once, however often a drag asks', () => {
+  const start = createIsland(5)
+  const first = legalPlacements(start, tiles[0]!)
+  assert.equal(legalPlacements(start, tiles[0]!), first)
+  assert.notEqual(legalPlacements(start, tiles[1]!), first)
+})
