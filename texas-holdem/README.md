@@ -6,7 +6,7 @@ Two to six people share Board and use their phones to peek and bet. Play no-limi
 
 ## Build on this Mac
 
-Use Godot 4.6.3 and its matching Android export templates, Temurin 17, and the Android SDK paths in `build.sh`. The Gradle template compiles against installed API 36 and Build Tools 36.1.0; the exporter also uses Build Tools 35.0.1. `prepare.sh` pins the installed NDK 28.1.13356709 and copies the private Board Godot SDK 1.0.0-beta.1 from `../sdk/` and Arcade 1.4.2 from `../scrap-salvo/public/model.tflite`. The SDK zip is committed. Keep the Arcade model, the extracted addon, and generated files out of git.
+Use Godot 4.6.3 and its matching Android export templates, Temurin 17, and the Android SDK paths in `build.sh`. The Gradle template compiles against installed API 36 and Build Tools 36.1.0; the exporter also uses Build Tools 35.0.1. `prepare.sh` pins the installed NDK 28.1.13356709 and copies the private Board Godot SDK 1.0.0-beta.1 from `../sdk/` and Arcade 1.4.2 from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The SDK zip is committed. Keep the Arcade model, the extracted addon, and generated files out of git.
 
 From `texas-holdem/`:
 

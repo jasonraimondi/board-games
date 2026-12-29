@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 sdk=board-godot-sdk-v1.0.0-beta.1
 templates="$HOME/Library/Application Support/Godot/export_templates/4.6.3.stable"
+main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 mkdir -p assets/models build android
 touch build/.gdignore
 if [ ! -d addons/board_sdk ]; then
@@ -11,7 +12,7 @@ if [ ! -d addons/board_sdk ]; then
     mv "build/$sdk/addon/addons/board_sdk" addons/
 fi
 if [ ! -f assets/models/arcade_v1.4.2.tflite ]; then
-    cp ../scrap-salvo/public/model.tflite assets/models/arcade_v1.4.2.tflite
+    cp "$main/scrap-salvo/public/model.tflite" assets/models/arcade_v1.4.2.tflite
 fi
 echo '513ee18dada151991770884cab3ac5b31c9b84c489b484a7b3fec174d3e34cad  assets/models/arcade_v1.4.2.tflite' | shasum -a 256 -c -
 if [ ! -d android/build ]; then

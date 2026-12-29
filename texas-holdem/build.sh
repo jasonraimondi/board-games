@@ -41,8 +41,8 @@ if [ "${1:-}" = test ] || [ "${1:-}" = family-test ]; then
         output=$("$godot" --headless --script res://tests/exit.gd -- "$mode")
         echo "$output" | grep "Exit check: $mode"
     done
-    export AGENT_BROWSER_SOCKET_DIR="$PWD/build/browser"
-    mkdir -p "$AGENT_BROWSER_SOCKET_DIR"
+    AGENT_BROWSER_SOCKET_DIR=$(mktemp -d "${TMPDIR:-/tmp}/holdem.XXXXXX")
+    export AGENT_BROWSER_SOCKET_DIR
     filters=()
     if [ "$1" = family-test ]; then
         filters=(--tests 'family.*')
