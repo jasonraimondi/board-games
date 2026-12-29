@@ -5,6 +5,8 @@ private const val PRIZES = 6
 private const val BENCH = 5
 private const val MULLIGAN_BONUS = 2
 private const val RAIN_DANCE = "Rain Dance"
+private const val STRIKES_BACK = "Strikes Back"
+private const val STRIKE_BACK_DAMAGE = 10
 private val CONFUSED = Condition.Confused.name
 private val ASLEEP = Condition.Asleep.name
 
@@ -178,7 +180,9 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
 
     /** A Pokémon Power works from the Bench too. */
     private fun rainDances(side: Side, card: Int, target: InPlay) = cards[card].type == Energy.Water && top(target).type == Energy.Water &&
-        side.inPlay().any { top(it).power?.name == RAIN_DANCE && it.powerWorks() }
+        side.inPlay().any { it.uses(RAIN_DANCE) }
+
+    private fun InPlay.uses(power: String) = top(this).power?.name == power && powerWorks()
 
     internal fun canEvolve(pokemon: InPlay) =
         state.turn > 2 && pokemon.enteredTurn != state.turn && pokemon.evolvedTurn != state.turn
@@ -280,6 +284,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
             Damage.LessPerOwnCounter -> maxOf(0, attack.base - attacker.damage)
             Damage.MorePerCounter -> attack.base + defender.damage
             Damage.MorePerEnergy -> attack.base + DAMAGE_PER_ENERGY * defender.energy.size
+            Damage.HalfOfWhatIsLeft -> halfOf(top(defender).hp - defender.damage)
             is Damage.MorePerSpareEnergy -> attack.base + spareDamage(damage, attack.cost, attacker.energy.map { cards[it].energy })
             is Damage.MoreOrHurtSelf ->
                 if (flip(1, attack.name) == 1) attack.base + damage.amount else attack.base.also { recoil = damage.amount }
@@ -287,7 +292,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         val shielded = defender.shieldUntil != null && state.turn <= defender.shieldUntil || defender.has(Lasting.Barrier, state.turn)
         val dealt = attackDamage(base, top(attacker), top(defender), attacker.plusPower.size, defender.defenders.size,
             shielded, defender.has(Lasting.Harden, state.turn))
-        hurt(1 - state.player, defender, dealt, "attack")
+        hurtByAttack(1 - state.player, defender, dealt)
         if (recoil > 0) hurtSelf(recoil)
         for (effect in rules.effects) apply(effect, attack.name, dealt, step.lured)
         if (defender.has(Lasting.DestinyBond, state.turn) && defender.damage + dealt >= top(defender).hp) {
@@ -323,8 +328,15 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
             is Effect.Last -> last(player, attacker, effect.by)
             Effect.SandAttack -> if (!barred) last(1 - player, defender, Lasting.SandAttack)
             is Effect.HurtBenches -> for (owner in listOf(1 - player, player)) for (pokemon in side(owner).bench)
-                hurt(owner, pokemon, reduced(effect.amount, pokemon.defenders.size), "attack")
+                hurtByAttack(owner, pokemon, reduced(effect.amount, pokemon.defenders.size))
         }
+    }
+
+    /** [pokemon] as it was before the attack, because Strikes Back works against the attack that puts Machamp to sleep. */
+    private fun hurtByAttack(owner: Int, pokemon: InPlay, amount: Int) {
+        hurt(owner, pokemon, amount, "attack")
+        if (amount > 0 && owner != state.player && pokemon.uses(STRIKES_BACK))
+            hurt(state.player, side(state.player).active!!, STRIKE_BACK_DAMAGE, STRIKES_BACK)
     }
 
     private fun last(player: Int, pokemon: InPlay, effect: Lasting) {

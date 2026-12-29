@@ -737,3 +737,11 @@ Daniel Cantu's tournament deck, printed in Top Deck 1, December 1999, p. 31.
 - **Pokémon (16):** 4 Blastoise, 2 Gyarados, 3 Magikarp, 4 Squirtle, 3 Wartortle
 - **Trainers (19):** 4 Bill, 3 Computer Search, 3 Item Finder, 4 Pokémon Breeder, 1 Pokémon Trader, 4 Professor Oak
 - **Energy (25):** 25 Water Energy
+
+### Better Machamp (Fighting, 60 cards)
+
+"Building a Better Machamp" by Michael Mikaelian, in The Duelist 36, the magazine of Wizards, April 1999, p. 75. Not known as a tournament deck.
+
+- **Pokémon (24):** 2 Machamp, 4 Machoke, 2 Raticate, 4 Machop, 4 Onix, 4 Rattata, 4 Sandshrew
+- **Trainers (12):** 1 Computer Search, 1 Pokémon Trader, 3 Defender, 1 Professor Oak, 2 Bill, 2 Gust of Wind, 2 Switch
+- **Energy (24):** 24 Fighting Energy

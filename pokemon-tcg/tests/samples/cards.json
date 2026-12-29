@@ -113,6 +113,40 @@
         "built": true,
         "units": 0
     },
+    "8": {
+        "number": "8",
+        "name": "Machamp",
+        "kind": "Pokemon",
+        "stage": 2,
+        "hp": 100,
+        "type": "Fighting",
+        "evolvesFrom": "Machoke",
+        "basic": "Machop",
+        "power": {
+            "name": "Strikes Back",
+            "text": "Whenever your opponent's attack damages Machamp (even if Machamp is Knocked Out), this power does 10 damage to the attacking Pokémon. (Don't apply Weakness and Resistance.) This power can't be used if Machamp is already Asleep, Confused, or Paralyzed when your opponent attacks."
+        },
+        "attacks": [
+            {
+                "name": "Seismic Toss",
+                "cost": [
+                    "Fighting",
+                    "Fighting",
+                    "Fighting",
+                    "Colorless"
+                ],
+                "damage": "60",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Psychic",
+        "resistance": null,
+        "retreat": 3,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
     "10": {
         "number": "10",
         "name": "Mewtwo",
@@ -699,6 +733,45 @@
         "built": true,
         "units": 0
     },
+    "40": {
+        "number": "40",
+        "name": "Raticate",
+        "kind": "Pokemon",
+        "stage": 1,
+        "hp": 60,
+        "type": "Colorless",
+        "evolvesFrom": "Rattata",
+        "basic": "Rattata",
+        "power": null,
+        "attacks": [
+            {
+                "name": "Bite",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "20",
+                "text": "",
+                "built": true
+            },
+            {
+                "name": "Super Fang",
+                "cost": [
+                    "Colorless",
+                    "Colorless",
+                    "Colorless"
+                ],
+                "damage": "?",
+                "text": "Does damage to the Defending Pokémon equal to half the Defending Pokémon's remaining HP (rounded up to the nearest 10).",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": "Psychic",
+        "retreat": 1,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
     "42": {
         "number": "42",
         "name": "Wartortle",
@@ -1076,6 +1149,34 @@
         "weakness": "Fighting",
         "resistance": null,
         "retreat": 1,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
+    "61": {
+        "number": "61",
+        "name": "Rattata",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 30,
+        "type": "Colorless",
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [
+            {
+                "name": "Bite",
+                "cost": [
+                    "Colorless"
+                ],
+                "damage": "20",
+                "text": "",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": "Psychic",
+        "retreat": 0,
         "text": "",
         "built": true,
         "units": 0

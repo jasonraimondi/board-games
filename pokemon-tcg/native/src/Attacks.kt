@@ -7,6 +7,7 @@ sealed interface Damage {
     data object LessPerOwnCounter : Damage
     data object MorePerCounter : Damage
     data object MorePerEnergy : Damage
+    data object HalfOfWhatIsLeft : Damage
     data class MoreOrHurtSelf(val amount: Int) : Damage
     /** More for each Energy of [type] beyond the cost, up to [most]. */
     data class MorePerSpareEnergy(val type: Energy, val most: Int) : Damage
@@ -76,6 +77,7 @@ val ATTACKS = mapOf(
     ("32" to "Recover") to AttackDef(Effect.Recover, discard = Energy.Psychic),
     ("34" to "Karate Chop") to AttackDef(damage = Damage.LessPerOwnCounter),
     ("34" to "Submission") to AttackDef(Effect.HurtSelf(20)),
+    ("40" to "Super Fang") to AttackDef(damage = Damage.HalfOfWhatIsLeft),
     ("42" to "Withdraw") to shieldOnHeads,
     ("43" to "Psyshock") to paralyzeOnHeads,
     ("49" to "Confuse Ray") to confuseOnHeads,

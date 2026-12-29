@@ -219,9 +219,10 @@
       return found;
     }
 
-    function condition({ damage, left, hp, condition, poisoned, shielded, plusPower, defenders, effects }) {
+    function condition({ damage, left, hp, condition, poisoned, shielded, plusPower, defenders, effects, power, powerWorks }) {
       return [`${left} of ${hp} HP left`, damage && `${damage} damage`, condition, poisoned && 'Poisoned', shielded && 'Protected',
-        ...effects, plusPower && `PlusPower ×${plusPower}`, defenders && `Defender ×${defenders}`].filter(Boolean).join(' · ');
+        ...effects, plusPower && `PlusPower ×${plusPower}`, defenders && `Defender ×${defenders}`,
+        power && (powerWorks ? power : `${power} off`)].filter(Boolean).join(' · ');
     }
 
     function energyChip(type, text = type) {
@@ -313,7 +314,7 @@
 
     const powers = () => {
       const { active, bench } = view.table.sides[view.player];
-      return [active, ...bench].filter(pokemon => pokemon?.power);
+      return [active, ...bench].filter(pokemon => pokemon?.power === 'Rain Dance');
     };
     const rainWorks = () => powers().some(({ powerWorks }) => powerWorks);
     const rainOff = () => `Rain Dance is off: ${faces[powers()[0].card].name} is ${powers()[0].condition}`;

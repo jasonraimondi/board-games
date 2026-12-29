@@ -650,5 +650,88 @@
         "count": 25
       }
     ]
+  },
+  {
+    "name": "Better Machamp",
+    "types": [
+      "Fighting"
+    ],
+    "cards": [
+      {
+        "number": "8",
+        "name": "Machamp",
+        "count": 2
+      },
+      {
+        "number": "34",
+        "name": "Machoke",
+        "count": 4
+      },
+      {
+        "number": "40",
+        "name": "Raticate",
+        "count": 2
+      },
+      {
+        "number": "52",
+        "name": "Machop",
+        "count": 4
+      },
+      {
+        "number": "56",
+        "name": "Onix",
+        "count": 4
+      },
+      {
+        "number": "61",
+        "name": "Rattata",
+        "count": 4
+      },
+      {
+        "number": "62",
+        "name": "Sandshrew",
+        "count": 4
+      },
+      {
+        "number": "71",
+        "name": "Computer Search",
+        "count": 1
+      },
+      {
+        "number": "77",
+        "name": "Pokémon Trader",
+        "count": 1
+      },
+      {
+        "number": "80",
+        "name": "Defender",
+        "count": 3
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 1
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 2
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 2
+      },
+      {
+        "number": "95",
+        "name": "Switch",
+        "count": 2
+      },
+      {
+        "number": "97",
+        "name": "Fighting Energy",
+        "count": 24
+      }
+    ]
   }
 ]

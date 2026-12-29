@@ -101,8 +101,8 @@ class SaveTest {
             return before
         }
 
-        fun playToTheEnd(seed: Long, restartedAt: MutableSet<Kind>): Int {
-            restart { edit { it.withSeed(seed) } }
+        fun playToTheEnd(seed: Long, decks: List<String>, restartedAt: MutableSet<Kind>): Int {
+            restart { edit { it.withSeed(seed, decks) } }
             assertNull(board().notice)
             val random = Random(seed)
             var answers = 0
@@ -129,7 +129,8 @@ class SaveTest {
         val answers = mutableListOf<Int>()
         while (restartedAt.size < Kind.values().size) {
             assertTrue("never asked: ${Kind.values().toSet() - restartedAt}", answers.size < PAIRINGS)
-            answers += playToTheEnd(7_312_045_986_113 + 7 * answers.size, restartedAt)
+            // Lure, the rarest question, comes only from Brushfire.
+            answers += playToTheEnd(7_312_045_986_113 + 7 * answers.size, listOf("Brushfire", DECKS[answers.size % DECKS.size]), restartedAt)
         }
         println("Restarted after each answer of matches with $answers answers")
 

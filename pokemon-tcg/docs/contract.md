@@ -198,7 +198,7 @@ The computer is a side without a phone. Its `PlayerView.name` is `Computer`, whi
 | `Active` | `pokemon`, `card`: the new Active after a retreat, Switch, Gust of Wind, Lure or Knock Out |
 | `Attack` | `pokemon` attacks, `text` attack name |
 | `Coins` | `player` who flips, `coins` true for heads, `text` attack name, `Confused`, `Asleep` or `Sand-attack` |
-| `Damage` | `pokemon`, `amount`, `text` is `attack`, `self` or `poison` |
+| `Damage` | `pokemon`, `amount`, `text` is `attack`, `self`, `poison` or `Strikes Back` |
 | `Heal` | `pokemon`, `amount` damage removed |
 | `Inflict`, `Cure` | `pokemon`, `text` is `Poisoned`, `Confused`, `Paralyzed` or `Asleep` |
 | `Shield` | `pokemon` is protected (Stiffen, Withdraw) |

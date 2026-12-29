@@ -18,6 +18,9 @@ fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, plusPowers: In
     return if (hardened && dealt <= HARDEN) 0 else dealt
 }
 
+/** Half of the remaining HP, rounded up to whole counters. */
+fun halfOf(left: Int) = (left + 2 * COUNTER - 1) / (2 * COUNTER) * COUNTER
+
 fun reduced(damage: Int, defenders: Int) = maxOf(0, damage - DEFENDER * defenders)
 
 fun spareDamage(rule: Damage.MorePerSpareEnergy, cost: List<Energy>, attached: List<EnergyCard>) =

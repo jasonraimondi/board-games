@@ -16,6 +16,7 @@ private const val PRIZE = 90.0
 private const val IN_PLAY = 15.0
 private const val PER_STAGE = 12.0
 private const val HP = 0.35
+private const val USUAL_HP = 60
 private const val EFFECT = 12.0
 private const val BENCHED_ATTACK = 0.7
 private const val PER_MISSING_ENERGY = 0.55
@@ -226,7 +227,8 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         val useless = rules != null && (rules.once && attacker.usedUp || rules.onlyAsleep && foe != null && foe.condition != Condition.Asleep)
         if (!attack.built || useless) return 0.0
         val spare = (rules?.damage as? Damage.MorePerSpareEnergy)?.let { spareDamage(it, attack.cost, attacker.energy.map { card -> cards[card].energy }) } ?: 0
-        val base = attack.base + spare
+        val half = if (rules?.damage == Damage.HalfOfWhatIsLeft) halfOf(foe?.let(::left) ?: USUAL_HP) else 0
+        val base = attack.base + spare + half
         val damage = if (foe == null) base else attackDamage(base, top(attacker), top(foe), attacker.plusPower.size)
         return damage + if (attack.text.isEmpty()) 0.0 else EFFECT
     }

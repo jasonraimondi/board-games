@@ -43,8 +43,9 @@ const HAND := Vector2(150, 240)
 const RESULT := Rect2(1082, 36, 810, 308)
 const MARKS := {"Poisoned": Color("7a3d9c"), "Confused": Color("a8580f"), "Paralyzed": Color("8a7400"), "Protected": Color("2c6f78"),
 	"Asleep": Color("3f5fa8"), "Defender": Color("4f6b33"), "Barrier": Color("2c6f78"), "Harden": Color("6e5a44"), "Sand-attack": Color("8a6a1e"),
-	"Destiny Bond": Color("5b2d6e"), "Rain Dance": Color("1f63a8"), "Rain Dance off": Color("4a5560")}
-const SHORT := {"Sand-attack": "Sand", "Destiny Bond": "Bond", "Rain Dance": "Rain", "Rain Dance off": "Rain off"}
+	"Destiny Bond": Color("5b2d6e"), "Rain Dance": Color("1f63a8"), "Rain Dance off": Color("4a5560"),
+	"Strikes Back": Color("9c3b2a"), "Strikes Back off": Color("4a5560")}
+const SHORT := {"Sand-attack": "Sand", "Destiny Bond": "Bond", "Rain Dance": "Rain", "Rain Dance off": "Rain off", "Strikes Back": "Strikes", "Strikes Back off": "Str. off"}
 const LASTS := {"Barrier": "%s is behind a Barrier", "Harden": "%s hardened", "Sand-attack": "%s has sand in its eyes",
 	"Destiny Bond": "%s made a Destiny Bond"}
 const ENERGY := {"Grass": Color("2f8f3a"), "Fire": Color("d6452a"), "Water": Color("2878c8"), "Lightning": Color("f2c81e"),
@@ -603,7 +604,7 @@ func _name_area(player: int, side: Dictionary) -> void:
 	_text(x, 266, 165, "Phone away" if away else "%d in hand" % side.hand, 28, RED if away and acts else GOLD if away else color, HORIZONTAL_ALIGNMENT_LEFT)
 
 func _power_line(side: Dictionary) -> String:
-	var owners: Array = ([side.active] + side.bench).filter(func(pokemon): return pokemon and pokemon.power)
+	var owners: Array = ([side.active] + side.bench).filter(func(pokemon): return pokemon and pokemon.power == "Rain Dance")
 	if owners.is_empty():
 		return ""
 	if owners.any(func(pokemon): return pokemon.powerWorks):
@@ -702,7 +703,7 @@ func _mark(rect: Rect2, mark: String, defenders: int) -> void:
 	if letter:
 		_text(center.x - 14, center.y + 10, 28, letter, 30)
 	else:
-		_symbol({"Poisoned": "Water", "Rain Dance": "Water", "Rain Dance off": "Water", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
+		_symbol({"Poisoned": "Water", "Rain Dance": "Water", "Rain Dance off": "Water", "Strikes Back": "Fighting", "Strikes Back off": "Fighting", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
 	if mark == "Defender":
 		mark = "Defender -%d" % (20 * defenders)
 	_text(rect.position.x + 46, rect.position.y + 26, rect.size.x - 54, mark, 27, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
@@ -748,8 +749,10 @@ func _face(rect: Rect2, pokemon: Dictionary) -> void:
 			_box(Rect2(rect.position + Vector2(2, 2), Vector2(60, 34)), MARKS.Defender, 8, CREAM)
 			_text(rect.position.x + 4, rect.position.y + 28, 56, "-%d" % (20 * pokemon.defenders), 26)
 		if pokemon.power:
-			_box(Rect2(rect.position + Vector2(2, 100), Vector2(60, 32)), MARKS[pokemon.power], 8, CREAM)
-			_text(rect.position.x + 4, rect.position.y + 125, 56, SHORT[pokemon.power], 24)
+			var named: String = SHORT[pokemon.power]
+			var width := ThemeDB.fallback_font.get_string_size(named, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 10
+			_box(Rect2(rect.position + Vector2(2, 100), Vector2(width, 32)), MARKS[pokemon.power], 8, CREAM)
+			_text(rect.position.x + 4, rect.position.y + 125, width - 4, named, 24)
 
 func _opposite(center: Vector2, paint: Callable) -> void:
 	var own := base
@@ -987,7 +990,7 @@ func _line(event: Dictionary) -> String:
 		"Active": return "%s is Active" % card
 		"Attack": return "%s: %s" % [pokemon, event.text]
 		"Coins": return "%s: %s" % [event.text, ", ".join(event.coins.map(func(heads): return "heads" if heads else "tails"))]
-		"Damage": return "%s took %d%s" % [pokemon, event.amount, " from poison" if event.text == "poison" else " damage"]
+		"Damage": return "%s took %d %s" % [pokemon, event.amount, {"poison": "from poison", "Strikes Back": "from Strikes Back"}.get(event.text, "damage")]
 		"Heal": return "%s healed %d" % [pokemon, event.amount]
 		"Inflict": return "%s is %s" % [pokemon, event.text]
 		"Cure": return "%s: no longer %s" % [pokemon, event.text]
@@ -1223,7 +1226,10 @@ func _play(entry: Dictionary, part: float) -> void:
 			_announce_attack(event)
 		"Damage":
 			_face(Rect2(spot.position + Vector2(12 * sin(part * 40) * (1 - part), 0), spot.size), pokemon)
-			_both_ways(spot.get_center(), "-%d" % event.amount if event.amount else "0", 60, RED, part)
+			if event.text == "Strikes Back":
+				_both_ways(spot.get_center(), "Strikes Back -%d" % event.amount, 38, MARKS["Strikes Back"], part)
+			else:
+				_both_ways(spot.get_center(), "-%d" % event.amount if event.amount else "0", 60, RED, part)
 		"Heal":
 			_both_ways(spot.get_center(), "+%d" % event.amount, 60, Color("2f8f3a"), part)
 		"Inflict", "Lasting":

@@ -269,6 +269,8 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 - **Rain Dance** works from the Bench, and at once after Blastoise comes into play. One Blastoise that is not Asleep, Confused or Paralyzed is enough.
 - **Pokémon Breeder** skips the Stage 1, but keeps every other limit on evolving: not on a Pokémon that came into play or evolved this turn, nor in either player's first turn.
 - **Pokémon Trader** needs a Pokémon in the hand. (House rule, no source found.) If the deck holds none, you keep your card. (Wizards, November 2000.)
+- **Strikes Back** answers any damage from an opposing attack, also on the Bench, and also when that attack Knocks Out, Paralyzes, Confuses or puts Machamp to sleep. It counts only what Machamp was before the attack. Its 10 damage ignores Weakness and Resistance.
+- **Super Fang** halves the HP left, rounded up to the next 10, then Weakness, Resistance, PlusPower and Defender count.
 - **Double Colorless Energy** is one card wherever a text counts cards, such as Energy Removal or Psychic. It pays for any two Colorless Energy, and may pay a Retreat Cost of one. The rest is lost.
 - **Super Energy Removal** may be played when the opponent has no Energy, and may discard none. The cost is paid anyway. (Wizards, December 2000, "I think you can".)
 - **Both players win at once:** a player who meets two win conditions beats a player who meets one. Otherwise, play Sudden Death.
