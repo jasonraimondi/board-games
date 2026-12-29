@@ -19,7 +19,8 @@ const EVENTS := {
 	"sand-attack": ["Lasting", 1, {"pokemon": 2, "text": "Sand-attack"}], "destiny-bond": ["Lasting", 0, {"pokemon": 1, "text": "Destiny Bond"}],
 	"bond": ["Bond", 1, {"pokemon": 2}], "defender": ["Attach", 0, {"pokemon": 3, "card": "80"}], "search": ["Search", 0], "search-far": ["Search", 1],
 	"toss": ["Toss", 0, {"cards": ["99", "94"]}], "toss-far": ["Toss", 1, {"cards": ["98", "75"]}], "knockout-bench": ["KnockOut", 1, {"pokemon": 6, "card": "68"}],
-	"prize": ["Prize", 0, {"amount": 3}], "prize-far": ["Prize", 1, {"amount": 3}], "retrieve": ["Retrieve", 1, {"card": "98"}],
+	"prize": ["Prize", 0, {"amount": 3}], "prize-far": ["Prize", 1, {"amount": 3}], "retrieve": ["Retrieve", 1, {"card": "98"}], "find": ["Retrieve", 0, {"card": "88"}],
+	"scoop-up": ["ScoopUp", 0, {"pokemon": 3, "card": "65"}], "scoop-up-far": ["ScoopUp", 1, {"pokemon": 2, "card": "28"}], "double": ["Attach", 0, {"pokemon": 3, "card": "96"}],
 	"sudden-death": ["SuddenDeath", 0], "win": ["Win", 1]}
 const MOMENTS := ["setup", "turn", "aiming", "lure", "knockout", "lass", "coin", "result"]
 
@@ -207,6 +208,7 @@ func _both_sides(first: int) -> void:
 	await _show("turn", func(state): state.asks = [_asking("Strip")])
 	await _expect(first, 1194, 139, "answer 70 energies:2:")
 	await _expect(first, 1388, 295, "answer 70 energies:2:Grass,Grass")
+	await _doubles(first)
 	for kind in ["Discard", "Search"]:
 		await _show("turn", func(state): state.asks = [_asking(kind)])
 		if board.targets.keys().any(func(key): return key.begins_with("answer")):
@@ -217,6 +219,72 @@ func _both_sides(first: int) -> void:
 	await _expect(second, 1320, 280, "rematch")
 	await _expect(first, 1706, 280, "change-decks")
 	await _expect(second, 1706, 280, "change-decks")
+
+const PAYMENTS := [["Lightning", "Lightning"], ["Lightning", "Fighting"], ["Lightning", "Colorless2"], ["Fighting", "Fighting"], ["Fighting", "Colorless2"], ["Colorless2"]]
+
+func _doubles(first: int) -> void:
+	var suffix := "-far" if first else ""
+	var attached := func(state):
+		for side in state.table.sides:
+			side.active.merge({"card": "7", "energy": {"Lightning": 2, "Fighting": 2, "Colorless2": 1}}, true)
+			side.bench[0].merge({"card": "20", "energy": {"Lightning": 1, "Fighting": 1, "Colorless2": 2}}, true)
+	await _show("turn", func(state):
+		attached.call(state)
+		state.asks[0].options = PAYMENTS.map(func(types): return {"key": "retreat:3:" + ",".join(types), "from": null, "card": null, "pokemon": 3,
+			"energy": types, "number": null, "effect": true}))
+	for player in 2:
+		if board.upright[player].count("×2") != 1 or board.upright[player].count("2×2") != 1:
+			_fail("Player %d reads Double Colorless as %s" % [player, board.upright[player]])
+	await _capture("doubles" + suffix)
+	await _expect(first, 1180, 302, "")
+	await _capture("doubles-retreat" + suffix)
+	await _expect(first, 1388, 217, "")
+	await _expect(first, 500, 440, "answer 20 retreat:3:Colorless2")
+	await _show("turn", func(state):
+		attached.call(state)
+		state.asks = [_asking("Strip")]
+		var both := [[], ["Lightning"], ["Fighting"], ["Colorless2"]] + PAYMENTS.slice(0, 5) + [["Colorless2", "Colorless2"]]
+		state.asks[0].options = both.map(func(types): return {"key": "energies:2:" + ",".join(types), "from": null, "card": null, "pokemon": 2,
+			"energy": types, "number": null, "effect": true}))
+	await _capture("doubles-strip" + suffix)
+	await _expect(first, 1388, 295, "answer 70 energies:2:Colorless2,Colorless2")
+	await _show("turn", func(state):
+		state.asks = [_asking("Energy")]
+		state.asks[0].options[1].merge({"key": "energy:1:Colorless2", "energy": ["Colorless2"]}, true))
+	if not "Double Colorless" in board.upright[first]:
+		_fail("Double Colorless has no name as a choice")
+	await _capture("doubles-energy" + suffix)
+
+	await _show("turn", func(state): state.asks = [_asking("Find")])
+	await _capture("find" + suffix)
+	await _expect(first, 1174, 217, "answer 70 card:91")
+	await _expect(first, 1482, 217, "answer 70 card:78")
+	await _show("turn", func(state):
+		state.asks = [_asking("Find")]
+		state.asks[0].options = ["71", "74", "78", "79", "81", "84", "88", "91", "92", "93"].map(func(card): return {"key": "card:" + card, "from": int(card),
+			"card": card, "pokemon": null, "energy": [], "number": null, "effect": true}))
+	await _capture("find-many" + suffix)
+	await _expect(first, 1388, 295, "answer 70 card:93")
+
+	await _show("aiming", func(state): state.aim.merge({"targets": [1], "loses": true}, true))
+	await _expect(first, 960, 190, "")
+	if not "You lose the match at once." in board.upright[first]:
+		_fail("Player %d is not asked before scooping up the last Pokémon" % first)
+	await _capture("last-pokemon" + suffix)
+	bridge.sent.clear()
+	await _touch(Vector2(1920, 1080) - Vector2(750, 640) if first else Vector2(750, 640))
+	if not bridge.sent.is_empty() or board.modal != "":
+		_fail("Cancel scoops up the last Pokémon")
+	await _expect(first, 960, 190, "")
+	await _touch(Vector2(1920, 1080) - Vector2(1170, 640) if first else Vector2(1170, 640))
+	if bridge.sent != ["target 4 1"]:
+		_fail("The last Pokémon cannot be scooped up: %s" % [bridge.sent])
+	await _expect(first, 960, 190, "")
+	bridge.change = func(_state): pass
+	bridge.moment = "turn"
+	board._refresh()
+	if board.modal != "":
+		_fail("The question stays after the card was taken back")
 
 func _guards() -> void:
 	await _show("turn")
@@ -301,13 +369,15 @@ const WAITING := {
 	"menu": [["Menu", 0]], "both-active": [["Active", 0], ["Active", 1]], "one-active": [["Active", 1]], "bench": [["Bench", 0]],
 	"mulligan": [["Mulligan", 1]], "bonus": [["Bonus", 0]], "prize": [["Prize", 0]], "replace": [["Replace", 1]],
 	"prize-and-replace": [["Prize", 0], ["Replace", 1]], "lure": [["Lure", 0]], "lass": [["Lass", 0], ["Lass", 1]], "lass-one": [["Lass", 1]],
-	"trade": [["Trade", 0]], "retrieve": [["Retrieve", 0]], "energy": [["Energy", 0]], "discard": [["Discard", 0]], "search": [["Search", 0]], "target": [["Target", 0]], "strip": [["Strip", 0]]}
+	"trade": [["Trade", 0]], "retrieve": [["Retrieve", 0]], "energy": [["Energy", 0]], "discard": [["Discard", 0]], "search": [["Search", 0]], "target": [["Target", 0]], "strip": [["Strip", 0]],
+	"find": [["Find", 0]]}
 
 func _waiting(suffix: String) -> void:
 	var headlines := {"Menu": "Your turn", "Active": "Choose your Active", "Bench": "Choose your Bench", "Mulligan": "Look at your phone",
 		"Bonus": "Choose extra cards", "Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure",
 		"Lass": "Look at your phone", "Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Energy": "Choose an Energy",
-		"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy"}
+		"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy",
+		"Find": "Take back a Trainer"}
 	for name in WAITING:
 		var setup: bool = name in ["both-active", "one-active", "bench", "mulligan", "bonus"]
 		await _show("setup" if setup else "turn", func(state):
@@ -344,6 +414,7 @@ func _options(kind: String, player: int) -> Array:
 		"Energy": return ["Grass", "Water"].map(func(type): return blank.merged({"key": "energy:1:" + type, "pokemon": 1, "energy": [type]}, true))
 		"Strip": return [[], ["Fire"], ["Grass"], ["Fire", "Fire"], ["Fire", "Grass"], ["Grass", "Grass"]].map(func(types):
 			return blank.merged({"key": "energies:2:" + ",".join(types), "pokemon": 2, "energy": types}, true))
+		"Find": return ["91", "88", "78"].map(func(card): return blank.merged({"key": "card:" + card, "from": int(card), "card": card}, true))
 	return []
 
 func _save_state(name: String) -> void:
@@ -662,7 +733,7 @@ func _many_decks() -> Array:
 func _computer() -> void:
 	var few: Array = bridge.decks
 	var many := _many_decks()
-	for count in [4, 10]:
+	for count in [4, 6, 10]:
 		board.decks = many.slice(0, count)
 		await _show("lobby", _seat_computer)
 		await _capture("computer-lobby-%d" % count)

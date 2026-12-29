@@ -7,6 +7,7 @@ sealed interface Damage {
     data object LessPerOwnCounter : Damage
     data object MorePerCounter : Damage
     data object MorePerEnergy : Damage
+    data class MoreOrHurtSelf(val amount: Int) : Damage
 }
 
 sealed interface Effect {
@@ -44,6 +45,8 @@ val ATTACKS = mapOf(
     ("12" to "Fire Blast") to discardFire,
     ("17" to "Twineedle") to AttackDef(damage = Damage.PerHeads(2)),
     ("17" to "Poison Sting") to poisonOnHeads,
+    ("20" to "Thundershock") to paralyzeOnHeads,
+    ("20" to "Thunderpunch") to AttackDef(damage = Damage.MoreOrHurtSelf(10)),
     ("23" to "Flamethrower") to discardFire,
     ("23" to "Take Down") to AttackDef(Effect.HurtSelf(30)),
     ("24" to "Flamethrower") to discardFire,

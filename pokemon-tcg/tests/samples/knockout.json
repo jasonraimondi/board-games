@@ -163,7 +163,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 1,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:2",
@@ -172,7 +173,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 2,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:3",
@@ -181,7 +183,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 3,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:4",
@@ -190,7 +193,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 4,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:5",
@@ -199,7 +203,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 5,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []
@@ -218,7 +223,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "pokemon:1",
@@ -227,7 +233,8 @@
                         "pokemon": 1,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []
@@ -465,7 +472,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "pokemon:1",
@@ -474,7 +482,8 @@
                         "pokemon": 1,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []
@@ -702,7 +711,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 1,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:2",
@@ -711,7 +721,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 2,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:3",
@@ -720,7 +731,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 3,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:4",
@@ -729,7 +741,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 4,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "prize:5",
@@ -738,7 +751,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 5,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []

@@ -8,7 +8,7 @@ import kotlinx.serialization.encodeToString
 class DeckView(val name: String, val energy: List<Energy>)
 
 fun CardBook.deckViews() = DECKS.map { name ->
-    DeckView(name, deck(name).filter { it.kind == CardKind.Energy }.mapNotNull { it.type }.distinct().sorted())
+    DeckView(name, deck(name).filter { it.isBasicEnergy }.mapNotNull { it.type }.distinct().sorted())
 }
 
 class Reply(val status: Int, val body: String = "", val cookie: String? = null)

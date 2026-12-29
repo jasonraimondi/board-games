@@ -493,5 +493,94 @@
         "count": 12
       }
     ]
+  },
+  {
+    "name": "Haymaker",
+    "types": [
+      "Fighting",
+      "Lightning"
+    ],
+    "cards": [
+      {
+        "number": "7",
+        "name": "Hitmonchan",
+        "count": 4
+      },
+      {
+        "number": "20",
+        "name": "Electabuzz",
+        "count": 4
+      },
+      {
+        "number": "27",
+        "name": "Farfetch'd",
+        "count": 3
+      },
+      {
+        "number": "71",
+        "name": "Computer Search",
+        "count": 2
+      },
+      {
+        "number": "74",
+        "name": "Item Finder",
+        "count": 3
+      },
+      {
+        "number": "78",
+        "name": "Scoop Up",
+        "count": 3
+      },
+      {
+        "number": "79",
+        "name": "Super Energy Removal",
+        "count": 3
+      },
+      {
+        "number": "81",
+        "name": "Energy Retrieval",
+        "count": 3
+      },
+      {
+        "number": "84",
+        "name": "PlusPower",
+        "count": 4
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 4
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 3
+      },
+      {
+        "number": "92",
+        "name": "Energy Removal",
+        "count": 4
+      },
+      {
+        "number": "93",
+        "name": "Gust of Wind",
+        "count": 3
+      },
+      {
+        "number": "96",
+        "name": "Double Colorless Energy",
+        "count": 4
+      },
+      {
+        "number": "97",
+        "name": "Fighting Energy",
+        "count": 7
+      },
+      {
+        "number": "100",
+        "name": "Lightning Energy",
+        "count": 6
+      }
+    ]
   }
 ]

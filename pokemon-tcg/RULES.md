@@ -264,6 +264,9 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 - **Harden** looks at the damage after PlusPower and Defender. (Order of the steps above.)
 - **Defender** also reduces damage a Pokémon does to itself. (Wizards, 2000.) By its text it works on the Bench too.
 - **Computer Search:** you must take a card. (Wizards, March 2001.)
+- **Item Finder** may take back a Trainer just discarded to pay for it, but not itself. (Wizards, November 2000.) Here it can be played only if a Trainer was in the discard pile before that.
+- **Scoop Up** on your last Pokémon loses the match at once. (Wizards, February 2000 chat.) It is no Knock Out, so nobody takes a Prize.
+- **Double Colorless Energy** is one card wherever a text counts cards, such as Energy Removal or Psychic. It pays for any two Colorless Energy, and may pay a Retreat Cost of one. The rest is lost.
 - **Super Energy Removal** may be played when the opponent has no Energy, and may discard none. The cost is paid anyway. (Wizards, December 2000, "I think you can".)
 - **Both players win at once:** a player who meets two win conditions beats a player who meets one. Otherwise, play Sudden Death.
 - **Sudden Death:** a whole new game, including setup and coin flip, with 1 Prize each. Repeat until someone wins.

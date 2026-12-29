@@ -42,9 +42,13 @@ class Half(private val player: Int, private val dealt: List<CardDef> = DEALT) {
     }
 }
 
-class Table(turn: Int, player: Int, chance: Chance = Script(), decks: List<String> = FIRST_DECKS, sides: (Half, Half) -> List<Side>) {
-    private val dealt = decks.flatMap(BOOK::deck)
-    val game = Game(decks.map(BOOK::deck), chance, State(
+/** Sixty cards that no offered deck holds together: [cards], filled up with [filler]. */
+fun mixed(cards: String, filler: String) = cards.split(" ").let { it + List(60 - it.size) { filler } }.map(BOOK.cards::getValue)
+
+class Table(turn: Int, player: Int, chance: Chance = Script(), decks: List<String> = FIRST_DECKS,
+            private val halves: List<List<CardDef>> = decks.map(BOOK::deck), sides: (Half, Half) -> List<Side>) {
+    private val dealt = halves.flatten()
+    val game = Game(halves, chance, State(
         sides(Half(0, dealt), Half(1, dealt)), turn, player, Phase.Turn, listOf(Step.OpenMenu), nextPokemon = 100
     ))
     val state get() = game.state
@@ -74,4 +78,5 @@ fun assertWholeDecks(state: State) {
 }
 
 /** Every ordered pair of decks in turn, also the same deck on both sides. */
-fun pairing(seed: Long) = (seed % 16).toInt().let { listOf(DECKS[it / 4], DECKS[it % 4]) }
+fun pairing(seed: Long) = (seed % PAIRINGS).toInt().let { listOf(DECKS[it / DECKS.size], DECKS[it % DECKS.size]) }
+val PAIRINGS = DECKS.size * DECKS.size

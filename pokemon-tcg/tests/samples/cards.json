@@ -36,7 +36,8 @@
         "resistance": "Fighting",
         "retreat": 3,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "7": {
         "number": "7",
@@ -72,7 +73,8 @@
         "resistance": null,
         "retreat": 2,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "10": {
         "number": "10",
@@ -108,7 +110,8 @@
         "resistance": null,
         "retreat": 3,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "12": {
         "number": "12",
@@ -146,7 +149,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "17": {
         "number": "17",
@@ -184,7 +188,44 @@
         "resistance": "Fighting",
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
+    },
+    "20": {
+        "number": "20",
+        "name": "Electabuzz",
+        "kind": "Pokemon",
+        "stage": 0,
+        "hp": 70,
+        "type": "Lightning",
+        "evolvesFrom": null,
+        "attacks": [
+            {
+                "name": "Thundershock",
+                "cost": [
+                    "Lightning"
+                ],
+                "damage": "10",
+                "text": "Flip a coin. If heads, the Defending Pokémon is now Paralyzed.",
+                "built": true
+            },
+            {
+                "name": "Thunderpunch",
+                "cost": [
+                    "Lightning",
+                    "Colorless"
+                ],
+                "damage": "30+",
+                "text": "Flip a coin. If heads, this attack does 30 damage plus 10 more damage; if tails, this attack does 30 damage plus Electabuzz does 10 damage to itself.",
+                "built": true
+            }
+        ],
+        "weakness": "Fighting",
+        "resistance": null,
+        "retreat": 2,
+        "text": "",
+        "built": true,
+        "units": 0
     },
     "23": {
         "number": "23",
@@ -223,7 +264,8 @@
         "resistance": null,
         "retreat": 3,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "24": {
         "number": "24",
@@ -261,7 +303,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "27": {
         "number": "27",
@@ -297,7 +340,8 @@
         "resistance": "Fighting",
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "28": {
         "number": "28",
@@ -323,7 +367,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "29": {
         "number": "29",
@@ -358,7 +403,8 @@
         "resistance": "Fighting",
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "30": {
         "number": "30",
@@ -396,7 +442,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "31": {
         "number": "31",
@@ -432,7 +479,8 @@
         "resistance": null,
         "retreat": 2,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "32": {
         "number": "32",
@@ -469,7 +517,8 @@
         "resistance": null,
         "retreat": 3,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "33": {
         "number": "33",
@@ -505,7 +554,8 @@
         "resistance": null,
         "retreat": 2,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "34": {
         "number": "34",
@@ -544,7 +594,8 @@
         "resistance": null,
         "retreat": 3,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "35": {
         "number": "35",
@@ -578,7 +629,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "42": {
         "number": "42",
@@ -615,7 +667,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "43": {
         "number": "43",
@@ -640,7 +693,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "44": {
         "number": "44",
@@ -666,7 +720,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "46": {
         "number": "46",
@@ -701,7 +756,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "49": {
         "number": "49",
@@ -736,7 +792,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "50": {
         "number": "50",
@@ -771,7 +828,8 @@
         "resistance": "Fighting",
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "52": {
         "number": "52",
@@ -796,7 +854,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "53": {
         "number": "53",
@@ -831,7 +890,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "55": {
         "number": "55",
@@ -856,7 +916,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "56": {
         "number": "56",
@@ -891,7 +952,8 @@
         "resistance": null,
         "retreat": 3,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "58": {
         "number": "58",
@@ -926,7 +988,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "62": {
         "number": "62",
@@ -951,7 +1014,8 @@
         "resistance": "Lightning",
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "63": {
         "number": "63",
@@ -986,7 +1050,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "64": {
         "number": "64",
@@ -1023,7 +1088,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "65": {
         "number": "65",
@@ -1048,7 +1114,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "66": {
         "number": "66",
@@ -1085,7 +1152,8 @@
         "resistance": null,
         "retreat": 2,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "68": {
         "number": "68",
@@ -1111,7 +1179,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "69": {
         "number": "69",
@@ -1136,7 +1205,8 @@
         "resistance": null,
         "retreat": 1,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "71": {
         "number": "71",
@@ -1151,7 +1221,24 @@
         "resistance": null,
         "retreat": 0,
         "text": "Discard 2 of the other cards from your hand in order to search your deck for any card and put it into your hand. Shuffle your deck afterward.",
-        "built": true
+        "built": true,
+        "units": 0
+    },
+    "74": {
+        "number": "74",
+        "name": "Item Finder",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Discard 2 of the other cards from your hand in order to put a Trainer card from your discard pile into your hand.",
+        "built": true,
+        "units": 0
     },
     "75": {
         "number": "75",
@@ -1166,7 +1253,24 @@
         "resistance": null,
         "retreat": 0,
         "text": "You and your opponent show each other your hands, then shuffle all the Trainer cards from your hands into your decks.",
-        "built": true
+        "built": true,
+        "units": 0
+    },
+    "78": {
+        "number": "78",
+        "name": "Scoop Up",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Choose 1 of your own Pokémon in play and return its Basic Pokémon card to your hand. (Discard all cards attached to that card.)",
+        "built": true,
+        "units": 0
     },
     "79": {
         "number": "79",
@@ -1181,7 +1285,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Discard 1 Energy card attached to 1 of your own Pokémon in order to choose 1 of your opponent's Pokémon and up to 2 Energy cards attached to it. Discard those Energy cards.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "80": {
         "number": "80",
@@ -1196,7 +1301,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Attach Defender to 1 of your Pokémon. At the end of your opponent's next turn, discard Defender. Damage done to that Pokémon by attacks is reduced by 20 (after applying Weakness and Resistance).",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "81": {
         "number": "81",
@@ -1211,7 +1317,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Trade 1 of the other cards in your hand for up to 2 basic Energy cards from your discard pile.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "84": {
         "number": "84",
@@ -1226,7 +1333,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Attach PlusPower to your Active Pokémon. At the end of your turn, discard PlusPower. If this Pokémon's attack does damage to the Defending Pokémon (after applying Weakness and Resistance), the attack does 10 more damage to the Defending Pokémon.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "88": {
         "number": "88",
@@ -1241,7 +1349,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Discard your hand, then draw 7 cards.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "90": {
         "number": "90",
@@ -1256,7 +1365,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Discard 1 Energy card attached to 1 of your own Pokémon in order to remove up to 4 damage counters from that Pokémon.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "91": {
         "number": "91",
@@ -1271,7 +1381,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Draw 2 cards.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "92": {
         "number": "92",
@@ -1286,7 +1397,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Choose 1 Energy card attached to 1 of your opponent's Pokémon and discard it.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "93": {
         "number": "93",
@@ -1301,7 +1413,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Choose 1 of your opponent's Benched Pokémon and switch it with his or her Active Pokémon.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "94": {
         "number": "94",
@@ -1316,7 +1429,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "Remove up to 2 damage counters from 1 of your Pokémon.",
-        "built": true
+        "built": true,
+        "units": 0
     },
     "95": {
         "number": "95",
@@ -1331,7 +1445,24 @@
         "resistance": null,
         "retreat": 0,
         "text": "Switch 1 of your own Benched Pokémon with your Active Pokémon.",
-        "built": true
+        "built": true,
+        "units": 0
+    },
+    "96": {
+        "number": "96",
+        "name": "Double Colorless Energy",
+        "kind": "Energy",
+        "stage": 0,
+        "hp": 0,
+        "type": "Colorless",
+        "evolvesFrom": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Provides [C][C] energy. Doesn't count as a basic Energy card.",
+        "built": true,
+        "units": 2
     },
     "97": {
         "number": "97",
@@ -1346,7 +1477,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 1
     },
     "98": {
         "number": "98",
@@ -1361,7 +1493,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 1
     },
     "99": {
         "number": "99",
@@ -1376,7 +1509,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 1
     },
     "100": {
         "number": "100",
@@ -1391,7 +1525,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 1
     },
     "101": {
         "number": "101",
@@ -1406,7 +1541,8 @@
         "resistance": null,
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 1
     },
     "102": {
         "number": "102",
@@ -1421,6 +1557,7 @@
         "resistance": null,
         "retreat": 0,
         "text": "",
-        "built": true
+        "built": true,
+        "units": 1
     }
 }

@@ -49,8 +49,8 @@ case "$mode" in
     table) table ;;
     apk)
         images=$(find card-images/assets/cards -name '*.jpg' | wc -l | tr -d ' ')
-        if [ "$images" != 53 ]; then
-            echo "Found $images of 53 card images. Run fetch-cards.sh first." >&2
+        if [ "$images" != 57 ]; then
+            echo "Found $images of 57 card images. Run fetch-cards.sh first." >&2
             exit 1
         fi
         apk="$PWD/build/pokemon-debug.apk"

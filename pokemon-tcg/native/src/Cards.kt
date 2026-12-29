@@ -5,7 +5,7 @@ import kotlinx.serialization.json.*
 
 val json = Json { encodeDefaults = true }
 
-val DECKS = listOf("Overgrowth", "Zap!", "Brushfire", "Blackout")
+val DECKS = listOf("Overgrowth", "Zap!", "Brushfire", "Blackout", "Haymaker")
 
 enum class CardKind { Pokemon, Trainer, Energy }
 
@@ -28,8 +28,14 @@ data class CardDef(
     val resistance: Energy?,
     val retreat: Int,
     val text: String,
-    val built: Boolean
-)
+    val built: Boolean,
+    val units: Int = 0
+) {
+    val energy get() = EnergyCard(type!!, units)
+    val isBasicEnergy get() = kind == CardKind.Energy && units == 1
+}
+
+private const val DOUBLE = "Double "
 
 class CardBook(cardsJson: String, decksJson: String) {
     private val counts = Json.parseToJsonElement(decksJson).jsonArray.map { it.jsonObject }
@@ -55,7 +61,7 @@ class CardBook(cardsJson: String, decksJson: String) {
             hp = card["hp"]?.jsonPrimitive?.int ?: 0,
             type = when (kind) {
                 CardKind.Pokemon -> card.energies("types").single()
-                CardKind.Energy -> Energy.valueOf(name.removeSuffix(" Energy"))
+                CardKind.Energy -> Energy.valueOf(name.removePrefix(DOUBLE).removeSuffix(" Energy"))
                 CardKind.Trainer -> null
             },
             evolvesFrom = card["evolvesFrom"]?.jsonPrimitive?.content,
@@ -68,7 +74,8 @@ class CardBook(cardsJson: String, decksJson: String) {
             resistance = card.objects("resistances").firstOrNull()?.let { Energy.valueOf(it.text("type")) },
             retreat = card["convertedRetreatCost"]?.jsonPrimitive?.int ?: 0,
             text = card["rules"]?.jsonArray.orEmpty().joinToString(" ") { it.jsonPrimitive.content },
-            built = true
+            built = true,
+            units = if (kind != CardKind.Energy) 0 else if (name.startsWith(DOUBLE)) 2 else 1
         )
     }
 

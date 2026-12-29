@@ -3,13 +3,20 @@ package pokemon
 import kotlinx.serialization.Serializable
 
 enum class Energy { Grass, Fire, Water, Lightning, Psychic, Fighting, Colorless }
+
+/** What tells attached Energy cards apart. A card worth two Energy reads as its type and a 2, also in keys and views. */
+data class EnergyCard(val type: Energy, val units: Int = 1) : Comparable<EnergyCard> {
+    override fun compareTo(other: EnergyCard) = compareValuesBy(this, other, { it.type }, { it.units })
+    override fun toString() = if (units == 1) type.name else "$type$units"
+}
+
 enum class Condition { Confused, Paralyzed, Asleep }
 enum class Lasting(val label: String) {
     Barrier("Barrier"), Harden("Harden"), SandAttack("Sand-attack"), DestinyBond("Destiny Bond")
 }
 enum class Phase { Setup, Turn, Over }
 enum class Reason { Prizes, NoPokemon, EmptyDeck }
-enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip }
+enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find }
 
 data class Ask(
     val id: Int,
@@ -26,19 +33,19 @@ data class Ask(
 
 sealed interface Option { val key: String }
 
-data class Play(val card: Int, val target: Int? = null, val effect: Boolean = true) : Option {
+data class Play(val card: Int, val target: Int? = null, val effect: Boolean = true, val loses: Boolean = false) : Option {
     override val key = listOfNotNull("play", card, target).joinToString(":")
 }
 data class Attack(val index: Int) : Option { override val key = "attack:$index" }
-data class Retreat(val target: Int, val pay: List<Energy>) : Option {
+data class Retreat(val target: Int, val pay: List<EnergyCard>) : Option {
     override val key = "retreat:$target" + if (pay.isEmpty()) "" else pay.joinToString(",", ":")
 }
 data object EndTurn : Option { override val key = "end" }
 data class PickCard(val card: Int) : Option { override val key = "card:$card" }
 data class PickPokemon(val id: Int) : Option { override val key = "pokemon:$id" }
-data class PickEnergy(val pokemon: Int, val type: Energy) : Option { override val key = "energy:$pokemon:$type" }
-data class PickEnergies(val pokemon: Int, val types: List<Energy>) : Option {
-    override val key = "energies:$pokemon" + if (types.isEmpty()) "" else types.joinToString(",", ":")
+data class PickEnergy(val pokemon: Int, val card: EnergyCard) : Option { override val key = "energy:$pokemon:$card" }
+data class PickEnergies(val pokemon: Int, val cards: List<EnergyCard>) : Option {
+    override val key = "energies:$pokemon" + if (cards.isEmpty()) "" else cards.joinToString(",", ":")
 }
 data class PickPrize(val slot: Int) : Option { override val key = "prize:$slot" }
 data class PickNumber(val n: Int) : Option { override val key = "number:$n" }
@@ -91,6 +98,8 @@ sealed interface Step {
     data class SuperPotion(val pokemon: Int) : Step
     data object ShuffleTrainers : Step
     data object StripEnergy : Step
+    data object SearchDeck : Step
+    data class FindTrainer(val finder: Int) : Step
 }
 
 @Serializable
@@ -112,7 +121,7 @@ data class Event(
 enum class Happening {
     Mulligan, First, Turn, Draw, Bench, Attach, Evolve, Trainer, Retreat, Active, Attack, Coins, Damage, Heal,
     Inflict, Cure, Shield, Discard, KnockOut, Prize, Retrieve, SuddenDeath, Win,
-    Lasting, Bond, Toss, Search
+    Lasting, Bond, Toss, Search, ScoopUp
 }
 
 const val EVENTS_KEPT = 30

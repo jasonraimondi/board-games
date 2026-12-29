@@ -66,7 +66,7 @@ private fun turn(): State {
         Play(starmie, 3) + Play(gyarados, 4) +
         Play(potion, 1) + Play(potion, 3, effect = false) + Play(potion, 4, effect = false) +
         Attack(0) +
-        listOf(3, 4).flatMap { target -> listOf(Energy.Grass, Energy.Water).map { Retreat(target, listOf(it)) } } +
+        listOf(3, 4).flatMap { target -> listOf(Energy.Grass, Energy.Water).map { Retreat(target, listOf(EnergyCard(it))) } } +
         EndTurn
     return State(listOf(near, far), turn = 5, player = 0, phase = Phase.Turn, asks = listOf(Ask(20, 0, Kind.Menu, options)),
         events = listOf(
@@ -133,7 +133,7 @@ private fun coin(): State {
         taken = 1, energyTurn = 12)
     val (grass, bill, water) = near.hand
     val options = listOf(grass, water).flatMap { card -> listOf(3, 1).map { Play(card, it) } } + Play(bill) +
-        Attack(0) + Retreat(1, listOf(Energy.Water)) + EndTurn
+        Attack(0) + Retreat(1, listOf(EnergyCard(Energy.Water))) + EndTurn
     return State(listOf(near, far), turn = 13, player = 0, phase = Phase.Turn, asks = listOf(Ask(52, 0, Kind.Menu, options)),
         events = listOf(
             Event(90, Happening.Attack, 1, pokemon = 7, text = "Horn Hazard"),
@@ -182,7 +182,7 @@ private fun picking(kind: Kind): State {
     val ask = when (kind) {
         Kind.Trade -> Ask(60, 1, kind, far.hand.map(::PickCard))
         Kind.Retrieve -> Ask(61, 1, kind, far.discard.filter { DEALT[it].name == "Fire Energy" }.map(::PickCard), 0, 2)
-        else -> Ask(62, 1, kind, listOf(Energy.Grass, Energy.Water).map { PickEnergy(near.bench[0].id, it) })
+        else -> Ask(62, 1, kind, listOf(Energy.Grass, Energy.Water).map { PickEnergy(near.bench[0].id, EnergyCard(it)) })
     }
     return before.copy(asks = listOf(ask), nextAsk = 63)
 }

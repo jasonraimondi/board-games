@@ -177,7 +177,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "card:6",
@@ -186,7 +187,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []
@@ -296,7 +298,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "card:64",
@@ -305,7 +308,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "card:78",
@@ -314,7 +318,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []

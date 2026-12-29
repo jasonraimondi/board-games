@@ -156,7 +156,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "pokemon:4",
@@ -165,7 +166,8 @@
                         "pokemon": 4,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []
@@ -555,7 +557,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "pokemon:4",
@@ -564,7 +567,8 @@
                         "pokemon": 4,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []

@@ -8,15 +8,15 @@ const COIN_REST := 0.35
 const FOLLOW := {"Turn Draw": 0.75, "Discard Discard": 0.12, "Retrieve Retrieve": 0.12}
 const TIMES := {"First": 1.1, "Turn": 1.2, "Draw": 0.4, "Bench": 0.45, "Attach": 0.45, "Evolve": 0.7, "Trainer": 1.8, "Active": 0.55,
 	"Attack": 0.9, "Damage": 0.7, "Heal": 0.7, "Inflict": 0.8, "Shield": 0.8, "Discard": 0.3, "KnockOut": 0.9, "Prize": 0.5,
-	"Retrieve": 0.4, "SuddenDeath": 1.6, "Win": 1.4, "Lasting": 0.8, "Bond": 1.0, "Toss": 0.4, "Search": 0.4}
+	"Retrieve": 0.4, "SuddenDeath": 1.6, "Win": 1.4, "Lasting": 0.8, "Bond": 1.0, "Toss": 0.4, "Search": 0.4, "ScoopUp": 0.6}
 # The part of the time after which the table shows the event as done. The others show it from the start.
 const LANDS := {"Draw": 1.0, "Bench": 1.0, "Attach": 1.0, "Evolve": 0.5, "Trainer": 1.0, "Coins": 1.0, "Damage": 0.2, "Heal": 0.2,
-	"Discard": 1.0, "KnockOut": 1.0, "Search": 1.0}
+	"Discard": 1.0, "KnockOut": 1.0, "Search": 1.0, "ScoopUp": 1.0}
 const CUES := {"First": [0.35, "card"], "Turn": [0.0, "next"], "Draw": [0.0, "card"], "Bench": [0.35, "card"], "Attach": [0.35, "attach"],
 	"Evolve": [0.0, "evolve"], "Trainer": [0.0, "trainer"], "Active": [0.4, "card"], "Attack": [0.05, "attack"], "Damage": [0.05, "hit"],
 	"Heal": [0.05, "heal"], "Inflict": [0.05, "status"], "Shield": [0.05, "status"], "KnockOut": [0.1, "out"], "Prize": [0.0, "prize"],
 	"Retrieve": [0.0, "card"], "SuddenDeath": [0.0, "sudden"], "Win": [0.0, "win"],
-	"Lasting": [0.05, "status"], "Bond": [0.05, "status"], "Toss": [0.0, "card"], "Search": [0.0, "card"]}
+	"Lasting": [0.05, "status"], "Bond": [0.05, "status"], "Toss": [0.0, "card"], "Search": [0.0, "card"], "ScoopUp": [0.0, "card"]}
 
 var due := []
 var timeline := []
@@ -136,6 +136,10 @@ static func find(shown: Dictionary, id: Variant) -> Variant:
 				return pokemon
 	return null
 
+# The name under which the views count this card on a Pokémon, or null for a Trainer.
+static func energy(face: Dictionary) -> Variant:
+	return null if face.kind != "Energy" else face.type if face.units == 1 else "%s%d" % [face.type, face.units]
+
 static func _calm(pokemon: Dictionary) -> void:
 	pokemon.merge({"condition": null, "poisoned": false, "shielded": false, "effects": []}, true)
 
@@ -147,7 +151,7 @@ static func _remains(pokemon: Dictionary, faces: Dictionary) -> Array:
 	var cards := []
 	for number in faces:
 		if faces[number].kind == "Energy":
-			for i in int(pokemon.energy.get(faces[number].type, 0)):
+			for i in int(pokemon.energy.get(energy(faces[number]), 0)):
 				cards.append(number)
 		elif faces[number].name in ["PlusPower", "Defender"]:
 			for i in int(pokemon.plusPower if faces[number].name == "PlusPower" else pokemon.defenders):
@@ -198,7 +202,7 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 			_calm(pokemon)
 			_hurt(pokemon, 0)
 		"Attach":
-			var type: Variant = faces[event.card].type
+			var type: Variant = energy(faces[event.card])
 			if type:
 				side.hand -= 1
 				side.energyUsed = true
@@ -232,7 +236,7 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 			if event.text not in pokemon.effects:
 				pokemon.effects.append(event.text)
 		"Discard":
-			var type: Variant = faces[event.card].type
+			var type: Variant = energy(faces[event.card])
 			if type and pokemon.energy.has(type):
 				pokemon.energy[type] -= 1
 				if not pokemon.energy[type]:
@@ -242,8 +246,12 @@ static func apply(shown: Dictionary, event: Dictionary, faces: Dictionary) -> vo
 			elif type == null:
 				pokemon.plusPower = maxi(0, int(pokemon.plusPower) - 1)
 			side.discard.append(event.card)
-		"KnockOut":
-			side.discard.append_array(_remains(pokemon, faces))
+		"KnockOut", "ScoopUp":
+			var gone := _remains(pokemon, faces)
+			if event.kind == "ScoopUp":
+				gone.erase(event.card)
+				side.hand += 1
+			side.discard.append_array(gone)
 			if side.active == pokemon:
 				side.active = null
 			else:

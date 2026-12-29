@@ -52,7 +52,7 @@ data class PokemonView(
     val hp: Int = 0,
     val left: Int = 0,
     val damage: Int = 0,
-    val energy: Map<Energy, Int> = emptyMap(),
+    val energy: Map<String, Int> = emptyMap(),
     val plusPower: Int = 0,
     val condition: Condition? = null,
     val poisoned: Boolean = false,
@@ -82,21 +82,24 @@ data class OptionView(
     val from: Int? = null,
     val card: String? = null,
     val pokemon: Int? = null,
-    val energy: List<Energy> = emptyList(),
+    val energy: List<String> = emptyList(),
     val number: Int? = null,
-    val effect: Boolean = true
+    val effect: Boolean = true,
+    val loses: Boolean = false
 )
 
 @Serializable
-data class AimView(val id: Int, val player: Int, val from: Int?, val targets: List<Int>)
+data class AimView(val id: Int, val player: Int, val from: Int?, val targets: List<Int>, val loses: Boolean = false)
 
 data class Aim(val id: Int, val player: Int, val ask: Int, val card: Int)
 
 fun Ask.onBoard() = options.filter {
-    it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickEnergies || it is PickPrize
+    it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickEnergies || it is PickPrize ||
+        kind == Kind.Find
 }
 
-fun Ask.targets(card: Int) = options.filterIsInstance<Play>().filter { it.card == card }.mapNotNull { it.target }
+private fun Ask.plays(card: Int) = options.filterIsInstance<Play>().filter { it.card == card }
+fun Ask.targets(card: Int) = plays(card).mapNotNull { it.target }
 
 fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?, notice: Notice? = null): BoardView {
     val state = game?.state
@@ -148,7 +151,7 @@ private fun tableView(game: Engine, viewer: Int?): TableView {
 private fun InPlay.view(cards: List<CardDef>, turn: Int): PokemonView {
     val card = cards[stack.last()]
     return PokemonView(id, card.number, card.hp, maxOf(0, card.hp - damage), damage,
-        energy.groupingBy { cards[it].type!! }.eachCount().toSortedMap(), plusPower.size, condition, poisoned,
+        energy.map { cards[it].energy }.sorted().groupingBy { "$it" }.eachCount(), plusPower.size, condition, poisoned,
         shieldUntil != null && turn <= shieldUntil,
         defenders.size, Lasting.values().filter { has(it, turn) }.map { it.label }, usedUp)
 }
@@ -158,18 +161,18 @@ private fun Ask.view(cards: List<CardDef>, offered: List<Option>, shown: List<In
 )
 
 private fun Option.view(cards: List<CardDef>) = when (this) {
-    is Play -> OptionView(key, from = card, card = cards[card].number, pokemon = target, effect = effect)
+    is Play -> OptionView(key, from = card, card = cards[card].number, pokemon = target, effect = effect, loses = loses)
     is PickCard -> OptionView(key, from = card, card = cards[card].number)
     is PickPokemon -> OptionView(key, pokemon = id)
-    is PickEnergy -> OptionView(key, pokemon = pokemon, energy = listOf(type))
-    is PickEnergies -> OptionView(key, pokemon = pokemon, energy = types)
-    is Retreat -> OptionView(key, pokemon = target, energy = pay)
+    is PickEnergy -> OptionView(key, pokemon = pokemon, energy = listOf("$card"))
+    is PickEnergies -> OptionView(key, pokemon = pokemon, energy = this.cards.map { "$it" })
+    is Retreat -> OptionView(key, pokemon = target, energy = pay.map { "$it" })
     is Attack -> OptionView(key, number = index)
     is PickPrize -> OptionView(key, number = slot)
     is PickNumber -> OptionView(key, number = n)
     EndTurn, Seen -> OptionView(key)
 }
 
-private fun Aim.view(state: State, private: Boolean) = AimView(
-    id, player, card.takeIf { private }, state.asks.first { it.id == ask }.targets(card)
-)
+private fun Aim.view(state: State, private: Boolean) = state.asks.first { it.id == ask }.let { menu ->
+    AimView(id, player, card.takeIf { private }, menu.targets(card), menu.plays(card).any { it.loses })
+}

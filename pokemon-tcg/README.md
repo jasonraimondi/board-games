@@ -1,6 +1,6 @@
 # Pokémon Trading Card Game (1999 Base Set)
 
-A game for one or two on Board, against another person or the computer, with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in the four decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
+A game for one or two on Board, against another person or the computer, with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, and the tournament deck Haymaker, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in these decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
 
 A match is saved after every answer. Close the app and open it again, and both phones carry on without scanning. An update that changes the rules ends a match in progress: phones, names and decks stay, and **Start** begins a new one.
 
@@ -12,7 +12,7 @@ A match is saved after every answer. Close the app and open it again, and both p
 | [RULES.md](RULES.md) | Components, card anatomy, setup, turn structure, combat, special conditions, and edge cases |
 | [CARDS.md](CARDS.md) | Checklist, evolution lines, full stats and text for every card, and the preconstructed deck lists |
 | [cards.json](cards.json) | The same cards as structured data, with links to card images |
-| [decks.json](decks.json) | The two 30-card Starter Set decks and four theme decks as structured data, with the bonus Machamp under `extras` |
+| [decks.json](decks.json) | The two 30-card Starter Set decks, four theme decks and Haymaker as structured data, with the bonus Machamp under `extras` |
 
 ## Build on this Mac
 
@@ -34,7 +34,7 @@ bash build.sh apk      # build/pokemon-debug.apk
 
 `prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
 
-**Card images** stay out of git. `bash fetch-cards.sh` downloads the 53 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
+**Card images** stay out of git. `bash fetch-cards.sh` downloads the 57 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
 
 **Signing key.** Updates install only with the key that all Godot games share, so `build.sh apk` refuses any other and prints the command that copies the right one from the main checkout. Build every APK for Board in one checkout.
 

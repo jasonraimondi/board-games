@@ -19,16 +19,13 @@ fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, plusPowers: In
 
 fun reduced(damage: Int, defenders: Int) = maxOf(0, damage - DEFENDER * defenders)
 
-fun canPay(cost: List<Energy>, attached: List<Energy>) = attached.size >= cost.size &&
-    cost.filter { it != Energy.Colorless }.all { type -> attached.count { it == type } >= cost.count { it == type } }
+fun canPay(cost: List<Energy>, attached: List<EnergyCard>) = attached.sumOf { it.units } >= cost.size &&
+    cost.filter { it != Energy.Colorless }.all { type -> attached.filter { it.type == type }.sumOf { it.units } >= cost.count { it == type } }
 
-fun waysToPay(count: Int, attached: List<Energy>): Set<List<Energy>> {
-    val types = attached.toSortedSet()
-    var ways = setOf(emptyList<Energy>())
-    repeat(count) {
-        ways = ways.flatMap { way ->
-            types.filter { type -> way.count { it == type } < attached.count { it == type } }.map { (way + it).sorted() }
-        }.toSet()
-    }
-    return ways
+/** Every way to give up one card at a time until [cost] is covered. The last card may overpay, but no card comes after that. */
+fun waysToPay(cost: Int, attached: List<EnergyCard>, worth: (EnergyCard) -> Int = { it.units }): Set<List<EnergyCard>> {
+    val kinds = attached.toSortedSet()
+    fun complete(way: List<EnergyCard>): Set<List<EnergyCard>> = if (way.sumOf(worth) >= cost) setOf(way)
+        else kinds.filter { kind -> way.count { it == kind } < attached.count { it == kind } }.flatMap { complete((way + it).sorted()) }.toSet()
+    return complete(emptyList())
 }

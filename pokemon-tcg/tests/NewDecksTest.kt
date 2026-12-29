@@ -8,7 +8,7 @@ class NewDecksTest {
     private val decks = listOf("Zap!", "Blackout")
 
     private fun table(turn: Int, vararg flips: Boolean, tops: List<String> = emptyList(), with: List<String> = decks, sides: (Half, Half) -> List<Side>) =
-        Table(turn, if (turn % 2 == 1) 0 else 1, Script(*flips, tops = tops, dealt = with.flatMap(BOOK::deck)), with, sides)
+        Table(turn, if (turn % 2 == 1) 0 else 1, Script(*flips, tops = tops, dealt = with.flatMap(BOOK::deck)), with, sides = sides)
 
     /** Zap!'s Active 1 meets Blackout's Active 2. Player 0 has the turn. */
     private fun zap(near: String, energy: String, far: String, vararg flips: Boolean, farEnergy: String = "",

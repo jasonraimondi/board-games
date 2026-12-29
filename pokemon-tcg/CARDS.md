@@ -721,3 +721,11 @@ Two 30-card decks plus one bonus holographic Machamp.
 - **Pokémon (24):** 1 Hitmonchan, 2 Farfetch'd, 2 Machoke, 2 Wartortle, 4 Machop, 3 Onix, 3 Sandshrew, 4 Squirtle, 3 Staryu
 - **Trainers (8):** 1 Super Energy Removal, 1 PlusPower, 1 Professor Oak, 4 Energy Removal, 1 Gust of Wind
 - **Energy (28):** 16 Fighting Energy, 12 Water Energy
+
+### Haymaker (Fighting and Lightning, 60 cards)
+
+A tournament deck of 1999, not a product. This is the typical list by Jason Klaczynski in [The Era of Big Basics](https://jklaczpokemon.com/1999-base-fossil/).
+
+- **Pokémon (11):** 4 Hitmonchan, 4 Electabuzz, 3 Farfetch'd
+- **Trainers (32):** 2 Computer Search, 3 Item Finder, 3 Scoop Up, 3 Super Energy Removal, 3 Energy Retrieval, 4 PlusPower, 4 Professor Oak, 3 Bill, 4 Energy Removal, 3 Gust of Wind
+- **Energy (17):** 7 Fighting Energy, 6 Lightning Energy, 4 Double Colorless Energy

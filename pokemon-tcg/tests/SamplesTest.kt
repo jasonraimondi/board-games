@@ -16,7 +16,8 @@ fun assertOnlyVisibleCards(name: String, state: State, board: String, phones: Li
     val public = state.sides.flatMap { it.discard + if (setup) emptyList() else tops(it) }.toSet()
     assertEquals(name, public, numbers("#(\\d+)", board))
     val physical = "\"(?:key\":\"(?:card|play):|from\":|id\":(?=\\d+,\"card\":\"#\\d+\"\\}))(\\d+)"
-    assertEquals(name, emptySet<Int>(), numbers(physical, board))
+    val finders = state.asks.filter { it.kind == Kind.Find }.map { it.player }
+    assertTrue(name, finders.flatMap { state.sides[it].discard }.containsAll(numbers(physical, board)))
     for ((player, body) in phones.withIndex()) {
         val own = state.sides[player]
         val asked = state.asks.filter { it.player == player }

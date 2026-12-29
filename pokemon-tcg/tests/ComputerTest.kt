@@ -5,6 +5,8 @@ import java.util.stream.IntStream
 import org.junit.Assert.*
 import org.junit.Test
 
+private const val WARM_UP = 16
+
 class ComputerTest {
     private class Played(val decks: List<String>, val won: Boolean, val turns: Int, val slowest: Long, val unfinished: Boolean)
 
@@ -35,13 +37,13 @@ class ComputerTest {
     }
 
     @Test fun decidesQuickly() {
-        val played = List(48) { play(9000 + it, pairing(it.toLong()), it / 16 % 2) }.drop(16)
+        val played = List(WARM_UP + 2 * PAIRINGS) { play(9000 + it, pairing(it.toLong()), it / PAIRINGS % 2) }.drop(WARM_UP)
         println("Slowest decision ${played.maxOf { it.slowest } / 1_000_000} ms, one match at a time")
         assertTrue(played.maxOf { it.slowest } < 1_000_000_000)
     }
 
     @Test fun beatsRandomPlayWithEveryPairOfDecksOnEitherSide() {
-        val played = IntStream.range(0, 1600).parallel().mapToObj { play(it, pairing(it.toLong()), it / 16 % 2) }.toList()
+        val played = IntStream.range(0, 20 * PAIRINGS).parallel().mapToObj { play(it, pairing(it.toLong()), it / PAIRINGS % 2) }.toList()
         assertTrue("a match did not end", played.none { it.unfinished })
         for ((decks, results) in played.groupBy { it.decks }.toSortedMap(compareBy { "$it" }))
             println("Computer with ${decks[0]} against ${decks[1]}: won ${results.count { it.won }} of ${results.size}")
@@ -103,7 +105,7 @@ class ComputerTest {
     @Test fun hiddenCardsAndTheNextFlipsNeverChangeADecision() {
         val asked = mutableSetOf<Kind>()
         var compared = 0
-        for (seed in 0L until 32) {
+        for (seed in 0L until PAIRINGS) {
             val decks = pairing(seed).map(BOOK::deck)
             val brains = List(2) { Computer(decks, it) }
             val game = Game(decks, Dice(seed))
@@ -172,5 +174,31 @@ class ComputerTest {
         }
         assertTrue(table.keys(0).any { it.startsWith("play:${table.inHand(0, "94")}") })
         assertFalse(decide(table, 0).startsWith("play"))
+    }
+
+    @Test fun findsTheGustOfWindThatWinsTheMatch() {
+        val names = listOf("Haymaker", "Blackout")
+        val table = Table(9, 0, Dice(1), names) { a, b -> listOf(
+            a.side(a.pokemon(1, "7", "97"), a.pokemon(4, "20"), hand = "74 97 100", prizes = 1, discard = "88 92 93 84"),
+            b.side(b.pokemon(2, "56"), b.pokemon(3, "65", damage = 30)))
+        }
+        val brain = Computer(names.map(BOOK::deck), 0)
+        val played = mutableListOf<String>()
+        while (table.state.result == null && table.state.player == 0) {
+            val picks = brain.decide(table.state)
+            table.choose(0, *picks.toTypedArray())
+            table.state.events.lastOrNull { it.kind == Happening.Trainer }?.card?.let { if (it !in played) played += it }
+        }
+        assertEquals(listOf("74", "93"), played)
+        assertEquals(0, table.state.result?.winner)
+    }
+
+    @Test fun scoopsUpAPokemonBeforeItsKnockOutLosesTheMatch() {
+        val names = listOf("Haymaker", "Blackout")
+        val table = Table(9, 0, Dice(1), names) { a, b -> listOf(
+            a.side(a.pokemon(1, "20", damage = 60), a.pokemon(4, "7", "97 97"), hand = "78"),
+            b.side(b.pokemon(2, "7", "97 97 97"), b.pokemon(3, "56"), prizes = 1))
+        }
+        assertEquals("play:${table.inHand(0, "78")}:1", Computer(names.map(BOOK::deck), 0).decide(table.state).single())
     }
 }

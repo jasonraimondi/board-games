@@ -21,12 +21,14 @@ private const val BENCHED_ATTACK = 0.7
 private const val PER_MISSING_ENERGY = 0.55
 private const val SPARE_ENERGY = 2.0
 private const val AFFLICTED = 12.0
+private const val CANNOT_ATTACK = 15.0
 private const val NO_BENCH = 40.0
 private const val TRAINER_IN_HAND = 6.0
 private const val ENERGY_IN_HAND = 1.5
 private const val POKEMON_IN_HAND = 3.0
-private const val LOW_DECK = 6
-private const val PER_CARD_BELOW_LOW_DECK = 8.0
+private const val NEXT_CARD_IN_HAND = 0.85
+private const val LOW_DECK = 30
+private const val PER_CARD_BELOW_LOW_DECK = 5.0
 private const val ROLLOUT_BENCH = 3
 
 /**
@@ -112,15 +114,37 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
     }
 
     private fun outlook(world: State, seed: Long, ask: Ask, picks: List<String>): Double {
-        val game = Game(decks, Dice(seed), world)
-        check(game.answer(ask.id, player, picks))
+        val tried = after(world, seed, ask, picks)
+        val goesOn = tried.player == player && tried.turn == world.turn && world.phase == Phase.Turn
         val end = world.turn + TURNS_AHEAD + if (world.phase == Phase.Setup) 1 else 0
+        return value(carriedOn(if (goesOn) withBestTrainer(tried, seed) else tried, seed, end))
+    }
+
+    private fun after(state: State, seed: Long, ask: Ask, picks: List<String>) =
+        Game(decks, Dice(seed), state).also { check(it.answer(ask.id, ask.player, picks)) }.state
+
+    private fun carriedOn(state: State, seed: Long, end: Int): State {
+        val game = Game(decks, Dice(seed), state)
         var answers = 0
         while (game.state.result == null && game.state.turn < end && answers++ < MOST_ANSWERS) {
             val open = game.state.asks.first()
             check(game.answer(open.id, open.player, instinct(game.state, open)))
         }
-        return value(game.state)
+        return game.state
+    }
+
+    /** With one more Trainer, if that makes the turn better. Without this look ahead, a card that only finds another card would seem to gain nothing. */
+    private fun withBestTrainer(state: State, seed: Long): State {
+        val ask = state.asks.firstOrNull() ?: return state
+        fun best(states: List<State>) = states.maxByOrNull { value(carriedOn(it, seed, state.turn + 1)) }!!
+        return when (ask.kind) {
+            Kind.Menu -> {
+                val trainers = ask.options.filter { it is Play && cards[it.card].kind == CardKind.Trainer }
+                best(choices(ask.copy(options = trainers), true).map { after(state, seed, ask, it) } + state)
+            }
+            Kind.Find, Kind.Search -> best(choices(ask, true).map { withBestTrainer(after(state, seed, ask, it), seed) })
+            else -> withBestTrainer(after(state, seed, ask, instinct(state, ask)), seed)
+        }
     }
 
     /** A quick, sensible answer for either side, to carry a tried match on. */
@@ -131,7 +155,7 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
             is PickPokemon -> side.bench.find { it.id == option.id }?.let { strength(it, state.sides[1 - ask.player].active) }
                 ?: -left(state.sides[1 - ask.player].inPlay().first { it.id == option.id }).toDouble()
             is PickCard -> cards[option.card].hp * if (state.phase == Phase.Turn && option.card in side.hand) -1.0 else 1.0
-            is PickEnergies -> option.types.size.toDouble()
+            is PickEnergies -> option.cards.sumOf { it.units }.toDouble()
             is PickNumber -> option.n.toDouble()
             else -> 0.0
         }
@@ -172,11 +196,16 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         val side = state.sides[owner]
         return side.bench.sumOf { strength(it, null) } +
             (side.active?.let { strength(it, state.sides[1 - owner].active) } ?: 0.0) +
-            side.hand.sumOf(::held) -
+            hand(side.hand) -
             PRIZE * side.prizes.count { it != null } -
             (if (side.bench.isEmpty()) NO_BENCH else 0.0) -
             PER_CARD_BELOW_LOW_DECK * maxOf(0, LOW_DECK - side.deck.size)
     }
+
+    private fun canAttack(pokemon: InPlay) = top(pokemon).attacks.any { missing(it, pokemon) == 0 && power(it, pokemon, null) > 0 }
+
+    /** Each further card is worth less, so that a full hand gladly pays with its worst cards. */
+    private fun hand(cards: List<Int>) = cards.map(::held).sortedDescending().withIndex().sumOf { (i, worth) -> worth * NEXT_CARD_IN_HAND.pow(i) }
 
     private fun held(card: Int) = when (cards[card].kind) {
         CardKind.Trainer -> TRAINER_IN_HAND
@@ -189,7 +218,7 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         val attack = top(pokemon).attacks.maxOfOrNull { power(it, pokemon, foe) * PER_MISSING_ENERGY.pow(missing(it, pokemon)) } ?: 0.0
         val afflictions = listOf(pokemon.condition != null, pokemon.poisoned).count { it }
         return IN_PLAY + PER_STAGE * top(pokemon).stage + HP * left(pokemon) + attack * (if (foe == null) BENCHED_ATTACK else 1.0) +
-            SPARE_ENERGY * pokemon.energy.size - AFFLICTED * afflictions
+            SPARE_ENERGY * units(pokemon) - AFFLICTED * afflictions - (if (foe != null && !canAttack(pokemon)) CANNOT_ATTACK else 0.0)
     }
 
     private fun power(attack: AttackInfo, attacker: InPlay, foe: InPlay?): Double {
@@ -201,11 +230,13 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
     }
 
     private fun missing(attack: AttackInfo, pokemon: InPlay): Int {
-        val attached = pokemon.energy.map { cards[it].type }
         val typed = attack.cost.filter { it != Energy.Colorless }.distinct()
-            .sumOf { type -> maxOf(0, attack.cost.count { it == type } - attached.count { it == type }) }
-        return maxOf(typed, attack.cost.size - attached.size)
+            .sumOf { type -> maxOf(0, attack.cost.count { it == type } - units(pokemon, type)) }
+        return maxOf(typed, attack.cost.size - units(pokemon))
     }
+
+    private fun units(pokemon: InPlay, type: Energy? = null) =
+        pokemon.energy.map { cards[it] }.filter { type == null || it.type == type }.sumOf { it.units }
 
     private fun top(pokemon: InPlay) = cards[pokemon.stack.last()]
     private fun left(pokemon: InPlay) = maxOf(0, top(pokemon).hp - pokemon.damage)

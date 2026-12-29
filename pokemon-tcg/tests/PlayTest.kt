@@ -7,6 +7,8 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
+private const val FAMOUS_SEED = 1L
+
 /** Whole matches on the real rules, server, phone page and Board table together. */
 class PlayTest : Phones() {
     private val a = "ash-" + nonce().take(6)
@@ -63,7 +65,8 @@ class PlayTest : Phones() {
         Kind.Discard to Prompt("Discard two cards", "Discard two cards", "% discards two cards.", "% discards two cards"),
         Kind.Search to Prompt("Search your deck", "Search your deck", "% searches the deck.", "% searches the deck"),
         Kind.Target to Prompt("Choose a Pokémon", "Choose %’s Pokémon", "% chooses one of your Pokémon.", "% chooses one of your Pokémon"),
-        Kind.Strip to Prompt("Remove up to 2 Energy", "Remove up to 2 Energy", "% chooses Energy to remove.", "% chooses Energy to remove")
+        Kind.Strip to Prompt("Remove up to 2 Energy", "Remove up to 2 Energy", "% chooses Energy to remove.", "% chooses Energy to remove"),
+        Kind.Find to Prompt("Take back a Trainer", "Take back a Trainer", "% takes back a Trainer.", "% takes back a Trainer")
     )
 
     private fun assertBoardAndPhonesSayTheSame(people: List<Int> = listOf(0, 1), names: List<String> = listOf("Ash", "Misty")) {
@@ -234,7 +237,7 @@ class PlayTest : Phones() {
         tap(b, "Pay 1 Fire")
         tapPokemon(b, "Charmander")
         wait(b, "view.table.sides[1].active.card === '46'")
-        assertEquals(mapOf(Energy.Grass to 1), board().table!!.sides[1].bench.first { it.card == "55" }.energy)
+        assertEquals(mapOf("Grass" to 1), board().table!!.sides[1].bench.first { it.card == "55" }.energy)
         answerOnBoard(1, "end")
 
         title(a, "Your turn")
@@ -320,7 +323,7 @@ class PlayTest : Phones() {
 
     private fun decide(state: State): Choice {
         val ask = state.asks.last()
-        val plays = ask.options.filterIsInstance<Play>().filter { it.effect }
+        val plays = ask.options.filterIsInstance<Play>().filter { it.effect && !it.loses }
         fun first(kind: CardKind) = plays.find { cards[it.card].kind == kind }
         val attack = ask.options.filterIsInstance<Attack>().lastOrNull()
         val pick = when (ask.kind) {
@@ -404,7 +407,7 @@ class PlayTest : Phones() {
                     Kind.Active -> tap(session, "Make Active")
                     Kind.Bench -> { tap(session, "Put on Bench"); tap(session, "Ready · 1 on Bench") }
                     Kind.Trade -> tap(session, "Trade this card")
-                    Kind.Search -> tap(session, "Take this card")
+                    Kind.Search, Kind.Find -> tap(session, "Take this card")
                     else -> { tap(session, "Take back"); tap(session, "Take back 1 of 2") }
                 }
             }
@@ -426,15 +429,17 @@ class PlayTest : Phones() {
             is PickPrize -> tap(session, "Prize ${pick.slot + 1}")
             is PickEnergy -> {
                 val holder = state.sides.flatMap { listOfNotNull(it.active) + it.bench }.first { it.id == pick.pokemon }
-                tap(session, "${pick.type} Energy from ${cards[holder.stack.last()].name}")
+                tap(session, "${called(pick.card)} Energy from ${cards[holder.stack.last()].name}")
             }
-            is PickEnergies -> tap(session, "Remove " + if (pick.types.isEmpty()) "nothing" else chips(pick.types))
+            is PickEnergies -> tap(session, "Remove " + if (pick.cards.isEmpty()) "nothing" else chips(pick.cards))
             EndTurn -> tap(session, "End turn")
         }
     }
 
-    private fun chips(types: List<Energy>) =
-        types.groupingBy { it }.eachCount().map { (type, count) -> "$count $type" }.joinToString(" ")
+    private fun called(card: EnergyCard) = if (card.units == 2) "Double ${card.type}" else card.type.name
+
+    private fun chips(cards: List<EnergyCard>) =
+        cards.groupingBy(::called).eachCount().map { (name, count) -> "$count $name" }.joinToString(" ")
 
     // This shuffle asks every kind of question except those after a mulligan.
     private val varied get() = Dice(7368)
@@ -452,7 +457,8 @@ class PlayTest : Phones() {
 
     private val newDecks = listOf("Zap!", "Blackout")
 
-    private fun withNewDecks(chance: Chance) = listOf { _: List<List<CardDef>> -> Game(newDecks.map(BOOK::deck), chance) }
+    private fun withNewDecks(chance: Chance) = with(newDecks, chance)
+    private fun with(decks: List<String>, chance: Chance) = listOf { _: List<List<CardDef>> -> Game(decks.map(BOOK::deck), chance) }
 
     @Test fun aWholeMatchBetweenZapAndBlackout() = host(withNewDecks(Dice(10090))) {
         table.tap("start")
@@ -526,6 +532,86 @@ class PlayTest : Phones() {
         title(b, "Your turn")
     }
 
+    private val famous = listOf("Haymaker", "Blackout")
+    private val famousChoices = setOf("Target", "Play", "Attack", "Prize", "Replace", "Discard", "Search", "Find")
+
+    @Test fun aWholeMatchBetweenFamousDecksOnBoard() = host(with(famous, Dice(FAMOUS_SEED))) {
+        table.tap("start")
+        assertEquals(emptySet<String>(), famousChoices - playOn("28-famous-board") { true })
+    }
+
+    @Test fun aWholeMatchBetweenFamousDecksOnThePhones() = host(with(famous.reversed(), Dice(FAMOUS_SEED))) {
+        table.tap("start")
+        assertEquals(emptySet<String>(), famousChoices - playOn("29-famous-phones") { false })
+    }
+
+    @Test fun haymakersChoicesAreAskedOnTheRightScreens() = host(listOf { _ ->
+        Table(9, 0, decks = listOf("Haymaker", "Haymaker")) { a, b -> listOf(
+            a.side(a.pokemon(1, "7", "97 100 96"), a.pokemon(3, "20", "96"), hand = "74 74 78 78 97 100 84 91 96 92", discard = "88 97"),
+            b.side(b.pokemon(2, "20", "100 97 96"), hand = "78 97", discard = ""))
+        }.game
+    }) {
+        table.tap("start")
+        title(a, "Your turn")
+        assertTrue("×2" in table.words(0) && "×2" in table.words(1))
+        wait(a, "document.querySelector('#hand .pokemon').textContent.includes('1 Double Colorless')")
+        shot("30-double-colorless")
+        table.tap("retreat")
+        shot("31-double-colorless-pays")
+        table.tap("stay")
+
+        fun payWith(vararg names: String) {
+            tapCard(a, "Item Finder")
+            tap(a, "Play")
+            title(a, "Discard two cards")
+            says(a, "status", "Item Finder costs two cards from your hand")
+            for (name in names) { tapCard(a, name); tap(a, "Discard this card") }
+            tap(a, "Discard 2 of 2")
+            title(a, "Take back a Trainer")
+        }
+        payWith("Fighting Energy", "PlusPower")
+        shot("32-item-finder")
+        answerOnBoard(0, "card:${inDiscard(0, "88")}")
+        wait(a, "view.hand.some(({ card }) => card === '88')")
+        payWith("Lightning Energy", "Bill")
+        tapCard(a, "PlusPower")
+        tap(a, "Take this card")
+        wait(a, "view.hand.some(({ card }) => card === '84')")
+
+        aim(a, "Energy Removal")
+        aimOnBoard(2)
+        title(a, "Choose an Energy")
+        tap(a, "Double Colorless Energy from Electabuzz")
+        wait(a, "!view.table.sides[1].active.energy.Colorless2")
+
+        aim(a, "Scoop Up")
+        aimOnBoard(1)
+        title(a, "Choose a new Active")
+        tapPokemon(a, "Bench 1")
+        title(a, "Your turn")
+        wait(a, "view.hand.some(({ card }) => card === '7')")
+
+        aim(a, "Scoop Up")
+        table.tap("ask-lose target ${board().aim!!.id} 3")
+        assertTrue("You lose the match at once." in table.words())
+        assertNull(state.result)
+        table.capture("33-last-pokemon")
+        table.tap("back")
+        tap(a, "Cancel")
+        tap(a, "End turn")
+
+        title(b, "Your turn")
+        aim(b, "Scoop Up")
+        tapTarget(b, "Active")
+        says(b, "status", "Are you sure?")
+        assertNull(state.result)
+        tap(b, "Lose the match")
+        title(b, "Match over")
+        assertEquals(Result(0, listOf(Reason.NoPokemon)), state.result)
+    }
+
+    private fun inDiscard(player: Int, number: String) = state.sides[player].discard.first { cards[it].number == number }
+
     private fun captureSolo(name: String, vararg screens: String) {
         val folder = System.getenv("MATCH_CAPTURES") ?: return
         table.capture("computer-$name")
@@ -537,7 +623,8 @@ class PlayTest : Phones() {
 
     private fun tapDeck(section: Int, name: String, session: String = a) {
         wait(session, "performance.now() > guardedUntil && !sending")
-        browser(session, "eval", "[...document.querySelectorAll('#choices section')[$section].querySelectorAll('button')].find(one => one.textContent.startsWith('$name')).dataset.deck = $section")
+        browser(session, "eval", "{ const deck = [...document.querySelectorAll('#choices section')[$section].querySelectorAll('button')].find(one => one.textContent.startsWith('$name')); " +
+            "deck.dataset.deck = $section; deck.scrollIntoView({ block: 'center' }) }")
         browser(session, "click", "[data-deck='$section']")
     }
 
@@ -627,7 +714,7 @@ class PlayTest : Phones() {
         }
 
     /** One person with one phone. Nothing here answers for the computer: only the table asks it to move. */
-    private fun againstTheComputer(name: String, own: String, theirs: String, seed: Long, onBoard: Boolean) = play(Dice(seed), Dice(seed + 1), people = listOf(a to "Ash")) {
+    private fun againstTheComputer(name: String, own: String, theirs: String, seed: Long, onBoard: Boolean, rounds: Int = 2) = play(Dice(seed), Dice(seed + 1), people = listOf(a to "Ash")) {
         title(a, "Who do you play?")
         captureSolo("$name-lobby", "#app")
         if (onBoard) {
@@ -646,7 +733,7 @@ class PlayTest : Phones() {
         captureSolo("$name-decks", "#seat", "#choices section:last-child")
         if (onBoard) table.tap("start") else tap(a, "Start")
         wait(a, "view.table")
-        repeat(2) { round ->
+        repeat(rounds) { round ->
             var seenTurn = false
             var lastStep = -1
             var changed = System.currentTimeMillis()
@@ -682,7 +769,7 @@ class PlayTest : Phones() {
             title(a, "Match over")
             assertTrue(seenTurn)
             println("$name against the computer: ${state.result} on turn ${state.turn} after ${state.step} answers")
-            if (round == 0) {
+            if (round < rounds - 1) {
                 if (onBoard) table.tap("rematch 0") else tap(a, "Rematch")
                 wait(a, "view.table.result === null")
             }
@@ -690,6 +777,10 @@ class PlayTest : Phones() {
     }
 
     @Test fun onePersonPlaysTheComputerWithTheBattleOnBoard() = againstTheComputer("board", "Zap!", "Blackout", 21, true)
+
+    @Test fun haymakerAgainstTheComputerOnBoard() = againstTheComputer("haymaker-board", "Haymaker", "Blackout", 41, true, rounds = 1)
+
+    @Test fun theComputerPlaysHaymakerAgainstAPhone() = againstTheComputer("haymaker-phone", "Zap!", "Haymaker", 51, false, rounds = 1)
 
     @Test fun onePersonPlaysTheComputerWithOnlyThePhone() = againstTheComputer("phone", "Blackout", "Zap!", 31, false)
 }

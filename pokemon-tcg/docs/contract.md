@@ -57,6 +57,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - **Physical card**: 0 to 119, the index in `Engine.cards`. Player 0 owns 0 to 59, player 1 owns 60 to 119. It tells what the card is, so a view sends it only to the phone that may see that card (`HandCard.id`, `OptionView.from`).
 - **Card number**: the string in `cards.json`, such as `"30"`. Views use it for every visible card. Look up name, HP, attacks and text in the card data.
 - **Pokémon ID** (`InPlay.id`) comes from the counter `State.nextPokemon`, never from the card, because Board shows it for face-down Pokémon. It stays the same through evolving and moving to the Bench.
+- `EnergyCard` is one Energy card: its type and how many `units` it pays. Its text is the type, or `Colorless2` for Double Colorless Energy. `PokemonView.energy` counts cards under these texts, `OptionView.energy` lists them, and keys use them. Costs count units. Everything else counts cards.
 - **Turn** counts both players' turns from 1. It is 0 during setup. Nobody may evolve in turns 1 and 2. `shieldUntil` is the last turn in which the shield works. `energyTurn`, `enteredTurn`, `evolvedTurn` and `failedRetreatTurn` hold the turn in which that happened.
 - `InPlay.stack` runs from the Basic to the top card. The last card in `discard` is on top. The first card in `deck` is drawn next.
 - `prizes` is empty until setup ends. Then it has 6 slots, or 1 in Sudden Death. A taken slot becomes null and keeps its place.
@@ -71,7 +72,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - Each player has at most one open ask. While any other ask is open there is no `Menu`. An accepted `Menu` answer always closes it, and the next one has a new ID.
 - With `result` set, `asks` is empty.
 - Every legal action is an option, and an option is never illegal. Interfaces enable a control only if its key is offered. Never build or parse keys: send `key` as received and read the other `OptionView` fields.
-- `Play.target` is null when the card needs no target. `effect = false` marks a play that does nothing, for "Play with no effect".
+- `Play.target` is null when the card needs no target. `effect = false` marks a play that does nothing, for "Play with no effect". `loses = true` marks Scoop Up on the last Pokémon: Board and phone ask once more before they send it.
 
 | Kind | Who, and when | Options | Min–max | Shown on |
 |---|---|---|---|---|
@@ -81,14 +82,15 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Bench` | Each after their own `Active`. Pick order is Bench order. With no more Basics it has no options and is answered with an empty pick, so that nobody else can tell | `PickCard` | 0–5 | Phone |
 | `Menu` | The turn player | `Play`, `Attack`, `Retreat`, `EndTurn` | 1 | Phone: everything. Board: `Attack`, `Retreat`, `EndTurn` |
 | `Prize` | The player who takes a Prize | `PickPrize` | 1 | Both |
-| `Replace` | The player whose Active is gone | `PickPokemon` from the Bench | 1 | Both |
+| `Replace` | The player whose Active is gone, after a Knock Out or Scoop Up | `PickPokemon` from the Bench | 1 | Both |
 | `Lure` | The attacker | `PickPokemon` from the other Bench | 1 | Both |
 | `Energy` | Super Potion, Energy Removal or the cost of Super Energy Removal, if types differ | `PickEnergy` | 1 | Both |
 | `Trade` | Energy Retrieval: the card to give up | `PickCard` from the hand | 1 | Phone |
 | `Retrieve` | Energy Retrieval: Energy to take back. Not asked if the discard pile held none before the trade | `PickCard` from the discard pile | 0–2 | Phone |
 | `Lass` | Both at once. `shown` holds the other hand | `Seen` | 1 | Phone |
-| `Discard` | Computer Search: the cost | `PickCard` from the hand | 2 | Phone |
+| `Discard` | Computer Search or Item Finder: the cost | `PickCard` from the hand | 2 | Phone |
 | `Search` | Computer Search, unless the deck is empty: any card in the deck, sorted so that the order of the deck stays secret | `PickCard` from the deck | 1 | Phone |
+| `Find` | Item Finder: a Trainer to take back, never the Item Finder just played. One option for each name | `PickCard` from the discard pile | 1 | Both |
 | `Target` | Super Energy Removal, after its cost, if several opposing Pokémon have Energy | `PickPokemon` from the other side | 1 | Both |
 | `Strip` | Super Energy Removal: which Energy to discard, also none | `PickEnergies` | 1 | Both |
 
@@ -98,11 +100,11 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 **After Knock Outs.** One Knock Out opens `Prize` for one player and `Replace` for the other together. After a double Knock Out the player who is about to take a turn answers `Prize` and then `Replace` before the turn player is asked. A Pokémon on the Bench can also be Knocked Out. Each one is worth a Prize, and each Prize is its own ask. Wins are checked before any of these opens.
 
-**Retreat** options are complete: one for each new Active and each distinct way to pay, with `pay` in enum order. Board asks for Energy only if the offered `energy` lists differ, then for the Pokémon, and sends one key. A Trainer goes to the discard pile before its effect.
+**Retreat** options are complete: one for each new Active and each distinct way to pay, with `pay` in enum order and Double Colorless Energy last. Payment stops as soon as the cost is covered, so `pay` may be worth one more than the cost but never holds a card too many. Board asks for Energy only if the offered `energy` lists differ, then for the Pokémon, and sends one key. A Trainer goes to the discard pile before its effect.
 
 `DECKS` names every deck that `CardBook.deck` can load and the lobby offers. `FIRST_DECKS` is the pair a new table starts with.
 
-`AttackInfo.built` and `CardDef.built` are true for every card in the four decks. An attack with text but no entry in `ATTACKS` would be false and is never offered.
+`AttackInfo.built` and `CardDef.built` are true for every card in `DECKS`. An attack with text but no entry in `ATTACKS` would be false and is never offered.
 
 ## Aiming
 
@@ -170,7 +172,7 @@ Phones poll `status` every 400 ms and count as away after 4 seconds without cont
 
 The computer is a side without a phone. Its `PlayerView.name` is `Computer`, which no person may take, and that is how Board and phone recognize it. In the lobby a second phone takes its place. Its asks reach Board without options, and only the computer answers them.
 
-`Computer.decide(state)` first removes everything its player may not see. It then deals those cards at random in eight copies of the match and tries every answer in each copy with the real `Game`: the answer, then quick play to the end of the other side's turn, then a score for Prizes, HP, attacks and their Energy, conditions and cards in hand. The best average wins. It knows no card by name, so a new card needs no change here. It retreats once a turn at most, so a free Retreat cannot go on forever.
+`Computer.decide(state)` first removes everything its player may not see. It then deals those cards at random in eight copies of the match and tries every answer in each copy with the real `Game`: the answer, then the best single Trainer that is still possible, then quick play to the end of the other side's turn, then a score for Prizes, HP, attacks and their Energy, conditions and cards in hand. The best average wins. It knows no card by name, so a new card needs no change here. It retreats once a turn at most, so a free Retreat cannot go on forever.
 
 `table.gd` sets the pace: it sends `think` when its motion has ended and the last step has been visible for `COMPUTER_PAUSE`. `TableServer` finds the answer on its own thread, outside the lock, so Board and phones go on. The answers are saved like those of a person, so a replay never thinks again.
 
@@ -204,7 +206,8 @@ The computer is a side without a phone. Its `PlayerView.name` is `Computer`, whi
 | `Discard` | `pokemon` it was attached to, `card` |
 | `KnockOut` | `pokemon`, `card` its top card |
 | `Prize` | `player` who takes it, `amount` slot |
-| `Retrieve` | `player`, `card` one Energy taken back |
+| `Retrieve` | `player`, `card` one Energy or Trainer taken back |
+| `ScoopUp` | `pokemon` left play, `card` its Basic, now in the hand of `player` |
 | `SuddenDeath` | A new game with one Prize each |
 | `Win` | `player` won. Reasons are in `result` |
 

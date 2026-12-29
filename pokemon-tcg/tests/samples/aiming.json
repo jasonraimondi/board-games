@@ -169,7 +169,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 0,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:3:Grass",
@@ -180,7 +181,8 @@
                             "Grass"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:3:Water",
@@ -191,7 +193,8 @@
                             "Water"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:4:Grass",
@@ -202,7 +205,8 @@
                             "Grass"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:4:Water",
@@ -213,7 +217,8 @@
                             "Water"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "end",
@@ -222,7 +227,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []
@@ -236,7 +242,8 @@
                 1,
                 3,
                 4
-            ]
+            ],
+            "loses": false
         },
         "events": [
             {
@@ -483,7 +490,8 @@
                         "pokemon": 1,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:34:3",
@@ -492,7 +500,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:34:4",
@@ -501,7 +510,8 @@
                         "pokemon": 4,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:50:1",
@@ -510,7 +520,8 @@
                         "pokemon": 1,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:50:3",
@@ -519,7 +530,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:50:4",
@@ -528,7 +540,8 @@
                         "pokemon": 4,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:12:3",
@@ -537,7 +550,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:0:4",
@@ -546,7 +560,8 @@
                         "pokemon": 4,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:29:1",
@@ -555,7 +570,8 @@
                         "pokemon": 1,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "play:29:3",
@@ -564,7 +580,8 @@
                         "pokemon": 3,
                         "energy": [],
                         "number": null,
-                        "effect": false
+                        "effect": false,
+                        "loses": false
                     },
                     {
                         "key": "play:29:4",
@@ -573,7 +590,8 @@
                         "pokemon": 4,
                         "energy": [],
                         "number": null,
-                        "effect": false
+                        "effect": false,
+                        "loses": false
                     },
                     {
                         "key": "attack:0",
@@ -582,7 +600,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": 0,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:3:Grass",
@@ -593,7 +612,8 @@
                             "Grass"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:3:Water",
@@ -604,7 +624,8 @@
                             "Water"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:4:Grass",
@@ -615,7 +636,8 @@
                             "Grass"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "retreat:4:Water",
@@ -626,7 +648,8 @@
                             "Water"
                         ],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     },
                     {
                         "key": "end",
@@ -635,7 +658,8 @@
                         "pokemon": null,
                         "energy": [],
                         "number": null,
-                        "effect": true
+                        "effect": true,
+                        "loses": false
                     }
                 ],
                 "shown": []
@@ -649,7 +673,8 @@
                     1,
                     3,
                     4
-                ]
+                ],
+                "loses": false
             },
             "events": [
                 {
