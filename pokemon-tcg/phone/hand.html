@@ -77,6 +77,8 @@
     #choices button { min-height: 4rem; overflow-wrap: anywhere; }
     #choices [aria-pressed=true] { border-color: var(--gold); box-shadow: inset 0 0 0 3px var(--gold); }
     #choices [aria-pressed=true]::before { content: '✓ '; color: var(--gold); }
+    #choices p { grid-column: 1 / -1; text-align: left; }
+    #choices .wide { grid-column: 1 / -1; }
     .energies { display: block; margin-top: .25rem; font-size: .85rem; }
 
     .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
@@ -348,14 +350,20 @@
       byId('seat').textContent = `Player ${view.player + 1}`;
       byId('player').textContent = own.name;
       byId('rename').textContent = own.name ? 'Rename' : 'Add your name';
-      const deckChoice = (player, title) => el('section', {}, el('h3', {}, title), ...decks.map(({ name, energy }) =>
-        choice(view.players[player].deck === name, 'deck', `${player} ${name}`, name, el('span', { className: 'energies' }, ...energy.map(type => energyChip(type))))));
-      draw('choices', [view.player, view.players.map(({ name, deck, joined }) => [name, deck, joined])], () => [
+      const deckTiles = (player, chosen) => decks.map(({ name, energy }) =>
+        choice(chosen === name, 'deck', `${player} ${name}`, name, el('span', { className: 'energies' }, ...energy.map(type => energyChip(type)))));
+      const surprise = () => {
+        const node = choice(!view.computerDeck, 'deck', `${other}`, 'Surprise me', el('span', { className: 'energies' }, 'Drawn at random. Nobody sees which one'));
+        node.className = 'wide';
+        return node;
+      };
+      const secret = isComputer(other) ? 'Board does not show it.' : `${rival.joined ? playerName(other) : 'The other player'} cannot see it. Board shows only that you have chosen.`;
+      draw('choices', [view.player, view.deck, view.computerDeck, view.players.map(({ name, joined }) => [name, joined])], () => [
         el('section', {}, el('h3', {}, 'Play against'), ...rival.joined && !isComputer(other) ? [el('p', {}, playerName(other))] : [
           choice(isComputer(other), 'computer', `${other}`, COMPUTER),
           choice(!isComputer(other), 'computer', '', 'A second phone')]),
-        deckChoice(view.player, 'Your deck'),
-        ...isComputer(other) ? [deckChoice(other, 'Computer’s deck')] : []]);
+        el('section', {}, el('h3', {}, view.deck ? `Your deck: ${view.deck}` : 'Choose your deck'), el('p', {}, secret), ...deckTiles(view.player, view.deck)),
+        ...isComputer(other) ? [el('section', {}, el('h3', {}, 'Computer’s deck'), surprise(), ...deckTiles(other, view.computerDeck))] : []]);
     }
 
     function drawHand() {
@@ -521,7 +529,7 @@
       if (screen === 'reader') return readerActions();
       if (screen === 'lobby') {
         const begin = button('Start', () => send('start'), 'main');
-        begin.disabled = !view.players.every(({ joined }) => joined);
+        begin.disabled = !view.players.every(({ joined, chosen }) => joined && chosen);
         return [button('Swap sides', () => send('swap-sides')), begin];
       }
       if (USES[looking]) return [...giver === null ? [] : [button('Back', () => give(null))], looking === 'Buzzap' ? button('Cancel', () => look(null)) : button('Done', () => look(null), 'main')];
@@ -542,7 +550,8 @@
 
     function headline() {
       const { ask, table, waiting, player } = view, other = playerName(1 - player);
-      if (screen === 'lobby') return view.players[1 - player].joined ? 'Ready to start' : 'Who do you play?';
+      if (screen === 'lobby') return !view.players[1 - player].joined ? 'Who do you play?' : !view.deck ? 'Choose your deck' :
+        view.players[1 - player].chosen ? 'Ready to start' : `Waiting for ${other}`;
       if (screen === 'reader') return faces[reading.card].name;
       if (screen === 'table') return 'Table';
       if (screen === 'result') return 'Match over';
@@ -571,7 +580,8 @@
       const { ask, table, waiting, player, players, aim } = view, rival = players[1 - player], other = playerName(1 - player);
       if (resending) return 'No answer. Sending again…';
       if (offline) return 'Reconnecting…';
-      if (!table) return rival.joined ? 'Tap Start here or on Board' : 'Choose the computer, or scan the code with a second phone';
+      if (!table) return !rival.joined ? 'Choose the computer, or scan the code with a second phone' : !view.deck ? 'Only this phone shows which one' :
+        rival.chosen ? 'Tap Start here or on Board' : `${other} chooses a deck`;
       if (screen === 'reader' && unsure()) return 'Are you sure?';
       if (screen === 'reader' && reading.from !== null && ask?.kind === 'Menu' && optionsOf(reading.from)[0]?.pokemon) {
         if (faces[reading.card].name === 'Super Energy Removal') return 'Tap your Pokémon that pays 1 Energy, on Board or here';
@@ -628,7 +638,7 @@
       document.body.style.setProperty('--bar', colors[active] ?? '');
       title.textContent = headline();
       message.textContent = situation();
-      draw('dock', [screen, looking, giver, hidden, picked, reading, view.ask, reading && view.table, screen === 'lobby' && view.players.map(({ joined }) => joined)], dockActions);
+      draw('dock', [screen, looking, giver, hidden, picked, reading, view.ask, reading && view.table, screen === 'lobby' && view.players.map(({ joined, chosen }) => [joined, chosen])], dockActions);
       if (screen === before) return;
       if (before) scrolled[before] = byId(before).scrollTop;
       for (const id of screens) byId(id).hidden = id !== screen;

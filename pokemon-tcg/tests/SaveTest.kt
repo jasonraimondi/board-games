@@ -48,6 +48,9 @@ class SaveTest {
 
     private fun status(action: String, cookie: String?, text: String = "") = post(action, cookie, text).responseCode
     private fun join() = post("join", null).getHeaderField("Set-Cookie").substringBefore(';')
+    private fun chooseDecks(vararg cookies: String) {
+        for (cookie in cookies) phone(cookie).player.let { assertEquals(200, status("deck", cookie, "$it ${FIRST_DECKS[it]}")) }
+    }
     private fun body(cookie: String) = post("status", cookie).inputStream.reader().readText()
     private fun phone(cookie: String) = json.decodeFromString<PhoneView>(body(cookie))
     private fun board() = json.decodeFromString<BoardView>(server.board())
@@ -69,14 +72,16 @@ class SaveTest {
         val ask = board.asks[random.nextInt(board.asks.size)]
         val keys = phones[ask.player].ask!!.options.map { it.key }
         val onBoard = ask.options.map { it.key }
-        assertTrue(keys.containsAll(onBoard))
+        if (ask.kind != Kind.Find) assertTrue(keys.containsAll(onBoard))
         val busy = keys.filter { key -> listOf("end", "retreat", "swap").none(key::startsWith) }
         val most = minOf(ask.max, keys.size)
+        val keyOnBoard = keys.filter { ask.kind == Kind.Find || it in onBoard }.zip(onBoard).toMap()
         val picks = when {
             ask.kind == Kind.Menu -> listOf(evenly(busy.ifEmpty { keys }, random).random(random))
             else -> keys.shuffled(random).take(ask.min + random.nextInt(most - ask.min + 1))
         }
-        return Move(ask.player, (listOf("${ask.id}") + picks).joinToString(" "), picks.isEmpty() || !onBoard.containsAll(picks) || random.nextBoolean())
+        val onPhone = picks.isEmpty() || !keyOnBoard.keys.containsAll(picks) || random.nextBoolean()
+        return Move(ask.player, (listOf("${ask.id}") + if (onPhone) picks else picks.map(keyOnBoard::getValue)).joinToString(" "), onPhone)
     }
 
     private fun List<String>.random(random: Random) = get(random.nextInt(size))
@@ -84,7 +89,7 @@ class SaveTest {
     @Test fun aRestartAfterEveryAnswerChangesNothing() = hosting {
         val phones = List(2) { join() }
         assertEquals(200, status("name", phones[0], "Ash"))
-        assertTrue(server.act("deck 0 Brushfire") && server.act("deck 1 Overgrowth"))
+        chooseDecks(*phones.toTypedArray())
         assertTrue(server.act("swap-sides"))
         assertTrue(server.act("start"))
         val url = server.url
@@ -153,7 +158,7 @@ class SaveTest {
     }
 
     @Test fun theComputerMakesNoMoveUnderBoardsMenu() = hosting {
-        join()
+        chooseDecks(join())
         assertTrue(server.act("computer 1") && server.act("start"))
         fun waitFor(what: String, happened: () -> Boolean) {
             val deadline = System.currentTimeMillis() + 10_000
@@ -176,7 +181,10 @@ class SaveTest {
 
     @Test fun aMatchAgainstTheComputerGoesOnAfterEveryRestartAndRematch() = hosting {
         val phone = join()
-        assertTrue(server.act("computer 1") && server.act("deck 1 Overgrowth") && server.act("start"))
+        chooseDecks(phone)
+        assertTrue(server.act("computer 1"))
+        assertEquals(200, status("deck", phone, "1 Overgrowth"))
+        assertTrue(server.act("start"))
         val random = Random(5)
         var answers = 0
         fun playToTheEnd() {
@@ -206,7 +214,7 @@ class SaveTest {
         playToTheEnd()
         assertFalse(server.act("think"))
         assertEquals(200, status("rematch", phone))
-        assertEquals(listOf("Computer" to "Overgrowth"), board().players.drop(1).map { it.name to it.deck })
+        assertEquals(List(2) { "Overgrowth" }, saved().decks)
         playToTheEnd()
 
         val url = server.url
@@ -216,10 +224,14 @@ class SaveTest {
         assertNull(board().table)
         assertNull(board().notice)
         assertEquals(url, server.url)
-        assertEquals(listOf("" to "Overgrowth", "Computer" to "Overgrowth"), board().players.map { it.name to it.deck })
+        assertEquals(listOf("" to false, "Computer" to true), board().players.map { it.name to it.chosen })
+        assertEquals(null to "Overgrowth", phone(phone).let { it.deck to it.computerDeck })
         val second = join()
         assertEquals(listOf(0, 1), listOf(phone, second).map { phone(it).player })
         assertNull(saved().computer)
+        assertEquals(listOf(false, false), board().players.map { it.chosen })
+        assertEquals(listOf(null, null), listOf(phone, second).map { phone(it).deck })
+        chooseDecks(phone)
         assertEquals(200, status("deck", second, "1 Blackout"))
         assertEquals(200, status("start", phone))
         val hands = listOf(phone, second).map { phone(it).hand }
@@ -230,11 +242,31 @@ class SaveTest {
 
     @Test fun aSaveFromBeforeTheComputerStillOpens() = hosting {
         val phones = List(2) { join() }
+        chooseDecks(*phones.toTypedArray())
         assertTrue(server.act("start"))
         val hand = phone(phones[0]).hand
         restart { file.writeText(file.readText().replace(",\"computer\":null", "").also { assertFalse("computer" in it) }) }
         assertNull(board().notice)
         assertEquals(hand, phone(phones[0]).hand)
+    }
+
+    @Test fun aMatchSavedBeforeDecksWereSecretGoesOnAndItsLobbyForgetsThem() = hosting {
+        val phones = List(2) { join() }
+        chooseDecks(*phones.toTypedArray())
+        val old = Regex(",\"choices\":\\[[^]]*]")
+        fun age() = file.writeText(file.readText().also { assertTrue(old.containsMatchIn(it)) }.replace(old, ""))
+        restart {
+            age()
+            file.writeText(file.readText().replace("\"decks\":[]", "\"decks\":[\"Zap!\",\"Blackout\"]").also { assertTrue("Zap!" in it) })
+        }
+        assertEquals(listOf(false, false), board().players.map { it.chosen })
+        assertFalse(server.act("start"))
+        chooseDecks(*phones.toTypedArray())
+        assertTrue(server.act("start"))
+        val hands = phones.map { phone(it).hand }
+        restart(::age)
+        assertNull(board().notice)
+        assertEquals(hands, phones.map { phone(it).hand })
     }
 
     @Test fun manySavedMatchesReplayToTheSameViews() {
@@ -267,6 +299,7 @@ class SaveTest {
         rehearse("knockout", "result")
         hosting {
             val (near, far) = List(2) { join() }
+            chooseDecks(near, far)
             server.act("start")
             assertEquals(200, status("answer", far, "35 prize:2"))
             assertEquals(listOf(Answer(35, 1, listOf("prize:2"))), saved().game!!.answers)
@@ -281,6 +314,7 @@ class SaveTest {
         rehearse("knockout", "result")
         hosting {
             val (near, far) = List(2) { join() }
+            chooseDecks(near, far)
             server.act("start")
             assertEquals(200, status("answer", near, "36 pokemon:3"))
             val before = file.readBytes()
@@ -304,6 +338,7 @@ class SaveTest {
         rehearse("knockout", "result")
         hosting {
             val (near, far) = List(2) { join() }
+            chooseDecks(near, far)
             server.act("start")
             val before = file.readText()
             draft.mkdir()
@@ -322,6 +357,7 @@ class SaveTest {
         rehearse("knockout", "result")
         hosting {
             val (near, far) = List(2) { join() }
+            chooseDecks(near, far)
             server.act("start")
             repeat(8) { round ->
                 val step = board().step
@@ -352,6 +388,7 @@ class SaveTest {
         hosting {
             val (near, far) = List(2) { join() }
             status("name", far, "Misty")
+            chooseDecks(near, far)
             server.act("start")
             val hand = phone(far).hand
             restart()
@@ -385,6 +422,7 @@ class SaveTest {
     @Test fun aMatchThatCannotBeReplayedLeavesTheTableAndItsPhones() = hosting {
         val phones = List(2) { join() }
         phones.zip(listOf("Ash", "Misty")).forEach { (cookie, name) -> status("name", cookie, name) }
+        chooseDecks(*phones.toTypedArray())
         server.act("start")
         val url = server.url
         val spoilt = listOf<Pair<Notice, (SavedGame) -> SavedGame>>(
@@ -418,7 +456,7 @@ class SaveTest {
             assertNotEquals(url, server.url)
             assertEquals(404, post("status", phone, url = url).responseCode)
             assertEquals(listOf(false, false), board().players.map { it.joined })
-            repeat(2) { join() }
+            chooseDecks(*Array(2) { join() })
             assertTrue(server.act("start"))
             assertNull(board().notice)
             assertTrue(server.act("close"))

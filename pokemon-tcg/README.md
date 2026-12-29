@@ -2,7 +2,7 @@
 
 A game for one or two on Board, against another person or the computer, with the four 1999 theme decks, Overgrowth, Zap!, Brushfire and Blackout, and the constructed decks Haymaker, Rain Dance, Better Machamp, Dazed and Confused, Damage Swap and Buzzapdos, plus reference notes on the original English Pokémon Trading Card Game. Board shows the table and each phone holds one private hand. It has every attack and Trainer in these decks, setup with mulligans, conditions, six Prizes, Sudden Death and a rematch.
 
-A match is saved after every answer. Close the app and open it again, and both phones carry on without scanning. An update that changes the rules ends a match in progress: phones, names and decks stay, and **Start** begins a new one.
+A match is saved after every answer. Close the app and open it again, and both phones carry on without scanning. An update that changes the rules ends a match in progress: phones, names and chosen decks stay, and **Start** begins a new one.
 
 **Private home use only.** The card names and art are not ours: never publish or distribute the APK or the card images. Phones use unencrypted HTTP on Board's private address, port 8767, so play only on a network and with people you trust.
 
@@ -48,7 +48,7 @@ Only after approval, use the paired Board Connect CLI from this directory:
 
 ## Play
 
-1. Put Board and one or two phones on the same non-isolated home Wi-Fi. No internet is needed. Each phone scans the code on Board and may set a name. The first phone gets the near side. For a match alone, one phone is enough: choose **Play the computer** on Board or **Computer** on the phone. Each side then chooses its deck, also the same one twice, and the person chooses for the computer. **Start** and **Swap sides** are on Board and on the phone.
+1. Put Board and one or two phones on the same non-isolated home Wi-Fi. No internet is needed. Each phone scans the code on Board and may set a name. The first phone gets the near side. For a match alone, one phone is enough: choose **Play the computer** on Board or **Computer** on the phone. Each person then chooses a deck on their own phone, also the same one twice. It is a secret: Board and the other phone show only that you have chosen, and the opponent learns the deck from the cards you play. The computer's deck is **Surprise me**, drawn at random and kept from you too, unless you choose one for it on the phone. When both sides are ready, **Start** is on Board and on the phone, and so is **Swap sides**.
 2. **Setup.** If one player has no Basic Pokémon, the other sees that hand and may take up to two extra cards. Then both choose an Active and a Bench on their phones, face down until both are ready.
 3. **Your turn.** Tap a card on the phone. Basic Pokémon go straight to the Bench. For Energy, Evolution cards and Trainers that need a target, tap a glowing Pokémon on Board or its button on the phone.
    With Blastoise in play, **Rain Dance** has no button of its own: play Water Energy on your Water Pokémon as often as you like before you attack. It does not use up the one Energy card of the turn. Both screens say when it is on, and why not while Blastoise is Asleep, Confused or Paralyzed.
@@ -56,7 +56,7 @@ Only after approval, use the paired Board Connect CLI from this directory:
    With Electrode in play, **Buzzap** has a button too. Tap the Pokémon that gets the Energy, then choose the type. Electrode is Knocked Out, the other player takes a Prize, and the card stays under that Pokémon as 2 Energy of that type.
 4. **Attack**, **Retreat** and **End turn** are on Board and on the phone. Use either; the first tap counts. An attack ends the turn at once, with no second question.
 5. **After a Knock Out,** one player takes a Prize and the other chooses a new Active, on Board or phone, in any order.
-6. **Rematch** on either phone or Board keeps sides and decks and shuffles again. **Change decks** goes back to the lobby with the same phones, names, sides, opponent and decks: choose other decks, the computer or a second person, then **Start**. Nobody scans again. During a match, **Menu → Change decks** on Board does the same, but asks first because it ends that match.
+6. **Rematch** on either phone or Board keeps sides and decks, also a surprise, and shuffles again. **Change decks** goes back to the lobby with the same phones, names, sides and opponent. Each person chooses a deck again, the same or another, then **Start**. Nobody scans again. During a match, **Menu → Change decks** on Board does the same, but asks first because it ends that match.
 
 A phone that reloads, locks or loses Wi-Fi keeps its seat; the match waits. For a lost phone, use **Menu → Players and phones → Connect new phone** on Board and scan again.
 

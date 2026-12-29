@@ -25,11 +25,15 @@ data class PhoneView(
     val ask: AskView?,
     val waiting: Kind?,
     val aim: AimView?,
-    val events: List<Event>
+    val events: List<Event>,
+    /** The deck this phone chose for itself. No other view may hold it. */
+    val deck: String? = null,
+    /** The deck this phone chose for the computer, never one that was drawn. */
+    val computerDeck: String? = null
 )
 
 @Serializable
-data class PlayerView(val name: String, val deck: String, val joined: Boolean, val present: Boolean)
+data class PlayerView(val name: String, val chosen: Boolean, val joined: Boolean, val present: Boolean)
 
 @Serializable
 data class TableView(val phase: Phase, val turn: Int, val player: Int?, val sides: List<SideView>, val result: Result?)
@@ -106,6 +110,13 @@ fun Ask.onBoard() = options.filter {
         kind == Kind.Find
 }
 
+/** A physical card tells its place in the deck list, and so which deck it is. Board gets the printed number instead. */
+fun Ask.boardKey(option: Option, cards: List<CardDef>) =
+    if (option is PickCard) "find:${cards[option.card].number}" else option.key
+
+private fun AskView.forBoard(ask: Ask, cards: List<CardDef>) =
+    copy(options = ask.onBoard().zip(options) { option, view -> view.copy(key = ask.boardKey(option, cards), from = null) })
+
 private fun Ask.plays(card: Int) = options.filterIsInstance<Play>().filter { it.card == card }
 fun Ask.targets(card: Int) = plays(card).mapNotNull { it.target }
 
@@ -115,14 +126,14 @@ fun boardView(players: List<PlayerView>, game: Engine?, aim: Aim?, notice: Notic
         step = state?.step ?: 0,
         players = players,
         table = game?.let { tableView(it, null) },
-        asks = state?.asks.orEmpty().map { it.view(game!!.cards, it.onBoard(), emptyList()) },
+        asks = state?.asks.orEmpty().map { it.view(game!!.cards, it.onBoard(), emptyList()).forBoard(it, game.cards) },
         aim = aim?.view(state!!, private = false),
         events = state?.events.orEmpty(),
         notice = notice
     )
 }
 
-fun phoneView(player: Int, players: List<PlayerView>, game: Engine?, aim: Aim?): PhoneView {
+fun phoneView(player: Int, players: List<PlayerView>, game: Engine?, aim: Aim?, deck: String? = null, computerDeck: String? = null): PhoneView {
     val state = game?.state
     val ask = state?.asks?.find { it.player == player }
     return PhoneView(
@@ -134,7 +145,9 @@ fun phoneView(player: Int, players: List<PlayerView>, game: Engine?, aim: Aim?):
         ask = ask?.view(game.cards, ask.options, ask.shown),
         waiting = state?.asks?.find { it.player != player }?.kind,
         aim = aim?.takeIf { it.player == player }?.view(state!!, private = true),
-        events = state?.events.orEmpty()
+        events = state?.events.orEmpty(),
+        deck = deck,
+        computerDeck = computerDeck
     )
 }
 

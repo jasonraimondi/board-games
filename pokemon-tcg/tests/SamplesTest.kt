@@ -16,8 +16,7 @@ fun assertOnlyVisibleCards(name: String, state: State, board: String, phones: Li
     val public = state.sides.flatMap { it.discard + if (setup) emptyList() else stacks(it) }.toSet()
     assertEquals(name, public, numbers("#(\\d+)", board))
     val physical = "\"(?:key\":\"(?:card|play):|from\":|id\":(?=\\d+,\"card\":\"#\\d+\"\\}))(\\d+)"
-    val finders = state.asks.filter { it.kind == Kind.Find }.map { it.player }
-    assertTrue(name, finders.flatMap { state.sides[it].discard }.containsAll(numbers(physical, board)))
+    assertEquals(name, emptySet<Int>(), numbers(physical, board))
     for ((player, body) in phones.withIndex()) {
         val own = state.sides[player]
         val asked = state.asks.filter { it.player == player }
@@ -35,16 +34,16 @@ class SamplesTest {
     private val pretty = Json(json) { prettyPrint = true }
 
     private fun players(moment: Moment) = listOf(
-        PlayerView("Ash", "Overgrowth", joined = true, present = true),
-        if (moment.state == null) PlayerView("", "Brushfire", joined = false, present = false)
-        else PlayerView("Misty", "Brushfire", joined = true, present = true)
+        PlayerView("Ash", chosen = true, joined = true, present = true),
+        if (moment.state == null) PlayerView("", chosen = false, joined = false, present = false)
+        else PlayerView("Misty", chosen = true, joined = true, present = true)
     )
 
     private fun views(moment: Moment, state: State? = moment.state): Pair<BoardView, List<PhoneView>> {
         val engine = state?.let { Rehearsal(listOf(it)) }
         val players = players(moment)
         return boardView(players, engine, moment.aim) to
-            players.indices.filter { players[it].joined }.map { phoneView(it, players, engine, moment.aim) }
+            players.indices.filter { players[it].joined }.map { phoneView(it, players, engine, moment.aim, FIRST_DECKS[it]) }
     }
 
     @Test fun committedSamplesMatchTheViews() {
@@ -111,6 +110,7 @@ class SamplesTest {
     private fun sent(state: State, aimer: Int? = null, card: Int? = null): Sent {
         val match = Match(BOOK, { 0L }, { _, _ -> Rehearsal(listOf(state), marked) })
         val tokens = List(2) { match.phone("join", null).cookie!! }
+        match.chooseDecks(*tokens.toTypedArray())
         assertTrue(match.act("start"))
         if (aimer != null) assertEquals(200, match.phone("aim", tokens[aimer], "${state.asks.single().id} $card").status)
         return Sent(match.board(), tokens.map { match.phone("status", it).body })

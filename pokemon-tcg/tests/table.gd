@@ -393,14 +393,14 @@ func _doubles(first: int) -> void:
 
 	await _show("turn", func(state): state.asks = [_asking("Find")])
 	await _capture("find" + suffix)
-	await _expect(first, 1174, 217, "answer 70 card:91")
-	await _expect(first, 1482, 217, "answer 70 card:78")
+	await _expect(first, 1174, 217, "answer 70 find:91")
+	await _expect(first, 1482, 217, "answer 70 find:78")
 	await _show("turn", func(state):
 		state.asks = [_asking("Find")]
-		state.asks[0].options = ["71", "74", "78", "79", "81", "84", "88", "91", "92", "93"].map(func(card): return {"key": "card:" + card, "from": int(card),
+		state.asks[0].options = ["71", "74", "78", "79", "81", "84", "88", "91", "92", "93"].map(func(card): return {"key": "find:" + card, "from": null,
 			"card": card, "pokemon": null, "energy": [], "number": null, "effect": true}))
 	await _capture("find-many" + suffix)
-	await _expect(first, 1388, 295, "answer 70 card:93")
+	await _expect(first, 1388, 295, "answer 70 find:93")
 
 func _guards() -> void:
 	await _show("turn")
@@ -536,7 +536,7 @@ func _options(kind: String, player: int) -> Array:
 			"pokemon": 1 if kind == "Resistance" else 2, "energy": [type]}, true))
 		"Buzzap": return ["Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting"].map(func(type): return blank.merged({"key": "type:" + type,
 			"pokemon": 1, "energy": [type + "2"]}, true))
-		"Find": return ["91", "88", "78"].map(func(card): return blank.merged({"key": "card:" + card, "from": int(card), "card": card}, true))
+		"Find": return ["91", "88", "78"].map(func(card): return blank.merged({"key": "find:" + card, "from": null, "card": card}, true))
 	return []
 
 func _save_state(name: String) -> void:
@@ -813,34 +813,56 @@ func _change_decks() -> void:
 	bridge.moment = "lobby"
 	board._refresh()
 	await _frame()
-	if not board.modal.is_empty() or not "deck 0 Zap!" in board.targets:
+	if not board.modal.is_empty() or not "computer 1" in board.targets:
 		_fail("The menu of the last match covers the lobby")
-	_contact(Vector2(1600, 680))
+	_contact(Vector2(1592, 824))
 	if not bridge.sent.is_empty():
-		_fail("A tap meant for the result chose a deck: %s" % [bridge.sent])
-	await _expect(0, 1600, 140, "deck 0 Zap!")
+		_fail("A tap meant for the result changed the lobby: %s" % [bridge.sent])
+	await _expect(0, 1592, 284, "computer 1")
+
+func _two_people(first: bool, second: bool) -> Callable:
+	return func(state):
+		state.players[0].chosen = first
+		state.players[1].merge({"name": "Misty", "joined": true, "present": true, "chosen": second}, true)
+
+func _says(player: int, words: Array) -> void:
+	for word in words:
+		if word not in board.upright[player]:
+			_fail("Side %d does not say %s: %s" % [player, word, board.upright[player]])
 
 func _lobby() -> void:
+	await _show("lobby", func(state): state.players[0].merge({"name": "", "joined": false, "present": false, "chosen": false}, true))
+	await _capture("lobby-nobody")
+	for player in 2:
+		_says(player, ["Scan the code", "to take this side"])
+	await _show("lobby")
+	await _capture("lobby-one-phone")
+	_says(0, ["Ready", "A second phone can scan the code, or play the computer."])
+	_says(1, ["Scan the code"])
+	for chosen in [[false, false], [true, false], [false, true]]:
+		await _show("lobby", _two_people(chosen[0], chosen[1]))
+		await _capture("lobby-chosen-%d-%d" % [int(chosen[0]), int(chosen[1])])
+		await _kept_empty("lobby")
+		for player in 2:
+			_says(player, ["Ready"] if chosen[player] else ["Choose your deck", "on your phone"])
+			await _expect(player, 1592, 119, "")
 	for player in 2:
 		await _show("lobby")
-		await _expect(player, 780, 340, "")
-		await _expect(player, 780, 214, "swap-sides" if player else "computer 1")
-		await _expect(player, 1200, 123, "deck %d Overgrowth" % player)
-		await _expect(player, 1600, 123, "deck %d Zap!" % player)
-		await _expect(player, 1200, 211, "deck %d Brushfire" % player)
-		await _expect(player, 1200, 475, "deck %d Damage Swap" % player)
-		await _expect(player, 1600, 475, "deck %d Buzzapdos" % player)
-		await _show("lobby", func(state): state.players[1].merge({"name": "Misty", "joined": true, "present": true}, true))
+		await _expect(player, 1592, 119, "")
+		await _expect(player, 1592, 284, "swap-sides" if player else "computer 1")
+		await _expect(player, 950, 270, "")
+		await _show("lobby", _two_people(true, true))
 		await _capture("lobby-ready")
-		await _expect(player, 780, 214, "swap-sides")
-		await _expect(player, 780, 340, "start")
-		await _tap_half(player, 780, 468)
+		_says(player, ["Ready", "Start"])
+		await _expect(player, 1592, 284, "swap-sides")
+		await _expect(player, 1592, 119, "start")
+		await _tap_half(player, 1701, 392)
 		await _touch(Vector2(750, 440) if player else Vector2(1170, 640))
 		if bridge.sent != ["start", "close"]:
 			_fail("Close from the lobby failed: %s" % [bridge.sent])
 
 func _seat_computer(state: Dictionary) -> void:
-	state.players[1].merge({"name": "Computer", "joined": true, "present": true}, true)
+	state.players[1].merge({"name": "Computer", "joined": true, "present": true, "chosen": true}, true)
 	for ask in state.asks:
 		if int(ask.player) == 1:
 			ask.options = []
@@ -850,32 +872,16 @@ func _computers_turn(state: Dictionary) -> void:
 	state.table.player = 1
 	_seat_computer(state)
 
-func _many_decks() -> Array:
-	var types := [["Grass"], ["Fire", "Water"], ["Grass", "Fire", "Water"], ["Water"]]
-	return range(10).map(func(i): return {"name": bridge.decks[i].name if i < 4 else "Longest Deck Name %d" % i, "energy": types[i % 4]})
-
 func _computer() -> void:
-	var few: Array = bridge.decks
-	var many := _many_decks()
-	for count in [4, 6, 10]:
-		board.decks = many.slice(0, count)
-		await _show("lobby", _seat_computer)
-		await _capture("computer-lobby-%d" % count)
-		await _kept_empty("computer-lobby")
-		for deck in board.decks:
-			for player in 2:
-				if not ("deck %d %s" % [player, deck.name] + ("@far" if player else "")) in board.targets:
-					_fail("Player %d cannot choose %s" % [player, deck.name])
-		for word in ["Computer", "Computer's deck", "Your deck"]:
-			if word not in board.upright[0]:
-				_fail("The person cannot read %s" % word)
-	board.decks = few
+	await _show("lobby", _seat_computer)
+	await _capture("computer-lobby")
+	await _kept_empty("computer-lobby")
+	_says(0, ["Computer", "Ash", "Ready", "Start", "Choose its deck on your phone, or let it surprise you."])
 	bridge.swapped = true
 	await _show("lobby", _seat_computer)
 	await _capture("computer-lobby-far")
 	await _kept_empty("computer-lobby-far")
-	if not "Computer's deck" in board.upright[1]:
-		_fail("The far person cannot read the computer's deck")
+	_says(1, ["Computer", "Choose its deck on your phone, or let it surprise you."])
 	bridge.sent.clear()
 	await _touch(board.targets["computer"].get_center())
 	if bridge.sent != ["computer"]:
@@ -1074,4 +1080,4 @@ func _run() -> void:
 	print("Board table passed, %d frames" % Engine.get_process_frames())
 	await _show("lobby")
 	create_timer(0.5).timeout.connect(func(): quit(1))
-	await _touch(Vector2(945, 1008))
+	await _touch(Vector2(1592, 1018))

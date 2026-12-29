@@ -4,13 +4,13 @@
         "players": [
             {
                 "name": "Ash",
-                "deck": "Overgrowth",
+                "chosen": true,
                 "joined": true,
                 "present": true
             },
             {
                 "name": "Misty",
-                "deck": "Brushfire",
+                "chosen": true,
                 "joined": true,
                 "present": true
             }
@@ -347,13 +347,13 @@
             "players": [
                 {
                     "name": "Ash",
-                    "deck": "Overgrowth",
+                    "chosen": true,
                     "joined": true,
                     "present": true
                 },
                 {
                     "name": "Misty",
-                    "deck": "Brushfire",
+                    "chosen": true,
                     "joined": true,
                     "present": true
                 }
@@ -627,7 +627,9 @@
                     "cards": [],
                     "onto": null
                 }
-            ]
+            ],
+            "deck": "Overgrowth",
+            "computerDeck": null
         },
         {
             "player": 1,
@@ -635,13 +637,13 @@
             "players": [
                 {
                     "name": "Ash",
-                    "deck": "Overgrowth",
+                    "chosen": true,
                     "joined": true,
                     "present": true
                 },
                 {
                     "name": "Misty",
-                    "deck": "Brushfire",
+                    "chosen": true,
                     "joined": true,
                     "present": true
                 }
@@ -943,7 +945,9 @@
                     "cards": [],
                     "onto": null
                 }
-            ]
+            ],
+            "deck": "Brushfire",
+            "computerDeck": null
         }
     ]
 }

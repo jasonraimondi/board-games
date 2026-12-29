@@ -46,7 +46,6 @@ openTable(page: String, cards: String, decks: String) -> bool
 tableQr() -> PackedByteArray            # 512x512, L8
 tableBoard() -> String                  # BoardView as JSON
 tableAct(command: String) -> bool       # false: refused, nothing changed
-deckList() -> String                    # name and Energy types of each deck, as JSON
 cardFaces() -> String                   # card number to CardDef, as JSON
 cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 ```
@@ -54,7 +53,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 ## Numbers and names
 
 - **Player** is 0 or 1 everywhere. 0 sits at the near edge, 1 at the far edge. Index `players` and `sides` with it. An empty name is shown as "Player 1" or "Player 2".
-- **Physical card**: 0 to 119, the index in `Engine.cards`. Player 0 owns 0 to 59, player 1 owns 60 to 119. It tells what the card is, so a view sends it only to the phone that may see that card (`HandCard.id`, `OptionView.from`).
+- **Physical card**: 0 to 119, the index in `Engine.cards`. Player 0 owns 0 to 59, player 1 owns 60 to 119. It tells what the card is and its place in the deck list, so a view sends it only to the phone that may see that card (`HandCard.id`, `OptionView.from`). Board gets none: in a `Find` its keys are `find:<card number>` and `from` is null.
 - **Card number**: the string in `cards.json`, such as `"30"`. Views use it for every visible card. Look up name, HP, attacks and text in the card data.
 - **Pokémon ID** (`InPlay.id`) comes from the counter `State.nextPokemon`, never from the card, because Board shows it for face-down Pokémon. It stays the same through evolving and moving to the Bench.
 - `EnergyCard` is one Energy card: its type and how many `units` it pays. Its text is the type, or `Colorless2` for Double Colorless Energy. An Electrode after its Buzzap is one card such as `Water2`. `PokemonView.energy` counts cards under these texts, `OptionView.energy` lists them, and keys use them. Costs count units. Everything else counts cards.
@@ -109,7 +108,9 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 **Retreat** options are complete: one for each new Active and each distinct way to pay, with `pay` in enum order and Double Colorless Energy last. Payment stops as soon as the cost is covered, so `pay` may be worth one more than the cost but never holds a card too many. Board asks for Energy only if the offered `energy` lists differ, then for the Pokémon, and sends one key. A Trainer goes to the discard pile before its effect.
 
-`DECKS` names every deck that `CardBook.deck` can load and the lobby offers. `FIRST_DECKS` is the pair a new table starts with.
+`DECKS` names every deck that `CardBook.deck` can load and the phones offer. Nobody has a deck at a new table.
+
+**A deck is a secret of its player.** Board and the other phone get only `PlayerView.chosen`. `PhoneView.deck` goes to the phone that chose it. `PhoneView.computerDeck` goes to the person who plays the computer and holds only a deck they named; null means Surprise me, also after one was drawn. The names stay out of every other view, event and log. `SecretDecksTest` swaps the deck and compares everything that is sent.
 
 `AttackInfo.built` and `CardDef.built` are true for every card in `DECKS`. An attack with text but no entry in `ATTACKS` would be false and is never offered.
 
@@ -119,7 +120,7 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 ## Saving
 
-`Save.kt` holds the save: engine version, table code, decks by side, names, seat tokens with their last accepted answer, released tokens, and for a match its seed and every accepted answer in order. `TableServer` writes `match.json` in the app's private folder after each change and before the reply. On start it replays the answers. `check` is a fingerprint of the last `State`, so a replay that ends elsewhere is refused. The save and any exception from reading it hold secrets: never log or send them.
+`Save.kt` holds the save: engine version, table code, names, seat tokens with their last accepted answer, released tokens, the choices in the lobby (`choices`), and for a match its decks (`decks`), its seed and every accepted answer in order. A save without `choices` is from before decks were secret: its match goes on, and its lobby asks for decks again. `TableServer` writes `match.json` in the app's private folder after each change and before the reply. On start it replays the answers. `check` is a fingerprint of the last `State`, so a replay that ends elsewhere is refused. The save and any exception from reading it hold secrets: never log or send them.
 
 `ENGINE_VERSION` must go up with every change to the rules, the card data or the fields of `State`. `VersionTest` plays 400 fixed matches and fails if they differ from the line for this version in `tests/engine-versions.txt`. Raise the constant, then add the line with `WRITE_SAMPLES=1 bash build.sh jvm --tests pokemon.VersionTest`.
 
@@ -127,7 +128,7 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 | Notice | Meaning | Table |
 |---|---|---|
-| `OtherVersion` | The app was updated, so the saved match cannot go on | Lobby. Code, seats, names and decks are kept; `start` begins a new match |
+| `OtherVersion` | The app was updated, so the saved match cannot go on | Lobby. Code, seats, names and chosen decks are kept; `start` begins a new match |
 | `Damaged` | The saved match could not be opened | The same lobby, or an empty one with a new code if nothing could be read |
 | `Unsaved` | The last change could not be written. The match goes on and saving is tried again at the next request | Any |
 
@@ -139,15 +140,14 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 
 | Command | When |
 |---|---|
-| `start`, `swap-sides` | Lobby. `start` needs both seats taken, by people or the computer |
+| `start`, `swap-sides` | Lobby. `start` needs both seats taken, by people who have chosen a deck or by the computer. A deck moves with its player |
 | `computer <player>` | Lobby. The computer takes this open side if a person has the other. Without a player it leaves again |
-| `deck <player> <name>` | Lobby. A name from `DECKS`; both sides may have the same |
 | `think` | The computer answers its open ask, a moment later. False if nobody waits for it or it already thinks |
 | `answer <ask> <key> <key>…` | Only keys from `onBoard()`. Board answers for whichever player owns the ask |
 | `target <aim id> <pokemon>` | Plays the aimed card on that Pokémon |
 | `release <player>` | Connect a new phone: the old cookie gets 410 and the next new scan takes that side. The name stays |
-| `rematch` | After a result: same sides and decks, new shuffle |
-| `change-decks` | After a result: back to the lobby. Code, seats, names, computer and decks are kept |
+| `rematch` | After a result: same sides and decks, also a drawn one, new shuffle |
+| `change-decks` | After a result: back to the lobby. Code, seats, names, the computer and the choice for it are kept. People choose a deck again, so that nobody can start before the other has chosen |
 | `end-match` | Any match: the same lobby. Board sends it only after a confirmation; phones cannot |
 | `close` | Always. New table code, empty lobby |
 
@@ -159,7 +159,7 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 |---|---|
 | `join`, `status`, `rematch`, `change-decks`, `start`, `swap-sides` | Empty |
 | `computer` | The open side, or empty for a second person |
-| `deck` | `<player> <name>`, for the own side or the computer's |
+| `deck` | `<player> <name>` with a name from `DECKS`, for the own side or the computer's. For the computer, `<player>` alone is Surprise me: `start` draws a deck |
 | `name` | The name |
 | `answer` | `<ask> <key> <key>…`; only the ask ID for an empty pick |
 | `aim` | `<ask> <card>` with the physical card; only the ask ID to cancel |
@@ -171,7 +171,7 @@ The phone of the asked player gets every option. `Ask.onBoard()` leaves out what
 | 404 | The table was closed |
 | 409 | The ask is no longer open, or `join` found no free seat, or `rematch` or `change-decks` came without a result |
 | 410 | Board connected a new phone to this side |
-| 422 | The ask is open but the picks or the card are not allowed, or the name is refused |
+| 422 | The ask is open but the picks or the card are not allowed, or the name or the deck is refused |
 
 Phones poll `status` every 400 ms and count as away after 4 seconds without contact.
 
@@ -183,7 +183,7 @@ The computer is a side without a phone. Its `PlayerView.name` is `Computer`, whi
 
 `table.gd` sets the pace: it sends `think` when its motion has ended and the last step has been visible for `COMPUTER_PAUSE`. `TableServer` finds the answer on its own thread, outside the lock, so Board and phones go on. The answers are saved like those of a person, so a replay never thinks again.
 
-`GET /decks.json` and the plugin's `deckList()` give the names and Energy types of `DECKS` for the lobby.
+`GET /decks.json` gives the names and Energy types of `DECKS` for the lobby on the phones.
 
 ## Events
 

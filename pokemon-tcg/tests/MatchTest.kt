@@ -54,7 +54,7 @@ class MatchTest {
         }
     }
 
-    @Test fun boardSwapsSidesChoosesDecksAndStartsWithTwoPhones() {
+    @Test fun boardSwapsSidesAndStartsOnlyWhenBothHaveChosen() {
         val a = join()
         assertFalse(match.act("start"))
         val b = join()
@@ -62,19 +62,20 @@ class MatchTest {
         assertTrue(match.act("swap-sides"))
         assertEquals(listOf("", "Ash"), names())
         assertEquals(1, view(a).player)
-        assertTrue(match.act("deck 0 Brushfire"))
-        assertEquals(listOf("Brushfire", "Brushfire"), board().players.map { it.deck })
-        assertTrue(match.act("deck 1 Overgrowth"))
-        assertEquals(listOf("Brushfire", "Overgrowth"), board().players.map { it.deck })
-        for (bad in listOf("deck 1 Nothing", "deck 2 Overgrowth", "deck Overgrowth", "deck")) assertFalse(bad, match.act(bad))
+        for (command in listOf("deck 0 Brushfire", "deck 1 Overgrowth")) assertFalse(command, match.act(command))
+        assertFalse(match.act("start"))
+        match.chooseDecks(a)
+        assertEquals(listOf(false, true), board().players.map { it.chosen })
+        assertFalse(match.act("start"))
+        match.chooseDecks(b)
         assertFalse(match.act("dance"))
         assertTrue(match.act("start"))
         assertFalse(match.act("swap-sides"))
-        assertFalse(match.act("deck 0 Overgrowth"))
+        assertEquals(409, ask(a, "deck", "1 Overgrowth"))
         val hands = listOf(a, b).map { view(it).hand }
         assertEquals(listOf(7, 7), hands.map { it.size })
-        assertTrue(hands[0].map { it.card }.all { number -> BOOK.deck("Overgrowth").any { it.number == number } })
-        assertTrue(hands[1].map { it.card }.all { number -> BOOK.deck("Brushfire").any { it.number == number } })
+        assertTrue(hands[0].map { it.card }.all { number -> BOOK.deck("Brushfire").any { it.number == number } })
+        assertTrue(hands[1].map { it.card }.all { number -> BOOK.deck("Overgrowth").any { it.number == number } })
     }
 
     private fun ask(token: String, action: String, text: String = "") = match.phone(action, token, text).status
@@ -85,15 +86,18 @@ class MatchTest {
         assertEquals(422, ask(a, "deck", "1 Overgrowth"))
         assertEquals(409, ask(a, "computer", "0"))
         assertEquals(200, ask(a, "computer", "1"))
-        assertEquals(PlayerView("Computer", "Brushfire", joined = true, present = true), board().players[1])
+        assertEquals(PlayerView("Computer", chosen = true, joined = true, present = true), board().players[1])
         assertEquals(200, ask(a, "deck", "1 Overgrowth"))
-        assertEquals(409, ask(a, "deck", "1 Nothing"))
+        assertEquals("Overgrowth", view(a).computerDeck)
+        for (bad in listOf("1 Nothing", "0 Nothing", "0", "0 ", "2 Overgrowth", "Overgrowth", "")) assertEquals(bad, 422, ask(a, "deck", bad))
+        assertEquals(409, ask(a, "start"))
         assertEquals(200, ask(a, "deck", "0 Brushfire"))
         assertEquals(200, ask(a, "swap-sides"))
         assertEquals(1, view(a).player)
         assertEquals(listOf("Computer", ""), names())
-        assertEquals(listOf("Brushfire", "Overgrowth"), board().players.map { it.deck })
+        assertEquals("Brushfire" to "Overgrowth", view(a).let { it.deck to it.computerDeck })
         assertEquals(200, ask(a, "start"))
+        assertEquals(listOf("Overgrowth", "Brushfire"), match.save().decks)
         assertEquals(409, ask(a, "computer"))
         assertEquals(409, match.phone("join", null).status)
         assertNotNull(board().table)
@@ -124,6 +128,7 @@ class MatchTest {
         val a = table.phone("join", null).cookie!!
         assertTrue(table.act("swap-sides"))
         assertTrue(table.act("computer 0"))
+        table.chooseDecks(a)
         assertTrue(table.act("start"))
         val ask = json.decodeFromString<BoardView>(table.board()).asks.single()
         assertEquals(0 to emptyList<OptionView>(), ask.player to ask.options)
@@ -138,7 +143,7 @@ class MatchTest {
     @Test fun aComputerThatFailsStillAnswers() {
         val broken = State(List(2) { Side(emptyList()) }, phase = Phase.Turn, asks = listOf(Ask(5, 1, Kind.Menu, listOf(Attack(0), EndTurn))))
         val table = Match(BOOK, { now }, { _, _ -> Rehearsal(listOf(broken)) })
-        table.phone("join", null)
+        table.chooseDecks(table.phone("join", null).cookie!!)
         assertTrue(table.act("computer 1") && table.act("start"))
         assertThrows(Exception::class.java) { Computer(FIRST_DECKS.map(BOOK::deck), 1).decide(broken) }
         assertTrue(table.answerForComputer(table.thought()!!()))
@@ -149,6 +154,7 @@ class MatchTest {
         val states = names.map { name -> (MOMENTS + PHONE_MOMENTS).first { it.name == name }.state!! }
         val table = Match(BOOK, { now }, { _, _ -> deals += states; Rehearsal(states) })
         val tokens = List(2) { table.phone("join", null).cookie!! }
+        table.chooseDecks(*tokens.toTypedArray())
         assertTrue(table.act("start"))
         return table to tokens
     }
@@ -205,6 +211,7 @@ class MatchTest {
             override fun answer(ask: Int, player: Int, picks: List<String>) = engine.answer(ask, player, picks).also { received += picks }
         } })
         val (near, far) = List(2) { table.phone("join", null).cookie!! }
+        table.chooseDecks(near, far)
         table.act("start")
         assertFalse(table.act("answer 3"))
         val (first, second) = table.view(near).ask!!.options.map { it.key }
@@ -288,7 +295,7 @@ class MatchTest {
         assertFalse(table.act("release 1"))
         assertEquals(410, table.send("status", far))
         assertEquals(410, table.send("answer", far, "35 prize:1"))
-        assertEquals(PlayerView("Misty", "Brushfire", joined = false, present = false), table.view(near).players[1])
+        assertEquals(PlayerView("Misty", true, joined = false, present = false), table.view(near).players[1])
         val replacement = table.phone("join", null).cookie!!
         val view = table.view(replacement)
         assertEquals(1, view.player)
@@ -335,13 +342,16 @@ class MatchTest {
         assertEquals(200, table.send("change-decks", far))
         refused()
         assertNull(table.view(near).table)
-        assertEquals(before, table.table().players)
+        assertEquals(before.map { it.copy(chosen = false) }, table.table().players)
+        assertEquals(listOf(null, null), phones.map { table.view(it).deck })
         assertEquals(code, table.code)
         assertEquals(409, table.send("rematch", near))
         assertEquals(200, table.send("deck", near, "0 Zap!"))
+        assertEquals(409, table.send("start", far))
+        assertEquals(200, table.send("deck", far, "1 Brushfire"))
         assertEquals(200, table.send("start", far))
         assertEquals(2, deals.size)
-        assertEquals(listOf("Zap!", "Brushfire"), table.table().players.map { it.deck })
+        assertEquals(listOf("Zap!", "Brushfire"), table.save().decks)
         refused()
         assertEquals(31, table.table().step)
         assertEquals(200, table.send("answer", near, "36 pokemon:3"))
@@ -354,13 +364,15 @@ class MatchTest {
     @Test fun boardEndsARunningMatchAndNoOldThoughtReachesTheNext() {
         val state = MOMENTS.first { it.name == "turn" }.state!!
         val table = Match(BOOK, { now }, { _, _ -> Rehearsal(listOf(state)) })
-        table.phone("join", null)
+        val phone = table.phone("join", null).cookie!!
         assertFalse(table.act("end-match"))
+        table.chooseDecks(phone)
         assertTrue(table.act("swap-sides") && table.act("computer 0") && table.act("start"))
         val old = table.thought()!!()
         assertTrue(table.act("end-match"))
         assertNull(table.table().table)
         assertFalse(table.answerForComputer(old))
+        table.chooseDecks(phone)
         assertTrue(table.act("start"))
         assertFalse(table.answerForComputer(old))
         assertEquals(state.step, table.table().step)

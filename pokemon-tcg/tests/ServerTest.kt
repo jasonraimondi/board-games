@@ -104,6 +104,7 @@ class ServerTest {
         server.start()
         try {
             val (near, far) = List(2) { post(server, "join", null).getHeaderField("Set-Cookie").substringBefore(';') }
+            for ((side, cookie) in listOf(near, far).withIndex()) assertEquals(200, post(server, "deck", cookie, "$side ${FIRST_DECKS[side]}").responseCode)
             assertTrue(server.act("start"))
             repeat(20) {
                 val start = CyclicBarrier(4)
@@ -128,7 +129,8 @@ class ServerTest {
         val server = TableServer("127.0.0.1", "hand", BOOK, freePort()) { Match(BOOK, newGame = { _, _ -> Rehearsal(states) }) }
         server.start()
         try {
-            val (near, _) = List(2) { post(server, "join", null).getHeaderField("Set-Cookie").substringBefore(';') }
+            val (near, far) = List(2) { post(server, "join", null).getHeaderField("Set-Cookie").substringBefore(';') }
+            for ((side, cookie) in listOf(near, far).withIndex()) assertEquals(200, post(server, "deck", cookie, "$side ${FIRST_DECKS[side]}").responseCode)
             assertTrue(server.act("start"))
             val first = List(40) {
                 val start = CyclicBarrier(2)

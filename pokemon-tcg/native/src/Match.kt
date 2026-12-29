@@ -13,9 +13,9 @@ fun CardBook.deckViews() = DECKS.map { name ->
 
 class Reply(val status: Int, val body: String = "", val cookie: String? = null)
 
-val FIRST_DECKS = listOf("Overgrowth", "Brushfire")
-
 const val PATIENCE = 600L
+
+private val NO_CHOICES = listOf<String?>(null, null)
 
 class Match(
     private val book: CardBook,
@@ -26,7 +26,9 @@ class Match(
     val code = saved?.code ?: nonce()
     var notice: Notice? = null
     private val seats = if (saved == null) Seats() else Seats(saved.names, saved.seats, saved.released)
-    private var decks = saved?.decks ?: FIRST_DECKS
+    /** What each side chose in the lobby. Null is not chosen yet, or for the computer a surprise. */
+    private var choices = saved?.choices ?: NO_CHOICES
+    private var decks = saved?.decks.orEmpty()
     private var computer = saved?.computer
     private var game: Engine? = null
     private var record: SavedGame? = null
@@ -42,7 +44,7 @@ class Match(
         }
     }
 
-    fun save() = Save(ENGINE_VERSION, code, decks, seats.names, seats.saved(), seats.released, record, computer)
+    fun save() = Save(ENGINE_VERSION, code, decks, seats.names, seats.saved(), seats.released, record, computer, choices)
 
     fun board(): String {
         dropLostAim()
@@ -79,10 +81,9 @@ class Match(
             "start" -> start()
             "swap-sides" -> swapSides()
             "computer" -> seatComputer(numbers.firstOrNull())
-            "deck" -> chooseDeck(command.removePrefix("deck "))
             "answer" -> answerOnBoard(numbers.firstOrNull(), words.drop(2))
             "target" -> target(numbers.firstOrNull(), numbers.getOrNull(1))
-            "release" -> numbers.firstOrNull()?.let(seats::release) ?: false
+            "release" -> numbers.firstOrNull()?.let(::release) ?: false
             "rematch" -> rematch()
             "change-decks" -> changeDecks()
             "end-match" -> endMatch()
@@ -96,7 +97,7 @@ class Match(
         val released = seats.wasReleased(token)
         if (released && !joining) return Reply(410)
         val newcomer = joining && (token == null || released)
-        if (newcomer && game == null && (0..1).none { seats[it] == null && it != computer }) computer = null
+        if (newcomer && game == null && (0..1).none { seats[it] == null && it != computer }) dismissComputer()
         val seat = seats.identify(token.takeUnless { released }, joining, clock(), computer)
             ?: return Reply(if (released) 410 else if (newcomer) 409 else 403)
         val status = when (action) {
@@ -109,11 +110,11 @@ class Match(
             "start" -> if (start()) 200 else 409
             "swap-sides" -> if (swapSides()) 200 else 409
             "computer" -> if (seatComputer(text.toIntOrNull())) 200 else 409
-            "deck" -> if (text.startsWith("${seat.player} ") || text.startsWith("$computer ")) (if (chooseDeck(text)) 200 else 409) else 422
+            "deck" -> chooseDeck(seat, text)
             else -> 403
         }
         if (status != 200) return Reply(status)
-        return Reply(200, json.encodeToString(phoneView(seat.player, players(), game, aim)), if (newcomer) seat.token else null)
+        return Reply(200, json.encodeToString(phoneView(seat.player, players(), game, aim, choices[seat.player], computer?.let(choices::get))), if (newcomer) seat.token else null)
     }
 
     private fun inLobby(change: () -> Unit): Boolean {
@@ -124,24 +125,50 @@ class Match(
 
     private fun swapSides() = inLobby {
         seats.swap()
+        choices = choices.reversed()
         computer = computer?.let { 1 - it }
     }
 
     /** Gives [side] to the computer if a person sits on the other side and it is free, or no side if it is null. */
     private fun seatComputer(side: Int?) = (side == null || side in 0..1 && seats[side] == null && seats[1 - side] != null) &&
-        inLobby { computer = side }
+        inLobby {
+            if (side != computer) dismissComputer()
+            computer = side
+        }
 
-    private fun chooseDeck(text: String): Boolean {
-        val side = text.substringBefore(' ').toIntOrNull()
-        val name = text.substringAfter(' ')
-        return side in 0..1 && name in DECKS && inLobby { decks = decks.mapIndexed { i, old -> if (i == side) name else old } }
+    private fun dismissComputer() {
+        computer?.let { choose(it, null) }
+        computer = null
     }
 
-    private fun start() = (0..1).all { seats[it] != null || it == computer } && inLobby(::deal)
+    private fun choose(side: Int, deck: String?) {
+        choices = choices.mapIndexed { i, old -> if (i == side) deck else old }
+    }
+
+    private fun chooseDeck(seat: Seat, text: String): Int {
+        val side = text.substringBefore(' ').toIntOrNull()
+        val name = text.substringAfter(' ', "")
+        if (side == null || side != seat.player && side != computer) return 422
+        if (name !in DECKS && !(side == computer && name.isEmpty())) return 422
+        return if (inLobby { choose(side, name.ifEmpty { null }) }) 200 else 409
+    }
+
+    private fun release(player: Int): Boolean {
+        if (!seats.release(player)) return false
+        // The next phone may be another person's.
+        inLobby { choose(player, null) }
+        return true
+    }
+
+    private fun ready(side: Int) = side == computer || seats[side] != null && choices[side] != null
+
+    private fun start() = (0..1).all(::ready) && inLobby {
+        deal(choices.map { it ?: DECKS[SecureRandom().nextInt(DECKS.size)] })
+    }
 
     private fun rematch(): Boolean {
         if (game?.state?.result == null) return false
-        deal()
+        deal(decks)
         return true
     }
 
@@ -152,10 +179,13 @@ class Match(
         game = null
         record = null
         aim = null
+        decks = emptyList()
+        choices = choices.mapIndexed { side, deck -> deck.takeIf { side == computer } }
         return true
     }
 
-    private fun deal() {
+    private fun deal(decks: List<String>) {
+        this.decks = decks
         val seed = SecureRandom().nextLong()
         val dealt = newGame(decks.map(book::deck), seed)
         game = dealt
@@ -191,7 +221,8 @@ class Match(
 
     private fun answerOnBoard(id: Int?, picks: List<String>): Boolean {
         val ask = openAsk(id)?.takeIf { it.player != computer } ?: return false
-        return picks.isNotEmpty() && ask.onBoard().map { it.key }.containsAll(picks) && accept(ask, picks)
+        val offered = ask.onBoard().associate { ask.boardKey(it, game!!.cards) to it.key }
+        return picks.isNotEmpty() && offered.keys.containsAll(picks) && accept(ask, picks.map(offered::getValue))
     }
 
     private fun target(id: Int?, pokemon: Int?): Boolean {
@@ -232,10 +263,10 @@ class Match(
 
     private fun players(): List<PlayerView> {
         val now = clock()
-        return decks.mapIndexed { player, deck ->
+        return choices.mapIndexed { player, deck ->
             val seat = seats[player]
-            if (player == computer) PlayerView(COMPUTER, deck, joined = true, present = true)
-            else PlayerView(seats.name(player), deck, seat != null, seat?.present(now) ?: false)
+            if (player == computer) PlayerView(COMPUTER, chosen = true, joined = true, present = true)
+            else PlayerView(seats.name(player), deck != null, seat != null, seat?.present(now) ?: false)
         }
     }
 }

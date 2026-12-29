@@ -29,7 +29,7 @@ class TableServer(
     @Volatile private var match = open()
     private var kept: Save? = null
     private val faces = json.encodeToString(book.cards)
-    val deckList = json.encodeToString(book.deckViews())
+    private val deckList = json.encodeToString(book.deckViews())
     private val thinker = Executors.newSingleThreadExecutor()
     private var thinking = false
     @Volatile var menuOpen = false

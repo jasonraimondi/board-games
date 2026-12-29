@@ -11,7 +11,7 @@ class BrowserTest : Phones() {
     @Test fun twoPhonesTakeTwoSeats() {
         assumeTrue(System.getenv("TEST_BROWSERS") == "1")
         val server = TableServer("127.0.0.1", File("../../phone/hand.html").readText(), BOOK, freePort(),
-            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { decks, _ -> Game(decks, Script(tops = listOf("65 35 44 102 102 6 91", "46 98 98 98 24 75 94"))) }) }
+            { File("../../card-images/assets/cards/$it.jpg").takeIf(File::exists)?.readBytes() }) { Match(BOOK, newGame = { decks, _ -> Game(decks, Script(tops = listOf("46 98 98 98 24 75 94", "65 35 44 102 102 6 91"), dealt = FIRST_DECKS.reversed().flatMap(BOOK::deck))) }) }
         val (a, b, late) = List(3) { "p$it-" + nonce().take(6) }
         server.start()
         var running = true
@@ -42,24 +42,42 @@ class BrowserTest : Phones() {
             wait(a, named)
 
             fun deck(session: String, name: String) = wait(session, "[...document.querySelectorAll('#choices [aria-pressed=true]')].map(one => one.firstChild.textContent).join() === '$name'")
+            fun never(session: String, name: String) = assertEquals("false", browser(session, "eval", "JSON.stringify(view).includes('$name')"))
+            title(b, "Choose your deck")
+            deck(b, "")
+            tapDeck(b, "Brushfire")
+            title(b, "Waiting for $markup")
+            title(a, "Choose your deck")
+            wait(a, "view.players[1].chosen")
+            deck(a, "")
+            tapDeck(a, "Overgrowth")
+            for (session in listOf(a, b)) title(session, "Ready to start")
             deck(a, "Overgrowth")
             deck(b, "Brushfire")
+            wait(b, "document.querySelector('#choices').textContent.includes('Your deck: Brushfire$markup cannot see it.')")
+            browser(b, "reload")
+            deck(b, "Brushfire")
+            never(a, "Brushfire")
+            never(b, "Overgrowth")
             assertTrue(server.act("swap-sides"))
             says(a, "seat", "Player 2")
-            deck(a, "Brushfire")
+            deck(a, "Overgrowth")
             says(b, "seat", "Player 1")
+            deck(b, "Brushfire")
+            never(a, "Brushfire")
             assertTrue(server.act("start"))
             wait(a, "document.querySelectorAll('#hand .card').length === 7")
             wait(b, "document.querySelectorAll('#hand .card').length === 7")
 
-            tapCard(b, "Staryu")
+            tapCard(b, "Charmander")
             tap(b, "Make Active")
-            tap(b, "Ready · empty Bench")
-            tapCard(a, "Charmander")
+            title(b, "No other Basic Pokémon")
+            tapCard(a, "Staryu")
             tap(a, "Make Active")
-            title(a, "No other Basic Pokémon")
+            says(b, "status", "Your Bench stays empty for now")
+            tap(b, "Continue")
             says(b, "status", "$markup chooses a Bench")
-            tap(a, "Continue")
+            tap(a, "Ready · empty Bench")
             wait(a, "view.ask === null")
 
             assertTrue(server.act("close"))
@@ -95,6 +113,7 @@ class BrowserTest : Phones() {
                 if (session == b) capture(b, "name")
                 tap(session, "Save name")
                 says(session, "player", name)
+                tapDeck(session, if (session == a) "Overgrowth" else "Brushfire")
             }
             assertTrue(server.act("start"))
 
@@ -289,6 +308,7 @@ class BrowserTest : Phones() {
                 browser(session, "fill", "#name", name)
                 tap(session, "Save name")
                 says(session, "player", name)
+                tapDeck(session, if (session == a) "Overgrowth" else "Brushfire")
             }
             val url = server.url
             assertTrue(server.act("start"))

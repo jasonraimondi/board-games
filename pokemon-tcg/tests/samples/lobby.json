@@ -4,13 +4,13 @@
         "players": [
             {
                 "name": "Ash",
-                "deck": "Overgrowth",
+                "chosen": true,
                 "joined": true,
                 "present": true
             },
             {
                 "name": "",
-                "deck": "Brushfire",
+                "chosen": false,
                 "joined": false,
                 "present": false
             }
@@ -28,13 +28,13 @@
             "players": [
                 {
                     "name": "Ash",
-                    "deck": "Overgrowth",
+                    "chosen": true,
                     "joined": true,
                     "present": true
                 },
                 {
                     "name": "",
-                    "deck": "Brushfire",
+                    "chosen": false,
                     "joined": false,
                     "present": false
                 }
@@ -44,7 +44,9 @@
             "ask": null,
             "waiting": null,
             "aim": null,
-            "events": []
+            "events": [],
+            "deck": "Overgrowth",
+            "computerDeck": null
         }
     ]
 }

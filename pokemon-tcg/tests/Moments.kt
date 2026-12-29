@@ -1,8 +1,19 @@
 package pokemon
 
 import java.io.File
+import kotlinx.serialization.decodeFromString
+import org.junit.Assert.assertEquals
 
 val BOOK = CardBook(File("../../cards.json").readText(), File("../../decks.json").readText())
+val FIRST_DECKS = listOf("Overgrowth", "Brushfire")
+
+fun Match.chooseDecks(vararg tokens: String, decks: List<String> = FIRST_DECKS) {
+    for (token in tokens) {
+        val side = json.decodeFromString<PhoneView>(phone("status", token).body).player
+        assertEquals(200, phone("deck", token, "$side ${decks[side]}").status)
+    }
+}
+
 val DEALT = FIRST_DECKS.flatMap(BOOK::deck)
 
 class Moment(val name: String, val state: State?, val aim: Aim? = null)

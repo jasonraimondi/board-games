@@ -59,9 +59,6 @@ class TablePlugin(godot: Godot) : GodotPlugin(godot) {
     fun menuOpen() = server!!.menuOpen
 
     @UsedByGodot
-    fun deckList() = server!!.deckList
-
-    @UsedByGodot
     fun cardFaces() = faces
 
     @UsedByGodot

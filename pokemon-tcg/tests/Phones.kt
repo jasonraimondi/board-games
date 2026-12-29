@@ -32,6 +32,14 @@ abstract class Phones {
         browser(session, "find", "role", "button", "click", "--exact", "--name", name)
     }
 
+    protected fun tapDeck(session: String, name: String, forComputer: Boolean = false) {
+        wait(session, "performance.now() > guardedUntil && !sending")
+        browser(session, "eval", "{ const deck = [...document.querySelectorAll('#choices section')[${if (forComputer) 2 else 1}].querySelectorAll('button')].find(one => one.textContent.startsWith('$name')); " +
+            "deck.dataset.deck = $forComputer; deck.scrollIntoView({ block: 'center' }) }")
+        browser(session, "click", "[data-deck='$forComputer']")
+        wait(session, "view.${if (forComputer) "computerDeck" else "deck"} === '$name'")
+    }
+
     private fun tapFirst(session: String, selector: String, text: String) {
         wait(session, "performance.now() > guardedUntil && !sending")
         browser(session, "eval", "[...document.querySelectorAll('$selector')].find(one => one.textContent.includes('$text')).dataset.wanted = '$text'")

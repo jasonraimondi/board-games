@@ -11,12 +11,14 @@ const val ENGINE_VERSION = 11
 data class Save(
     val version: Int,
     val code: String,
+    /** The decks of [game], also one that was drawn for the computer. */
     val decks: List<String>,
     val names: List<String>,
     val seats: List<SavedSeat>,
     val released: Set<String>,
     val game: SavedGame?,
-    val computer: Int? = null
+    val computer: Int? = null,
+    val choices: List<String?> = listOf(null, null)
 )
 
 @Serializable
