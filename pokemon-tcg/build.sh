@@ -43,7 +43,8 @@ table() {
 mode="${1:-}"
 [ $# -eq 0 ] || shift
 case "$mode" in
-    test) table; GODOT="$godot" TEST_BROWSERS=1 jvm "$@" ;;
+    test) table; jvm; GODOT="$godot" TEST_BROWSERS=1 jvm --tests pokemon.PlayTest.aWholeMatchWithEveryBattleActionOnBoard ;;
+    test-all) table; GODOT="$godot" TEST_BROWSERS=1 jvm "$@" ;;
     jvm) jvm "$@" ;;
     table) table ;;
     apk)
@@ -59,5 +60,5 @@ case "$mode" in
         bash ../scripts/signer.sh apk "$apk" || { mv "$apk" "$apk.wrong-key"; exit 1; }
         shasum -a 256 "$apk"
         ;;
-    *) echo "Usage: build.sh test | jvm [gradle options] | table | apk" >&2; exit 2 ;;
+    *) echo "Usage: build.sh test | test-all [gradle options] | jvm [gradle options] | table | apk" >&2; exit 2 ;;
 esac
