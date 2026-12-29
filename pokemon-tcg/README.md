@@ -33,7 +33,7 @@ bash build.sh apk      # build/pokemon-debug.apk
 
 **Card images** stay out of git. `bash fetch-cards.sh` downloads the 53 pictures, compares them with `card-images.sha256`, and writes JPEGs to `card-images/`. Copying that folder from another checkout works too. Tests pass without it. The APK build does not.
 
-**Signing key.** Copy `build/home/Library/Application Support/Godot/keystores/debug.keystore` from `texas-holdem/` in the main checkout to the same path here before building an APK. Updates install only with this key, so `build.sh apk` refuses any other. Build every APK for Board in one checkout.
+**Signing key.** Updates install only with the key that all Godot games share, so `build.sh apk` refuses any other and prints the command that copies the right one from the main checkout. Build every APK for Board in one checkout.
 
 ## Install
 

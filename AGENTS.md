@@ -41,7 +41,7 @@ Report these as "not tested on Board" until someone has tried them there since y
 ## Worktrees and this Mac
 
 - A new worktree lacks the files that git ignores. Copy `scrap-salvo/public/model.tflite` (Arcade v1.4.2) from the main checkout to the same path, because Hold'em's `prepare.sh` reads it there. A web game needs its own `public/model.tflite` to pack: copy that game's from the main checkout, or the Arcade one if it has none.
-- Godot builds and tests in a worktree can create a wrong signing key without a warning. Before an APK build, copy the real key over the same path under `<game>/build/`.
+- A worktree has no signing key, or an old wrong one. `build.sh` then stops before an APK build and prints the copy command. A new Godot game's `build.sh` needs the same two `scripts/signer.sh` checks, and gives Godot a Java path only for an APK build: with one, Godot makes a new key without a warning.
 - Hold'em's browser tests fail in a worktree because their socket path is over 103 bytes. Run `build.sh` through a short symlink to the folder, such as `/tmp/holdem`.
 - Rebase with `--no-update-refs`. The user's git config otherwise moves other local branches too.
 - Other sessions commit in the main checkout. Just before you commit there, check the branch, and commit only your own files, by path.
