@@ -16,7 +16,7 @@ enum class Lasting(val label: String) {
 }
 enum class Phase { Setup, Turn, Over }
 enum class Reason { Prizes, NoPokemon, EmptyDeck }
-enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find, Offer, Fetch, Weakness, Resistance }
+enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find, Offer, Fetch, Weakness, Resistance, Return }
 
 data class Ask(
     val id: Int,
@@ -41,6 +41,8 @@ data class Attack(val index: Int) : Option { override val key = "attack:$index" 
 data class Retreat(val target: Int, val pay: List<EnergyCard>) : Option {
     override val key = "retreat:$target" + if (pay.isEmpty()) "" else pay.joinToString(",", ":")
 }
+/** Moves [amount] damage between two Pokémon of one side. */
+data class Swap(val from: Int, val to: Int, val amount: Int) : Option { override val key = "swap:$from:$to:$amount" }
 data object EndTurn : Option { override val key = "end" }
 data class PickCard(val card: Int) : Option { override val key = "card:$card" }
 data class PickPokemon(val id: Int) : Option { override val key = "pokemon:$id" }
@@ -70,7 +72,9 @@ data class InPlay(
     val usedUp: Boolean = false,
     val doomed: Boolean = false,
     val weakness: Energy? = null,
-    val resistance: Energy? = null
+    val resistance: Energy? = null,
+    /** The last turn in which Damage Swap put damage here. */
+    val swapTurn: Int? = null
 ) {
     fun powerWorks() = condition == null
     fun has(effect: Lasting, turn: Int) = effects[effect].let { it != null && turn <= it }
@@ -121,13 +125,14 @@ data class Event(
     val amount: Int? = null,
     val coins: List<Boolean> = emptyList(),
     val text: String = "",
-    val cards: List<String> = emptyList()
+    val cards: List<String> = emptyList(),
+    val onto: Int? = null
 )
 
 enum class Happening {
     Mulligan, First, Turn, Draw, Bench, Attach, Evolve, Trainer, Retreat, Active, Attack, Coins, Damage, Heal,
     Inflict, Cure, Shield, Discard, KnockOut, Prize, Retrieve, SuddenDeath, Win,
-    Lasting, Bond, Toss, Search, ScoopUp, Trade, Weakness, Resistance
+    Lasting, Bond, Toss, Search, ScoopUp, Trade, Weakness, Resistance, Swap, Return
 }
 
 const val EVENTS_KEPT = 30

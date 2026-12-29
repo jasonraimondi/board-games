@@ -93,9 +93,11 @@
     #hand, #question { display: flex; flex-direction: column; }
     #hand > *, #question > * { margin-top: auto; }
     .choices { display: grid; gap: var(--gap); }
+    .taker { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem var(--gap); }
+    .taker .pokemon, .taker .main:last-child:nth-child(2) { grid-column: 1 / -1; }
 
     #hand { gap: 1.75rem; }
-    #hand > .power { margin-top: 0; padding: .5rem .75rem; border-radius: var(--round); background: var(--raised); font-size: 1rem; }
+    #hand > .power { display: grid; gap: .5rem; margin-top: 0; padding: .5rem .75rem; border-radius: var(--round); background: var(--raised); font-size: 1rem; }
     #hand > .active { display: grid; gap: var(--gap); margin-top: 0; }
     .move { display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; align-items: center; min-height: 3.25rem; padding: .3rem .75rem; text-align: left; }
     .move small { font-weight: normal; }
@@ -166,16 +168,18 @@
     const COMPUTER = 'Computer';
     const colors = ['#ffd890', '#9fd9ff'];
     const TAP_GUARD = 450, RESEND_FOR = 6000, HOLD_NEWS_FOR = 2000;
-    const FROM_HAND = ['Menu', 'Active', 'Bench', 'Trade', 'Discard', 'Offer'];
+    const FROM_HAND = ['Menu', 'Active', 'Bench', 'Trade', 'Discard', 'Offer', 'Return'];
     const UNMET = { 'Leek Slap': 'Already used', 'Dream Eater': 'Target is not Asleep' };
     const BLOCKED = { 'Item Finder': 'Needs a Trainer in your discard pile and two other cards in your hand',
       'Pokémon Breeder': 'Needs a Stage 2 card in your hand and its Basic Pokémon, which was in play before this turn. Not in the first two turns',
-      'Pokémon Trader': 'Needs a Pokémon in your hand' };
+      'Pokémon Trader': 'Needs a Pokémon in your hand', Maintenance: 'Needs two other cards in your hand' };
+    const USES = { 'Rain Dance': 'Tap a Water Energy, then any of your Water Pokémon. Do it as often as you like before you attack.',
+      'Damage Swap': 'Move damage between your Pokémon as often as you like before you attack.' };
     const screens = ['lobby', 'hand', 'question', 'table', 'reader', 'result'];
     const drawn = {}, scrolled = {};
     let faces, decks, view, timer, noticeTimer, sequence = 0, guardedUntil = 0;
     let stopped = false, sending = false, offline = false, resending = false, pressed = null, lift;
-    let screen, reading = null, looking = null, paying = null, hidden = false, picked = [];
+    let screen, reading = null, looking = null, paying = null, giver = null, hidden = false, picked = [];
 
     function el(tag, props = {}, ...children) {
       const node = Object.assign(document.createElement(tag), props);
@@ -268,6 +272,7 @@
     function look(where, energy = null) {
       looking = where;
       paying = energy;
+      giver = null;
       refresh();
     }
 
@@ -277,14 +282,20 @@
       settleAim();
     }
 
+    function give(pokemon) {
+      giver = pokemon;
+      refresh();
+    }
+
     function toggle({ key }) {
       if (performance.now() < guardedUntil) return;
       picked = picked.includes(key) ? picked.filter(other => other !== key) : [...picked, key];
       closeReader();
     }
 
-    const attacks = () => view.ask?.kind === 'Menu' ? view.ask.options.filter(({ number }) => number !== null) : [];
-    const retreats = () => view.ask?.kind === 'Menu' ? view.ask.options.filter(({ from, pokemon }) => from === null && pokemon !== null) : [];
+    const attacks = () => view.ask?.kind === 'Menu' ? view.ask.options.filter(({ number, power }) => number !== null && !power) : [];
+    const uses = name => view.ask?.options.filter(option => option.giver !== null && option.power === name) ?? [];
+    const retreats = () => view.ask?.kind === 'Menu' ? view.ask.options.filter(({ from, pokemon, power }) => from === null && pokemon !== null && !power) : [];
     const payments = () => [...new Set(retreats().map(({ energy }) => energy.join()))];
     const choosingPayment = () => paying === null && payments().length > 1;
     const grouped = energy => energy.reduce((counts, type) => ({ ...counts, [type]: (counts[type] ?? 0) + 1 }), {});
@@ -312,13 +323,18 @@
           active.condition === 'Confused' ? 'Already tried this turn' : ''), canRetreat && (() => look('retreat'))));
     }
 
-    const powers = () => {
-      const { active, bench } = view.table.sides[view.player];
-      return [active, ...bench].filter(pokemon => pokemon?.power === 'Rain Dance');
-    };
-    const rainWorks = () => powers().some(({ powerWorks }) => powerWorks);
-    const rainOff = () => `Rain Dance is off: ${faces[powers()[0].card].name} is ${powers()[0].condition}`;
-    const rainNote = () => rainWorks() ? 'Rain Dance is on. Tap a Water Energy, then any of your Water Pokémon. Do it as often as you like before you attack.' : `${rainOff()}.`;
+    const inPlay = () => [view.table.sides[view.player].active, ...view.table.sides[view.player].bench].filter(Boolean);
+    const holders = name => inPlay().filter(({ power }) => power === name);
+    const powerOff = name => `${name} is off: ${faces[holders(name)[0].card].name} is ${holders(name)[0].condition}`;
+
+    function powerNotes() {
+      return Object.keys(USES).filter(name => holders(name).length).map(name => {
+        if (!holders(name).some(({ powerWorks }) => powerWorks)) return el('p', { className: 'power' }, `${powerOff(name)}.`);
+        const idle = name === 'Damage Swap' && view.ask?.kind === 'Menu' && !uses(name).length;
+        return el('div', { className: 'power' }, `${name} is on. ${idle ? 'There is no damage to move now.' : USES[name]}`,
+          ...uses(name).length ? [button(name, () => look(name), 'main')] : []);
+      });
+    }
 
     function choice(chosen, action, body, ...content) {
       const node = el('button', { type: 'button', onclick: () => { if (!chosen) send(action, body); } }, ...content);
@@ -345,7 +361,7 @@
       const { ask, hand, table, player } = view, choosing = FROM_HAND.includes(ask?.kind) && ask.options.length;
       const { active, bench } = table.sides[player];
       const playing = table.phase === 'Turn' && active && (!ask || ask.kind === 'Menu');
-      draw('hand', [hand, hidden, picked, ask?.id, playing && [active, bench]], () => [...playing && powers().length ? [el('p', { className: 'power' }, rainNote())] : [],
+      draw('hand', [hand, hidden, picked, ask?.id, playing && [active, bench]], () => [...playing ? powerNotes() : [],
         ...playing ? [activePokemon()] : [], el('div', { className: 'cards' }, ...hand.map(({ id, card }) => {
         if (hidden) return cardBack();
         const options = optionsOf(id), place = picked.indexOf(options[0]?.key) + 1;
@@ -359,9 +375,18 @@
       return retreats().filter(({ energy }) => paying === null || energy.join() === paying).map(option => pokemonRow(found[option.pokemon], () => answer(option)));
     }
 
+    function swapChoices(found) {
+      const options = uses('Damage Swap');
+      if (giver === null) return [...new Set(options.map(option => option.giver))].map(id => pokemonRow(found[id], () => give(id)));
+      const from = options.filter(option => option.giver === giver);
+      return [...new Set(from.map(({ pokemon }) => pokemon))].map(id => el('div', { className: 'taker' }, pokemonRow(found[id], () => read(found[id].pokemon.card, null, id)),
+        ...from.filter(({ pokemon }) => pokemon === id).map(option => button(`Move ${option.number}`, () => answer(option), 'main'))));
+    }
+
     function drawQuestion() {
       const { ask } = view, found = places();
-      draw('question', [ask, picked, found, looking, paying], () => {
+      draw('question', [ask, picked, found, looking, paying, giver], () => {
+        if (looking === 'Damage Swap') return [el('div', { className: 'choices' }, ...swapChoices(found))];
         if (looking === 'retreat') return [el('div', { className: 'choices' }, ...retreatChoices(found))];
         if (ask.kind === 'Lass' && !ask.shown.length) return [el('p', { className: 'nothing' }, `${playerName(1 - view.player)} has no cards in hand.`)];
         const shown = ask.shown.map(card => cardTile(card, { onclick: () => read(card) }));
@@ -442,7 +467,7 @@
       if (!options.length) {
         const blocked = from !== null && ask?.kind === 'Menu' && (BLOCKED[face.name] ??
           (face.kind === 'Energy' && view.table.sides[view.player].energyUsed ?
-            `You already attached an Energy this turn${face.type === 'Water' && powers().length ? `. ${rainOff()}` : ''}` : 'You cannot play this now'));
+            `You already attached an Energy this turn${face.type === 'Water' && holders('Rain Dance').length ? `. ${powerOff('Rain Dance')}` : ''}` : 'You cannot play this now'));
         return blocked ? [el('p', { className: 'wide' }, blocked), back] : [back];
       }
       const [option] = options;
@@ -451,7 +476,7 @@
       if (['Search', 'Find', 'Fetch'].includes(ask.kind)) return [back, button('Take this card', () => answer(option), 'main')];
       if (ask.max > 1) {
         const taken = picked.includes(option.key);
-        const [add, remove] = { Bench: ['Put on Bench', 'Take off Bench'], Discard: ['Discard this card', 'Keep it'] }[ask.kind] ?? ['Take back', 'Leave it'];
+        const [add, remove] = { Bench: ['Put on Bench', 'Take off Bench'], Discard: ['Discard this card', 'Keep it'], Return: ['Put into the deck', 'Keep it'] }[ask.kind] ?? ['Take back', 'Leave it'];
         const choose = button(taken ? remove : add, () => toggle(option), 'main');
         choose.disabled = !taken && picked.length === ask.max;
         return [back, choose];
@@ -472,6 +497,7 @@
       if (!view.ask.options.length) return 'Continue';
       if (kind === 'Bench') return count ? `Ready · ${count} on Bench` : 'Ready · empty Bench';
       if (kind === 'Discard') return `Discard ${count} of ${max}`;
+      if (kind === 'Return') return `Put back ${count} of ${max}`;
       return count ? `Take back ${count} of ${max}` : 'Take none';
     }
 
@@ -482,6 +508,7 @@
         begin.disabled = !view.players.every(({ joined }) => joined);
         return [button('Swap sides', () => send('swap-sides')), begin];
       }
+      if (USES[looking]) return [...giver === null ? [] : [button('Back', () => give(null))], button('Done', () => look(null), 'main')];
       if (looking) return [button(looking === 'retreat' ? 'Cancel' : 'Back', () => look(null))];
       const { ask } = view, actions = [button('Table', () => look('table'))];
       if (screen === 'result') return [...actions, button('Change decks', () => send('change-decks')), button('Rematch', () => send('rematch'), 'main')];
@@ -503,25 +530,25 @@
       if (screen === 'reader') return faces[reading.card].name;
       if (screen === 'table') return 'Table';
       if (screen === 'result') return 'Match over';
-      if (looking) return looking === 'retreat' ? 'Retreat' : 'Your hand';
+      if (looking) return looking === 'retreat' ? 'Retreat' : USES[looking] ? looking : 'Your hand';
       return {
         Menu: 'Your turn', Active: 'Choose your Active Pokémon', Bench: ask?.options.length ? 'Choose your Bench' : 'No other Basic Pokémon', Trade: 'Choose a card to trade',
         Lure: `Choose ${other}’s new Active`, Mulligan: `${other} has no Basic`, Bonus: 'Take extra cards?', Prize: 'Take a Prize',
         Replace: 'Choose a new Active', Energy: 'Choose an Energy', Retrieve: 'Take back Energy', Lass: `${other}’s hand`,
         Discard: 'Discard two cards', Search: 'Search your deck', Target: `Choose ${other}’s Pokémon`, Strip: 'Remove up to 2 Energy',
         Find: 'Take back a Trainer', Offer: 'Choose a Pokémon to trade', Fetch: 'Choose a Pokémon from your deck',
-        Weakness: 'Choose a Weakness', Resistance: 'Choose a Resistance'
+        Weakness: 'Choose a Weakness', Resistance: 'Choose a Resistance', Return: 'Put back two cards'
       }[ask?.kind] ?? (table.phase === 'Setup' || (table.player === player && waiting) ? `Waiting for ${other}` : table.player === player ? 'Your turn' : `${other}’s turn`);
     }
 
     function computerDoes() {
       const { events, table } = view, found = places();
       const since = events.slice(events.findLastIndex(({ kind }) => kind === 'Turn') + 1);
-      const { kind, card, pokemon } = since.findLast(({ kind }) => ['Bench', 'Evolve', 'Attach', 'Trainer', 'Retreat', 'Attack'].includes(kind)) ?? {};
+      const { kind, card, pokemon } = since.findLast(({ kind }) => ['Bench', 'Evolve', 'Attach', 'Trainer', 'Retreat', 'Attack', 'Swap'].includes(kind)) ?? {};
       if (table.player === view.player || !kind) return 'Thinking…';
       const name = card && faces[card].name, target = found[pokemon] ? faces[found[pokemon].pokemon.card].name : 'a Pokémon';
       return { Bench: `Put ${name} on the Bench`, Evolve: `Evolved into ${name}`, Attach: `Attached ${name} to ${target}`, Trainer: `Played ${name}`,
-        Retreat: `${target} retreats`, Attack: `${target} attacks` }[kind];
+        Retreat: `${target} retreats`, Attack: `${target} attacks`, Swap: `Moves damage from ${target}` }[kind];
     }
 
     function situation() {
@@ -537,6 +564,8 @@
         return aim ? 'Tap a glowing Pokémon on Board, or here' : 'Choose a Pokémon';
       }
       if (screen === 'reader') return (reading.pokemon && places()[reading.pokemon]?.place) || 'Scroll down for larger text';
+      if (looking === 'Damage Swap') return giver === null ? 'Tap the Pokémon that gives its damage away' :
+        `From ${faces[places()[giver].pokemon.card].name}, ${plural(places()[giver].pokemon.damage / 10, 'counter')} left. Who takes it?`;
       if (looking === 'retreat') return choosingPayment() ? 'Choose the Energy to pay' : 'Choose your new Active · nothing paid yet';
       const own = {
         Menu: `${attacks().length ? 'Attack here or on Board · ' : ''}Energy ${table.sides[player].energyUsed ? 'used' : 'not used'}`,
@@ -545,6 +574,7 @@
         Lure: 'Tap one here or on Board', Mulligan: `${other} shows this hand and draws a new one`,
         Bonus: `${other} had no Basic Pokémon`, Prize: 'Tap one here or on Board', Replace: 'Tap one here or on Board',
         Energy: 'Tap one here or on Board', Retrieve: `Choose up to ${ask?.max} cards`, Lass: 'Trainers go back into both decks',
+        Return: 'They are shuffled into your deck. Then you draw one card',
         Discard: `${faces[table.sides[player].discard.at(-1)]?.name} costs two cards from your hand`, Find: 'Tap a card from your discard pile, here or on Board', Search: 'Tap any card. Only you see this', Target: 'Tap one here or on Board',
         ...ask?.options[0]?.pokemon && ['Weakness', 'Resistance'].includes(ask.kind) && { [ask.kind]: `For ${faces[places()[ask.options[0].pokemon].pokemon.card].name} · here or on Board` },
         Strip: ask?.kind === 'Strip' && `From ${faces[places()[ask.options[0].pokemon].pokemon.card].name} · here or on Board`
@@ -560,14 +590,14 @@
         Retrieve: `${other} takes back Energy`, Lass: `${other} looks at your hand`,
         Discard: `${other} discards two cards`, Search: `${other} searches the deck`, Target: `${other} chooses one of your Pokémon`,
         Strip: `${other} chooses Energy to remove`, Find: `${other} takes back a Trainer`, Offer: `${other} chooses a Pokémon to trade`, Fetch: `${other} searches the deck`,
-        Weakness: `${other} chooses a new Weakness`, Resistance: `${other} chooses a new Resistance`
+        Weakness: `${other} chooses a new Weakness`, Resistance: `${other} chooses a new Resistance`, Return: `${other} puts two cards into the deck`
       }[waiting] ?? '';
     }
 
     function currentScreen() {
       if (!view.table) return 'lobby';
       if (reading) return 'reader';
-      if (looking) return looking === 'retreat' ? 'question' : looking;
+      if (looking) return ['hand', 'table'].includes(looking) ? looking : 'question';
       if (view.table.result) return 'result';
       return view.ask && !FROM_HAND.includes(view.ask.kind) ? 'question' : 'hand';
     }
@@ -581,7 +611,7 @@
       document.body.style.setProperty('--bar', colors[active] ?? '');
       title.textContent = headline();
       message.textContent = situation();
-      draw('dock', [screen, looking, hidden, picked, reading, view.ask, reading && view.table, screen === 'lobby' && view.players.map(({ joined }) => joined)], dockActions);
+      draw('dock', [screen, looking, giver, hidden, picked, reading, view.ask, reading && view.table, screen === 'lobby' && view.players.map(({ joined }) => joined)], dockActions);
       if (screen === before) return;
       if (before) scrolled[before] = byId(before).scrollTop;
       for (const id of screens) byId(id).hidden = id !== screen;
@@ -601,6 +631,9 @@
       if (state.table?.result && !view?.table?.result) reading = looking = null;
       if (!state.table?.result && view?.table?.result) reading = looking = null;
       if (!state.table) reading = looking = null;
+      const from = USES[looking] && state.ask?.options.filter(({ power }) => power === looking);
+      if (from && !from.length) looking = null;
+      if (from && !from.some(option => option.giver === giver)) giver = null;
       picked = picked.filter(key => state.ask?.options.some(option => option.key === key));
       if (reading?.pokemon && !state.table.sides.some(({ active, bench }) => [active, ...bench].some(pokemon => pokemon?.id === reading.pokemon))) reading = null;
       if (reading?.from != null && ![...state.hand.map(({ id }) => id), ...(state.ask?.options ?? []).map(({ from }) => from)].includes(reading.from)) reading = null;
@@ -671,7 +704,8 @@
         if (current !== sequence) return;
         offline = false;
         setSending(false);
-        if (action === 'answer') reading = looking = null;
+        if (action === 'answer') reading = null;
+        if (action === 'answer' && !body.includes(' swap:')) looking = null;
         show(state);
         if (action === 'name') {
           edit(false);

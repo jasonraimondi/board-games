@@ -74,7 +74,8 @@ class PlayTest : Phones() {
         Kind.Offer to Prompt("Choose a Pokémon to trade", "Choose a Pokémon to trade", "% chooses a Pokémon to trade.", "% chooses a Pokémon to trade"),
         Kind.Fetch to Prompt("Search your deck", "Choose a Pokémon from your deck", "% searches the deck.", "% searches the deck"),
         Kind.Weakness to Prompt("Choose a Weakness", "Choose a Weakness", "% chooses a new Weakness.", "% chooses a new Weakness"),
-        Kind.Resistance to Prompt("Choose a Resistance", "Choose a Resistance", "% chooses a new Resistance.", "% chooses a new Resistance")
+        Kind.Resistance to Prompt("Choose a Resistance", "Choose a Resistance", "% chooses a new Resistance.", "% chooses a new Resistance"),
+        Kind.Return to Prompt("Put back two cards", "Put back two cards", "% puts two cards into the deck.", "% puts two cards into the deck")
     )
 
     private fun assertBoardAndPhonesSayTheSame(people: List<Int> = listOf(0, 1), names: List<String> = listOf("Ash", "Misty")) {
@@ -87,7 +88,7 @@ class PlayTest : Phones() {
             val session = phones[player]
             fun board(text: String) = assertTrue("$text is not on side $player: $table", text.replace("%", other) in table)
             fun phone(id: String, text: String) = says(session, id, text.replace("%", other))
-            val reading = browser(session, "eval", "screen === 'reader'") == "true"
+            val reading = browser(session, "eval", "screen === 'reader' || looking in USES") == "true"
             if (now.result != null) {
                 board("Match over")
                 phone("title", "Match over")
@@ -338,10 +339,11 @@ class PlayTest : Phones() {
             Kind.Menu -> first(CardKind.Pokemon)
                 ?: plays.find { cards[it.card].kind == CardKind.Energy && it.target == state.sides[ask.player].active!!.id }
                 ?: first(CardKind.Trainer)
+                ?: ask.options.filterIsInstance<Swap>().firstOrNull { swap -> swap.from == state.sides[ask.player].active!!.id && state.sides[ask.player].bench.none { it.swapTurn == state.turn } }
                 ?: attack
                 ?: ask.options.filterIsInstance<Retreat>().lastOrNull { it.pay.isNotEmpty() }
                 ?: EndTurn
-            Kind.Discard -> return Choice(ask, ask.options.takeLast(2))
+            Kind.Discard, Kind.Return -> return Choice(ask, ask.options.takeLast(2))
             Kind.Bonus, Kind.Prize, Kind.Strip -> ask.options.last()
             else -> ask.options.firstOrNull()
         }
@@ -378,6 +380,7 @@ class PlayTest : Phones() {
     private fun nameOf(choice: Choice) = when (val pick = choice.picks.singleOrNull()) {
         is Attack -> "Attack"
         is Retreat -> "Retreat"
+        is Swap -> "Swap"
         is Play -> if (pick.target == null) "Play" else "Target"
         else -> if (choice.ask.kind == Kind.Target) "Choose target" else choice.ask.kind.name
     }
@@ -390,20 +393,28 @@ class PlayTest : Phones() {
     private fun carryOut(state: State, choice: Choice, onBoard: Boolean) {
         val ask = choice.ask
         val session = phones[ask.player]
-        if (ask.kind == Kind.Discard) {
+        if (ask.kind == Kind.Discard || ask.kind == Kind.Return) {
+            val (keep, all) = if (ask.kind == Kind.Discard) "Discard this card" to "Discard 2 of 2" else "Put into the deck" to "Put back 2 of 2"
             val hand = state.sides[ask.player].hand
             for (card in choice.picks.map { (it as PickCard).card }) {
                 val name = nameOf(card)
                 tapCard(session, name, hand.filter { nameOf(it).startsWith(name) }.indexOf(card))
-                tap(session, "Discard this card")
+                tap(session, keep)
             }
-            return tap(session, "Discard 2 of 2")
+            return tap(session, all)
         }
         val pick = choice.picks.singleOrNull() ?: return tap(session, "Continue")
         if (onBoard && pick is Retreat) {
             table.tap("retreat")
             val payments = ask.options.filterIsInstance<Retreat>().map { it.pay }.distinct()
             if (payments.size > 1) table.tap("pay ${payments.indexOf(pick.pay)}")
+        }
+        if (onBoard && pick is Swap) {
+            table.tap("power Damage Swap")
+            table.tap("give ${pick.from}")
+            table.tap("take ${pick.to}")
+            table.tap("swap ${ask.id} ${pick.key}")
+            return table.tap("stay")
         }
         if (onBoard && pick in ask.onBoard()) return answerOnBoard(ask.player, pick.key)
         when (pick) {
@@ -440,9 +451,23 @@ class PlayTest : Phones() {
                 tap(session, "${called(pick.card)} Energy from ${cards[holder.stack.last()].name}")
             }
             is PickEnergies -> tap(session, "Remove " + if (pick.cards.isEmpty()) "nothing" else chips(pick.cards))
+            is Swap -> {
+                tap(session, "Damage Swap")
+                tapPokemon(session, place(state, pick.from))
+                tapMoved(session, place(state, pick.to), pick.amount)
+                wait(session, "view.step > ${state.step}")
+                tap(session, "Done")
+            }
             is PickType -> tap(session, pick.type.name)
             EndTurn -> tap(session, "End turn")
         }
+    }
+
+    private fun tapMoved(session: String, place: String, amount: Int) {
+        wait(session, "performance.now() > guardedUntil && !sending")
+        browser(session, "eval", "[...[...document.querySelectorAll('.taker')].find(one => one.textContent.includes('$place')).querySelectorAll('button')]" +
+            ".find(one => one.textContent === 'Move $amount').dataset.move = 1")
+        browser(session, "click", "[data-move]")
     }
 
     private fun called(card: EnergyCard) = if (card.units == 2) "Double ${card.type}" else card.type.name
@@ -737,6 +762,68 @@ class PlayTest : Phones() {
         assertTrue("Strikes Back off" in table.words(0))
         wait(a, "document.querySelector('#hand .pokemon').textContent.includes('Strikes Back off')")
         shot("45-strikes-back")
+    }
+
+    @Test fun damageSwapIsUsedOnBoardAndPhone() = host(listOf { _ ->
+        Table(9, 0, Script(tops = listOf("97"), dealt = List(2) { BOOK.deck("Damage Swap") }.flatten()), listOf("Damage Swap", "Damage Swap")) { a, b -> listOf(
+            a.side(a.pokemon(1, "52 34 8", "97 97 97", 80), a.pokemon(3, "43 32 1"), a.pokemon(4, "3", "96"), a.pokemon(5, "3"), hand = "85 83 97 97 88"),
+            b.side(b.pokemon(2, "3", "96 96"), b.pokemon(6, "43 32 1")))
+        }.game
+    }) {
+        table.tap("start")
+        title(a, "Your turn")
+        assertTrue(table.words(0).containsAll(listOf("Damage Swap: move damage freely", "Damage", "Swap")))
+        shot("46-damage-swap")
+        table.tap("power Damage Swap")
+        assertTrue("Tap the Pokémon that gives its damage away." in table.words(0))
+        shot("47-swap-from")
+        table.tap("give 1")
+        shot("48-swap-to")
+        table.tap("take 4")
+        assertTrue(table.words(0).containsAll(listOf("Move 10", "Move 80")))
+        shot("49-swap-amount")
+        table.tap("swap ${askOf(0)} swap:1:4:10")
+        wait(a, "view.table.sides[0].active.damage === 70")
+        assertTrue("the choice stays for more", table.words(0).containsAll(listOf("Move 10", "Move 70")))
+        table.tap("swap ${askOf(0)} swap:1:4:70")
+        wait(a, "view.table.sides[0].active.damage === 0")
+        table.tap("stay")
+        assertTrue("End turn" in table.words(0))
+
+        tap(a, "Damage Swap")
+        says(a, "status", "Tap the Pokémon that gives its damage away")
+        shot("50-phone-from")
+        tapPokemon(a, "Bench 2")
+        says(a, "status", "From Chansey, 8 counters left. Who takes it?")
+        shot("51-phone-to")
+        tapMoved(a, "Bench 3", 10)
+        wait(a, "view.table.sides[0].bench[2].damage === 10")
+        says(a, "status", "From Chansey, 7 counters left. Who takes it?")
+        tapMoved(a, "Bench 3", 70)
+        wait(a, "view.table.sides[0].bench[2].damage === 80")
+        says(a, "status", "Tap the Pokémon that gives its damage away")
+        tap(a, "Done")
+
+        tapCard(a, "Pokémon Center")
+        tap(a, "Play")
+        wait(a, "view.table.sides[0].bench.every(({ damage }) => damage === 0)")
+        assertEquals(mapOf("Colorless2" to 1), board().table!!.sides[0].bench[1].energy)
+        wait(a, "document.querySelector('#hand .power').textContent.includes('There is no damage to move now.')")
+        assertTrue("Damage Swap: no damage to move" in table.words(0))
+        tapCard(a, "Maintenance")
+        tap(a, "Play")
+        title(a, "Put back two cards")
+        shot("52-maintenance")
+        tapCard(a, "Fighting Energy")
+        tap(a, "Put into the deck")
+        tapCard(a, "Fighting Energy", 1)
+        tap(a, "Put into the deck")
+        tap(a, "Put back 2 of 2")
+        wait(a, "view.hand.length === 2")
+        assertTrue("Ash put 2 cards into the deck" in table.words(1))
+        tap(a, "End turn")
+        title(b, "Your turn")
+        shot("53-swap-other-turn")
     }
 
     private fun inDiscard(player: Int, number: String) = state.sides[player].discard.first { cards[it].number == number }

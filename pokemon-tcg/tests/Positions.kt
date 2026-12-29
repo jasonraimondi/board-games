@@ -77,6 +77,10 @@ fun assertWholeDecks(state: State) {
     }
 }
 
+/** Every Damage Swap counts as one choice. With each as its own, a player at random would move damage to and fro without end. */
+fun evenly(keys: List<String>, random: java.util.Random) = keys.partition { it.startsWith("swap") }
+    .let { (swaps, others) -> if (swaps.isEmpty()) others else others + swaps[random.nextInt(swaps.size)] }
+
 /** Every ordered pair of decks in turn, also the same deck on both sides. */
 fun pairing(seed: Long) = (seed % PAIRINGS).toInt().let { listOf(DECKS[it / DECKS.size], DECKS[it % DECKS.size]) }
 val PAIRINGS = DECKS.size * DECKS.size

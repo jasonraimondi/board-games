@@ -30,24 +30,33 @@ private const val POKEMON_IN_HAND = 3.0
 private const val NEXT_CARD_IN_HAND = 0.85
 private const val LOW_DECK = 30
 private const val PER_CARD_BELOW_LOW_DECK = 5.0
-private const val LAST_CARDS = 12
-private const val PER_LAST_CARD = 10.0
+private const val TURNS_PER_PRIZE = 2
+private const val SPARE_TURNS = 10
+private const val MISSING_TURN = 3.0
 private const val ROLLOUT_BENCH = 3
 
 /**
  * Chooses among the legal answers by trying each one on copies of the match. Every copy deals the cards that [player] cannot see
- * at random and plays quickly through the next turns, by the real rules.
+ * at random and plays quickly through the next turns, by the real rules. After [patience] milliseconds it begins no further copy.
  */
-class Computer(private val decks: List<List<CardDef>>, private val player: Int) {
+class Computer(private val decks: List<List<CardDef>>, private val player: Int, private val patience: Long = Long.MAX_VALUE) {
     private val cards = decks.flatten()
 
     fun decide(state: State): List<String> {
         val known = known(state)
         val ask = known.asks.first { it.player == player }
-        val choices = choices(ask, known.sides[player].retreatTurn == known.turn)
+        val began = System.nanoTime()
+        val choices = choices(known, ask)
         if (choices.size == 1) return choices.single()
-        val worlds = List(WORLDS) { n -> Random(state.step * 7919L + n).let { deal(known, ask, it) to it.nextLong() } }
-        return choices.maxByOrNull { picks -> worlds.sumOf { (world, seed) -> outlook(world, seed, ask, picks) } }!!
+        val outlooks = DoubleArray(choices.size)
+        for (n in 0 until WORLDS) {
+            if (n > 0 && (System.nanoTime() - began) / 1_000_000 >= patience) break
+            val random = Random(state.step * 7919L + n)
+            val world = deal(known, ask, random)
+            val seed = random.nextLong()
+            choices.forEachIndexed { i, picks -> outlooks[i] += outlook(world, seed, ask, picks) }
+        }
+        return choices[outlooks.indices.maxByOrNull { outlooks[it] }!!]
     }
 
     /** The match without anything [player] may not see: hidden cards of one side lie sorted in its deck, and only their number is kept elsewhere. */
@@ -91,9 +100,17 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         return known.copy(sides = sides, nextPokemon = next)
     }
 
-    /** Without a second retreat in one turn, so that a free Retreat cannot go back and forth forever, and without plays that do nothing. */
-    private fun choices(ask: Ask, retreated: Boolean): List<List<String>> {
-        val options = ask.options.filter { !(retreated && it is Retreat) && !(it is Play && !it.effect) }.sortedBy { it is Play || it is Retreat }
+    /** Without plays that do nothing, and without what could go back and forth forever: a second retreat in one turn, or damage that moves twice. */
+    private fun choices(state: State, ask: Ask): List<List<String>> {
+        val side = state.sides[ask.player]
+        fun sensible(option: Option) = when (option) {
+            is Play -> option.effect
+            is Retreat -> side.retreatTurn != state.turn
+            is Swap -> side.inPlay().first { it.id == option.from }.swapTurn != state.turn &&
+                ask.options.none { it is Swap && it.from == option.from && it.to == option.to && it.amount > option.amount }
+            else -> true
+        }
+        val options = ask.options.filter(::sensible).sortedBy { it is Play || it is Retreat || it is Swap }
         val alike = options.groupBy(::looks)
         var sets = listOf(emptyList<Option>())
         val found = mutableListOf(sets)
@@ -140,9 +157,9 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         return when (ask.kind) {
             Kind.Menu -> {
                 val trainers = ask.options.filter { it is Play && cards[it.card].kind == CardKind.Trainer }
-                best(choices(ask.copy(options = trainers), true).map { after(state, seed, ask, it) } + state)
+                best(choices(state, ask.copy(options = trainers)).map { after(state, seed, ask, it) } + state)
             }
-            Kind.Find, Kind.Search, Kind.Fetch -> best(choices(ask, true).map { withBestTrainer(after(state, seed, ask, it), seed) })
+            Kind.Find, Kind.Search, Kind.Fetch -> best(choices(state, ask).map { withBestTrainer(after(state, seed, ask, it), seed) })
             else -> withBestTrainer(after(state, seed, ask, instinct(state, ask)), seed)
         }
     }
@@ -206,8 +223,12 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
             PRIZE * side.prizes.count { it != null } -
             (if (side.bench.isEmpty()) NO_BENCH else 0.0) -
             PER_CARD_BELOW_LOW_DECK * maxOf(0, LOW_DECK - side.deck.size) -
-            PER_LAST_CARD * maxOf(0, LAST_CARDS - side.deck.size)
+            MISSING_TURN * missingTurns(side).pow(2)
     }
+
+    /** Each turn draws a card. So many turns are too few to take the Prizes that are left. */
+    private fun missingTurns(side: Side) =
+        maxOf(0, TURNS_PER_PRIZE * side.prizes.count { it != null } + SPARE_TURNS - side.deck.size).toDouble()
 
     private fun canAttack(pokemon: InPlay) = top(pokemon).attacks.any { missing(it, pokemon) == 0 && power(it, pokemon, null) > 0 }
 

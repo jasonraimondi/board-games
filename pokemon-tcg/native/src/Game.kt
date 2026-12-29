@@ -6,6 +6,7 @@ private const val BENCH = 5
 private const val MULLIGAN_BONUS = 2
 private const val RAIN_DANCE = "Rain Dance"
 private const val STRIKES_BACK = "Strikes Back"
+private const val DAMAGE_SWAP = "Damage Swap"
 private const val STRIKE_BACK_DAMAGE = 10
 private val TYPES = Energy.values().toList() - Energy.Colorless
 private val CONFUSED = Condition.Confused.name
@@ -104,7 +105,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
                 next(waiting.copy(chosen = picks.single()))
             }
             Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find,
-            Kind.Offer, Kind.Fetch -> answerTrainer(ask, picks)
+            Kind.Offer, Kind.Fetch, Kind.Return -> answerTrainer(ask, picks)
         }
     }
 
@@ -157,7 +158,18 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         return side.hand.flatMap { plays(side, it) } +
             attacks.map { Attack(it.index) } +
             side.bench.flatMap { target -> payments.map { Retreat(target.id, it) } } +
+            swaps(side) +
             EndTurn
+    }
+
+    /** For each two Pokémon one counter, or as many as possible at once. */
+    private fun swaps(side: Side): List<Swap> {
+        val own = side.inPlay()
+        if (own.none { it.uses(DAMAGE_SWAP) }) return emptyList()
+        return own.flatMap { giver -> (own - giver).flatMap { taker ->
+            val most = minOf(giver.damage, top(taker).hp - taker.damage - COUNTER)
+            if (most <= 0) emptyList() else setOf(COUNTER, most).map { Swap(giver.id, taker.id, it) }
+        } }
     }
 
     private fun allowed(active: InPlay, attack: AttackInfo) = rules(active, attack).let { rules ->
@@ -192,6 +204,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         when (action) {
             is Play -> if (cards[action.card].kind == CardKind.Trainer) return playTrainer(player, action) else play(player, action)
             is Retreat -> retreat(player, action)
+            is Swap -> swap(player, action)
             is Attack -> return next(Step.Strike(action.index), Step.KnockOuts, *endOfTurn(player))
             EndTurn -> return next(*endOfTurn(player))
             else -> error("${action.key} is not on the menu")
@@ -218,6 +231,12 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         change(player) { copy(hand = hand - card) }
         change(player, pokemon) { withoutEffects().copy(stack = stack + card, evolvedTurn = state.turn, failedRetreatTurn = null) }
         happen(Happening.Evolve, player, pokemon, cards[card].number)
+    }
+
+    private fun swap(player: Int, swap: Swap) {
+        change(player, swap.from) { copy(damage = damage - swap.amount) }
+        change(player, swap.to) { copy(damage = damage + swap.amount, swapTurn = state.turn) }
+        happen(Happening.Swap, player, swap.from, amount = swap.amount, onto = swap.to)
     }
 
     private fun retreat(player: Int, retreat: Retreat) {
@@ -518,8 +537,8 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
     }
 
     internal fun happen(kind: Happening, player: Int, pokemon: Int? = null, card: String? = null, amount: Int? = null, text: String = "",
-                        coins: List<Boolean> = emptyList(), cards: List<String> = emptyList()) {
-        val event = Event(state.nextEvent, kind, player, pokemon, card, amount, coins, text, cards)
+                        coins: List<Boolean> = emptyList(), cards: List<String> = emptyList(), onto: Int? = null) {
+        val event = Event(state.nextEvent, kind, player, pokemon, card, amount, coins, text, cards, onto)
         state = state.copy(events = (state.events + event).takeLast(EVENTS_KEPT), nextEvent = state.nextEvent + 1)
     }
 }

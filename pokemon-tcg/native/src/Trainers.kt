@@ -6,6 +6,7 @@ private const val BILL_CARDS = 2
 private const val RETRIEVED_ENERGY = 2
 private const val SEARCH_COST = 2
 private const val OAK_CARDS = 7
+private const val RETURNED_CARDS = 2
 private const val STRIPPED_ENERGY = 2
 
 internal fun Game.trainerPlays(player: Int, card: Int): List<Play> {
@@ -30,6 +31,8 @@ internal fun Game.trainerPlays(player: Int, card: Int): List<Play> {
             .map { Play(card, it.id, effect = other.inPlay().any { opposing -> opposing.energy.isNotEmpty() }) }
         "Pokémon Breeder" -> side.inPlay().filter { stage2For(side, it) != null }.map { Play(card, it.id) }
         "Pokémon Trader" -> if (side.hand.none(::isPokemon)) emptyList() else listOf(Play(card, effect = side.deck.isNotEmpty()))
+        "Maintenance" -> if (side.hand.size <= RETURNED_CARDS) emptyList() else listOf(Play(card))
+        "Pokémon Center" -> listOf(Play(card, effect = side.inPlay().any { it.damage > 0 }))
         "PlusPower", "Lass" -> listOf(Play(card))
         else -> error("No Trainer named ${cards[card].name}")
     }
@@ -60,6 +63,11 @@ internal fun Game.playTrainer(player: Int, play: Play) {
         "Computer Search", "Item Finder" -> {
             next(if (def.name == "Item Finder") Step.FindTrainer(play.card) else Step.SearchDeck)
             ask(player, Kind.Discard, side(player).hand.map(::PickCard), SEARCH_COST, SEARCH_COST)
+        }
+        "Maintenance" -> ask(player, Kind.Return, side(player).hand.map(::PickCard), RETURNED_CARDS, RETURNED_CARDS)
+        "Pokémon Center" -> for (hurt in side(player).inPlay().filter { it.damage > 0 }) {
+            heal(player, hurt, hurt.damage)
+            discardEnergy(player, hurt.id, hurt.energy)
         }
         "Scoop Up" -> scoopUp(player, inPlay(player, play.target!!))
         "Pokémon Breeder" -> evolve(player, play.target!!, stage2For(side(player), inPlay(player, play.target))!!)
@@ -95,6 +103,12 @@ internal fun Game.answerTrainer(ask: Ask, picks: List<Option>) {
         }
         Kind.Lass -> Unit
         Kind.Discard -> toss(player, picks.map { (it as PickCard).card })
+        Kind.Return -> {
+            val returned = picks.map { (it as PickCard).card }
+            change(player) { copy(hand = hand - returned.toSet(), deck = chance.shuffle(deck + returned)) }
+            happen(Happening.Return, player, amount = returned.size)
+            draw(player, 1)
+        }
         Kind.Search -> {
             val found = (picks.single() as PickCard).card
             change(player) { copy(hand = hand + found, deck = chance.shuffle(deck - found)) }

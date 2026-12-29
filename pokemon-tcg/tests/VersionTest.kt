@@ -15,7 +15,7 @@ class VersionTest {
             hash = 31 * hash + game.state.fingerprint()
             while (game.state.result == null && answers++ < 300) {
                 val ask = game.state.asks[random.nextInt(game.state.asks.size)]
-                val keys = ask.options.map { it.key }
+                val keys = evenly(ask.options.map { it.key }, random)
                 val most = minOf(ask.max, keys.size)
                 val offered = if (ask.kind == Kind.Menu && keys.size > 1) keys - "end" else keys
                 assertTrue(game.answer(ask.id, ask.player, offered.shuffled(random).take(ask.min + random.nextInt(most - ask.min + 1))))

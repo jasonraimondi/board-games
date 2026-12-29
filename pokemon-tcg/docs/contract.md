@@ -65,7 +65,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - `effects` maps each `Lasting` effect to the last turn in which it works. Reaching the Bench or evolving clears it. `usedUp` (Leek Slap) stays as long as the Pokémon is in play. `doomed` is a Knock Out by Destiny Bond, whatever the damage.
 - `State.step` goes up by one with each accepted answer. `nextAsk` and `nextEvent` never go back, also not for Sudden Death. A rematch is a new `Game`, so all of them, and Pokémon IDs, start again.
 - `PokemonView.weakness` and `resistance` are null unless an attack changed them.
-- A Pokémon Power is `CardDef.power`, and `powerWorks` tells whether it is on. A Power that only allows more has no option of its own: the ordinary option carries its name in `power`. Rain Dance does that for Water Energy, and such a `Play` leaves `energyTurn` alone. `PokemonView.under` lists the cards below the top one.
+- A Pokémon Power is `CardDef.power`, and `powerWorks` tells whether it is on. A Power that only allows more has no option of its own: the ordinary option carries its name in `power`. Rain Dance does that for Water Energy, and such a `Play` leaves `energyTurn` alone. Damage Swap has its own `Swap` options in the `Menu`: `giver`, `pokemon` the taker, and `number` the damage, for 10 and for the most that fits. They have no limit per turn. `PokemonView.under` lists the cards below the top one.
 - JSON numbers arrive in Godot as floats. Every field is always present; "none" is `null`, or `[]` for lists.
 
 ## Asks
@@ -93,6 +93,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 | `Lass` | Both at once. `shown` holds the other hand | `Seen` | 1 | Phone |
 | `Discard` | Computer Search or Item Finder: the cost | `PickCard` from the hand | 2 | Phone |
 | `Search` | Computer Search, unless the deck is empty: any card in the deck, sorted so that the order of the deck stays secret | `PickCard` from the deck | 1 | Phone |
+| `Return` | Maintenance: the cards for the deck | `PickCard` from the hand | 2 | Phone |
 | `Offer` | Pokémon Trader: the Pokémon to give up | `PickCard` from the hand | 1 | Phone |
 | `Fetch` | Pokémon Trader: the Pokémon to take, sorted like `Search`. `shown` holds the one given up. With none in the deck it offers only `Seen`, and nothing is traded | `PickCard` from the deck, or `Seen` | 1 | Phone |
 | `Find` | Item Finder: a Trainer to take back, never the Item Finder just played. One option for each name | `PickCard` from the discard pile | 1 | Both |
@@ -210,6 +211,8 @@ The computer is a side without a phone. Its `PlayerView.name` is `Computer`, whi
 | `Search` | `player` took a card from the deck. The card stays secret |
 | `Discard` | `pokemon` it was attached to, `card` |
 | `Weakness`, `Resistance` | `pokemon`, `text` its new type |
+| `Swap` | `pokemon` gave `amount` damage to `onto` by Damage Swap |
+| `Return` | `player` shuffled `amount` cards from the hand into the deck. Nobody sees which |
 | `KnockOut` | `pokemon`, `card` its top card |
 | `Prize` | `player` who takes it, `amount` slot |
 | `Retrieve` | `player`, `card` one Energy or Trainer taken back |

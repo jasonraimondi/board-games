@@ -753,3 +753,11 @@ From the same page of The Duelist 36, April 1999, p. 75. Not known as a tourname
 - **Pokémon (23):** 1 Beedrill, 2 Haunter, 1 Ivysaur, 3 Jynx, 2 Kakuna, 2 Porygon, 2 Bulbasaur, 4 Gastly, 2 Koffing, 4 Weedle
 - **Trainers (9):** 1 Computer Search, 1 Pokémon Trader, 3 PlusPower, 1 Professor Oak, 3 Energy Removal
 - **Energy (28):** 16 Grass Energy, 12 Psychic Energy
+
+### Damage Swap (Fighting and Psychic, 60 cards)
+
+A tournament deck of 1999, not a product. This is the "Machamp/Alakazam" list by Jason Klaczynski, [Base Set Only Decks](https://jklaczpokemon.com/base-set-decks/). It has no Psychic Energy on purpose: Alakazam never attacks.
+
+- **Pokémon (21):** 3 Alakazam, 4 Chansey, 2 Machamp, 2 Kadabra, 2 Machoke, 4 Abra, 1 Doduo, 3 Machop
+- **Trainers (23):** 2 Computer Search, 3 Item Finder, 1 Lass, 2 Pokémon Breeder, 2 Pokémon Trader, 4 Energy Retrieval, 1 Maintenance, 2 Pokémon Center, 3 Professor Oak, 3 Switch
+- **Energy (16):** 4 Double Colorless Energy, 12 Fighting Energy

@@ -42,7 +42,7 @@ class RandomMatchTest {
             if (views) checkViews(state, marked)
             state.result?.let { return it }
             val ask = state.asks[random.nextInt(state.asks.size)]
-            val keys = ask.options.map { it.key }
+            val keys = evenly(ask.options.map { it.key }, random)
             val attacks = keys.filter { it.startsWith("attack") }
             val most = minOf(ask.max, keys.size)
             val picks = when {
@@ -78,16 +78,17 @@ class RandomMatchTest {
         println("Random matches: ${results.groupingBy { it }.eachCount()}")
         assertEquals(setOf(0, 1), results.map { it.winner }.toSet())
         assertEquals(Reason.values().toSet(), results.flatMap { it.reasons }.toSet())
-        assertEquals(BOOK.cards.values.flatMap { card -> card.attacks.map { card.number to it.name } }.toSet(), attacked)
+        // No offered deck holds both Alakazam and the Psychic Energy for its attack.
+        assertEquals(BOOK.cards.values.flatMap { card -> card.attacks.map { card.number to it.name } }.toSet() - ("1" to "Confuse Ray"), attacked)
         for (seen in listOf(Happening.Inflict to "Poisoned", Happening.Inflict to "Confused", Happening.Inflict to "Paralyzed",
             Happening.Cure to "Paralyzed", Happening.Coins to "Confused", Happening.Damage to "self",
             Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to "", Happening.Inflict to "Asleep", Happening.Cure to "Asleep", Happening.Coins to "Asleep",
             Happening.Coins to "Sand-attack", Happening.Lasting to "Barrier", Happening.Lasting to "Harden", Happening.Lasting to "Sand-attack",
             Happening.Lasting to "Destiny Bond", Happening.Bond to "", Happening.Toss to "", Happening.Search to "", Happening.ScoopUp to "",
-            Happening.Trade to "", Happening.Attach to "Rain Dance", Happening.Damage to "Strikes Back", Happening.Weakness to "Fire", Happening.Resistance to "Water"))
+            Happening.Trade to "", Happening.Attach to "Rain Dance", Happening.Damage to "Strikes Back", Happening.Weakness to "Fire", Happening.Resistance to "Water", Happening.Swap to "", Happening.Return to ""))
             assertTrue("$seen", seen in told)
         assertEquals(BOOK.cards.values.filter { it.kind == CardKind.Trainer }.map { it.name }.toSet(), trainersPlayed)
-        assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find, Kind.Offer, Kind.Fetch, Kind.Weakness, Kind.Resistance)))
+        assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find, Kind.Offer, Kind.Fetch, Kind.Weakness, Kind.Resistance, Kind.Return)))
     }
 
     @Test fun randomSuddenDeathMatchesEnd() {

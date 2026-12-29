@@ -189,7 +189,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "card:6",
@@ -200,7 +201,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []
@@ -317,7 +319,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "card:64",
@@ -328,7 +331,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "card:78",
@@ -339,7 +343,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []

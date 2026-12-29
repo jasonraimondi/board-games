@@ -827,5 +827,113 @@
         "count": 12
       }
     ]
+  },
+  {
+    "name": "Damage Swap",
+    "types": [
+      "Fighting"
+    ],
+    "cards": [
+      {
+        "number": "1",
+        "name": "Alakazam",
+        "count": 3
+      },
+      {
+        "number": "3",
+        "name": "Chansey",
+        "count": 4
+      },
+      {
+        "number": "8",
+        "name": "Machamp",
+        "count": 2
+      },
+      {
+        "number": "32",
+        "name": "Kadabra",
+        "count": 2
+      },
+      {
+        "number": "34",
+        "name": "Machoke",
+        "count": 2
+      },
+      {
+        "number": "43",
+        "name": "Abra",
+        "count": 4
+      },
+      {
+        "number": "48",
+        "name": "Doduo",
+        "count": 1
+      },
+      {
+        "number": "52",
+        "name": "Machop",
+        "count": 3
+      },
+      {
+        "number": "71",
+        "name": "Computer Search",
+        "count": 2
+      },
+      {
+        "number": "74",
+        "name": "Item Finder",
+        "count": 3
+      },
+      {
+        "number": "75",
+        "name": "Lass",
+        "count": 1
+      },
+      {
+        "number": "76",
+        "name": "Pokémon Breeder",
+        "count": 2
+      },
+      {
+        "number": "77",
+        "name": "Pokémon Trader",
+        "count": 2
+      },
+      {
+        "number": "81",
+        "name": "Energy Retrieval",
+        "count": 4
+      },
+      {
+        "number": "83",
+        "name": "Maintenance",
+        "count": 1
+      },
+      {
+        "number": "85",
+        "name": "Pokémon Center",
+        "count": 2
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 3
+      },
+      {
+        "number": "95",
+        "name": "Switch",
+        "count": 3
+      },
+      {
+        "number": "96",
+        "name": "Double Colorless Energy",
+        "count": 4
+      },
+      {
+        "number": "97",
+        "name": "Fighting Energy",
+        "count": 12
+      }
+    ]
   }
 ]

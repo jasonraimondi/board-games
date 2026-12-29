@@ -183,7 +183,8 @@
                         "number": 0,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:1:Water",
@@ -196,7 +197,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "end",
@@ -207,7 +209,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []
@@ -224,7 +227,8 @@
                 "amount": null,
                 "coins": [],
                 "text": "Horn Hazard",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 91,
@@ -237,7 +241,8 @@
                     true
                 ],
                 "text": "Horn Hazard",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 92,
@@ -248,7 +253,8 @@
                 "amount": 30,
                 "coins": [],
                 "text": "attack",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 93,
@@ -259,7 +265,8 @@
                 "amount": 13,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 94,
@@ -270,7 +277,8 @@
                 "amount": 1,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             }
         ],
         "notice": null
@@ -474,7 +482,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:32:1",
@@ -485,7 +494,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:50:3",
@@ -496,7 +506,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:50:1",
@@ -507,7 +518,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:25",
@@ -518,7 +530,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "attack:0",
@@ -529,7 +542,8 @@
                         "number": 0,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:1:Water",
@@ -542,7 +556,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "end",
@@ -553,7 +568,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []
@@ -570,7 +586,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "Horn Hazard",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 91,
@@ -583,7 +600,8 @@
                         true
                     ],
                     "text": "Horn Hazard",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 92,
@@ -594,7 +612,8 @@
                     "amount": 30,
                     "coins": [],
                     "text": "attack",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 93,
@@ -605,7 +624,8 @@
                     "amount": 13,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 94,
@@ -616,7 +636,8 @@
                     "amount": 1,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         },
@@ -811,7 +832,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "Horn Hazard",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 91,
@@ -824,7 +846,8 @@
                         true
                     ],
                     "text": "Horn Hazard",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 92,
@@ -835,7 +858,8 @@
                     "amount": 30,
                     "coins": [],
                     "text": "attack",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 93,
@@ -846,7 +870,8 @@
                     "amount": 13,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 94,
@@ -857,7 +882,8 @@
                     "amount": 1,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         }

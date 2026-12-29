@@ -2,6 +2,7 @@ extends RefCounted
 
 const SCREEN := Rect2(0, 0, 1920, 1080)
 const SYSTEM_BUTTON := Rect2(1824, 16, 80, 80)
+const OPTION := {"from": null, "card": null, "pokemon": null, "energy": [], "number": null, "effect": true, "loses": false, "power": null, "giver": null}
 
 var moment := "lobby"
 var swapped := false
@@ -12,11 +13,15 @@ var decks := [{"name": "Overgrowth", "energy": ["Grass", "Water"]}, {"name": "Za
 	{"name": "Brushfire", "energy": ["Grass", "Fire"]}, {"name": "Blackout", "energy": ["Water", "Fighting"]},
 	{"name": "Haymaker", "energy": ["Lightning", "Fighting"]}, {"name": "Rain Dance", "energy": ["Water"]},
 	{"name": "Better Machamp", "energy": ["Fighting"]},
-	{"name": "Dazed and Confused", "energy": ["Grass", "Psychic"]}]
+	{"name": "Dazed and Confused", "energy": ["Grass", "Psychic"]},
+	{"name": "Damage Swap", "energy": ["Fighting"]}]
 
 func tableBoard() -> String:
 	var board: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/samples/%s.json" % moment)).board
 	change.call(board)
+	for ask in board.asks:
+		for option in ask.options:
+			option.merge(OPTION)
 	if swapped:
 		_swap(board)
 	return JSON.stringify(board)
@@ -95,6 +100,8 @@ class Recorder extends "res://table.gd":
 	var words := []
 	var upright := [[], []]
 	var cards := []
+	# The visible height of each text in the panel with the name, in the order drawn.
+	var name_lines := []
 
 	func _say(message: String) -> void:
 		words.append(message)
@@ -104,6 +111,7 @@ class Recorder extends "res://table.gd":
 		words.clear()
 		upright = [[], []]
 		cards.clear()
+		name_lines.clear()
 		super()
 
 	func _area(rect: Rect2, what: String) -> void:
@@ -131,7 +139,12 @@ class Recorder extends "res://table.gd":
 			problems.append("Clipped text: " + message)
 		if width < 1900:
 			_area(Rect2(x, y - fitted, width, fitted * 1.25), message)
+		_note_line(x, y, message, fitted)
 		super(x, y, width, message, size, color, align)
+
+	func _note_line(x: float, y: float, message: String, size: int) -> void:
+		if NAME.has_point(Vector2(x, y)) and message:
+			name_lines.append([message, y - .74 * size, y + .22 * size, base.y.y > 0])
 
 	func _paragraph(x: float, y: float, width: float, message: String, size: int, lines: int, color := CREAM) -> void:
 		_say(message)
@@ -140,6 +153,7 @@ class Recorder extends "res://table.gd":
 		if size < 24 or height > font.get_height(size) * lines + 1:
 			problems.append("Small or clipped text: " + message)
 		_area(Rect2(x, y - size, width, height), message)
+		_note_line(x, y, message, size)
 		super(x, y, width, message, size, lines, color)
 
 	func _energy(type: String, center: Vector2, radius: float) -> void:

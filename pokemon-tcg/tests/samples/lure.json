@@ -189,7 +189,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "pokemon:4",
@@ -200,7 +201,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []
@@ -217,7 +219,8 @@
                 "amount": null,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 44,
@@ -228,7 +231,8 @@
                 "amount": null,
                 "coins": [],
                 "text": "Lure",
-                "cards": []
+                "cards": [],
+                "onto": null
             }
         ],
         "notice": null
@@ -435,7 +439,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 44,
@@ -446,7 +451,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "Lure",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         },
@@ -654,7 +660,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "pokemon:4",
@@ -665,7 +672,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []
@@ -682,7 +690,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 44,
@@ -693,7 +702,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "Lure",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         }

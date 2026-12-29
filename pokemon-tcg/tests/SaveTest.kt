@@ -70,10 +70,10 @@ class SaveTest {
         val keys = phones[ask.player].ask!!.options.map { it.key }
         val onBoard = ask.options.map { it.key }
         assertTrue(keys.containsAll(onBoard))
-        val busy = keys.filter { it != "end" && !it.startsWith("retreat") }
+        val busy = keys.filter { key -> listOf("end", "retreat", "swap").none(key::startsWith) }
         val most = minOf(ask.max, keys.size)
         val picks = when {
-            ask.kind == Kind.Menu -> listOf(busy.ifEmpty { keys }.random(random))
+            ask.kind == Kind.Menu -> listOf(evenly(busy.ifEmpty { keys }, random).random(random))
             else -> keys.shuffled(random).take(ask.min + random.nextInt(most - ask.min + 1))
         }
         return Move(ask.player, (listOf("${ask.id}") + picks).joinToString(" "), picks.isEmpty() || !onBoard.containsAll(picks) || random.nextBoolean())

@@ -22,7 +22,10 @@ const EVENTS := {
 	"prize": ["Prize", 0, {"amount": 3}], "prize-far": ["Prize", 1, {"amount": 3}], "retrieve": ["Retrieve", 1, {"card": "98"}], "find": ["Retrieve", 0, {"card": "88"}],
 	"scoop-up": ["ScoopUp", 0, {"pokemon": 3, "card": "65"}], "scoop-up-far": ["ScoopUp", 1, {"pokemon": 2, "card": "28"}], "double": ["Attach", 0, {"pokemon": 3, "card": "96"}],
 	"rain-dance": ["Attach", 0, {"pokemon": 3, "card": "102", "text": "Rain Dance"}], "trade": ["Trade", 0, {"cards": ["35", "2"]}],
-	"trade-far": ["Trade", 1, {"cards": ["63", "6"]}],
+	"trade-far": ["Trade", 1, {"cards": ["63", "6"]}], "strikes-back": ["Damage", 1, {"pokemon": 2, "amount": 10, "text": "Strikes Back"}],
+	"weakness": ["Weakness", 1, {"pokemon": 2, "text": "Fighting"}], "resistance": ["Resistance", 0, {"pokemon": 1, "text": "Lightning"}],
+	"swap": ["Swap", 0, {"pokemon": 1, "onto": 4, "amount": 80}], "swap-far": ["Swap", 1, {"pokemon": 6, "onto": 2, "amount": 10}],
+	"return": ["Return", 0, {"amount": 2}], "return-far": ["Return", 1, {"amount": 2}],
 	"sudden-death": ["SuddenDeath", 0], "win": ["Win", 1]}
 const MOMENTS := ["setup", "turn", "aiming", "lure", "knockout", "lass", "coin", "result"]
 
@@ -126,7 +129,8 @@ func _crowd(state: Dictionary) -> void:
 	for side in state.table.sides:
 		for i in range(side.bench.size(), 5):
 			side.bench.append({"id": 20 + i, "card": "55", "hp": 40, "left": 10, "damage": 30, "energy": {"Grass": 2, "Water": 1, "Fire": 1},
-				"plusPower": 0, "condition": null, "poisoned": false, "shielded": false, "defenders": 2, "effects": [], "usedUp": false})
+				"plusPower": 0, "condition": null, "poisoned": false, "shielded": false, "defenders": 2, "effects": [], "usedUp": false,
+				"power": null, "powerWorks": false, "weakness": null, "resistance": null, "under": []})
 		side.active.merge({"card": "23", "hp": 100, "left": 100, "damage": 0, "energy": {"Fire": 12, "Colorless": 2, "Grass": 3}, "plusPower": 2,
 			"condition": "Paralyzed", "poisoned": true, "shielded": true, "defenders": 1, "effects": ["Harden", "Sand-attack"]}, true)
 		side.discard = ["93"]
@@ -212,6 +216,9 @@ func _both_sides(first: int) -> void:
 	await _expect(first, 1388, 295, "answer 70 energies:2:Grass,Grass")
 	await _doubles(first)
 	await _rain(first)
+	await _powers(first)
+	await _swaps(first)
+	await _types(first)
 	for kind in ["Discard", "Search"]:
 		await _show("turn", func(state): state.asks = [_asking(kind)])
 		if board.targets.keys().any(func(key): return key.begins_with("answer")):
@@ -240,6 +247,63 @@ func _rain(first: int) -> void:
 	if "Rain Dance is off: Asleep" not in board.upright[first] or ON in board.upright[first] or "Rain Dance off" not in board.upright[first] or "Rain off" not in board.upright[1 - first]:
 		_fail("Rain Dance does not say why it is off: %s" % [board.upright])
 	await _capture("rain-dance-off" + suffix)
+
+# Every text of a Pokémon Power fits its line, without touching the lines around it.
+func _powers(first: int) -> void:
+	for power in board.USES:
+		for off in ["", "Asleep", "Confused", "Paralyzed"]:
+			await _show("turn", func(state):
+				state.table.sides[0].active.merge({"damage": 10, "power": power, "powerWorks": not off, "condition": off if off else null}, true)
+				state.table.sides[0].hand = 13)
+			var shown: Array = board.name_lines.filter(func(line): return line[3] == (first == 0))
+			if shown.size() != 5 or not shown[3][0].begins_with(power):
+				_fail("%s has no line of its own: %s" % [power, shown])
+			for i in range(1, shown.size()):
+				if shown[i][1] - shown[i - 1][2] < 6:
+					_fail("'%s' and '%s' touch" % [shown[i - 1][0], shown[i][0]])
+	await _capture("power-off" + ("-far" if first else ""))
+
+func _swap(from: int, to: int, amount: int) -> Dictionary:
+	return {"key": "swap:%d:%d:%d" % [from, to, amount], "giver": from, "pokemon": to, "number": amount, "power": "Damage Swap"}
+
+func _swaps(first: int) -> void:
+	var suffix := "-far" if first else ""
+	await _show("turn", func(state):
+		state.table.sides[0].bench[0].merge({"card": "1", "power": "Damage Swap", "powerWorks": true}, true)
+		state.table.sides[0].active.merge({"damage": 30, "left": 10}, true)
+		state.asks[0].options.append_array([_swap(1, 3, 10), _swap(1, 3, 30), _swap(1, 4, 10)]))
+	await _capture("swap-menu" + suffix)
+	await _expect(first, 500, 440, "")
+	await _expect(first, 1290, 302, "")
+	if "Tap the Pokémon that gives its damage away." not in board.upright[first]:
+		_fail("Damage Swap does not ask for the giver: %s" % [board.upright[first]])
+	await _expect(first, 500, 440, "")
+	if "Tap the Pokémon that gives its damage away." not in board.upright[first]:
+		_fail("A Pokémon without damage can give")
+	await _expect(first, 960, 190, "")
+	await _capture("swap-taker" + suffix)
+	await _expect(first, 724, 440, "")
+	if "Move 10" not in board.upright[first] or "Move 30" in board.upright[first]:
+		_fail("Damage Swap offers wrong amounts: %s" % [board.upright[first]])
+	await _expect(first, 500, 440, "")
+	await _capture("swap-amount" + suffix)
+	await _expect(first, 1388, 176, "answer 20 swap:1:3:30")
+	await _expect(first, 1194, 301, "")
+	if "Tap the Pokémon that gives its damage away." not in board.upright[first]:
+		_fail("Back does not go back")
+	await _expect(first, 1388, 301, "")
+	await _expect(first, 1290, 78, "answer 20 attack:0")
+
+func _types(first: int) -> void:
+	await _show("turn", func(state): state.asks = [_asking("Weakness")])
+	await _expect(first, 1194, 139, "answer 70 type:Grass")
+	await _expect(first, 1388, 295, "answer 70 type:Fighting")
+	await _show("turn", func(state):
+		state.table.sides[0].active.resistance = "Lightning"
+		state.table.sides[1].bench[0].weakness = "Psychic")
+	await _capture("changed-types" + ("-far" if first else ""))
+	if "Resists Lightning" not in board.upright[first] or "Resists" not in board.upright[1 - first]:
+		_fail("A new Resistance is not shown: %s" % [board.upright])
 
 func _falling() -> void:
 	var faces: Dictionary = board.faces
@@ -395,14 +459,16 @@ const WAITING := {
 	"mulligan": [["Mulligan", 1]], "bonus": [["Bonus", 0]], "prize": [["Prize", 0]], "replace": [["Replace", 1]],
 	"prize-and-replace": [["Prize", 0], ["Replace", 1]], "lure": [["Lure", 0]], "lass": [["Lass", 0], ["Lass", 1]], "lass-one": [["Lass", 1]],
 	"trade": [["Trade", 0]], "retrieve": [["Retrieve", 0]], "energy": [["Energy", 0]], "discard": [["Discard", 0]], "search": [["Search", 0]], "target": [["Target", 0]], "strip": [["Strip", 0]],
-	"find": [["Find", 0]], "offer": [["Offer", 0]], "fetch": [["Fetch", 0]]}
+	"find": [["Find", 0]], "offer": [["Offer", 0]], "fetch": [["Fetch", 0]],
+	"weakness": [["Weakness", 0]], "resistance": [["Resistance", 0]], "return": [["Return", 0]]}
 
 func _waiting(suffix: String) -> void:
 	var headlines := {"Menu": "Your turn", "Active": "Choose your Active", "Bench": "Choose your Bench", "Mulligan": "Look at your phone",
 		"Bonus": "Choose extra cards", "Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure",
 		"Lass": "Look at your phone", "Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Energy": "Choose an Energy",
 		"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy",
-		"Find": "Take back a Trainer", "Offer": "Choose a Pokémon to trade", "Fetch": "Search your deck"}
+		"Find": "Take back a Trainer", "Offer": "Choose a Pokémon to trade", "Fetch": "Search your deck",
+		"Weakness": "Choose a Weakness", "Resistance": "Choose a Resistance", "Return": "Put back two cards"}
 	for name in WAITING:
 		var setup: bool = name in ["both-active", "one-active", "bench", "mulligan", "bonus"]
 		await _show("setup" if setup else "turn", func(state):
@@ -439,6 +505,8 @@ func _options(kind: String, player: int) -> Array:
 		"Energy": return ["Grass", "Water"].map(func(type): return blank.merged({"key": "energy:1:" + type, "pokemon": 1, "energy": [type]}, true))
 		"Strip": return [[], ["Fire"], ["Grass"], ["Fire", "Fire"], ["Fire", "Grass"], ["Grass", "Grass"]].map(func(types):
 			return blank.merged({"key": "energies:2:" + ",".join(types), "pokemon": 2, "energy": types}, true))
+		"Weakness", "Resistance": return ["Grass", "Fire", "Water", "Lightning", "Psychic", "Fighting"].map(func(type): return blank.merged({"key": "type:" + type,
+			"pokemon": 1 if kind == "Resistance" else 2, "energy": [type]}, true))
 		"Find": return ["91", "88", "78"].map(func(card): return blank.merged({"key": "card:" + card, "from": int(card), "card": card}, true))
 	return []
 
@@ -728,9 +796,10 @@ func _lobby() -> void:
 		await _show("lobby")
 		await _expect(player, 780, 340, "")
 		await _expect(player, 780, 214, "swap-sides" if player else "computer 1")
-		await _expect(player, 1200, 140, "deck %d Overgrowth" % player)
-		await _expect(player, 1600, 140, "deck %d Zap!" % player)
-		await _expect(player, 1200, 270, "deck %d Brushfire" % player)
+		await _expect(player, 1200, 123, "deck %d Overgrowth" % player)
+		await _expect(player, 1600, 123, "deck %d Zap!" % player)
+		await _expect(player, 1200, 211, "deck %d Brushfire" % player)
+		await _expect(player, 1200, 475, "deck %d Damage Swap" % player)
 		await _show("lobby", func(state): state.players[1].merge({"name": "Misty", "joined": true, "present": true}, true))
 		await _capture("lobby-ready")
 		await _expect(player, 780, 214, "swap-sides")

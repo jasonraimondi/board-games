@@ -272,6 +272,9 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 - **Strikes Back** answers any damage from an opposing attack, also on the Bench, and also when that attack Knocks Out, Paralyzes, Confuses or puts Machamp to sleep. It counts only what Machamp was before the attack. Its 10 damage ignores Weakness and Resistance.
 - **Super Fang** halves the HP left, rounded up to the next 10, then Weakness, Resistance, PlusPower and Defender count.
 - **Conversion 1 and 2** (Porygon) last until that Pokémon goes to the Bench or evolves. (Wizards, January and May 2000 chats.) Conversion 1 does nothing to a Pokémon without a Weakness. You may choose the type it has already.
+- **Damage Swap** has no limit per turn. It moves damage only among your own Pokémon and may never Knock Out the one that takes it. Weakness, Resistance and Defender do not count, because it is no attack. (Wizards, February to September 2000 chats.)
+- **Maintenance** needs two other cards in the hand. You shuffle them into the deck, then draw one card.
+- **Pokémon Center** takes the Energy only from Pokémon that it heals.
 - **Double Colorless Energy** is one card wherever a text counts cards, such as Energy Removal or Psychic. It pays for any two Colorless Energy, and may pay a Retreat Cost of one. The rest is lost.
 - **Super Energy Removal** may be played when the opponent has no Energy, and may discard none. The cost is paid anyway. (Wizards, December 2000, "I think you can".)
 - **Both players win at once:** a player who meets two win conditions beats a player who meets one. Otherwise, play Sudden Death.

@@ -15,6 +15,8 @@ class Reply(val status: Int, val body: String = "", val cookie: String? = null)
 
 val FIRST_DECKS = listOf("Overgrowth", "Brushfire")
 
+const val PATIENCE = 600L
+
 class Match(
     private val book: CardBook,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
@@ -53,7 +55,7 @@ class Match(
     fun thought(): (() -> Answer)? {
         val state = game?.state ?: return null
         val ask = state.asks.find { it.player == computer } ?: return null
-        val brain = Computer(decks.map(book::deck), ask.player)
+        val brain = Computer(decks.map(book::deck), ask.player, PATIENCE)
         pondered = game
         return {
             // A poor answer is better than a match that waits forever for a computer that failed.

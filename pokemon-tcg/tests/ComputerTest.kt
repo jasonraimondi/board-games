@@ -1,6 +1,7 @@
 package pokemon
 
 import java.util.Random
+import java.util.SplittableRandom
 import java.util.stream.IntStream
 import org.junit.Assert.*
 import org.junit.Test
@@ -8,38 +9,41 @@ import org.junit.Test
 private const val WARM_UP = 16
 
 class ComputerTest {
-    private class Played(val decks: List<String>, val won: Boolean, val turns: Int, val slowest: Long, val unfinished: Boolean)
+    private class Played(val decks: List<String>, val won: Boolean, val turns: Int, val times: List<Long>, val unfinished: Boolean)
 
     private fun atRandom(state: State, player: Int, random: Random): List<String> {
         val ask = state.asks.first { it.player == player }
-        val keys = ask.options.map { it.key }
+        val keys = evenly(ask.options.map { it.key }, random)
         return keys.shuffled(random).take(ask.min + random.nextInt(minOf(ask.max, keys.size) - ask.min + 1))
     }
 
-    private fun play(seed: Int, names: List<String>, computer: Int): Played {
+    private fun play(seed: Int, names: List<String>, computer: Int, patience: Long = Long.MAX_VALUE): Played {
         val decks = names.map(BOOK::deck)
-        val game = Game(decks, Dice(seed.toLong()))
-        val brain = Computer(decks, computer)
-        val random = Random(seed + 1_000_000L)
+        // Random with seeds next to each other would deal nearly the same hands.
+        val luck = SplittableRandom(seed.toLong())
+        val game = Game(decks, Dice(luck.nextLong()))
+        val brain = Computer(decks, computer, patience)
+        val random = Random(luck.nextLong())
         val retreats = mutableSetOf<Int>()
-        var slowest = 0L
+        val times = mutableListOf<Long>()
         var answers = 0
         while (game.state.result == null && answers++ < 3000) {
             val ask = game.state.asks.first()
             val picks = if (ask.player != computer) atRandom(game.state, ask.player, random) else {
                 val began = System.nanoTime()
-                brain.decide(game.state).also { slowest = maxOf(slowest, System.nanoTime() - began) }
+                brain.decide(game.state).also { times += (System.nanoTime() - began) / 1_000_000 }
             }
             if (ask.player == computer && picks.firstOrNull().orEmpty().startsWith("retreat")) assertTrue("seed $seed retreats twice", retreats.add(game.state.turn))
             assertTrue("seed $seed: $ask $picks", game.answer(ask.id, ask.player, picks))
         }
-        return Played(listOf(names[computer], names[1 - computer]), game.state.result?.winner == computer, game.state.turn, slowest, game.state.result == null)
+        return Played(listOf(names[computer], names[1 - computer]), game.state.result?.winner == computer, game.state.turn, times, game.state.result == null)
     }
 
     @Test fun decidesQuickly() {
-        val played = List(WARM_UP + 2 * PAIRINGS) { play(9000 + it, pairing(it.toLong()), it / PAIRINGS % 2) }.drop(WARM_UP)
-        println("Slowest decision ${played.maxOf { it.slowest } / 1_000_000} ms, one match at a time")
-        assertTrue(played.maxOf { it.slowest } < 1_000_000_000)
+        val played = List(WARM_UP + 2 * PAIRINGS) { play(9000 + it, pairing(it.toLong()), it / PAIRINGS % 2, PATIENCE) }.drop(WARM_UP)
+        val times = played.flatMap { it.times }.sorted()
+        println("Slowest of ${times.size} decisions ${times.last()} ms, 99th percentile ${times[times.size * 99 / 100]} ms, one match at a time")
+        assertTrue(times.last() < 1000)
     }
 
     @Test fun beatsRandomPlayWithEveryPairOfDecksOnEitherSide() {
@@ -51,7 +55,7 @@ class ComputerTest {
             println("Computer with $deck: won ${results.count { it.won }} of ${results.size} against random play")
             assertTrue(deck, results.count { it.won } >= results.size * 95 / 100)
         }
-        println("Average length ${played.map { it.turns }.average()} turns, slowest decision ${played.maxOf { it.slowest } / 1_000_000} ms with all cores busy")
+        println("Average length ${played.map { it.turns }.average()} turns, slowest decision ${played.maxOf { it.times.maxOrNull() ?: 0 }} ms with all cores busy")
     }
 
     @Test fun endsItsTurnAlthoughEveryRetreatIsFree() {
@@ -174,6 +178,24 @@ class ComputerTest {
         }
         assertTrue(table.keys(0).any { it.startsWith("play:${table.inHand(0, "94")}") })
         assertFalse(decide(table, 0).startsWith("play"))
+    }
+
+    @Test fun drawsCardsOnlyWhileItsDeckLasts() {
+        val names = listOf("Rain Dance", "Blackout")
+        fun playsBill(deck: Int): Boolean {
+            val table = Table(9, 0, Dice(1), names) { a, b -> listOf(
+                a.side(a.pokemon(1, "63", "102"), a.pokemon(4, "35"), hand = "91", deck = deck), b.side(b.pokemon(2, "56"), b.pokemon(3, "65")))
+            }
+            return Computer(names.map(BOOK::deck), 0).decide(table.state) == listOf("play:${table.inHand(0, "91")}")
+        }
+        assertEquals(listOf(true, false), listOf(30, 6).map(::playsBill))
+    }
+
+    @Test fun decidesAlsoWithoutPatience() {
+        val table = Table(9, 0, Dice(1)) { a, b -> listOf(
+            a.side(a.pokemon(1, "65", "102"), prizes = 1), b.side(b.pokemon(2, "46", "98", damage = 30), b.pokemon(3, "28", "98")))
+        }
+        assertEquals(listOf("attack:0"), Computer(FIRST_DECKS.map(BOOK::deck), 0, patience = 0).decide(table.state))
     }
 
     @Test fun findsTheGustOfWindThatWinsTheMatch() {

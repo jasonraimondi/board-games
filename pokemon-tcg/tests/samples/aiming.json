@@ -203,7 +203,8 @@
                         "number": 0,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:3:Grass",
@@ -216,7 +217,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:3:Water",
@@ -229,7 +231,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:4:Grass",
@@ -242,7 +245,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:4:Water",
@@ -255,7 +259,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "end",
@@ -266,7 +271,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []
@@ -292,7 +298,8 @@
                 "amount": null,
                 "coins": [],
                 "text": "Flare",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 32,
@@ -303,7 +310,8 @@
                 "amount": 40,
                 "coins": [],
                 "text": "attack",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 33,
@@ -314,7 +322,8 @@
                 "amount": 5,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 34,
@@ -325,7 +334,8 @@
                 "amount": 1,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             }
         ],
         "notice": null
@@ -561,7 +571,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:34:3",
@@ -572,7 +583,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:34:4",
@@ -583,7 +595,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:50:1",
@@ -594,7 +607,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:50:3",
@@ -605,7 +619,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:50:4",
@@ -616,7 +631,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:12:3",
@@ -627,7 +643,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:0:4",
@@ -638,7 +655,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:29:1",
@@ -649,7 +667,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:29:3",
@@ -660,7 +679,8 @@
                         "number": null,
                         "effect": false,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "play:29:4",
@@ -671,7 +691,8 @@
                         "number": null,
                         "effect": false,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "attack:0",
@@ -682,7 +703,8 @@
                         "number": 0,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:3:Grass",
@@ -695,7 +717,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:3:Water",
@@ -708,7 +731,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:4:Grass",
@@ -721,7 +745,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "retreat:4:Water",
@@ -734,7 +759,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     },
                     {
                         "key": "end",
@@ -745,7 +771,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": []
@@ -771,7 +798,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "Flare",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 32,
@@ -782,7 +810,8 @@
                     "amount": 40,
                     "coins": [],
                     "text": "attack",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 33,
@@ -793,7 +822,8 @@
                     "amount": 5,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 34,
@@ -804,7 +834,8 @@
                     "amount": 1,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         },
@@ -1027,7 +1058,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "Flare",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 32,
@@ -1038,7 +1070,8 @@
                     "amount": 40,
                     "coins": [],
                     "text": "attack",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 33,
@@ -1049,7 +1082,8 @@
                     "amount": 5,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 34,
@@ -1060,7 +1094,8 @@
                     "amount": 1,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         }

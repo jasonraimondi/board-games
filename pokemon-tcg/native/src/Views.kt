@@ -92,7 +92,8 @@ data class OptionView(
     val number: Int? = null,
     val effect: Boolean = true,
     val loses: Boolean = false,
-    val power: String? = null
+    val power: String? = null,
+    val giver: Int? = null
 )
 
 @Serializable
@@ -101,7 +102,7 @@ data class AimView(val id: Int, val player: Int, val from: Int?, val targets: Li
 data class Aim(val id: Int, val player: Int, val ask: Int, val card: Int)
 
 fun Ask.onBoard() = options.filter {
-    it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickEnergies || it is PickPrize || it is PickType ||
+    it is Attack || it is Retreat || it is EndTurn || it is PickPokemon || it is PickEnergy || it is PickEnergies || it is PickPrize || it is PickType || it is Swap ||
         kind == Kind.Find
 }
 
@@ -174,6 +175,7 @@ private fun Option.view(cards: List<CardDef>) = when (this) {
     is PickPokemon -> OptionView(key, pokemon = id)
     is PickEnergy -> OptionView(key, pokemon = pokemon, energy = listOf("$card"))
     is PickEnergies -> OptionView(key, pokemon = pokemon, energy = this.cards.map { "$it" })
+    is Swap -> OptionView(key, pokemon = to, number = amount, power = "Damage Swap", giver = from)
     is Retreat -> OptionView(key, pokemon = target, energy = pay.map { "$it" })
     is Attack -> OptionView(key, number = index)
     is PickType -> OptionView(key, pokemon = pokemon, energy = listOf(type.name))

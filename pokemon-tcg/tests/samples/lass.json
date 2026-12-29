@@ -194,7 +194,8 @@
                 "amount": 10,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 76,
@@ -205,7 +206,8 @@
                 "amount": 1,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             },
             {
                 "n": 77,
@@ -216,7 +218,8 @@
                 "amount": null,
                 "coins": [],
                 "text": "",
-                "cards": []
+                "cards": [],
+                "onto": null
             }
         ],
         "notice": null
@@ -425,7 +428,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": [
@@ -447,7 +451,8 @@
                     "amount": 10,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 76,
@@ -458,7 +463,8 @@
                     "amount": 1,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 77,
@@ -469,7 +475,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         },
@@ -672,7 +679,8 @@
                         "number": null,
                         "effect": true,
                         "loses": false,
-                        "power": null
+                        "power": null,
+                        "giver": null
                     }
                 ],
                 "shown": [
@@ -695,7 +703,8 @@
                     "amount": 10,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 76,
@@ -706,7 +715,8 @@
                     "amount": 1,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 },
                 {
                     "n": 77,
@@ -717,7 +727,8 @@
                     "amount": null,
                     "coins": [],
                     "text": "",
-                    "cards": []
+                    "cards": [],
+                    "onto": null
                 }
             ]
         }
