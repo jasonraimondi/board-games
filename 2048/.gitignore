@@ -1,0 +1,13 @@
+/.godot/
+/addons/board_sdk/
+/assets/models/
+/android/
+/build/
+*.keystore
+*.apk
+*.uid
+*.import
+/node_modules/
+/dist/
+/public/
+/*.webapp.zip
