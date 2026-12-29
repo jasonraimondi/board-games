@@ -42,9 +42,9 @@ If the sound is late or early on Board, change `SOUND_LEAD`.
 2. Put in one square picture for each value, 400x400 pixels, named after the value: `2.png`, `4.png`, `8.png`, `16.png`, `32.png`, `64.png`, `128.png`, `256.png`, `512.png`, `1024.png`, `2048.png`. The highest value possible is `131072.png`. PNG, JPG, WebP and SVG all work.
 3. Add one line to the list in `skins.gd`: `{"id": "animals", "name": "Animals"},`. The `id` is the folder name.
 
-A tile is 200 pixels (55 mm) wide on Board, and 400 pixels shrink to exactly half, which stays sharpest. Draw bold shapes. The game rounds the corners and puts the value in a small label at the bottom right, so keep that corner free: about 45% of the width and 21% of the height for 2048. A value without a picture shows the number tile, so a skin can be played before it is finished. The panel has room for six skins.
+A tile is 200 pixels (55 mm) wide on Board, and 400 pixels shrink to exactly half, which stays sharpest. Draw bold shapes. The game rounds the corners and puts the value in a small label at the bottom right, so keep that corner free: about 45% of the width and 21% of the height for 2048. Values above the largest picture show that picture with a gold frame and a larger gold label. A gap below it shows the number tile, so a skin can be played before it is finished. The panel has room for six skins.
 
-**Ancient Egypt** is in `skins/egypt/`: one home that grows from a reed hut at 2 to a palace at 2048. The pictures for 256, 512 and 1024 are still to come, so these values show the number tile, as do all values above 2048. `prompts.txt` there has the text and the reference pictures for each picture. To change one, put a new 400x400 picture over the old one, with the same name.
+**Ancient Egypt** is in `skins/egypt/`: one home that grows from a reed hut at 2 to a palace at 2048. The pictures for 256, 512 and 1024 are still to come, so these values show the number tile. `prompts.txt` there has the text and the reference pictures for each picture. To change one, put a new 400x400 picture over the old one, with the same name.
 
 ## Files
 

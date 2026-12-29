@@ -85,10 +85,13 @@ func _draw() -> void:
 	var rect := Rect2(-Vector2.ONE * size / 2, Vector2.ONE * size)
 	var label := str(value)
 	if picture.texture:
-		var letters := roundi(size * 0.15)
+		var is_shared := value > Skins.largest(skin)
+		var letters := roundi(size * (0.2 if is_shared else 0.15))
 		var wide := Paint.font(800).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x + letters * 0.8
 		var corner := Rect2(rect.end - Vector2(wide, letters * 1.4), Vector2(wide, letters * 1.4))
-		Paint.box(self, corner, Paint.CHALK, size * CORNER)
+		if is_shared:
+			Paint.box(self, rect, Color.TRANSPARENT, size * CORNER, Paint.GOLD)
+		Paint.box(self, corner, Paint.GOLD if is_shared else Paint.CHALK, size * CORNER)
 		Paint.text(self, corner.get_center(), label, letters, 800, Paint.INK)
 		return
 	Paint.box(self, rect, Color(FACES[mini(value, 4096)]), size * CORNER)

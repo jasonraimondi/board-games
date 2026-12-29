@@ -8,6 +8,7 @@ const MERGING := [2, 2, 4, 4, 32, 32, 8, 8, 128, 64, 64, 16, 512, 256, 256, 2]
 const WINNING := [1024, 1024, 8, 2, 128, 32, 4, 0, 16, 8, 2, 0, 4, 2, 0, 0]
 const ENDING := [0, 64, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 128]
 const EGYPT := [2048, 32, 8, 2, 128, 64, 4, 2, 16, 8, 0, 0, 4, 0, 0, 0]
+const EGYPT_VALUES := [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]
 const VALUES := [2, 4, 8, 16, 256, 128, 64, 32, 512, 1024, 2048, 4096, 0, 131072, 16384, 8192]
 
 var folder := ""
@@ -58,6 +59,8 @@ func _run() -> void:
 	main._press("close")
 	_deal(EGYPT, 9364, 18432)
 	await _picture("egypt-playing", 400)
+	_deal(EGYPT_VALUES, 99999, 99999)
+	await _picture("egypt-values", 400)
 	main._press("skin numbers")
 	main._press("close")
 	main._press("restart")

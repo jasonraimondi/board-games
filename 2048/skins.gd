@@ -9,8 +9,19 @@ static var list := [
 static var folder := "res://skins"
 static var _pictures := {}
 
-## Returns null when the skin has no picture for the value, and the plain number tile shows.
+## Values past the skin's largest picture share that one. Returns null for a gap below it, and for a skin
+## without pictures: the plain number tile shows.
 static func picture(skin: String, value: int) -> Texture2D:
+	return _own_picture(skin, mini(value, largest(skin)))
+
+## The highest value with a picture of its own, or 0.
+static func largest(skin: String) -> int:
+	for power in range(17, 0, -1):
+		if _own_picture(skin, 1 << power):
+			return 1 << power
+	return 0
+
+static func _own_picture(skin: String, value: int) -> Texture2D:
 	var key := "%s/%d" % [skin, value]
 	if not _pictures.has(key):
 		_pictures[key] = null
