@@ -6,9 +6,10 @@ export type Setup = {
   readonly seats: readonly Seat[]
   readonly size: Island['size']
   readonly bonuses: Bonuses
+  readonly pickWith: 'fingers' | 'pieces'
 }
 
-export const newSetup: Setup = { seats: [], size: 5, bonuses: { centered: false, complete: false } }
+export const newSetup: Setup = { seats: [], size: 5, bonuses: { centered: false, complete: false }, pickWith: 'fingers' }
 
 export const allowsLargeIslands = ({ seats }: Setup) => seats.length === 2
 

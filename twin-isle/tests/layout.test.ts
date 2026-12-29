@@ -27,7 +27,7 @@ const screens: readonly Named[] = [
   playing,
   [
     ...seats.map(seat => [`seat ${seat}`, seatAreas[seat].island] as const),
-    ...bothSides('five', 'seven', 'centered', 'complete', 'start', 'sound', 'title'),
+    ...bothSides('pickWith', 'fingers', 'pieces', 'five', 'seven', 'centered', 'complete', 'start', 'sound', 'title'),
   ],
   [
     ...seats.flatMap(seat => (['island', 'tray', 'badge'] as const).map(area => [`${area} ${seat}`, seatAreas[seat][area]] as const)),
@@ -85,7 +85,7 @@ test('the draft and the center strips fill the middle', () => {
 })
 
 test('no tappable area overlaps another, the settings button or the table edge', () => {
-  assert.deepEqual(screens.map(areas => areas.length), [28, 18, 20])
+  assert.deepEqual(screens.map(areas => areas.length), [28, 24, 20])
   for (const areas of screens) {
     for (const [index, [name, area]] of areas.entries()) {
       assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1920 && area.y + area.height <= 1080, name)

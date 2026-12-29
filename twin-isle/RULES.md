@@ -91,6 +91,8 @@ Pawns act from the top of the current column to the bottom, so whoever claimed t
 
 On the screen, claiming is called picking. The row opens when your tile is placed, and the pick ends your turn after two seconds. Until then you can pick another tile or move the one you placed. In the last round there is no pick, so you tap Done beside your tile.
 
+Players pick by tapping a tile, or, if the start screen says so, by standing their own Arcade Piece on it. The Piece replaces only the tap: it goes back to its player after the pick, and the pawn on the screen marks the tile and the turn order.
+
 With three players, the unclaimed tile in the current column is skipped and leaves the game.
 
 After every pawn has acted, the next column becomes the current one and a new column is dealt. In the final round there is nothing left to claim, so players only place.

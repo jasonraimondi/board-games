@@ -50,6 +50,7 @@ function game(options: Partial<Pick<Table, 'openSlots'>> & { island?: Island } =
     cellAt,
     active: { seat: 0 as Seat, tile, island: options.island ?? empty },
     openSlots: options.openSlots ?? [0, 2],
+    canFingerPick: true,
     now: 10_000,
   }
   const commits: Commit[] = []

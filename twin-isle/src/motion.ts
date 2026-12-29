@@ -47,8 +47,8 @@ export const swell = (strip: Element) =>
 export const shake = (tray: Element) =>
   play(tray, [0, 14, -14, 14, -14, 0].map(x => ({ translate: `${x}px` })), { duration: 400 })
 
-export const land = (badge: Element) =>
-  play(badge, [{ scale: 0.4 }, { scale: 1.3, offset: 0.5 }, { scale: 1 }], { duration: 380, delay: 700, fill: 'backwards' })
+export const land = (badge: Element, delay = 700) =>
+  play(badge, [{ scale: 0.4 }, { scale: 1.3, offset: 0.5 }, { scale: 1 }], { duration: 380, delay, fill: 'backwards' })
 
 export const rise = (label: Element, distance: number) =>
   play(label, [

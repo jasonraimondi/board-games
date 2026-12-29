@@ -1,4 +1,5 @@
 import { BoardContactPhase, BoardContactType, type BoardContact } from '@board.fun/web-sdk'
+import type { Piece } from './pieces.ts'
 
 export type Contact = {
   readonly id: number
@@ -27,6 +28,12 @@ export const fromBoard = (contacts: readonly BoardContact[]): readonly Contact[]
     const known = boardPhases[phase]
     return known && type === BoardContactType.Finger ? [{ id: contactId, phase: known, x, y }] : []
   })
+
+/** The Pieces that stand on Board in this frame. Unlike a finger, one that does not move is still in every frame. */
+export const piecesOn = (contacts: readonly BoardContact[]): readonly Piece[] =>
+  contacts.flatMap(({ type, phase, glyphId, x, y }) =>
+    type !== BoardContactType.Glyph || phase === BoardContactPhase.Ended || phase === BoardContactPhase.Canceled
+      ? [] : [{ glyph: glyphId, x, y }])
 
 export function fromPointer(
   event: Pick<PointerEvent, 'type' | 'pointerId' | 'clientX' | 'clientY'>,

@@ -7,7 +7,7 @@ The banners on both long sides wear the active player's color and symbol. They n
 | Step | The table waits for | Lit |
 |---|---|---|
 | Place your tile | the active player's tile on their island | that corner, with a pulsing ring on the tile |
-| Pick a tile | a tap on an open tile | the row of tiles, with an arrow in the corner |
+| Pick a tile | a tap on an open tile, or the player's Arcade Piece at rest on it | the row of tiles, with an arrow in the corner |
 | Picked! | nothing: the turn ends after 2 seconds, or another tap changes the pick | the picked tile, with a line that runs out around it |
 | Tap Done | a tap, only after placing in the last round | a button beside the placed tile |
 | No room, last round | nothing: the tile goes away after 4 seconds | the tile, with the same line |
@@ -16,12 +16,24 @@ Waiting players can already place their own tile. `src/guide.ts` holds all of th
 
 The speaker button turns the sound off and on. `src/sound.ts` makes the sounds, so there are no audio files. A browser plays them only after the first touch.
 
+## Arcade Pieces
+
+**Pick with** on the start screen has two choices, Fingers and Arcade Pieces. With Arcade Pieces:
+
+- **Taking a Piece:** each player puts any Piece in the ring at their corner. After 0.6 seconds at rest it is theirs, and they are seated. Board reports only a number for a Piece, so the game learns the number and never names a color or shape. A Piece that already belongs to someone is refused.
+- **Picking:** the Piece picks an open tile after 0.8 seconds at rest on it. At rest means within 24 pixels (7 mm). A tile reaches 104 pixels to each side and 72 up and down from its middle. The usual 2 seconds to change the pick follow, and moving the Piece to another tile changes it.
+- **Afterwards** the Piece goes home to its ring, and the player's symbol on the screen marks the tile. The printed game leaves the pawn on the tile. Here a Piece would hide the whole tile, the next column moves over after each round, and two players would need two Pieces each. A Piece left on the row or on an island gets a sign that asks its player to take it back.
+- **What never picks:** another player's Piece, an unknown Piece, a lifted or lost Piece, one that stood on the row before the pick opened, and a finger while the player's Piece is in use.
+- **Without a Piece:** a player who never took one, or whose Piece Board has not seen for 3 seconds, can tap a tile. A new Piece in the ring then becomes theirs.
+
+Placing tiles is always done with a finger. `src/pieces.ts` holds the times and distances.
+
 ## Browser
 
 Use Node 24 or newer. Run `npm ci`, then `npm run dev` and open the local URL Vite prints. `npm test` checks the rules, the touch handling, the layout and the words for each step. Add `?fixture=four` to the URL to open a fixed position from `src/fixtures.ts`. `npm run build` produces a static site in `dist/` with relative asset URLs.
 
 ## Board
 
-1. Download a [Piece Set Model](https://dev.board.fun/downloads#models). Save it as `public/model.tflite`. This file is ignored by Git and is required even though the game uses only fingers.
-2. Run `npm run pack`. It builds the app and writes `twin-isle.webapp.zip`. Keep `board.config.json` so future builds use the same app ID.
+1. Download the Arcade [Piece Set Model](https://dev.board.fun/downloads#models), v1.4.2. Save it as `public/model.tflite`. This file is ignored by Git. `arcade.sha256` holds its checksum, and packing stops when the file is another one.
+2. Run `npm run pack`. It checks the model, builds the app and writes `twin-isle.webapp.zip`. Keep `board.config.json` so future builds use the same app ID.
 3. Pair a retail Board using [Board Connect](https://docs.dev.board.fun/tools/board-connect). With the CLI, run `board-connect pair`, check `board-connect capabilities` for web app support, then run `board-connect install ./twin-isle.webapp.zip --launch`.

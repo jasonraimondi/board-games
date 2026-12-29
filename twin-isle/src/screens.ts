@@ -11,21 +11,29 @@ export function titleMarkup(setup: Setup) {
   return `<h1>Twin Isle</h1><p>${hint}</p>`
 }
 
-export const cornerMarkup = (seat: Seat, isSeated: boolean) =>
-  isSeated
-    ? `<h2>${pawn(seat)}${seatNames[seat]}</h2><p>Tap to leave</p>`
-    : `${pawn(seat)}<h2>${seatNames[seat]}</h2><p>Tap to sit</p>`
+export type PieceState = 'none' | 'ready' | 'here' | 'taken'
+
+export function cornerMarkup(seat: Seat, isSeated: boolean, piece?: PieceState) {
+  const ask = piece === 'taken' ? 'This Piece is taken. Use another one' : 'Put your Piece in the ring'
+  const words = piece === 'here' ? '' : `<p>${isSeated ? 'Tap to leave' : 'Tap to sit'}</p>`
+  const news = piece === undefined ? '' : `<strong class="${piece}">${piece === 'none' || piece === 'taken' ? ask : 'Your Piece is ready'}</strong>`
+  return isSeated
+    ? `<h2>${pawn(seat)}${seatNames[seat]}</h2>${news}${words}`
+    : `${pawn(seat)}<h2>${seatNames[seat]}</h2>${news}${words}`
+}
 
 export const soundMarkup = (isMuted: boolean) =>
   `<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#${isMuted ? 'silent' : 'loud'}"/></svg>`
 
-export type Choice = { readonly name: 'five' | 'seven' | 'centered' | 'complete'; readonly markup: string; readonly isChosen: boolean; readonly isOpen: boolean }
+export type Choice = { readonly name: 'fingers' | 'pieces' | 'five' | 'seven' | 'centered' | 'complete'; readonly markup: string; readonly isChosen: boolean; readonly isOpen: boolean }
 
 export function choicesOf(setup: Setup): readonly Choice[] {
-  const { size, bonuses } = setup
+  const { size, bonuses, pickWith } = setup
   const isLargeOpen = allowsLargeIslands(setup)
   const bonus = (label: string, points: number) => `<span class="mark"></span>${label}<b>+${points}</b>`
   return [
+    { name: 'fingers', markup: '<span class="mark round"></span>Fingers', isChosen: pickWith === 'fingers', isOpen: true },
+    { name: 'pieces', markup: '<span class="mark round"></span><span>Arcade Pieces</span>', isChosen: pickWith === 'pieces', isOpen: true },
     { name: 'five', markup: '<span class="mark round"></span>5×5', isChosen: size === 5, isOpen: true },
     {
       name: 'seven', isChosen: size === 7, isOpen: isLargeOpen,

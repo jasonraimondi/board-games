@@ -27,7 +27,7 @@ export function doneButton(match: Match, plan: Plan): { readonly seat: Seat; rea
   return { seat: turn.seat, area: doneArea(turn.seat, island, placement) }
 }
 
-export function tableOf(match: Match, plan: Plan, now: number): Table {
+export function tableOf(match: Match, plan: Plan, { now, canFingerPick }: Pick<Table, 'now' | 'canFingerPick'>): Table {
   const cellIn = ({ seat, island }: Player, point: Point) =>
     contains(seatAreas[seat].island, point)
       ? tableToCell({ seat, size: island.size, bounds: bounds(island) }, point) : undefined
@@ -50,6 +50,7 @@ export function tableOf(match: Match, plan: Plan, now: number): Table {
 
   return {
     ...turnState(match),
+    canFingerPick,
     now,
     cellAt(seat, x, y) {
       const player = match.players.find(player => player.seat === seat)

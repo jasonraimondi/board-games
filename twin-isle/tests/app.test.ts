@@ -17,7 +17,7 @@ const doneSouthWest: Spot = [600, 876]
 const southNewGame: Spot = [960, 1012]
 const corner: Record<Seat, Spot> = { 0: [492, 276], 1: [1428, 276], 2: [492, 804], 3: [1428, 804] }
 const south = {
-  five: [860, 704], seven: [1060, 704], centered: [960, 800], complete: [960, 896], start: [1004, 1004], sound: [804, 1012],
+  five: [860, 784], seven: [1060, 784], centered: [960, 856], complete: [960, 924], start: [1004, 1004], sound: [804, 1012],
   keep: [960, 552], end: [960, 664], again: [924, 1012], change: [1080, 1012],
 } as const satisfies Record<string, Spot>
 const north = (spot: Spot): Spot => [1920 - spot[0], 1080 - spot[1]]

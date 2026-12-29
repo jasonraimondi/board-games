@@ -12,11 +12,28 @@ export type Change =
   | { readonly kind: 'turn'; readonly seat: Seat }
   /** Someone tapped the row while this seat still had to place its tile. */
   | { readonly kind: 'early'; readonly seat: Seat }
+  /** A seat's Piece became known. */
+  | { readonly kind: 'took'; readonly seat: Seat }
+  /** The active seat's Piece came onto an open tile, which it has not picked yet. */
+  | { readonly kind: 'aimed'; readonly seat: Seat }
   | { readonly kind: 'over' }
 
-type Moment = Pick<App, 'match' | 'plan'>
+type Moment = Pick<App, 'match' | 'plan'> & Partial<Pick<App, 'pieces'>>
 
-export function changesBetween(before: Moment, after: Moment): readonly Change[] {
+export const changesBetween = (before: Moment, after: Moment): readonly Change[] =>
+  before === after ? [] : [...pieceChanges(before, after), ...matchChanges(before, after)]
+
+function pieceChanges(before: Moment, { match, plan, pieces }: Moment): readonly Change[] {
+  if (!pieces || pieces === before.pieces) return []
+  const took = [...pieces.owners].flatMap(([seat, glyph]): readonly Change[] =>
+    before.pieces?.owners.get(seat) === glyph ? [] : [{ kind: 'took', seat }])
+  const seat = match && turnOf(match)?.seat
+  const slot = pieces.aim?.slot
+  const isAimed = slot !== undefined && slot !== before.pieces?.aim?.slot && slot !== plan.claim?.slot
+  return seat !== undefined && isAimed ? [...took, { kind: 'aimed', seat }] : took
+}
+
+function matchChanges(before: Moment, after: Moment): readonly Change[] {
   if (!after.match) return []
   if (!before.match || before.match.phase.kind === 'over') return after.match === before.match ? [] : turnChange(after.match)
   const active = turnOf(after.match)?.seat

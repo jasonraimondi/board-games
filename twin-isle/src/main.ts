@@ -1,10 +1,12 @@
 import './style.css'
 import { Board } from '@board.fun/web-sdk'
-import { advance, cancelAll, createApp, receive } from './app.ts'
-import { changesBetween, type Change } from './changes.ts'
-import { fromBoard, fromPointer, type Contact } from './contacts.ts'
+import { cancelAll, createApp, nextAlarm } from './app.ts'
+import type { Change } from './changes.ts'
+import { fromBoard, fromPointer, piecesOn, type Contact } from './contacts.ts'
 import { fixtures } from './fixtures.ts'
+import { playFrame } from './frame.ts'
 import { table } from './layout.ts'
+import type { Piece } from './pieces.ts'
 import { createSound } from './sound.ts'
 import { createView } from './view.ts'
 
@@ -28,18 +30,14 @@ let alarmAt: number | undefined
 
 /** Contacts can stop coming while nothing on the table moves, so a turn that ends by itself needs its own clock. */
 function setAlarm() {
-  const at = paused ? undefined : app.settling?.endsAt
+  const at = paused ? undefined : nextAlarm(app, performance.now())
   if (at === alarmAt) return
   clearTimeout(alarm)
   alarmAt = at
-  if (at !== undefined) alarm = setTimeout(ring, at - performance.now())
-}
-
-function ring() {
-  alarmAt = undefined
-  const before = app
-  app = advance(app, performance.now())
-  show(changesBetween(before, app))
+  if (at !== undefined) alarm = setTimeout(() => {
+    alarmAt = undefined
+    handle([])
+  }, at - performance.now())
 }
 
 function show(changes: readonly Change[]) {
@@ -49,16 +47,12 @@ function show(changes: readonly Change[]) {
   render(app, changes)
 }
 
-function handle(contacts: readonly Contact[]) {
+function handle(contacts: readonly Contact[], found?: readonly Piece[]) {
   if (paused) return
-  const changes: Change[] = []
-  for (const contact of contacts) {
-    if (contact.phase === 'down' || contact.phase === 'up') sound.wake()
-    const before = app
-    app = receive(app, contact, { now: performance.now(), random: Math.random })
-    changes.push(...changesBetween(before, app))
-  }
-  show(changes)
+  if (contacts.some(({ phase }) => phase === 'down' || phase === 'up')) sound.wake()
+  const next = playFrame(app, { contacts, found }, { now: performance.now(), random: Math.random })
+  app = next.app
+  show(next.changes)
 }
 
 function dropTouches() {
@@ -85,7 +79,7 @@ if (Board.isOnDevice) {
     dropTouches()
     sound.wake()
   })
-  Board.input.subscribe(contacts => handle(fromBoard(contacts)))
+  Board.input.subscribe(contacts => handle(fromBoard(contacts), piecesOn(contacts)))
 } else {
   function onPointer(event: PointerEvent) {
     if (event.type === 'pointerdown') root.setPointerCapture(event.pointerId)

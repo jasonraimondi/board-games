@@ -45,6 +45,21 @@ export const seatAreas = [northAreas(southEast), northAreas(southWest), southWes
 
 const column = (x: number) => [244, 412, 580, 748].map(y => rect(x, y, 176, 88))
 export const draftSlots = { current: column(768), next: column(976) } as const
+export const rowArea = rect(746, 220, 428, 640)
+
+/** A tile is 48 by 24 mm, about as wide as a Piece. The gap of 24 pixels between two tiles belongs to neither. */
+export function slotUnder(name: keyof typeof draftSlots, point: Point): number | undefined {
+  const index = draftSlots[name].findIndex(({ x, y, width, height }) =>
+    Math.abs(point.x - x - width / 2) <= 104 && Math.abs(point.y - y - height / 2) <= 72)
+  return index < 0 ? undefined : index
+}
+
+const southHomes = [rect(0, 960, 232, 120), rect(1688, 960, 232, 120)] as const
+/** Around each large pawn, at the table's edge: where a player's Piece waits during the game. */
+export const homes = [turnAround(southHomes[1]), turnAround(southHomes[0]), ...southHomes] as const
+
+const southCorners = [rect(0, 540, 752, 540), rect(1168, 540, 752, 540)] as const
+export const quarters = [turnAround(southCorners[1]), turnAround(southCorners[0]), ...southCorners] as const
 
 const facing = (south: Rect): Readonly<Record<Side, Rect>> => ({ north: turnAround(south), south })
 
@@ -57,12 +72,15 @@ export const controls = {
   keep: facing(rect(792, 508, 336, 88)),
   end: facing(rect(792, 620, 336, 88)),
   roundNote: { north: rect(976, 244, 176, 280), south: rect(976, 556, 176, 280) },
-  title: facing(rect(768, 552, 384, 96)),
-  five: facing(rect(768, 664, 186, 80)),
-  seven: facing(rect(966, 664, 186, 80)),
-  centered: facing(rect(768, 760, 384, 80)),
-  complete: facing(rect(768, 856, 384, 80)),
-  start: facing(rect(856, 960, 296, 88)),
+  title: facing(rect(768, 548, 384, 88)),
+  pickWith: facing(rect(768, 640, 384, 28)),
+  fingers: facing(rect(768, 672, 186, 68)),
+  pieces: facing(rect(966, 672, 186, 68)),
+  five: facing(rect(768, 752, 186, 64)),
+  seven: facing(rect(966, 752, 186, 64)),
+  centered: facing(rect(768, 828, 384, 56)),
+  complete: facing(rect(768, 896, 384, 56)),
+  start: facing(rect(856, 964, 296, 88)),
   result: facing(rect(768, 548, 384, 288)),
   again: facing(rect(852, 976, 144, 72)),
   change: facing(rect(1008, 976, 144, 72)),

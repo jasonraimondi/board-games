@@ -22,6 +22,8 @@ export type Table = {
   readonly active?: { readonly seat: Seat; readonly tile?: Tile; readonly island: Island }
   /** Open slots in the column being claimed from. Empty in the last round. */
   readonly openSlots: readonly number[]
+  /** False while the active seat has a Piece to pick with. */
+  readonly canFingerPick: boolean
   readonly now: number
 }
 
@@ -102,6 +104,8 @@ export function settlingMove(plan: Plan, table: Pick<Table, 'active' | 'openSlot
   const move = readyMove(plan, table)
   return move?.placement && move.claim === undefined ? undefined : move
 }
+
+export const claimSlot = (plan: Plan, seat: Seat, slot: number): Plan => ({ ...plan, claim: { seat, slot } })
 
 export function commit(plan: Plan, table: Pick<Table, 'active' | 'openSlots' | 'now'>): ReturnType<typeof touch> {
   const move = readyMove(plan, table)
@@ -195,8 +199,8 @@ function tap(plan: Plan, target: Target, table: Table): ReturnType<typeof touch>
     case 'slot': {
       const { active, openSlots } = table
       if (!active || !openSlots.includes(target.slot)) return { plan }
-      if (!canPick(plan, active)) return { plan: { ...plan, earlyPicks: plan.earlyPicks + 1 } }
-      return { plan: { ...plan, claim: { seat: active.seat, slot: target.slot } } }
+      if (!canPick(plan, active) || !table.canFingerPick) return { plan: { ...plan, earlyPicks: plan.earlyPicks + 1 } }
+      return { plan: claimSlot(plan, active.seat, target.slot) }
     }
     case 'done': return target.seat === table.active?.seat ? commit(plan, table) : { plan }
   }

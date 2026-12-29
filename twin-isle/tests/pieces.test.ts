@@ -1,0 +1,404 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Board } from '@board.fun/web-sdk'
+import { cancelAll, createApp, nextAlarm, type App } from '../src/app.ts'
+import type { Change } from '../src/changes.ts'
+import { fromBoard, piecesOn } from '../src/contacts.ts'
+import { playFrame } from '../src/frame.ts'
+import { trayGuide, turnGuide } from '../src/guide.ts'
+import { homes, slotUnder } from '../src/layout.ts'
+import { start } from '../src/match.ts'
+import { tiles } from '../src/tiles.ts'
+import type { Seat } from '../src/types.ts'
+
+type Spot = readonly [x: number, y: number]
+type Raw = { readonly id: number; readonly g: number; readonly at: Spot }
+
+const boardTouch = { postMessage() {}, onmessage(_event: { data: string }) {} }
+Object.assign(globalThis, { window: { BoardSDK: {}, boardTouch } })
+
+const home: Record<Seat, Spot> = { 0: [164, 68], 1: [1756, 68], 2: [164, 1012], 3: [1756, 1012] }
+const corner: Record<Seat, Spot> = { 0: [492, 276], 1: [1428, 276], 2: [492, 804], 3: [1428, 804] }
+/** The middle of each open tile in the opening. */
+const row: readonly Spot[] = [[856, 288], [856, 456], [856, 624], [856, 792]]
+const next: readonly Spot[] = [[1064, 288], [1064, 456], [1064, 624], [1064, 792]]
+const arcade: Spot = [1060, 706]
+const fingers: Spot = [860, 706]
+const startButton: Spot = [1004, 1008]
+
+/** The SDK remembers contacts for the whole file, so each table is cleared before the next one. */
+let clearTable = () => {}
+
+/** Sends what Board's own bridge sends, 60 times a second, through the SDK and into the game. */
+function board(app: App = createApp()) {
+  clearTable()
+  let now = 10_000
+  const down = new Map<number, Raw & { phase: number }>()
+  const lifted: (Raw & { phase: number })[] = []
+  const changes: Change[] = []
+  const listen: Parameters<typeof Board.input.subscribe>[0] = contacts => {
+    const played = playFrame(app, { contacts: fromBoard(contacts), found: piecesOn(contacts) }, { now, random: () => 0.5 })
+    app = played.app
+    changes.push(...played.changes)
+  }
+  Board.input.subscribe(listen)
+  const frame = () => {
+    const c = [...down.values(), ...lifted.splice(0)].map(({ id, g, at: [x, y], phase }) => ({ id, g, x, y, o: 0, p: phase, touched: 1 }))
+    boardTouch.onmessage({ data: JSON.stringify({ c }) })
+    for (const contact of down.values()) contact.phase = 5
+  }
+  const put = (g: number, at: Spot, id = 100 + g) => down.set(id, { id, g, at, phase: down.has(id) ? 2 : 1 })
+  const lift = (g: number, id = 100 + g, phase = 3) => {
+    const contact = down.get(id)
+    if (contact) lifted.push({ ...contact, phase })
+    down.delete(id)
+  }
+  clearTable = () => {
+    for (const { id, g } of [...down.values()]) lift(g, id)
+    frame()
+    Board.input.unsubscribe(listen)
+  }
+  const table = {
+    put, lift, frame, changes,
+    get app() { return app },
+    get now() { return now },
+    get owners() { return [...app.pieces.owners].sort(([a], [b]) => a - b) },
+    get claim() { return app.plan.claim },
+    get pawns() { return app.match?.phase.kind === 'opening' ? app.match.phase.pawns : undefined },
+    wait(ms: number) {
+      for (const end = now + ms; now < end;) {
+        now = Math.min(end, now + 16)
+        frame()
+      }
+    },
+    /** Board sends nothing, and only the game's alarm rings. */
+    silence(ms: number) {
+      for (const end = now + ms; now < end;) {
+        now = Math.min(end, nextAlarm(app, now) ?? end)
+        app = playFrame(app, { contacts: [] }, { now, random: () => 0.5 }).app
+      }
+    },
+    tap(at: Spot) {
+      put(0, at, 1)
+      frame()
+      lift(0, 1)
+      frame()
+    },
+    pause() { app = cancelAll(app, now) },
+  }
+  return table
+}
+
+/** Indigo and Amber are about to pick in the opening. Their Pieces, 23 and 22, wait at home. */
+function playing(pawns: readonly Seat[] = [2, 1]) {
+  const app = createApp(start(tiles, pawns, 5))
+  const table = board({ ...app, setup: { ...app.setup, pickWith: 'pieces' } })
+  table.put(23, home[2])
+  table.put(22, home[1])
+  table.wait(620)
+  table.changes.length = 0
+  return table
+}
+
+test('each player gets the first free Piece that stands still in their corner, and that seats them', () => {
+  const table = board()
+  table.tap(arcade)
+  table.put(31, home[0])
+  table.wait(590)
+  assert.deepEqual(table.owners, [])
+  table.wait(40)
+  assert.deepEqual(table.owners, [[0, 31]])
+  table.put(7, corner[3])
+  table.wait(640)
+  assert.deepEqual(table.owners, [[0, 31], [3, 7]])
+  assert.deepEqual(table.app.setup.seats, [0, 3])
+  assert.deepEqual(table.changes.filter(({ kind }) => kind === 'took'), [{ kind: 'took', seat: 0 }, { kind: 'took', seat: 3 }])
+})
+
+test('two players cannot take the same Piece, and a second Piece does not replace the first', () => {
+  const table = board()
+  table.tap(arcade)
+  table.put(31, home[0])
+  table.wait(700)
+  table.lift(31)
+  table.wait(100)
+  table.put(31, home[1])
+  table.wait(5000)
+  assert.deepEqual(table.owners, [[0, 31]])
+  assert.deepEqual(table.app.setup.seats, [0])
+  table.put(32, home[1])
+  table.put(33, home[1], 200)
+  table.wait(700)
+  assert.deepEqual(table.owners, [[0, 31], [1, 32]])
+})
+
+test('the hand that brings or takes a Piece does not tap the corner', () => {
+  const table = board()
+  table.tap(arcade)
+  table.put(31, home[2])
+  table.wait(700)
+  table.tap(corner[2])
+  table.lift(31)
+  table.wait(500)
+  table.tap(corner[2])
+  assert.deepEqual(table.app.setup.seats, [2])
+  table.wait(1000)
+  table.tap(corner[2])
+  assert.deepEqual(table.app.setup.seats, [])
+  assert.deepEqual(table.owners, [])
+})
+
+test('Fingers ignores every Piece, and going back to it forgets them', () => {
+  const table = board()
+  table.put(31, home[2])
+  table.wait(2000)
+  assert.deepEqual(table.owners, [])
+  assert.equal(table.app.pieces.seen.size, 0)
+  table.tap(arcade)
+  table.wait(700)
+  assert.deepEqual(table.owners, [[2, 31]])
+  table.tap(fingers)
+  table.wait(700)
+  assert.deepEqual(table.owners, [])
+})
+
+test('a seat that starts without a Piece picks with a finger', () => {
+  const table = board()
+  table.tap(arcade)
+  table.tap(corner[0])
+  table.tap(corner[3])
+  table.tap(startButton)
+  table.wait(400)
+  table.tap(row[1]!)
+  assert.equal(table.claim?.slot, 1)
+})
+
+test('a Piece picks after standing on one tile for 0.8 seconds, and the turn ends 2 seconds later', () => {
+  const table = playing()
+  table.put(23, [856, 500])
+  table.wait(16)
+  assert.equal(table.app.pieces.aim?.slot, 1)
+  table.wait(784)
+  assert.equal(table.claim, undefined)
+  table.wait(16)
+  assert.deepEqual(table.claim, { seat: 2, slot: 1 })
+  assert.deepEqual(table.changes, [{ kind: 'aimed', seat: 2 }, { kind: 'claimed', seat: 2, slot: 1 }])
+  table.wait(1984)
+  assert.deepEqual(table.pawns, [2, 1])
+  table.wait(16)
+  assert.deepEqual(table.pawns, [1])
+})
+
+test('a Piece at rest still picks when Board sends no more frames', () => {
+  const table = playing()
+  table.put(23, row[2]!)
+  table.wait(16)
+  table.silence(800)
+  assert.deepEqual(table.claim, { seat: 2, slot: 2 })
+  table.silence(2000)
+  assert.deepEqual(table.pawns, [1])
+})
+
+test('a Piece that slides along the row aims but does not pick', () => {
+  const table = playing()
+  for (let y = 230; y <= 840; y += 4) {
+    table.put(23, [856, y])
+    table.wait(16)
+  }
+  assert.equal(table.claim, undefined)
+  assert.equal(table.app.pieces.aim?.slot, 3)
+})
+
+test('a small shake does not start the time again', () => {
+  const table = playing()
+  for (let step = 0; step < 52; step++) {
+    table.put(23, [856 + (step % 2) * 10, 456 - (step % 3) * 6])
+    table.wait(16)
+  }
+  assert.deepEqual(table.claim, { seat: 2, slot: 1 })
+})
+
+test('moving the Piece to another tile changes the pick, and the turn does not end on the way', () => {
+  const table = playing()
+  table.put(23, row[1]!)
+  table.wait(816)
+  table.wait(1900)
+  table.put(23, row[3]!)
+  table.wait(790)
+  assert.deepEqual([table.claim, table.pawns], [{ seat: 2, slot: 1 }, [2, 1]])
+  table.wait(26)
+  assert.deepEqual([table.claim, table.pawns], [{ seat: 2, slot: 3 }, [2, 1]])
+  table.wait(2000)
+  assert.deepEqual(table.pawns, [1])
+})
+
+test('taking the Piece home after the pick keeps the pick', () => {
+  const table = playing()
+  table.put(23, row[1]!)
+  table.wait(816)
+  table.lift(23)
+  table.wait(300)
+  table.put(23, home[2])
+  table.wait(1720)
+  assert.deepEqual(table.pawns, [1])
+  assert.equal(table.app.match?.current[1]?.claimedBy, 2)
+})
+
+test('the Piece of another player and an unknown Piece never pick, and are asked to leave', () => {
+  const table = playing()
+  table.put(22, row[0]!)
+  table.put(40, row[2]!)
+  table.wait(5000)
+  assert.equal(table.claim, undefined)
+  assert.deepEqual(table.app.strays, [
+    { seat: 1, x: 856, y: 288, advice: 'back' }, { seat: undefined, x: 856, y: 624, advice: 'back' },
+  ])
+  assert.equal(trayGuide({ ...table.app, match: table.app.match! }, 1).say, 'Take your Piece back')
+})
+
+test('a hand never picks while the player has a Piece, near the Piece or away from it', () => {
+  const table = playing()
+  table.put(23, [856, 540])
+  table.put(0, [900, 470], 1)
+  table.wait(100)
+  table.lift(0, 1)
+  table.lift(23)
+  table.wait(100)
+  assert.equal(table.claim, undefined)
+  assert.equal(table.app.plan.earlyPicks, 0, 'a hand on the Piece is not answered')
+  table.tap(row[3]!)
+  assert.equal(table.claim, undefined)
+  assert.equal(table.app.plan.earlyPicks, 1, 'a tap elsewhere points back to the Piece')
+})
+
+test('a lifted Piece does not pick, and starts again when it comes back', () => {
+  const table = playing()
+  table.put(23, row[1]!)
+  table.wait(700)
+  table.lift(23)
+  table.wait(400)
+  assert.equal(table.claim, undefined)
+  assert.equal(table.app.pieces.aim, undefined)
+  table.put(23, row[1]!)
+  table.wait(784)
+  assert.equal(table.claim, undefined)
+  table.wait(32)
+  assert.deepEqual(table.claim, { seat: 2, slot: 1 })
+})
+
+test('a flicker of the sensor does not restart the time, but a lost Piece never picks', () => {
+  const table = playing()
+  table.put(23, row[1]!)
+  table.wait(720)
+  table.lift(23, 123, 4)
+  table.wait(160)
+  assert.equal(table.claim, undefined)
+  table.put(23, row[1]!, 300)
+  table.wait(16)
+  assert.deepEqual(table.claim, { seat: 2, slot: 1 })
+})
+
+test('after 3 seconds without the Piece a finger picks, and the table says so', () => {
+  const table = playing()
+  const hint = () => turnGuide({ ...table.app, match: table.app.match! })?.hint
+  assert.equal(hint(), 'Put your Piece on it')
+  table.lift(23)
+  table.wait(2900)
+  table.tap(row[0]!)
+  assert.equal(table.claim, undefined)
+  table.wait(200)
+  assert.equal(hint(), 'Use a Piece or a finger')
+  table.tap(row[0]!)
+  assert.deepEqual(table.claim, { seat: 2, slot: 0 })
+})
+
+test('a new Piece in the home of a player whose Piece is gone becomes theirs', () => {
+  const table = playing()
+  table.put(41, [100, 1000])
+  table.wait(1000)
+  assert.deepEqual(table.owners, [[1, 22], [2, 23]])
+  table.lift(23)
+  table.wait(3200)
+  assert.deepEqual(table.owners, [[1, 22], [2, 41]])
+})
+
+test('a Piece left standing does not pick for the next turn until it is lifted or moved', () => {
+  const table = playing([2, 2, 1])
+  table.put(23, row[1]!)
+  table.wait(816 + 2000)
+  assert.deepEqual(table.pawns, [2, 1])
+  table.put(23, row[1]!)
+  table.wait(5000)
+  assert.equal(table.claim, undefined)
+  assert.deepEqual(table.app.strays, [{ seat: 2, x: 856, y: 456, advice: 'again' }])
+  assert.equal(turnGuide({ ...table.app, match: table.app.match! })?.hint, 'Lift your Piece first')
+  table.put(23, row[2]!)
+  table.wait(832)
+  assert.deepEqual(table.claim, { seat: 2, slot: 2 })
+})
+
+test('a Piece put down before its turn has to be lifted, and then picks the same tile', () => {
+  const table = playing()
+  table.put(22, row[3]!)
+  table.wait(300)
+  table.put(23, row[0]!)
+  table.wait(816 + 2000)
+  assert.deepEqual(table.pawns, [1])
+  table.wait(3000)
+  assert.equal(table.claim, undefined)
+  table.lift(22)
+  table.wait(1050)
+  table.put(22, row[3]!)
+  table.wait(832)
+  assert.deepEqual(table.claim, { seat: 1, slot: 3 })
+})
+
+test('a pause does not turn a standing Piece into a pick', () => {
+  const table = playing()
+  table.put(23, row[1]!)
+  table.wait(400)
+  table.pause()
+  table.wait(5000)
+  assert.equal(table.claim, undefined)
+})
+
+test('in a round a Piece picks only after the own tile is placed by finger', () => {
+  const table = playing()
+  table.put(23, row[0]!)
+  table.wait(2850)
+  table.put(23, home[2])
+  table.put(22, row[1]!)
+  table.wait(2850)
+  table.put(22, home[1])
+  assert.deepEqual(table.app.match?.phase, { kind: 'playing', slot: 0 })
+  table.wait(16)
+  table.put(23, next[3]!)
+  table.wait(3000)
+  assert.equal(table.claim, undefined)
+  table.put(23, home[2])
+  table.put(0, [84, 688], 1)
+  table.frame()
+  table.put(0, [564, 864], 1)
+  table.frame()
+  table.lift(0, 1)
+  table.wait(16)
+  table.put(23, next[3]!)
+  table.wait(832)
+  assert.deepEqual(table.claim, { seat: 2, slot: 3 })
+})
+
+test('a tile reaches 72 pixels up and down and 104 to each side, and the gaps belong to no tile', () => {
+  assert.equal(slotUnder('next', { x: 1064, y: 456 + 72 }), 1)
+  assert.equal(slotUnder('next', { x: 1064, y: 456 + 84 }), undefined)
+  assert.equal(slotUnder('next', { x: 1064, y: 456 + 96 }), 2)
+  assert.equal(slotUnder('next', { x: 1064 - 104, y: 456 }), 1)
+  assert.equal(slotUnder('next', { x: 1064 - 105, y: 456 }), undefined)
+  assert.equal(slotUnder('current', { x: 959, y: 456 }), 1)
+})
+
+test('each home is at the table edge around the large pawn', () => {
+  assert.deepEqual(homes, [
+    { x: 0, y: 0, width: 232, height: 120 }, { x: 1688, y: 0, width: 232, height: 120 },
+    { x: 0, y: 960, width: 232, height: 120 }, { x: 1688, y: 960, width: 232, height: 120 },
+  ])
+})
