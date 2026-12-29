@@ -170,7 +170,7 @@ func _offer_menu() -> void:
 	Board.pause.set_context({"game_name": "Pokémon TCG", "offer_save_option": false})
 
 func _follow_menu() -> void:
-	if not plugin or plugin.menuOpen() == menu_open:
+	if not plugin or bool(plugin.menuOpen()) == menu_open:
 		return
 	menu_open = not menu_open
 	if menu_open:
