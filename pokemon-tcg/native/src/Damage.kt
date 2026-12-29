@@ -3,6 +3,7 @@ package pokemon
 const val COUNTER = 10
 const val POISON_DAMAGE = 10
 const val CONFUSION_DAMAGE = 20
+const val DAMAGE_PER_ENERGY = 10
 private const val PLUS_POWER = 10
 private const val DEFENDER = 20
 private const val RESISTANCE = 30
@@ -18,6 +19,9 @@ fun attackDamage(base: Int, attacker: CardDef, defender: CardDef, plusPowers: In
 }
 
 fun reduced(damage: Int, defenders: Int) = maxOf(0, damage - DEFENDER * defenders)
+
+fun spareDamage(rule: Damage.MorePerSpareEnergy, cost: List<Energy>, attached: List<EnergyCard>) =
+    DAMAGE_PER_ENERGY * (attached.filter { it.type == rule.type }.sumOf { it.units } - cost.size).coerceIn(0, rule.most)
 
 fun canPay(cost: List<Energy>, attached: List<EnergyCard>) = attached.sumOf { it.units } >= cost.size &&
     cost.filter { it != Energy.Colorless }.all { type -> attached.filter { it.type == type }.sumOf { it.units } >= cost.count { it == type } }

@@ -1,4 +1,37 @@
 {
+    "2": {
+        "number": "2",
+        "name": "Blastoise",
+        "kind": "Pokemon",
+        "stage": 2,
+        "hp": 100,
+        "type": "Water",
+        "evolvesFrom": "Wartortle",
+        "basic": "Squirtle",
+        "power": {
+            "name": "Rain Dance",
+            "text": "As often as you like during your turn (before your attack), you may attach 1 Water Energy card to 1 of your Water Pokémon. (This doesn't use up your 1 Energy card attachment for the turn.) This power can't be used if Blastoise is Asleep, Confused, or Paralyzed."
+        },
+        "attacks": [
+            {
+                "name": "Hydro Pump",
+                "cost": [
+                    "Water",
+                    "Water",
+                    "Water"
+                ],
+                "damage": "40+",
+                "text": "Does 40 damage plus 10 more damage for each Water Energy attached to Blastoise but not used to pay for this attack's Energy cost. Extra Water Energy after the 2nd doesn't count.",
+                "built": true
+            }
+        ],
+        "weakness": "Lightning",
+        "resistance": null,
+        "retreat": 3,
+        "text": "",
+        "built": true,
+        "units": 0
+    },
     "6": {
         "number": "6",
         "name": "Gyarados",
@@ -7,6 +40,8 @@
         "hp": 100,
         "type": "Water",
         "evolvesFrom": "Magikarp",
+        "basic": "Magikarp",
+        "power": null,
         "attacks": [
             {
                 "name": "Dragon Rage",
@@ -47,6 +82,8 @@
         "hp": 70,
         "type": "Fighting",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Jab",
@@ -84,6 +121,8 @@
         "hp": 60,
         "type": "Psychic",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Psychic",
@@ -121,6 +160,8 @@
         "hp": 80,
         "type": "Fire",
         "evolvesFrom": "Vulpix",
+        "basic": "Vulpix",
+        "power": null,
         "attacks": [
             {
                 "name": "Lure",
@@ -160,6 +201,8 @@
         "hp": 80,
         "type": "Grass",
         "evolvesFrom": "Kakuna",
+        "basic": "Weedle",
+        "power": null,
         "attacks": [
             {
                 "name": "Twineedle",
@@ -199,6 +242,8 @@
         "hp": 70,
         "type": "Lightning",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Thundershock",
@@ -235,6 +280,8 @@
         "hp": 100,
         "type": "Fire",
         "evolvesFrom": "Growlithe",
+        "basic": "Growlithe",
+        "power": null,
         "attacks": [
             {
                 "name": "Flamethrower",
@@ -275,6 +322,8 @@
         "hp": 80,
         "type": "Fire",
         "evolvesFrom": "Charmander",
+        "basic": "Charmander",
+        "power": null,
         "attacks": [
             {
                 "name": "Slash",
@@ -314,6 +363,8 @@
         "hp": 50,
         "type": "Colorless",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Leek Slap",
@@ -351,6 +402,8 @@
         "hp": 60,
         "type": "Fire",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Flare",
@@ -378,6 +431,8 @@
         "hp": 60,
         "type": "Psychic",
         "evolvesFrom": "Gastly",
+        "basic": "Gastly",
+        "power": null,
         "attacks": [
             {
                 "name": "Hypnosis",
@@ -414,6 +469,8 @@
         "hp": 60,
         "type": "Grass",
         "evolvesFrom": "Bulbasaur",
+        "basic": "Bulbasaur",
+        "power": null,
         "attacks": [
             {
                 "name": "Vine Whip",
@@ -453,6 +510,8 @@
         "hp": 70,
         "type": "Psychic",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Doubleslap",
@@ -490,6 +549,8 @@
         "hp": 60,
         "type": "Psychic",
         "evolvesFrom": "Abra",
+        "basic": "Abra",
+        "power": null,
         "attacks": [
             {
                 "name": "Recover",
@@ -528,6 +589,8 @@
         "hp": 80,
         "type": "Grass",
         "evolvesFrom": "Weedle",
+        "basic": "Weedle",
+        "power": null,
         "attacks": [
             {
                 "name": "Stiffen",
@@ -565,6 +628,8 @@
         "hp": 80,
         "type": "Fighting",
         "evolvesFrom": "Machop",
+        "basic": "Machop",
+        "power": null,
         "attacks": [
             {
                 "name": "Karate Chop",
@@ -605,6 +670,8 @@
         "hp": 30,
         "type": "Water",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Tackle",
@@ -640,6 +707,8 @@
         "hp": 70,
         "type": "Water",
         "evolvesFrom": "Squirtle",
+        "basic": "Squirtle",
+        "power": null,
         "attacks": [
             {
                 "name": "Withdraw",
@@ -678,6 +747,8 @@
         "hp": 30,
         "type": "Psychic",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Psyshock",
@@ -704,6 +775,8 @@
         "hp": 40,
         "type": "Grass",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Leech Seed",
@@ -731,6 +804,8 @@
         "hp": 50,
         "type": "Fire",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Scratch",
@@ -767,6 +842,8 @@
         "hp": 50,
         "type": "Psychic",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Pound",
@@ -803,6 +880,8 @@
         "hp": 30,
         "type": "Psychic",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Sleeping Gas",
@@ -839,6 +918,8 @@
         "hp": 50,
         "type": "Fighting",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Low Kick",
@@ -865,6 +946,8 @@
         "hp": 40,
         "type": "Lightning",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Thunder Wave",
@@ -901,6 +984,8 @@
         "hp": 40,
         "type": "Grass",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Horn Hazard",
@@ -927,6 +1012,8 @@
         "hp": 90,
         "type": "Fighting",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Rock Throw",
@@ -963,6 +1050,8 @@
         "hp": 40,
         "type": "Lightning",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Gnaw",
@@ -999,6 +1088,8 @@
         "hp": 40,
         "type": "Fighting",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Sand-attack",
@@ -1025,6 +1116,8 @@
         "hp": 40,
         "type": "Water",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Bubble",
@@ -1061,6 +1154,8 @@
         "hp": 60,
         "type": "Water",
         "evolvesFrom": "Staryu",
+        "basic": "Staryu",
+        "power": null,
         "attacks": [
             {
                 "name": "Recover",
@@ -1099,6 +1194,8 @@
         "hp": 40,
         "type": "Water",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Slap",
@@ -1125,6 +1222,8 @@
         "hp": 50,
         "type": "Grass",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Bind",
@@ -1163,6 +1262,8 @@
         "hp": 50,
         "type": "Fire",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Confuse Ray",
@@ -1190,6 +1291,8 @@
         "hp": 40,
         "type": "Grass",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [
             {
                 "name": "Poison Sting",
@@ -1216,6 +1319,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1232,6 +1337,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1248,11 +1355,49 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
         "retreat": 0,
         "text": "You and your opponent show each other your hands, then shuffle all the Trainer cards from your hands into your decks.",
+        "built": true,
+        "units": 0
+    },
+    "76": {
+        "number": "76",
+        "name": "Pokémon Breeder",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Put a Stage 2 Evolution card from your hand on the matching Basic Pokémon. You can only play this card when you would be allowed to evolve that Pokémon anyway.",
+        "built": true,
+        "units": 0
+    },
+    "77": {
+        "number": "77",
+        "name": "Pokémon Trader",
+        "kind": "Trainer",
+        "stage": 0,
+        "hp": 0,
+        "type": null,
+        "evolvesFrom": null,
+        "basic": null,
+        "power": null,
+        "attacks": [],
+        "weakness": null,
+        "resistance": null,
+        "retreat": 0,
+        "text": "Trade 1 of the Basic Pokémon or Evolution cards in your hand for 1 of the Basic Pokémon or Evolution cards from your deck. Show both cards to your opponent. Shuffle your deck afterward.",
         "built": true,
         "units": 0
     },
@@ -1264,6 +1409,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1280,6 +1427,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1296,6 +1445,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1312,6 +1463,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1328,6 +1481,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1344,6 +1499,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1360,6 +1517,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1376,6 +1535,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1392,6 +1553,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1408,6 +1571,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1424,6 +1589,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1440,6 +1607,8 @@
         "hp": 0,
         "type": null,
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1456,6 +1625,8 @@
         "hp": 0,
         "type": "Colorless",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1472,6 +1643,8 @@
         "hp": 0,
         "type": "Fighting",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1488,6 +1661,8 @@
         "hp": 0,
         "type": "Fire",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1504,6 +1679,8 @@
         "hp": 0,
         "type": "Grass",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1520,6 +1697,8 @@
         "hp": 0,
         "type": "Lightning",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1536,6 +1715,8 @@
         "hp": 0,
         "type": "Psychic",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,
@@ -1552,6 +1733,8 @@
         "hp": 0,
         "type": "Water",
         "evolvesFrom": null,
+        "basic": null,
+        "power": null,
         "attacks": [],
         "weakness": null,
         "resistance": null,

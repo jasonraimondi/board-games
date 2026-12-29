@@ -59,7 +59,10 @@ data class PokemonView(
     val shielded: Boolean = false,
     val defenders: Int = 0,
     val effects: List<String> = emptyList(),
-    val usedUp: Boolean = false
+    val usedUp: Boolean = false,
+    val under: List<String> = emptyList(),
+    val power: String? = null,
+    val powerWorks: Boolean = false
 )
 
 @Serializable
@@ -85,7 +88,8 @@ data class OptionView(
     val energy: List<String> = emptyList(),
     val number: Int? = null,
     val effect: Boolean = true,
-    val loses: Boolean = false
+    val loses: Boolean = false,
+    val power: String? = null
 )
 
 @Serializable
@@ -153,7 +157,8 @@ private fun InPlay.view(cards: List<CardDef>, turn: Int): PokemonView {
     return PokemonView(id, card.number, card.hp, maxOf(0, card.hp - damage), damage,
         energy.map { cards[it].energy }.sorted().groupingBy { "$it" }.eachCount(), plusPower.size, condition, poisoned,
         shieldUntil != null && turn <= shieldUntil,
-        defenders.size, Lasting.values().filter { has(it, turn) }.map { it.label }, usedUp)
+        defenders.size, Lasting.values().filter { has(it, turn) }.map { it.label }, usedUp,
+        stack.dropLast(1).map { cards[it].number }, card.power?.name, card.power != null && powerWorks())
 }
 
 private fun Ask.view(cards: List<CardDef>, offered: List<Option>, shown: List<Int>) = AskView(
@@ -161,7 +166,7 @@ private fun Ask.view(cards: List<CardDef>, offered: List<Option>, shown: List<In
 )
 
 private fun Option.view(cards: List<CardDef>) = when (this) {
-    is Play -> OptionView(key, from = card, card = cards[card].number, pokemon = target, effect = effect, loses = loses)
+    is Play -> OptionView(key, from = card, card = cards[card].number, pokemon = target, effect = effect, loses = loses, power = power)
     is PickCard -> OptionView(key, from = card, card = cards[card].number)
     is PickPokemon -> OptionView(key, pokemon = id)
     is PickEnergy -> OptionView(key, pokemon = pokemon, energy = listOf("$card"))

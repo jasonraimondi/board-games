@@ -28,6 +28,8 @@ internal fun Game.trainerPlays(player: Int, card: Int): List<Play> {
         "Professor Oak" -> listOf(Play(card, effect = side.hand.size > 1 || side.deck.isNotEmpty()))
         "Super Energy Removal" -> side.inPlay().filter { it.energy.isNotEmpty() }
             .map { Play(card, it.id, effect = other.inPlay().any { opposing -> opposing.energy.isNotEmpty() }) }
+        "Pokémon Breeder" -> side.inPlay().filter { stage2For(side, it) != null }.map { Play(card, it.id) }
+        "Pokémon Trader" -> if (side.hand.none(::isPokemon)) emptyList() else listOf(Play(card, effect = side.deck.isNotEmpty()))
         "PlusPower", "Lass" -> listOf(Play(card))
         else -> error("No Trainer named ${cards[card].name}")
     }
@@ -60,6 +62,8 @@ internal fun Game.playTrainer(player: Int, play: Play) {
             ask(player, Kind.Discard, side(player).hand.map(::PickCard), SEARCH_COST, SEARCH_COST)
         }
         "Scoop Up" -> scoopUp(player, inPlay(player, play.target!!))
+        "Pokémon Breeder" -> evolve(player, play.target!!, stage2For(side(player), inPlay(player, play.target))!!)
+        "Pokémon Trader" -> if (play.effect) ask(player, Kind.Offer, side(player).hand.filter(::isPokemon).map(::PickCard))
         "Professor Oak" -> {
             toss(player, side(player).hand)
             draw(player, minOf(OAK_CARDS, side(player).deck.size))
@@ -95,6 +99,18 @@ internal fun Game.answerTrainer(ask: Ask, picks: List<Option>) {
             val found = (picks.single() as PickCard).card
             change(player) { copy(hand = hand + found, deck = chance.shuffle(deck - found)) }
             happen(Happening.Search, player)
+        }
+        Kind.Offer -> {
+            val offered = (picks.single() as PickCard).card
+            val found = side(player).deck.filter(::isPokemon).sorted()
+            ask(player, Kind.Fetch, found.map(::PickCard).ifEmpty { listOf(Seen) }, shown = listOf(offered))
+        }
+        Kind.Fetch -> {
+            val offered = ask.shown.single()
+            val fetched = (picks.single() as? PickCard)?.card
+            if (fetched == null) return change(player) { copy(deck = chance.shuffle(deck)) }
+            change(player) { copy(hand = hand - offered + fetched, deck = chance.shuffle(deck - fetched + offered)) }
+            happen(Happening.Trade, player, cards = listOf(offered, fetched).map { cards[it].number })
         }
         Kind.Target -> askStripped(player, (picks.single() as PickPokemon).id)
         Kind.Strip -> {
@@ -170,6 +186,12 @@ private fun Game.chooseEnergy(chooser: Int, owner: Int, pokemon: Int) {
 private fun Game.discardOne(owner: Int, pokemon: Int, card: EnergyCard) =
     discardEnergy(owner, pokemon, cardsOf(inPlay(owner, pokemon), listOf(card)))
 
+/** No Basic of this set leads to two different Stage 2 Pokémon, so the target decides the card. */
+private fun Game.stage2For(side: Side, pokemon: InPlay) = side.hand.firstOrNull {
+    cards[it].stage == 2 && pokemon.stack.size == 1 && canEvolve(pokemon) && cards[it].basic == top(pokemon).name
+}
+
+private fun Game.isPokemon(card: Int) = cards[card].kind == CardKind.Pokemon
 private fun Game.isBasicEnergy(card: Int) = cards[card].isBasicEnergy
 private fun Game.isTrainer(card: Int) = cards[card].kind == CardKind.Trainer
 private fun Game.inPlay(player: Int, id: Int) = side(player).inPlay().first { it.id == id }

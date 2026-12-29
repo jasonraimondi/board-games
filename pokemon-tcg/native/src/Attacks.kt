@@ -8,6 +8,8 @@ sealed interface Damage {
     data object MorePerCounter : Damage
     data object MorePerEnergy : Damage
     data class MoreOrHurtSelf(val amount: Int) : Damage
+    /** More for each Energy of [type] beyond the cost, up to [most]. */
+    data class MorePerSpareEnergy(val type: Energy, val most: Int) : Damage
 }
 
 sealed interface Effect {
@@ -43,6 +45,7 @@ val ATTACKS = mapOf(
     ("6" to "Bubblebeam") to paralyzeOnHeads,
     ("12" to "Lure") to AttackDef(Effect.Lure),
     ("12" to "Fire Blast") to discardFire,
+    ("2" to "Hydro Pump") to AttackDef(damage = Damage.MorePerSpareEnergy(Energy.Water, 2)),
     ("17" to "Twineedle") to AttackDef(damage = Damage.PerHeads(2)),
     ("17" to "Poison Sting") to poisonOnHeads,
     ("20" to "Thundershock") to paralyzeOnHeads,

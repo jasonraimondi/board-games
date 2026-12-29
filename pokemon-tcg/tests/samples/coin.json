@@ -51,7 +51,12 @@
                         "shielded": false,
                         "defenders": 0,
                         "effects": [],
-                        "usedUp": false
+                        "usedUp": false,
+                        "under": [
+                            "65"
+                        ],
+                        "power": null,
+                        "powerWorks": false
                     },
                     "bench": [
                         {
@@ -70,7 +75,12 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [
+                                "44"
+                            ],
+                            "power": null,
+                            "powerWorks": false
                         }
                     ],
                     "energyUsed": false
@@ -114,7 +124,10 @@
                         "shielded": false,
                         "defenders": 0,
                         "effects": [],
-                        "usedUp": false
+                        "usedUp": false,
+                        "under": [],
+                        "power": null,
+                        "powerWorks": false
                     },
                     "bench": [
                         {
@@ -132,7 +145,12 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [
+                                "28"
+                            ],
+                            "power": null,
+                            "powerWorks": false
                         }
                     ],
                     "energyUsed": false
@@ -156,7 +174,8 @@
                         "energy": [],
                         "number": 0,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "retreat:1:Water",
@@ -168,7 +187,8 @@
                         ],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "end",
@@ -178,7 +198,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     }
                 ],
                 "shown": []
@@ -300,7 +321,12 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [
+                                "65"
+                            ],
+                            "power": null,
+                            "powerWorks": false
                         },
                         "bench": [
                             {
@@ -319,7 +345,12 @@
                                 "shielded": false,
                                 "defenders": 0,
                                 "effects": [],
-                                "usedUp": false
+                                "usedUp": false,
+                                "under": [
+                                    "44"
+                                ],
+                                "power": null,
+                                "powerWorks": false
                             }
                         ],
                         "energyUsed": false
@@ -363,7 +394,10 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [],
+                            "power": null,
+                            "powerWorks": false
                         },
                         "bench": [
                             {
@@ -381,7 +415,12 @@
                                 "shielded": false,
                                 "defenders": 0,
                                 "effects": [],
-                                "usedUp": false
+                                "usedUp": false,
+                                "under": [
+                                    "28"
+                                ],
+                                "power": null,
+                                "powerWorks": false
                             }
                         ],
                         "energyUsed": false
@@ -418,7 +457,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "play:32:1",
@@ -428,7 +468,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "play:50:3",
@@ -438,7 +479,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "play:50:1",
@@ -448,7 +490,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "play:25",
@@ -458,7 +501,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "attack:0",
@@ -468,7 +512,8 @@
                         "energy": [],
                         "number": 0,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "retreat:1:Water",
@@ -480,7 +525,8 @@
                         ],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "end",
@@ -490,7 +536,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     }
                 ],
                 "shown": []
@@ -610,7 +657,12 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [
+                                "65"
+                            ],
+                            "power": null,
+                            "powerWorks": false
                         },
                         "bench": [
                             {
@@ -629,7 +681,12 @@
                                 "shielded": false,
                                 "defenders": 0,
                                 "effects": [],
-                                "usedUp": false
+                                "usedUp": false,
+                                "under": [
+                                    "44"
+                                ],
+                                "power": null,
+                                "powerWorks": false
                             }
                         ],
                         "energyUsed": false
@@ -673,7 +730,10 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [],
+                            "power": null,
+                            "powerWorks": false
                         },
                         "bench": [
                             {
@@ -691,7 +751,12 @@
                                 "shielded": false,
                                 "defenders": 0,
                                 "effects": [],
-                                "usedUp": false
+                                "usedUp": false,
+                                "under": [
+                                    "28"
+                                ],
+                                "power": null,
+                                "powerWorks": false
                             }
                         ],
                         "energyUsed": false

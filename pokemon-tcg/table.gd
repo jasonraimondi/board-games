@@ -43,8 +43,8 @@ const HAND := Vector2(150, 240)
 const RESULT := Rect2(1082, 36, 810, 308)
 const MARKS := {"Poisoned": Color("7a3d9c"), "Confused": Color("a8580f"), "Paralyzed": Color("8a7400"), "Protected": Color("2c6f78"),
 	"Asleep": Color("3f5fa8"), "Defender": Color("4f6b33"), "Barrier": Color("2c6f78"), "Harden": Color("6e5a44"), "Sand-attack": Color("8a6a1e"),
-	"Destiny Bond": Color("5b2d6e")}
-const SHORT := {"Sand-attack": "Sand", "Destiny Bond": "Bond"}
+	"Destiny Bond": Color("5b2d6e"), "Rain Dance": Color("1f63a8"), "Rain Dance off": Color("4a5560")}
+const SHORT := {"Sand-attack": "Sand", "Destiny Bond": "Bond", "Rain Dance": "Rain", "Rain Dance off": "Rain off"}
 const LASTS := {"Barrier": "%s is behind a Barrier", "Harden": "%s hardened", "Sand-attack": "%s has sand in its eyes",
 	"Destiny Bond": "%s made a Destiny Bond"}
 const ENERGY := {"Grass": Color("2f8f3a"), "Fire": Color("d6452a"), "Water": Color("2878c8"), "Lightning": Color("f2c81e"),
@@ -62,6 +62,8 @@ const PROMPTS := {
 	"Lass": ["Look at your phone", "It shows %s's hand. Tap Seen when you are done."],
 	"Discard": ["Pay two cards", "Choose two cards to discard on your phone."],
 	"Search": ["Computer Search", "Choose any card from your deck on your phone."],
+	"Offer": ["Pokémon Trader", "Choose a Pokémon from your hand on your phone."],
+	"Fetch": ["Pokémon Trader", "Choose a Pokémon from your deck on your phone."],
 	"Target": ["Super Energy Removal", "Tap a glowing Pokémon on %s's side, or use your phone."],
 }
 const NOTICES := {"OtherVersion": "The game was updated, so the saved match cannot go on.", "Damaged": "The saved match could not be opened.",
@@ -70,13 +72,14 @@ const HEADLINES := {"Mulligan": "Look at your phone", "Bonus": "Choose extra car
 	"Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure", "Energy": "Choose an Energy",
 	"Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Lass": "Look at your phone",
 	"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy",
-	"Find": "Take back a Trainer"}
+	"Find": "Take back a Trainer", "Offer": "Choose a Pokémon to trade", "Fetch": "Search your deck"}
 const WAITS := {"Mulligan": "%s is looking at your hand.", "Bonus": "%s chooses extra cards.", "Active": "%s chooses an Active Pokémon.",
 	"Bench": "%s chooses Pokémon for the Bench.", "Prize": "%s takes a Prize.", "Replace": "%s chooses a new Active.",
 	"Lure": "%s chooses from your Bench.", "Energy": "%s chooses an Energy.", "Trade": "%s chooses a card to trade.",
 	"Retrieve": "%s takes back Energy.", "Lass": "%s is looking at your hand.",
 	"Discard": "%s discards two cards.", "Search": "%s searches the deck.", "Target": "%s chooses one of your Pokémon.",
-	"Strip": "%s chooses Energy to remove.", "Find": "%s takes back a Trainer."}
+	"Strip": "%s chooses Energy to remove.", "Find": "%s takes back a Trainer.", "Offer": "%s chooses a Pokémon to trade.",
+	"Fetch": "%s searches the deck."}
 
 var plugin: Object
 # What the table draws. While motion runs it is behind `latest`.
@@ -598,10 +601,19 @@ func _name_area(player: int, side: Dictionary) -> void:
 	_paragraph(x, 146 if wraps else 158, width, headline, size, 2, INK if acts else lead)
 	if detail:
 		_text(x, 208, width, detail, 28, color, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(x, 238, width, _power_line(side), 26, color, HORIZONTAL_ALIGNMENT_LEFT)
 	var away: bool = not view.players[player].present
 	if view.get("notice") == "Unsaved":
 		_text(x + 170, 266, width - 170, "Not saved, retrying", 28, RED if acts else GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(x, 266, 165, "Phone away" if away else "%d in hand" % side.hand, 28, RED if away and acts else GOLD if away else color, HORIZONTAL_ALIGNMENT_LEFT)
+
+func _power_line(side: Dictionary) -> String:
+	var owners: Array = ([side.active] + side.bench).filter(func(pokemon): return pokemon and pokemon.power)
+	if owners.is_empty():
+		return ""
+	if owners.any(func(pokemon): return pokemon.powerWorks):
+		return "Rain Dance: any number of Water"
+	return "Rain Dance is off: %s" % owners[0].condition
 
 func _turn_chip(player: int) -> String:
 	if view.table.player == null:
@@ -680,6 +692,8 @@ func _marks(pokemon: Dictionary) -> Array:
 		marks.append("Protected")
 	if pokemon.defenders:
 		marks.append("Defender")
+	if pokemon.power:
+		marks.append(pokemon.power + ("" if pokemon.powerWorks else " off"))
 	return marks + pokemon.effects
 
 func _small_mark(rect: Rect2, mark: String) -> void:
@@ -693,7 +707,7 @@ func _mark(rect: Rect2, mark: String, defenders: int) -> void:
 	if letter:
 		_text(center.x - 14, center.y + 10, 28, letter, 30)
 	else:
-		_symbol({"Poisoned": "Water", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
+		_symbol({"Poisoned": "Water", "Rain Dance": "Water", "Rain Dance off": "Water", "Paralyzed": "Paralyzed"}.get(mark, "Protected"), center, 15, CREAM)
 	if mark == "Defender":
 		mark = "Defender -%d" % (20 * defenders)
 	_text(rect.position.x + 46, rect.position.y + 26, rect.size.x - 54, mark, 27, CREAM, HORIZONTAL_ALIGNMENT_LEFT)
@@ -738,6 +752,9 @@ func _face(rect: Rect2, pokemon: Dictionary) -> void:
 		if pokemon.defenders:
 			_box(Rect2(rect.position + Vector2(2, 2), Vector2(60, 34)), MARKS.Defender, 8, CREAM)
 			_text(rect.position.x + 4, rect.position.y + 28, 56, "-%d" % (20 * pokemon.defenders), 26)
+		if pokemon.power:
+			_box(Rect2(rect.position + Vector2(2, 100), Vector2(60, 32)), MARKS[pokemon.power], 8, CREAM)
+			_text(rect.position.x + 4, rect.position.y + 125, 56, SHORT[pokemon.power], 24)
 
 func _opposite(center: Vector2, paint: Callable) -> void:
 	var own := base
@@ -968,7 +985,8 @@ func _line(event: Dictionary) -> String:
 		"Draw": return "%s drew %d" % [who, event.amount] if event.amount > 1 else ""
 		"Bench": return "%s joined the Bench" % card
 		"Evolve": return "Evolved into %s" % card
-		"Attach": return "%s: %s" % [pokemon, card]
+		"Attach": return "%s: %s" % [pokemon, card] if event.text == "" else "%s: %s on %s" % [event.text, card, pokemon]
+		"Trade": return "%s traded %s for %s" % [who, _card_name(event.cards[0]), _card_name(event.cards[1])]
 		"Trainer": return "%s played %s" % [who, card]
 		"Retreat": return "%s retreats" % pokemon
 		"Active": return "%s is Active" % card
@@ -1239,6 +1257,8 @@ func _play(entry: Dictionary, part: float) -> void:
 				_both_ways(spot.get_center(), "Knocked Out", 32, RED, part)
 		"Trainer":
 			_trainer(event, part)
+		"Trade":
+			_trade(event, part)
 		"Coins":
 			_toss(event, part * entry.time)
 		"Win":
@@ -1286,6 +1306,16 @@ func _trainer(event: Dictionary, part: float) -> void:
 		var rect := Rect2(Vector2(960, 270) - size / 2, size)
 		_box(rect.grow(10), Color(COLORS[player]), 18)
 		_picture(rect, event.card)
+
+func _trade(event: Dictionary, part: float) -> void:
+	var shown := minf(1, minf(part * 9, (1 - part) * 9))
+	for half in 2:
+		_place(FAR if half else NEAR)
+		_box(Rect2(560, 14, 800, 512), Color(SHADE, shown), 24, Color(COLORS[int(event.player)], shown))
+		for i in 2:
+			var rect := Rect2(620 + 360 * i, 30, 320, 440)
+			_picture(_flipped(rect, 1 - .5 * (1 - shown)), event.cards[i])
+			_text(rect.position.x, 508, 320, ["Into the deck", "Into the hand"][i], 34, Color(CREAM, shown))
 
 func _announce_attack(event: Dictionary) -> void:
 	var color := Color(COLORS[int(event.player)])

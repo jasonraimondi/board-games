@@ -128,7 +128,7 @@ class SaveTest {
         val restartedAt = mutableSetOf<Kind>()
         val answers = mutableListOf<Int>()
         while (restartedAt.size < Kind.values().size) {
-            assertTrue("never asked: ${Kind.values().toSet() - restartedAt}", answers.size < 20)
+            assertTrue("never asked: ${Kind.values().toSet() - restartedAt}", answers.size < PAIRINGS)
             answers += playToTheEnd(7_312_045_986_113 + 7 * answers.size, restartedAt)
         }
         println("Restarted after each answer of matches with $answers answers")

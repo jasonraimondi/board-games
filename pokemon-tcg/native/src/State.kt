@@ -16,7 +16,7 @@ enum class Lasting(val label: String) {
 }
 enum class Phase { Setup, Turn, Over }
 enum class Reason { Prizes, NoPokemon, EmptyDeck }
-enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find }
+enum class Kind { Mulligan, Bonus, Active, Bench, Menu, Prize, Replace, Lure, Energy, Trade, Retrieve, Lass, Discard, Search, Target, Strip, Find, Offer, Fetch }
 
 data class Ask(
     val id: Int,
@@ -33,7 +33,8 @@ data class Ask(
 
 sealed interface Option { val key: String }
 
-data class Play(val card: Int, val target: Int? = null, val effect: Boolean = true, val loses: Boolean = false) : Option {
+/** [power] is the Pokémon Power that allows it, so that it does not use up the turn's Energy card. */
+data class Play(val card: Int, val target: Int? = null, val effect: Boolean = true, val loses: Boolean = false, val power: String? = null) : Option {
     override val key = listOfNotNull("play", card, target).joinToString(":")
 }
 data class Attack(val index: Int) : Option { override val key = "attack:$index" }
@@ -68,6 +69,7 @@ data class InPlay(
     val usedUp: Boolean = false,
     val doomed: Boolean = false
 ) {
+    fun powerWorks() = condition == null
     fun has(effect: Lasting, turn: Int) = effects[effect].let { it != null && turn <= it }
 }
 
@@ -78,7 +80,8 @@ data class Side(
     val discard: List<Int> = emptyList(),
     val active: InPlay? = null,
     val bench: List<InPlay> = emptyList(),
-    val energyTurn: Int? = null
+    val energyTurn: Int? = null,
+    val retreatTurn: Int? = null
 ) {
     fun inPlay() = listOfNotNull(active) + bench
 }
@@ -121,7 +124,7 @@ data class Event(
 enum class Happening {
     Mulligan, First, Turn, Draw, Bench, Attach, Evolve, Trainer, Retreat, Active, Attack, Coins, Damage, Heal,
     Inflict, Cure, Shield, Discard, KnockOut, Prize, Retrieve, SuddenDeath, Win,
-    Lasting, Bond, Toss, Search, ScoopUp
+    Lasting, Bond, Toss, Search, ScoopUp, Trade
 }
 
 const val EVENTS_KEPT = 30

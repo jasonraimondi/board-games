@@ -266,6 +266,9 @@ A Pokémon Power is not an attack, so using one does not end your turn. Powers w
 - **Computer Search:** you must take a card. (Wizards, March 2001.)
 - **Item Finder** may take back a Trainer just discarded to pay for it, but not itself. (Wizards, November 2000.) Here it can be played only if a Trainer was in the discard pile before that.
 - **Scoop Up** on your last Pokémon loses the match at once. (Wizards, February 2000 chat.) It is no Knock Out, so nobody takes a Prize.
+- **Rain Dance** works from the Bench, and at once after Blastoise comes into play. One Blastoise that is not Asleep, Confused or Paralyzed is enough.
+- **Pokémon Breeder** skips the Stage 1, but keeps every other limit on evolving: not on a Pokémon that came into play or evolved this turn, nor in either player's first turn.
+- **Pokémon Trader** needs a Pokémon in the hand. (House rule, no source found.) If the deck holds none, you keep your card. (Wizards, November 2000.)
 - **Double Colorless Energy** is one card wherever a text counts cards, such as Energy Removal or Psychic. It pays for any two Colorless Energy, and may pay a Retreat Cost of one. The rest is lost.
 - **Super Energy Removal** may be played when the opponent has no Energy, and may discard none. The cost is paid anyway. (Wizards, December 2000, "I think you can".)
 - **Both players win at once:** a player who meets two win conditions beats a player who meets one. Otherwise, play Sudden Death.

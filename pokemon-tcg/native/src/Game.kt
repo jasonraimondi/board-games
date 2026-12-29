@@ -4,7 +4,7 @@ private const val HAND = 7
 private const val PRIZES = 6
 private const val BENCH = 5
 private const val MULLIGAN_BONUS = 2
-private const val DAMAGE_PER_ENERGY = 10
+private const val RAIN_DANCE = "Rain Dance"
 private val CONFUSED = Condition.Confused.name
 private val ASLEEP = Condition.Asleep.name
 
@@ -100,7 +100,8 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
                 state = state.copy(queue = state.queue.drop(1))
                 next(waiting.copy(lured = (picks.single() as PickPokemon).id))
             }
-            Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find -> answerTrainer(ask, picks)
+            Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find,
+            Kind.Offer, Kind.Fetch -> answerTrainer(ask, picks)
         }
     }
 
@@ -166,13 +167,20 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
         val def = cards[card]
         return when {
             def.kind == CardKind.Trainer -> trainerPlays(state.player, card)
-            def.kind == CardKind.Energy -> if (side.energyTurn == state.turn) emptyList() else own.map { Play(card, it.id) }
+            def.kind == CardKind.Energy -> own.mapNotNull { target ->
+                val power = RAIN_DANCE.takeIf { rainDances(side, card, target) }
+                if (power == null && side.energyTurn == state.turn) null else Play(card, target.id, power = power)
+            }
             isBasic(card) -> if (side.bench.size < BENCH) listOf(Play(card)) else emptyList()
             else -> own.filter { canEvolve(it) && top(it).name == def.evolvesFrom }.map { Play(card, it.id) }
         }
     }
 
-    private fun canEvolve(pokemon: InPlay) =
+    /** A Pokémon Power works from the Bench too. */
+    private fun rainDances(side: Side, card: Int, target: InPlay) = cards[card].type == Energy.Water && top(target).type == Energy.Water &&
+        side.inPlay().any { top(it).power?.name == RAIN_DANCE && it.powerWorks() }
+
+    internal fun canEvolve(pokemon: InPlay) =
         state.turn > 2 && pokemon.enteredTurn != state.turn && pokemon.evolvedTurn != state.turn
 
     private fun act(player: Int, action: Option) {
@@ -195,19 +203,21 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
             happen(Happening.Bench, player, bench(player, card), number)
             return
         }
+        if (cards[card].kind != CardKind.Energy) return evolve(player, play.target, card)
+        change(player) { copy(hand = hand - card, energyTurn = if (play.power == null) state.turn else energyTurn) }
+        change(player, play.target) { copy(energy = energy + card) }
+        happen(Happening.Attach, player, play.target, number, text = play.power.orEmpty())
+    }
+
+    internal fun evolve(player: Int, pokemon: Int, card: Int) {
         change(player) { copy(hand = hand - card) }
-        if (cards[card].kind == CardKind.Energy) {
-            change(player) { copy(energyTurn = state.turn) }
-            change(player, play.target) { copy(energy = energy + card) }
-            happen(Happening.Attach, player, play.target, number)
-        } else {
-            change(player, play.target) { withoutEffects().copy(stack = stack + card, evolvedTurn = state.turn, failedRetreatTurn = null) }
-            happen(Happening.Evolve, player, play.target, number)
-        }
+        change(player, pokemon) { withoutEffects().copy(stack = stack + card, evolvedTurn = state.turn, failedRetreatTurn = null) }
+        happen(Happening.Evolve, player, pokemon, cards[card].number)
     }
 
     private fun retreat(player: Int, retreat: Retreat) {
         val leaving = side(player).active!!
+        change(player) { copy(retreatTurn = state.turn) }
         happen(Happening.Retreat, player, leaving.id)
         discardEnergy(player, leaving.id, cardsOf(leaving, retreat.pay))
         if (leaving.condition == Condition.Confused && flip(1, CONFUSED) == 0)
@@ -270,6 +280,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
             Damage.LessPerOwnCounter -> maxOf(0, attack.base - attacker.damage)
             Damage.MorePerCounter -> attack.base + defender.damage
             Damage.MorePerEnergy -> attack.base + DAMAGE_PER_ENERGY * defender.energy.size
+            is Damage.MorePerSpareEnergy -> attack.base + spareDamage(damage, attack.cost, attacker.energy.map { cards[it].energy })
             is Damage.MoreOrHurtSelf ->
                 if (flip(1, attack.name) == 1) attack.base + damage.amount else attack.base.also { recoil = damage.amount }
         }
@@ -454,7 +465,7 @@ class Game(decks: List<List<CardDef>>, internal val chance: Chance, from: State?
 
     internal fun InPlay.withoutEffects() = copy(condition = null, poisoned = false, shieldUntil = null, effects = emptyMap())
     private fun isBasic(card: Int) = cards[card].kind == CardKind.Pokemon && cards[card].stage == 0
-    private fun top(pokemon: InPlay) = cards[pokemon.stack.last()]
+    internal fun top(pokemon: InPlay) = cards[pokemon.stack.last()]
     internal fun side(player: Int) = state.sides[player]
 
     internal fun change(player: Int, edit: Side.() -> Side) {

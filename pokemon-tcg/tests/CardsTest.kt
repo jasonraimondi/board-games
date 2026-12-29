@@ -5,14 +5,17 @@ import org.junit.Test
 
 class CardsTest {
     @Test fun allDecksAreReadInFull() {
-        assertEquals(57, BOOK.cards.size)
-        assertEquals(listOf(60, 60, 60, 60, 60), DECKS.map { BOOK.deck(it).size })
+        assertEquals(60, BOOK.cards.size)
+        assertEquals(listOf(60, 60, 60, 60, 60, 60), DECKS.map { BOOK.deck(it).size })
         assertEquals(18, BOOK.deck("Brushfire").count { it.name == "Fire Energy" })
         assertEquals(12, BOOK.deck("Zap!").count { it.name == "Lightning Energy" })
         assertEquals(4, BOOK.deck("Blackout").count { it.name == "Machop" })
         assertEquals(mapOf("Hitmonchan" to 4, "Electabuzz" to 4, "Farfetch'd" to 3, "Professor Oak" to 4, "PlusPower" to 4, "Energy Removal" to 4,
             "Bill" to 3, "Gust of Wind" to 3, "Scoop Up" to 3, "Energy Retrieval" to 3, "Item Finder" to 3, "Super Energy Removal" to 3,
             "Computer Search" to 2, "Fighting Energy" to 7, "Lightning Energy" to 6, "Double Colorless Energy" to 4), copies("Haymaker"))
+        assertEquals(mapOf("Blastoise" to 4, "Gyarados" to 2, "Magikarp" to 3, "Squirtle" to 4, "Wartortle" to 3, "Bill" to 4, "Computer Search" to 3,
+            "Item Finder" to 3, "Pokémon Breeder" to 4, "Pokémon Trader" to 1, "Professor Oak" to 4, "Water Energy" to 25), copies("Rain Dance"))
+        assertEquals("Squirtle", BOOK.cards.getValue("2").basic)
     }
 
     private fun copies(deck: String) = BOOK.deck(deck).groupingBy { it.name }.eachCount()
@@ -35,7 +38,7 @@ class CardsTest {
 
     @Test fun everyAttackWithTextHasItsEffect() {
         val withText = BOOK.cards.values.flatMap { card -> card.attacks.filter { it.text.isNotEmpty() }.map { card.number to it.name } }
-        assertEquals(45, withText.size)
+        assertEquals(46, withText.size)
         assertEquals(withText.toSet(), ATTACKS.keys)
         assertTrue(BOOK.cards.values.all { card -> card.attacks.all { it.built } })
     }

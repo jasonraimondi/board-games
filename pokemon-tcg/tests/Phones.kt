@@ -49,7 +49,7 @@ abstract class Phones {
 
     protected fun tapCard(session: String, name: String, nth: Int = 0) {
         wait(session, "performance.now() > guardedUntil && !sending")
-        browser(session, "eval", "[...document.querySelectorAll('.screen:not([hidden]) button.card')]" +
+        browser(session, "eval", "document.querySelectorAll('[data-tapped]').forEach(card => delete card.dataset.tapped); [...document.querySelectorAll('.screen:not([hidden]) button.card')]" +
             ".filter(card => card.textContent.startsWith('$name'))[$nth].dataset.tapped = '$name$nth'")
         browser(session, "scrollintoview", "[data-tapped='$name$nth']")
         browser(session, "click", "[data-tapped='$name$nth']")

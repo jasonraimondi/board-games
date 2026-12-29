@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-private const val FAMOUS_SEED = 1L
+private const val FAMOUS_SEED = 30936L
 
 /** Whole matches on the real rules, server, phone page and Board table together. */
 class PlayTest : Phones() {
@@ -38,7 +38,10 @@ class PlayTest : Phones() {
 
     private fun aim(session: String, card: String) {
         tapCard(session, card)
+        val powers = state.asks.single().options.filterIsInstance<Play>().filter { cards[it.card].name == card }.map { it.power }
         says(session, "status", if (card == "Super Energy Removal") "Tap your Pokémon that pays 1 Energy, on Board or here"
+            else if (powers.all { it == "Rain Dance" }) "Rain Dance: tap a glowing Pokémon, on Board or here"
+            else if ("Rain Dance" in powers) "Rain Dance on Water Pokémon. Others use your 1 Energy"
             else "Tap a glowing Pokémon on Board, or here")
     }
 
@@ -66,7 +69,9 @@ class PlayTest : Phones() {
         Kind.Search to Prompt("Search your deck", "Search your deck", "% searches the deck.", "% searches the deck"),
         Kind.Target to Prompt("Choose a Pokémon", "Choose %’s Pokémon", "% chooses one of your Pokémon.", "% chooses one of your Pokémon"),
         Kind.Strip to Prompt("Remove up to 2 Energy", "Remove up to 2 Energy", "% chooses Energy to remove.", "% chooses Energy to remove"),
-        Kind.Find to Prompt("Take back a Trainer", "Take back a Trainer", "% takes back a Trainer.", "% takes back a Trainer")
+        Kind.Find to Prompt("Take back a Trainer", "Take back a Trainer", "% takes back a Trainer.", "% takes back a Trainer"),
+        Kind.Offer to Prompt("Choose a Pokémon to trade", "Choose a Pokémon to trade", "% chooses a Pokémon to trade.", "% chooses a Pokémon to trade"),
+        Kind.Fetch to Prompt("Search your deck", "Choose a Pokémon from your deck", "% searches the deck.", "% searches the deck")
     )
 
     private fun assertBoardAndPhonesSayTheSame(people: List<Int> = listOf(0, 1), names: List<String> = listOf("Ash", "Misty")) {
@@ -406,8 +411,8 @@ class PlayTest : Phones() {
                 when (ask.kind) {
                     Kind.Active -> tap(session, "Make Active")
                     Kind.Bench -> { tap(session, "Put on Bench"); tap(session, "Ready · 1 on Bench") }
-                    Kind.Trade -> tap(session, "Trade this card")
-                    Kind.Search, Kind.Find -> tap(session, "Take this card")
+                    Kind.Trade, Kind.Offer -> tap(session, "Trade this card")
+                    Kind.Search, Kind.Find, Kind.Fetch -> tap(session, "Take this card")
                     else -> { tap(session, "Take back"); tap(session, "Take back 1 of 2") }
                 }
             }
@@ -532,15 +537,15 @@ class PlayTest : Phones() {
         title(b, "Your turn")
     }
 
-    private val famous = listOf("Haymaker", "Blackout")
-    private val famousChoices = setOf("Target", "Play", "Attack", "Prize", "Replace", "Discard", "Search", "Find")
+    private val famous = listOf("Haymaker", "Rain Dance")
+    private val famousChoices = setOf("Target", "Play", "Attack", "Prize", "Replace", "Discard", "Search", "Find", "Offer", "Fetch")
 
     @Test fun aWholeMatchBetweenFamousDecksOnBoard() = host(with(famous, Dice(FAMOUS_SEED))) {
         table.tap("start")
         assertEquals(emptySet<String>(), famousChoices - playOn("28-famous-board") { true })
     }
 
-    @Test fun aWholeMatchBetweenFamousDecksOnThePhones() = host(with(famous.reversed(), Dice(FAMOUS_SEED))) {
+    @Test fun aWholeMatchBetweenFamousDecksOnThePhones() = host(with(famous, Dice(FAMOUS_SEED))) {
         table.tap("start")
         assertEquals(emptySet<String>(), famousChoices - playOn("29-famous-phones") { false })
     }
@@ -608,6 +613,78 @@ class PlayTest : Phones() {
         tap(b, "Lose the match")
         title(b, "Match over")
         assertEquals(Result(0, listOf(Reason.NoPokemon)), state.result)
+    }
+
+    @Test fun rainDanceIsShownAndUsedOnBoardAndPhone() = host(listOf { _ ->
+        val chance = object : Chance {
+            override fun flip() = true
+            override fun shuffle(cards: List<Int>) = cards
+        }
+        Table(9, 0, chance, listOf("Rain Dance", "Haymaker")) { a, b -> listOf(
+            a.side(a.pokemon(1, "63", "102"), a.pokemon(3, "35"), hand = "76 77 2 35 102 102 102 102 102 102"), b.side(b.pokemon(2, "20", "100")))
+        }.game
+    }) {
+        table.tap("start")
+        title(a, "Your turn")
+        wait(a, "!document.querySelector('#hand .power')")
+        aim(a, "Pokémon Breeder")
+        shot("35-breeder")
+        aimOnBoard(1)
+        wait(a, "view.table.sides[0].active.card === '2'")
+        wait(a, "document.querySelector('#hand .power').textContent.startsWith('Rain Dance is on.')")
+        assertTrue(table.words(0).containsAll(listOf("Rain Dance: any number of Water", "Rain Dance")))
+        shot("36-rain-dance")
+        aim(a, "Water Energy")
+        shot("37-rain-dance-aim")
+        aimOnBoard(1)
+        wait(a, "view.table.sides[0].active.energy.Water === 2")
+        aim(a, "Water Energy")
+        tapTarget(a, "Active")
+        wait(a, "view.table.sides[0].active.energy.Water === 3")
+        aim(a, "Water Energy")
+        tapTarget(a, "Bench 1")
+        wait(a, "view.table.sides[0].bench[0].energy.Water === 1")
+        assertFalse(board().table!!.sides[0].energyUsed)
+        assertTrue("Energy this turn: not used yet" in table.words(0))
+
+        tapCard(a, "Pokémon Trader")
+        tap(a, "Play")
+        title(a, "Choose a Pokémon to trade")
+        shot("38-trader-offer")
+        tapCard(a, "Magikarp")
+        tap(a, "Trade this card")
+        title(a, "Choose a Pokémon from your deck")
+        shot("39-trader-fetch")
+        tapCard(a, "Gyarados")
+        tap(a, "Take this card")
+        wait(a, "view.hand.some(({ card }) => card === '6')")
+        assertTrue("Ash traded Magikarp for Gyarados" in table.words(1))
+        tap(a, "End turn")
+
+        title(b, "Your turn")
+        tapMove(b, "Thundershock")
+        title(a, "Your turn")
+        assertEquals(listOf(80, 0), listOf(active(0).left, active(1).damage))
+        wait(a, "document.querySelector('#hand .power').textContent === 'Rain Dance is off: Blastoise is Paralyzed.'")
+        assertTrue("Rain Dance is off: Paralyzed" in table.words(0))
+        shot("40-rain-dance-off")
+        aim(a, "Water Energy")
+        tapTarget(a, "Active")
+        wait(a, "view.table.sides[0].energyUsed")
+        tapCard(a, "Water Energy")
+        wait(a, "document.querySelector('#dock').textContent.includes('You already attached an Energy this turn. Rain Dance is off: Blastoise is Paralyzed')")
+        tap(a, "Back")
+        tap(a, "End turn")
+        title(b, "Your turn")
+        tap(b, "End turn")
+
+        title(a, "Your turn")
+        aim(a, "Water Energy")
+        tapTarget(a, "Active")
+        wait(a, "view.table.sides[0].active.energy.Water === 5")
+        tapMove(a, "Hydro Pump")
+        title(b, "Your turn")
+        assertEquals(60, active(1).damage)
     }
 
     private fun inDiscard(player: Int, number: String) = state.sides[player].discard.first { cards[it].number == number }
@@ -778,9 +855,9 @@ class PlayTest : Phones() {
 
     @Test fun onePersonPlaysTheComputerWithTheBattleOnBoard() = againstTheComputer("board", "Zap!", "Blackout", 21, true)
 
-    @Test fun haymakerAgainstTheComputerOnBoard() = againstTheComputer("haymaker-board", "Haymaker", "Blackout", 41, true, rounds = 1)
+    @Test fun rainDanceAgainstTheComputersHaymakerOnBoard() = againstTheComputer("famous-board", "Rain Dance", "Haymaker", 41, true, rounds = 1)
 
-    @Test fun theComputerPlaysHaymakerAgainstAPhone() = againstTheComputer("haymaker-phone", "Zap!", "Haymaker", 51, false, rounds = 1)
+    @Test fun haymakerAgainstTheComputersRainDanceOnThePhone() = againstTheComputer("famous-phone", "Haymaker", "Rain Dance", 53, false, rounds = 1)
 
     @Test fun onePersonPlaysTheComputerWithOnlyThePhone() = againstTheComputer("phone", "Blackout", "Zap!", 31, false)
 }

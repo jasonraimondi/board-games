@@ -29,6 +29,8 @@ private const val POKEMON_IN_HAND = 3.0
 private const val NEXT_CARD_IN_HAND = 0.85
 private const val LOW_DECK = 30
 private const val PER_CARD_BELOW_LOW_DECK = 5.0
+private const val LAST_CARDS = 12
+private const val PER_LAST_CARD = 10.0
 private const val ROLLOUT_BENCH = 3
 
 /**
@@ -41,7 +43,7 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
     fun decide(state: State): List<String> {
         val known = known(state)
         val ask = known.asks.first { it.player == player }
-        val choices = choices(ask, retreated(state))
+        val choices = choices(ask, known.sides[player].retreatTurn == known.turn)
         if (choices.size == 1) return choices.single()
         val worlds = List(WORLDS) { n -> Random(state.step * 7919L + n).let { deal(known, ask, it) to it.nextLong() } }
         return choices.maxByOrNull { picks -> worlds.sumOf { (world, seed) -> outlook(world, seed, ask, picks) } }!!
@@ -87,9 +89,6 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         }
         return known.copy(sides = sides, nextPokemon = next)
     }
-
-    private fun retreated(state: State) = state.events.takeLastWhile { it.kind != Happening.Turn }
-        .any { it.kind == Happening.Retreat && it.player == player }
 
     /** Without a second retreat in one turn, so that a free Retreat cannot go back and forth forever, and without plays that do nothing. */
     private fun choices(ask: Ask, retreated: Boolean): List<List<String>> {
@@ -142,7 +141,7 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
                 val trainers = ask.options.filter { it is Play && cards[it.card].kind == CardKind.Trainer }
                 best(choices(ask.copy(options = trainers), true).map { after(state, seed, ask, it) } + state)
             }
-            Kind.Find, Kind.Search -> best(choices(ask, true).map { withBestTrainer(after(state, seed, ask, it), seed) })
+            Kind.Find, Kind.Search, Kind.Fetch -> best(choices(ask, true).map { withBestTrainer(after(state, seed, ask, it), seed) })
             else -> withBestTrainer(after(state, seed, ask, instinct(state, ask)), seed)
         }
     }
@@ -199,7 +198,8 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
             hand(side.hand) -
             PRIZE * side.prizes.count { it != null } -
             (if (side.bench.isEmpty()) NO_BENCH else 0.0) -
-            PER_CARD_BELOW_LOW_DECK * maxOf(0, LOW_DECK - side.deck.size)
+            PER_CARD_BELOW_LOW_DECK * maxOf(0, LOW_DECK - side.deck.size) -
+            PER_LAST_CARD * maxOf(0, LAST_CARDS - side.deck.size)
     }
 
     private fun canAttack(pokemon: InPlay) = top(pokemon).attacks.any { missing(it, pokemon) == 0 && power(it, pokemon, null) > 0 }
@@ -225,7 +225,9 @@ class Computer(private val decks: List<List<CardDef>>, private val player: Int) 
         val rules = ATTACKS[top(attacker).number to attack.name]
         val useless = rules != null && (rules.once && attacker.usedUp || rules.onlyAsleep && foe != null && foe.condition != Condition.Asleep)
         if (!attack.built || useless) return 0.0
-        val damage = if (foe == null) attack.base else attackDamage(attack.base, top(attacker), top(foe), attacker.plusPower.size)
+        val spare = (rules?.damage as? Damage.MorePerSpareEnergy)?.let { spareDamage(it, attack.cost, attacker.energy.map { card -> cards[card].energy }) } ?: 0
+        val base = attack.base + spare
+        val damage = if (foe == null) base else attackDamage(base, top(attacker), top(foe), attacker.plusPower.size)
         return damage + if (attack.text.isEmpty()) 0.0 else EFFECT
     }
 

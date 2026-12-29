@@ -38,7 +38,10 @@
                         "shielded": false,
                         "defenders": 0,
                         "effects": [],
-                        "usedUp": false
+                        "usedUp": false,
+                        "under": [],
+                        "power": null,
+                        "powerWorks": false
                     },
                     "bench": [],
                     "energyUsed": false
@@ -120,7 +123,10 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [],
+                            "power": null,
+                            "powerWorks": false
                         },
                         "bench": [],
                         "energyUsed": false
@@ -178,7 +184,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "card:6",
@@ -188,7 +195,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     }
                 ],
                 "shown": []
@@ -237,7 +245,10 @@
                             "shielded": false,
                             "defenders": 0,
                             "effects": [],
-                            "usedUp": false
+                            "usedUp": false,
+                            "under": [],
+                            "power": null,
+                            "powerWorks": false
                         },
                         "bench": [],
                         "energyUsed": false
@@ -299,7 +310,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "card:64",
@@ -309,7 +321,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     },
                     {
                         "key": "card:78",
@@ -319,7 +332,8 @@
                         "energy": [],
                         "number": null,
                         "effect": true,
-                        "loses": false
+                        "loses": false,
+                        "power": null
                     }
                 ],
                 "shown": []

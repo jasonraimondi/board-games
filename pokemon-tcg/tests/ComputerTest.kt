@@ -125,7 +125,7 @@ class ComputerTest {
             }
         }
         println("Compared $compared decisions after dealing the hidden cards again: $asked")
-        assertTrue("$asked", asked.containsAll(listOf(Kind.Active, Kind.Bench, Kind.Menu, Kind.Prize, Kind.Replace, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip)))
+        assertTrue("$asked", asked.containsAll(listOf(Kind.Active, Kind.Bench, Kind.Menu, Kind.Prize, Kind.Replace, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find, Kind.Offer, Kind.Fetch)))
     }
 
     private fun decide(table: Table, player: Int) = Computer(FIRST_DECKS.map(BOOK::deck), player).decide(table.state).single()

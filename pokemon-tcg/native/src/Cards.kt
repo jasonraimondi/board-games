@@ -5,7 +5,7 @@ import kotlinx.serialization.json.*
 
 val json = Json { encodeDefaults = true }
 
-val DECKS = listOf("Overgrowth", "Zap!", "Brushfire", "Blackout", "Haymaker")
+val DECKS = listOf("Overgrowth", "Zap!", "Brushfire", "Blackout", "Haymaker", "Rain Dance")
 
 enum class CardKind { Pokemon, Trainer, Energy }
 
@@ -13,6 +13,9 @@ enum class CardKind { Pokemon, Trainer, Energy }
 data class AttackInfo(val name: String, val cost: List<Energy>, val damage: String, val text: String, val built: Boolean) {
     val base get() = damage.takeWhile(Char::isDigit).toIntOrNull() ?: 0
 }
+
+@Serializable
+data class PowerInfo(val name: String, val text: String)
 
 @Serializable
 data class CardDef(
@@ -23,6 +26,8 @@ data class CardDef(
     val hp: Int,
     val type: Energy?,
     val evolvesFrom: String?,
+    val basic: String?,
+    val power: PowerInfo?,
     val attacks: List<AttackInfo>,
     val weakness: Energy?,
     val resistance: Energy?,
@@ -43,7 +48,10 @@ class CardBook(cardsJson: String, decksJson: String) {
         .associate { deck -> deck.text("name") to deck.objects("cards").map { it.text("number") to it.getValue("count").jsonPrimitive.int } }
     private val used = counts.values.flatten().map { it.first }.toSet()
 
-    val cards: Map<String, CardDef> = Json.parseToJsonElement(cardsJson).jsonArray.map { it.jsonObject }
+    private val printed = Json.parseToJsonElement(cardsJson).jsonArray.map { it.jsonObject }
+    private val evolvesFrom = printed.associate { it.text("name") to it["evolvesFrom"]?.jsonPrimitive?.content }
+
+    val cards: Map<String, CardDef> = printed
         .filter { it.text("number") in used }.map(::read).associateBy { it.number }
 
     fun deck(name: String): List<CardDef> =
@@ -64,7 +72,9 @@ class CardBook(cardsJson: String, decksJson: String) {
                 CardKind.Energy -> Energy.valueOf(name.removePrefix(DOUBLE).removeSuffix(" Energy"))
                 CardKind.Trainer -> null
             },
-            evolvesFrom = card["evolvesFrom"]?.jsonPrimitive?.content,
+            evolvesFrom = evolvesFrom[name],
+            basic = generateSequence(evolvesFrom[name]) { evolvesFrom[it] }.lastOrNull(),
+            power = card.objects("abilities").firstOrNull()?.let { PowerInfo(it.text("name"), it.text("text")) },
             attacks = card.objects("attacks").map {
                 val text = it["text"]?.jsonPrimitive?.content.orEmpty()
                 AttackInfo(it.text("name"), it.energies("cost"), it.text("damage"), text,

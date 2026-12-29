@@ -12,8 +12,8 @@ fun marked(cards: List<CardDef>) = cards.mapIndexed { card, face -> face.copy(nu
 fun assertOnlyVisibleCards(name: String, state: State, board: String, phones: List<String>) {
     fun numbers(pattern: String, text: String) = Regex(pattern).findAll(text).map { it.groupValues[1].toInt() }.toSet()
     val setup = state.phase == Phase.Setup
-    fun tops(side: Side) = side.inPlay().map { it.stack.last() }
-    val public = state.sides.flatMap { it.discard + if (setup) emptyList() else tops(it) }.toSet()
+    fun stacks(side: Side) = side.inPlay().flatMap { it.stack }
+    val public = state.sides.flatMap { it.discard + if (setup) emptyList() else stacks(it) }.toSet()
     assertEquals(name, public, numbers("#(\\d+)", board))
     val physical = "\"(?:key\":\"(?:card|play):|from\":|id\":(?=\\d+,\"card\":\"#\\d+\"\\}))(\\d+)"
     val finders = state.asks.filter { it.kind == Kind.Find }.map { it.player }
@@ -21,8 +21,10 @@ fun assertOnlyVisibleCards(name: String, state: State, board: String, phones: Li
     for ((player, body) in phones.withIndex()) {
         val own = state.sides[player]
         val asked = state.asks.filter { it.player == player }
-        val searched = if (asked.any { it.kind == Kind.Search }) own.deck else emptyList()
-        assertEquals("$name $player", public + own.hand + tops(own) + asked.flatMap { it.shown } + searched, numbers("#(\\d+)", body))
+        val fetched = asked.filter { it.kind == Kind.Fetch }.flatMap { it.options }.filterIsInstance<PickCard>().map { it.card }
+        assertTrue("$name $player", own.deck.containsAll(fetched))
+        val searched = if (asked.any { it.kind == Kind.Search }) own.deck else fetched
+        assertEquals("$name $player", public + own.hand + stacks(own) + asked.flatMap { it.shown } + searched, numbers("#(\\d+)", body))
         val named = numbers(physical, body)
         assertTrue("$name $player", named.containsAll(own.hand))
         assertTrue("$name $player", (own.hand + own.discard + searched).containsAll(named))

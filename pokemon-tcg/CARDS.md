@@ -729,3 +729,11 @@ A tournament deck of 1999, not a product. This is the typical list by Jason Klac
 - **Pokémon (11):** 4 Hitmonchan, 4 Electabuzz, 3 Farfetch'd
 - **Trainers (32):** 2 Computer Search, 3 Item Finder, 3 Scoop Up, 3 Super Energy Removal, 3 Energy Retrieval, 4 PlusPower, 4 Professor Oak, 3 Bill, 4 Energy Removal, 3 Gust of Wind
 - **Energy (17):** 7 Fighting Energy, 6 Lightning Energy, 4 Double Colorless Energy
+
+### Rain Dance (Water, 60 cards)
+
+Daniel Cantu's tournament deck, printed in Top Deck 1, December 1999, p. 31.
+
+- **Pokémon (16):** 4 Blastoise, 2 Gyarados, 3 Magikarp, 4 Squirtle, 3 Wartortle
+- **Trainers (19):** 4 Bill, 3 Computer Search, 3 Item Finder, 4 Pokémon Breeder, 1 Pokémon Trader, 4 Professor Oak
+- **Energy (25):** 25 Water Energy

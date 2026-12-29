@@ -83,10 +83,11 @@ class RandomMatchTest {
             Happening.Cure to "Paralyzed", Happening.Coins to "Confused", Happening.Damage to "self",
             Happening.Damage to "poison", Happening.Heal to "", Happening.Shield to "", Happening.Inflict to "Asleep", Happening.Cure to "Asleep", Happening.Coins to "Asleep",
             Happening.Coins to "Sand-attack", Happening.Lasting to "Barrier", Happening.Lasting to "Harden", Happening.Lasting to "Sand-attack",
-            Happening.Lasting to "Destiny Bond", Happening.Bond to "", Happening.Toss to "", Happening.Search to "", Happening.ScoopUp to ""))
+            Happening.Lasting to "Destiny Bond", Happening.Bond to "", Happening.Toss to "", Happening.Search to "", Happening.ScoopUp to "",
+            Happening.Trade to "", Happening.Attach to "Rain Dance"))
             assertTrue("$seen", seen in told)
         assertEquals(BOOK.cards.values.filter { it.kind == CardKind.Trainer }.map { it.name }.toSet(), trainersPlayed)
-        assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find)))
+        assertTrue("$questions", questions.containsAll(listOf(Kind.Energy, Kind.Trade, Kind.Retrieve, Kind.Lass, Kind.Discard, Kind.Search, Kind.Target, Kind.Strip, Kind.Find, Kind.Offer, Kind.Fetch)))
     }
 
     @Test fun randomSuddenDeathMatchesEnd() {

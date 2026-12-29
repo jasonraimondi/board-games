@@ -76,7 +76,7 @@ class ServerTest {
             assertEquals(listOf(404, 404, 404), listOf("/cards/12.jpg", "/cards/1.jpg", "/cards/..%2F6.jpg").map { get(it).responseCode })
             assertEquals("""[{"name":"Overgrowth","energy":["Grass","Water"]},{"name":"Zap!","energy":["Lightning","Psychic"]},""" +
                 """{"name":"Brushfire","energy":["Grass","Fire"]},{"name":"Blackout","energy":["Water","Fighting"]},""" +
-                """{"name":"Haymaker","energy":["Lightning","Fighting"]}]""",
+                """{"name":"Haymaker","energy":["Lightning","Fighting"]},{"name":"Rain Dance","energy":["Water"]}]""",
                 get("/decks.json").inputStream.reader().readText())
             assertTrue(get("/cards.json").inputStream.reader().readText().contains("\"name\":\"Gyarados\""))
         } finally {

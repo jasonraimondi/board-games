@@ -582,5 +582,73 @@
         "count": 6
       }
     ]
+  },
+  {
+    "name": "Rain Dance",
+    "types": [
+      "Water"
+    ],
+    "cards": [
+      {
+        "number": "2",
+        "name": "Blastoise",
+        "count": 4
+      },
+      {
+        "number": "6",
+        "name": "Gyarados",
+        "count": 2
+      },
+      {
+        "number": "35",
+        "name": "Magikarp",
+        "count": 3
+      },
+      {
+        "number": "42",
+        "name": "Wartortle",
+        "count": 3
+      },
+      {
+        "number": "63",
+        "name": "Squirtle",
+        "count": 4
+      },
+      {
+        "number": "71",
+        "name": "Computer Search",
+        "count": 3
+      },
+      {
+        "number": "74",
+        "name": "Item Finder",
+        "count": 3
+      },
+      {
+        "number": "76",
+        "name": "Pokémon Breeder",
+        "count": 4
+      },
+      {
+        "number": "77",
+        "name": "Pokémon Trader",
+        "count": 1
+      },
+      {
+        "number": "88",
+        "name": "Professor Oak",
+        "count": 4
+      },
+      {
+        "number": "91",
+        "name": "Bill",
+        "count": 4
+      },
+      {
+        "number": "102",
+        "name": "Water Energy",
+        "count": 25
+      }
+    ]
   }
 ]

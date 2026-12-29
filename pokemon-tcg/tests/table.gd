@@ -21,6 +21,8 @@ const EVENTS := {
 	"toss": ["Toss", 0, {"cards": ["99", "94"]}], "toss-far": ["Toss", 1, {"cards": ["98", "75"]}], "knockout-bench": ["KnockOut", 1, {"pokemon": 6, "card": "68"}],
 	"prize": ["Prize", 0, {"amount": 3}], "prize-far": ["Prize", 1, {"amount": 3}], "retrieve": ["Retrieve", 1, {"card": "98"}], "find": ["Retrieve", 0, {"card": "88"}],
 	"scoop-up": ["ScoopUp", 0, {"pokemon": 3, "card": "65"}], "scoop-up-far": ["ScoopUp", 1, {"pokemon": 2, "card": "28"}], "double": ["Attach", 0, {"pokemon": 3, "card": "96"}],
+	"rain-dance": ["Attach", 0, {"pokemon": 3, "card": "102", "text": "Rain Dance"}], "trade": ["Trade", 0, {"cards": ["35", "2"]}],
+	"trade-far": ["Trade", 1, {"cards": ["63", "6"]}],
 	"sudden-death": ["SuddenDeath", 0], "win": ["Win", 1]}
 const MOMENTS := ["setup", "turn", "aiming", "lure", "knockout", "lass", "coin", "result"]
 
@@ -209,6 +211,7 @@ func _both_sides(first: int) -> void:
 	await _expect(first, 1194, 139, "answer 70 energies:2:")
 	await _expect(first, 1388, 295, "answer 70 energies:2:Grass,Grass")
 	await _doubles(first)
+	await _rain(first)
 	for kind in ["Discard", "Search"]:
 		await _show("turn", func(state): state.asks = [_asking(kind)])
 		if board.targets.keys().any(func(key): return key.begins_with("answer")):
@@ -219,6 +222,48 @@ func _both_sides(first: int) -> void:
 	await _expect(second, 1320, 280, "rematch")
 	await _expect(first, 1706, 280, "change-decks")
 	await _expect(second, 1706, 280, "change-decks")
+
+const ON := "Rain Dance: any number of Water"
+
+func _rain(first: int) -> void:
+	var suffix := "-far" if first else ""
+	var blastoise := {"card": "2", "hp": 100, "left": 60, "energy": {"Water": 5}, "under": ["63"], "power": "Rain Dance", "powerWorks": true}
+	await _show("turn", func(state): state.table.sides[0].bench[0].merge(blastoise, true))
+	if ON not in board.upright[first] or ON in board.upright[1 - first] or "Rain" not in board.upright[first]:
+		_fail("Rain Dance from the Bench is not shown to its owner alone: %s" % [board.upright])
+	await _capture("rain-dance" + suffix)
+	await _show("turn", func(state): state.table.sides[0].active.merge(blastoise, true))
+	if ON not in board.upright[first] or "Rain Dance" not in board.upright[first] or "Rain" not in board.upright[1 - first]:
+		_fail("Rain Dance of the Active is not shown: %s" % [board.upright])
+	await _capture("rain-dance-active" + suffix)
+	await _show("turn", func(state): state.table.sides[0].active.merge(blastoise.merged({"condition": "Asleep", "powerWorks": false}, true), true))
+	if "Rain Dance is off: Asleep" not in board.upright[first] or ON in board.upright[first] or "Rain Dance off" not in board.upright[first] or "Rain off" not in board.upright[1 - first]:
+		_fail("Rain Dance does not say why it is off: %s" % [board.upright])
+	await _capture("rain-dance-off" + suffix)
+
+func _falling() -> void:
+	var faces: Dictionary = board.faces
+	var state: Dictionary = JSON.parse_string(bridge.tableBoard())
+	var side: Dictionary = state.table.sides[0]
+	side.energyUsed = false
+	side.hand = 5
+	side.discard = []
+	side.bench[0].merge({"id": 3, "card": "63", "under": [], "energy": {}, "power": null, "powerWorks": false, "plusPower": 0, "defenders": 0}, true)
+	var step := func(kind: String, more: Dictionary): board.Motion.apply(state.table, {"kind": kind, "player": 0, "pokemon": 3, "text": ""}.merged(more, true), faces)
+	step.call("Evolve", {"card": "2"})
+	step.call("Attach", {"card": "102", "text": "Rain Dance"})
+	if side.energyUsed or side.bench[0].energy != {"Water": 1} or side.bench[0].power != "Rain Dance" or not side.bench[0].powerWorks:
+		_fail("Motion shows Rain Dance as %s" % side.bench[0])
+	step.call("Attach", {"card": "102"})
+	if not side.energyUsed:
+		_fail("Motion forgets the Energy of the turn")
+	step.call("Inflict", {"text": "Asleep"})
+	if side.bench[0].powerWorks:
+		_fail("Motion keeps Rain Dance on for an Asleep Blastoise")
+	step.call("KnockOut", {"card": "2"})
+	side.discard.sort()
+	if side.discard != ["102", "102", "2", "63"]:
+		_fail("Motion discards %s with a bred Blastoise" % [side.discard])
 
 const PAYMENTS := [["Lightning", "Lightning"], ["Lightning", "Fighting"], ["Lightning", "Colorless2"], ["Fighting", "Fighting"], ["Fighting", "Colorless2"], ["Colorless2"]]
 
@@ -370,14 +415,14 @@ const WAITING := {
 	"mulligan": [["Mulligan", 1]], "bonus": [["Bonus", 0]], "prize": [["Prize", 0]], "replace": [["Replace", 1]],
 	"prize-and-replace": [["Prize", 0], ["Replace", 1]], "lure": [["Lure", 0]], "lass": [["Lass", 0], ["Lass", 1]], "lass-one": [["Lass", 1]],
 	"trade": [["Trade", 0]], "retrieve": [["Retrieve", 0]], "energy": [["Energy", 0]], "discard": [["Discard", 0]], "search": [["Search", 0]], "target": [["Target", 0]], "strip": [["Strip", 0]],
-	"find": [["Find", 0]]}
+	"find": [["Find", 0]], "offer": [["Offer", 0]], "fetch": [["Fetch", 0]]}
 
 func _waiting(suffix: String) -> void:
 	var headlines := {"Menu": "Your turn", "Active": "Choose your Active", "Bench": "Choose your Bench", "Mulligan": "Look at your phone",
 		"Bonus": "Choose extra cards", "Prize": "Take a Prize", "Replace": "Choose a new Active", "Lure": "Choose for Lure",
 		"Lass": "Look at your phone", "Trade": "Choose a card to trade", "Retrieve": "Take back Energy", "Energy": "Choose an Energy",
 		"Discard": "Discard two cards", "Search": "Search your deck", "Target": "Choose a Pokémon", "Strip": "Remove up to 2 Energy",
-		"Find": "Take back a Trainer"}
+		"Find": "Take back a Trainer", "Offer": "Choose a Pokémon to trade", "Fetch": "Search your deck"}
 	for name in WAITING:
 		var setup: bool = name in ["both-active", "one-active", "bench", "mulligan", "bonus"]
 		await _show("setup" if setup else "turn", func(state):
@@ -932,6 +977,7 @@ func _run() -> void:
 	_times()
 	await _attack_in_order()
 	await _buttons_in_motion()
+	_falling()
 	await _every_motion("")
 	bridge.swapped = true
 	await _every_motion("-swapped")
