@@ -17,7 +17,7 @@ bash build.sh apk                # build/2048-debug.apk, and checks its signer
 
 `prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout. The SDK reads no touches without a model, although this game uses only fingers. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
 
-**Signing key.** Before the first APK build, copy `build/home/Library/Application Support/Godot/keystores/debug.keystore` from `texas-holdem/` in the main checkout to the same path here. `build.sh apk` refuses any other key.
+**Signing key.** `build.sh apk` works only with the one key that all Godot games share. If it is missing here, the script stops and prints the command that copies it.
 
 ## Install
 
