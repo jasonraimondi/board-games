@@ -1,5 +1,6 @@
 extends SceneTree
 
+# On Board a plugin's Boolean arrives as an int.
 class Bridge extends RefCounted:
 	var socket := StreamPeerTCP.new()
 
@@ -11,11 +12,11 @@ class Bridge extends RefCounted:
 	func tableBoard() -> String:
 		return ask("board").get_string_from_utf8()
 
-	func tableAct(command: String) -> bool:
-		return ask("act " + command).get_string_from_utf8() == "true"
+	func tableAct(command: String) -> int:
+		return int(ask("act " + command).get_string_from_utf8() == "true")
 
-	func menuOpen() -> bool:
-		return false
+	func menuOpen() -> int:
+		return 0
 
 	func tableQr() -> PackedByteArray:
 		return ask("qr")

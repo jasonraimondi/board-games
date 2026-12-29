@@ -41,17 +41,18 @@ func happen(state: Dictionary, happenings: Array) -> void:
 			event.merge(happening[2], true)
 		state.events.append(event)
 
-func menuOpen() -> bool:
-	return menu
+# On Board a plugin's Boolean arrives as an int.
+func menuOpen() -> int:
+	return int(menu)
 
 func tableQr() -> PackedByteArray:
 	var pixels := PackedByteArray()
 	pixels.resize(512 * 512)
 	return pixels
 
-func tableAct(command: String) -> bool:
+func tableAct(command: String) -> int:
 	sent.append(command)
-	return true
+	return 1
 
 func cardImage(number: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes("res://card-images/assets/cards/%s.jpg" % number)
@@ -70,15 +71,15 @@ class System extends RefCounted:
 	func initialize(_app_id: String) -> void:
 		pass
 
-	func are_services_ready() -> bool:
-		return bound
+	func are_services_ready() -> int:
+		return int(bound)
 
 	func set_pause_context(context: String) -> void:
 		if bound:
 			contexts.append(JSON.parse_string(context))
 
-	func activate_touch(_model: String, _position: float, _rotation: float, _persistence: int, _fast: bool) -> bool:
-		return true
+	func activate_touch(_model: String, _position: float, _rotation: float, _persistence: int, _fast: bool) -> int:
+		return 1
 
 	func subscribe_touch() -> void:
 		pass

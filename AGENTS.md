@@ -21,6 +21,8 @@
 
 `isOnDevice` is false on the Mac, so browser play skips the code that Board runs. Test that code with simulated contacts: no Pieces, one Piece, and a finger only. `reef-pairs/tests/board.test.ts` has a bridge stub to copy. Godot tests replace the Android plugin with a stand-in.
 
+In Godot 4.6 a Kotlin `Boolean` returned by a plugin reaches GDScript as an int, and `int == bool` is a script error: wrap it in `bool()` before a comparison, and make stand-ins return an int.
+
 Report these as "not tested on Board" until someone has tried them there since your change: touch and Piece tracking, drag feel, the settings button, and the start of the Android plugin.
 
 ## Builds and installs

@@ -386,7 +386,7 @@ func _board_menu() -> bool:
 	board._contacts([_contact(52, 1, fold)])
 	board._contacts([])
 	await _step(3)
-	if _audible() or bridge.index != 3:
+	if board.motion.running() or _audible() or bridge.index != 3:
 		_fail("The game goes on under Board's menu")
 	bridge.menu = false
 	await _frame()

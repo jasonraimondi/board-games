@@ -990,11 +990,17 @@ func _board_menu() -> void:
 	var menu: Vector2 = board.targets.menu.get_center()
 	board.block_until = 0
 	_down(52, menu)
+	var earlier: Callable = bridge.change
+	bridge.change = func(state):
+		earlier.call(state)
+		bridge.happen(state, [["Attach", 1, {"pokemon": 5, "card": "98"}]])
 	board.calm_since = Time.get_ticks_msec() - 10000
 	board.next_refresh = 0
 	await _frame()
 	if not bridge.sent.is_empty() or not board.modal.is_empty():
 		_fail("The game goes on under Board's menu: %s" % [bridge.sent])
+	if board.motion.running() or _audible():
+		_fail("Motion or sound starts under Board's menu")
 	bridge.menu = false
 	board.next_refresh = 0
 	await _frame()
@@ -1002,6 +1008,8 @@ func _board_menu() -> void:
 	board._contacts([])
 	if not board.modal.is_empty():
 		_fail("The touch that closed Board's menu reached the game")
+	if board.motion.running() or _audible():
+		_fail("Changes under Board's menu were replayed")
 	if not bridge.sent.is_empty():
 		_fail("The computer moves as soon as Board's menu closes")
 	_choose("RESUME")

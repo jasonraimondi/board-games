@@ -5,8 +5,9 @@ var index := 0
 var failure := ""
 var menu := false
 
-func menuOpen() -> bool:
-	return menu
+# On Board a plugin's Boolean arrives as an int.
+func menuOpen() -> int:
+	return int(menu)
 
 func familyBoard() -> String:
 	return steps[index].get_slice("\t", 1)
@@ -14,13 +15,13 @@ func familyBoard() -> String:
 func familyQr() -> PackedByteArray:
 	return FileAccess.get_file_as_bytes("res://build/board-qr.bin")
 
-func familyAction(command: String, revision: int) -> bool:
+func familyAction(command: String, revision: int) -> int:
 	var expected := steps[index].get_slice("\t", 0)
 	if command != expected or revision != JSON.parse_string(familyBoard()).revision:
 		failure = "Expected %s at step %d, got %s or stale revision" % [expected, index, command]
-		return false
+		return 0
 	index += 1
-	return true
+	return 1
 
 func familyMix(_amount: int) -> PackedInt32Array:
 	return PackedInt32Array([10, 8, 6, 8])
@@ -36,15 +37,15 @@ class System extends RefCounted:
 	func initialize(_app_id: String) -> void:
 		pass
 
-	func are_services_ready() -> bool:
-		return bound
+	func are_services_ready() -> int:
+		return int(bound)
 
 	func set_pause_context(context: String) -> void:
 		if bound:
 			contexts.append(JSON.parse_string(context))
 
-	func activate_touch(_model: String, _position: float, _rotation: float, _persistence: int, _fast: bool) -> bool:
-		return true
+	func activate_touch(_model: String, _position: float, _rotation: float, _persistence: int, _fast: bool) -> int:
+		return 1
 
 	func subscribe_touch() -> void:
 		pass
