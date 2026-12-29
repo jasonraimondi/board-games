@@ -1,14 +1,35 @@
 import { bounds, cellsOf, isLegal } from './island.ts'
-import { contains, doneArea, draftSlots, isTurned, seatAreas, tableToCell, type Point, type Rect } from './layout.ts'
+import { contains, doneArea, draftSlots, isTurned, seatAreas, tableToCell, type Column, type Point, type Rect } from './layout.ts'
 import { tileToPlace, turnOf } from './match.ts'
 import { dragOf, moveOf, type Plan, type Table, type Target } from './plan.ts'
-import type { Match, Player, Seat, Slot } from './types.ts'
+import type { Match, Player, Seat, Slot, Tile } from './types.ts'
 
 const openIn = (column: readonly Slot[]) =>
   column.flatMap((slot, index) => slot.claimedBy === undefined ? [index] : [])
 
 /** The column the active pawn claims from: the current one in the opening, then the next one. */
 export const claimColumn = ({ phase }: Match) => phase.kind === 'opening' ? 'current' : 'next'
+
+/** The two sides of the row take turns, so a tile that was picked never moves under its Piece. */
+export function sideOf({ deck, next }: Match, column: 'current' | 'next'): Column {
+  const columnsToCome = deck.length / 4 + (next.length > 0 ? 1 : 0)
+  return (columnsToCome % 2 === 1) === (column === 'current') ? 'left' : 'right'
+}
+
+export const slotAreas = (match: Match, column: 'current' | 'next') => draftSlots[sideOf(match, column)]
+
+export type Claimed = { readonly tile: Tile; readonly area: Rect }
+
+/** The tiles that a seat has picked and not placed for good, in the order of its turns. Its Pieces belong on them. */
+export function claimedTiles(match: Match, seat: Seat): readonly Claimed[] {
+  const { phase } = match
+  const from = phase.kind === 'playing' ? phase.slot : 0
+  return (['current', 'next'] as const).flatMap(column =>
+    match[column].flatMap(({ tile, claimedBy }, index): readonly Claimed[] => {
+      const area = slotAreas(match, column)[index]
+      return !area || claimedBy !== seat || column === 'current' && index < from ? [] : [{ tile, area }]
+    }))
+}
 
 export function turnState(match: Match): Pick<Table, 'active' | 'openSlots'> {
   const turn = turnOf(match)
@@ -57,7 +78,7 @@ export function tableOf(match: Match, plan: Plan, { now, canFingerPick }: Pick<T
       return player && cellIn(player, { x, y })
     },
     targetAt(x, y) {
-      const slot = draftSlots[claimColumn(match)].findIndex(area => contains(area, { x, y }))
+      const slot = slotAreas(match, claimColumn(match)).findIndex(area => contains(area, { x, y }))
       if (slot >= 0) return { kind: 'slot', slot }
       const done = doneButton(match, plan)
       if (done && contains(done.area, { x, y })) return { kind: 'done', seat: done.seat }

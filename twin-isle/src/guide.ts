@@ -1,8 +1,9 @@
-import { hasPieceToPick, type App } from './app.ts'
+import { hasPiece, type App } from './app.ts'
 import { colorNames } from './colors.ts'
 import { isLegal, legalPlacements } from './island.ts'
 import { tileToPlace, turnOf } from './match.ts'
 import { dragOf, moveOf, type Plan } from './plan.ts'
+import type { Setup } from './setup.ts'
 import type { Match, Seat } from './types.ts'
 
 export const seatNames = ['Coral', 'Amber', 'Indigo', 'Plum'] as const
@@ -13,7 +14,7 @@ export const nameOf = ({ colors }: Partial<Pick<App, 'colors'>>, seat: Seat): st
   return color ? colorNames[color] : seatNames[seat]
 }
 
-type Step = 'pick' | 'picked' | 'pickPiece' | 'pickEitherWay' | 'aiming' | 'pickAgain' | 'pickedPiece' | 'drag' | 'drop' | 'fix' | 'done' | 'pickInstead' | 'goesAway'
+type Step = 'pick' | 'picked' | 'pickPiece' | 'movePiece' | 'pickEitherWay' | 'aiming' | 'pickAgain' | 'pickedPiece' | 'drag' | 'drop' | 'fix' | 'done' | 'pickInstead' | 'goesAway'
 /** What to touch next. `island` is where a tile in the hand should go. */
 export type Target = 'slots' | 'tile' | 'island' | 'rotate' | 'done'
 /** `action` is for the whole table, and `say` is for the player whose turn it is. */
@@ -23,10 +24,11 @@ const steps: Readonly<Record<Step, Lines>> = {
   pick: { action: 'Pick a tile', say: 'Pick a tile', target: 'slots' },
   picked: { action: 'Picked!', hint: 'Tap another to change', say: 'Picked! Tap another to change', target: 'slots' },
   pickPiece: { action: 'Pick a tile', hint: 'Put your Piece on it', say: 'Put your Piece on a tile', target: 'slots' },
+  movePiece: { action: 'Pick a tile', hint: 'Move your Piece to it', say: 'Move your Piece to a new tile', target: 'slots' },
   pickEitherWay: { action: 'Pick a tile', hint: 'Use a Piece or a finger', say: 'Put your Piece on a tile, or tap one', target: 'slots' },
   aiming: { action: 'Pick a tile', hint: 'Keep your Piece still', say: 'Keep your Piece still', target: 'slots' },
   pickAgain: { action: 'Pick a tile', hint: 'Lift your Piece first', say: 'Lift your Piece. Then put it on a tile', target: 'slots' },
-  pickedPiece: { action: 'Picked!', hint: 'Move it to change', say: 'Picked! Move your Piece to change', target: 'slots' },
+  pickedPiece: { action: 'Picked!', hint: 'Move it to change', say: 'Picked! Leave your Piece there', target: 'slots' },
   drag: { action: 'Picks next', hint: 'Place your tile first', say: 'Place your tile, then pick', target: 'tile' },
   drop: { action: 'Picks next', hint: 'Place your tile first', say: 'Drop it where it fits', target: 'island' },
   fix: { action: 'Picks next', hint: 'Place your tile first', say: 'It does not fit here. Rotate or move it', target: 'rotate' },
@@ -35,7 +37,7 @@ const steps: Readonly<Record<Step, Lines>> = {
   goesAway: { action: 'No room', hint: 'The tile goes away', say: 'No room. This tile goes away' },
 }
 
-type Moment = Pick<App, 'match' | 'plan' | 'isAgain'> & Partial<Pick<App, 'pieces' | 'strays' | 'colors'>> & { readonly match: Match }
+type Moment = Pick<App, 'match' | 'plan' | 'isAgain'> & Partial<Pick<App, 'pieces' | 'strays' | 'colors' | 'glyphColors'>> & { readonly match: Match }
 
 /** Where the seat's own tile is, whether or not it is the seat's turn. */
 function tileState(match: Match, plan: Plan, seat: Seat) {
@@ -62,14 +64,16 @@ function stepOf(match: Match, plan: Plan, seat: Seat): Step {
   }
 }
 
-function activeStep({ match, plan, pieces, strays = [] }: Moment, seat: Seat): Step {
+function activeStep(moment: Moment, seat: Seat): Step {
+  const { match, plan, pieces, colors, strays = [] } = moment
   const step = stepOf(match, plan, seat)
-  if (!pieces || pieces.owners.size === 0) return step
-  if (!hasPieceToPick({ match, pieces })) return step === 'pick' ? 'pickEitherWay' : step
+  if (!pieces || !colors || colors.size === 0) return step
+  if (!hasPiece(moment, seat)) return step === 'pick' ? 'pickEitherWay' : step
   if (step !== 'pick' && step !== 'picked' && step !== 'pickInstead') return step
   if (pieces.aim && pieces.aim.slot !== moveOf(plan, seat).claim) return 'aiming'
   if (step === 'picked') return 'pickedPiece'
-  return strays.some(stray => stray.seat === seat && stray.advice === 'again') ? 'pickAgain' : 'pickPiece'
+  if (strays.some(stray => stray.seat === seat && stray.advice === 'again')) return 'pickAgain'
+  return match.phase.kind === 'opening' ? 'pickPiece' : 'movePiece'
 }
 
 export type TurnGuide = {
@@ -125,8 +129,7 @@ export function trayGuide(moment: Moment, seat: Seat): TrayGuide {
 }
 
 /** For a seat that acts for itself, not for the table. */
-function ownWords({ match, plan, strays = [] }: Moment, seat: Seat) {
-  if (strays.some(stray => stray.seat === seat && stray.advice === 'back')) return 'Take your Piece back'
+function ownWords({ match, plan }: Moment, seat: Seat) {
   switch (tileState(match, plan, seat)) {
     case 'waiting': return 'Place your tile'
     case 'held': return steps.drop.say
@@ -134,18 +137,18 @@ function ownWords({ match, plan, strays = [] }: Moment, seat: Seat) {
     case 'fits': return match.next.length > 0 ? 'Placed. You pick soon' : 'Placed'
     case 'stuck': return 'No room for this tile'
     case 'none':
-      if (match.phase.kind === 'opening') return match.phase.pawns.includes(seat) ? 'You pick soon' : 'Picked'
-      return match.next.length > 0 ? 'Placed' : 'All placed'
+      if (match.phase.kind === 'opening') return match.phase.pawns.includes(seat) ? 'You pick soon' : 'Your tile'
+      return match.next.length > 0 ? 'Your next tile' : 'All placed'
   }
 }
 
 /** The two rounds that work differently, explained in the space where the next column would be. */
-export function roundNote({ phase, next, players }: Match): { readonly title: string; readonly text: string } | undefined {
+export function roundNote({ phase, next, players }: Match, pickWith: Setup['pickWith']): { readonly title: string; readonly text: string } | undefined {
   const isDuel = players.length === 2
   if (phase.kind === 'opening') {
-    return { title: 'Opening', text: `Everyone picks ${isDuel ? 'two tiles' : 'one tile'}. The order is random.` }
+    return { title: 'Opening', text: `Everyone picks ${!isDuel ? 'one tile' : pickWith === 'pieces' ? 'two tiles, one with each Piece' : 'two tiles'}. The order is random.` }
   }
   if (phase.kind === 'playing' && next.length === 0) {
-    return { title: 'Last round', text: `Place your last ${isDuel ? 'tiles' : 'tile'}. There is nothing left to pick.` }
+    return { title: 'Last round', text: `Place your last ${isDuel ? 'tiles' : 'tile'}. ${pickWith === 'pieces' ? 'Take your Pieces off the row now.' : 'There is nothing left to pick.'}` }
   }
 }

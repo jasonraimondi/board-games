@@ -9,16 +9,16 @@ import type { Island, Match, Seat } from '../src/types.ts'
 
 type Spot = readonly [x: number, y: number]
 
-const current: readonly Spot[] = [[856, 288], [856, 456], [856, 624], [856, 792]]
-const next: readonly Spot[] = [[1064, 288], [1064, 456], [1064, 624], [1064, 792]]
+const current: readonly Spot[] = [[856, 252], [856, 444], [856, 636], [856, 828]]
+const next: readonly Spot[] = [[1064, 252], [1064, 444], [1064, 636], [1064, 828]]
 const rotateSouthWest: Spot = [120, 908]
 /** Beside the tile that every last-round test here places at 1,0 and 2,0. */
 const doneSouthWest: Spot = [600, 876]
-const southNewGame: Spot = [960, 1012]
+const southNewGame: Spot = [936, 1048]
 const corner: Record<Seat, Spot> = { 0: [492, 276], 1: [1428, 276], 2: [492, 804], 3: [1428, 804] }
 const south = {
-  five: [860, 784], seven: [1060, 784], centered: [960, 856], complete: [960, 924], start: [1004, 1004], sound: [804, 1012],
-  keep: [960, 552], end: [960, 664], again: [924, 1012], change: [1080, 1012],
+  five: [860, 784], seven: [1060, 784], centered: [960, 856], complete: [960, 924], start: [1004, 1004], sound: [804, 1012], soundInPlay: [804, 1048],
+  keep: [492, 816], end: [492, 928], again: [924, 1012], change: [1080, 1012],
 } as const satisfies Record<string, Spot>
 const north = (spot: Spot): Spot => [1920 - spot[0], 1080 - spot[1]]
 
@@ -174,16 +174,16 @@ test('pausing drops a drag and a half-made button tap but keeps the preview', ()
   assert.equal(game.app.asking, undefined)
 })
 
-test('an open question covers the draft but not the islands, and Keep playing keeps the game', () => {
+test('an open question covers one island and not the row, others go on, and Keep playing keeps the game', () => {
   const game = playing()
   game.tap(southNewGame)
   assert.equal(game.app.asking, 'south')
-  game.tap([1140, 624])
-  assert.equal(game.claim(2), undefined)
-  game.drag([84, 688], [564, 864])
+  game.tap([492, 700])
+  assert.equal(game.app.asking, 'south')
+  game.drag([1836, 392], [1356, 216])
   game.tap(south.keep)
   assert.equal(game.app.asking, undefined)
-  assert.deepEqual(game.placement(2), { at: { x: 1, y: 0 }, turn: 0 })
+  assert.deepEqual(game.placement(1), { at: { x: 1, y: 0 }, turn: 0 })
   assert.deepEqual(game.match.phase, { kind: 'playing', slot: 0 })
 })
 
@@ -237,14 +237,15 @@ test('the far side can set up the 7×7 game with bonuses', () => {
 
 test('a double tap on Start does not ask for a new game', () => {
   const game = drive(createApp())
+  const startOverNewGame: Spot = [1004, 1040]
   game.tap(corner[0])
   game.tap(corner[1])
-  game.tap(south.start)
+  game.tap(startOverNewGame)
   game.wait(299)
-  game.tap(south.start)
+  game.tap(startOverNewGame)
   assert.equal(game.app.asking, undefined)
   game.wait(1)
-  game.tap(south.start)
+  game.tap(startOverNewGame)
   assert.equal(game.app.asking, 'south')
 })
 
@@ -306,10 +307,10 @@ test('muting works during a drag and does not let go of the tile', () => {
   const game = playing()
   game.send(1, 'down', [84, 688])
   game.send(1, 'move', [564, 864])
-  game.tap(south.sound)
+  game.tap(south.soundInPlay)
   assert.equal(game.app.isMuted, true)
   assert.equal(dragOf(game.app.plan, 2)?.seat, 2)
-  game.tap(north(south.sound))
+  game.tap(north(south.soundInPlay))
   assert.equal(game.app.isMuted, false)
 })
 

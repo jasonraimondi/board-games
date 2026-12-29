@@ -132,6 +132,8 @@
       font-size: 28px;
     }
     & .rotate svg { width: 34px; height: 34px; }
+    & .later { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; }
+    & .later .tile { width: 88px; height: 44px; outline-width: 3px; }
     & .rotate.lit { color: var(--ink); background: var(--paper); border-color: var(--ink); }
   }
   .well {
@@ -152,8 +154,9 @@
     & .pointer { flex: none; width: 120px; height: 72px; }
     & p { font-size: 26px; line-height: 1.12; }
   }
+  .well.crowded { justify-content: start; gap: 6px; padding-block: 6px; & p, .tray.rests & p { font-size: 23px; } }
   .tray:is(.acts, .places, .rests) .well { color: var(--text); background: none; }
-  .tray.rests .well { & p { font-size: 22px; opacity: .8; } & .tile { opacity: .5; } }
+  .tray.rests .well { & p { font-size: 22px; opacity: .8; } & .tile { opacity: 1; } }
   .tray:is(.acts, .places) .well .tile { outline: 5px solid var(--lamp); }
   .tray.acts { --beckon: var(--paper); }
   .by-piece .tray.acts .well .tile { outline-color: var(--paper); }
@@ -190,15 +193,17 @@
   }
   .slot {
     --beckon: #fff;
-    & .tile { width: 176px; height: 88px; }
-    & .pawn { position: absolute; inset: 16px 60px; }
+    & .tile { position: relative; width: 176px; height: 88px; }
+    & > .pawn { position: absolute; inset: 16px 60px; }
+    &.moves .berth { box-shadow: 0 0 0 7px var(--paper), 0 0 24px 10px var(--paper); animation: swell 700ms ease-in-out infinite alternate; }
     & .pending { inset: 6px 50px; width: 76px; height: 76px; }
     &[data-state='leaving'] .tile { opacity: .35; }
     &[data-state='taken'] .tile { opacity: .6; }
     &[data-state='gone'] { border: 2px dashed var(--deep); }
     &[data-state='unclaimed'] .tile { opacity: .35; }
     &[data-state='later'] .tile { opacity: .4; }
-    .picked &[data-state='open']:not(:has(.pending)) .tile { opacity: .6; }
+    &:not([data-state='leaving']) .berth + .tile { opacity: 1; }
+    .picked &[data-state='open']:not(:has(.berth)) .tile { opacity: .6; }
   }
   .ring {
     position: absolute;
@@ -211,6 +216,24 @@
       stroke-dasharray: 1;
       animation: run-out var(--time) linear both;
     }
+  }
+  .berth {
+    position: absolute;
+    inset: -46px -4px;
+    background: var(--seat);
+    border-radius: 12px;
+    box-shadow: 0 0 0 3px var(--ink);
+    & .pawn { position: absolute; inset: auto auto 6px 6px; width: 32px; height: 32px; --seat: var(--paper); }
+    & .pawn:last-child { inset: 6px 6px auto auto; rotate: 180deg; }
+  }
+  .slot .ring { inset: -48px -6px; }
+  .way {
+    display: grid;
+    place-items: center;
+    animation: swell 700ms ease-in-out infinite alternate;
+    &.back { rotate: 180deg; }
+    & path { fill: none; stroke: var(--paper); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+    & .rim { stroke: var(--ink); stroke-width: 18; }
   }
   .ring.aim rect { animation-name: fill-up; }
   /* White does not show on the lighter colors of the Pieces. */
@@ -257,7 +280,7 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      height: 112px;
+      height: 96px;
       padding-inline: 12px;
       color: var(--on-seat);
       text-align: start;
@@ -265,15 +288,19 @@
       border-radius: var(--radius);
       box-shadow: inset 0 0 0 5px var(--paper);
       &.shared { justify-content: center; color: var(--ink); text-align: center; background: var(--paper); & span { justify-content: center; } }
-      & i { flex: none; display: grid; place-items: center; width: 88px; height: 88px; background: var(--paper); border-radius: 50%; }
-      & i .pawn { width: 60px; height: 60px; }
-      & p { font-size: 26px; line-height: 28px; }
-      & b { display: block; font-size: 33px; line-height: 40px; white-space: nowrap; }
-      & span { display: flex; align-items: center; gap: 6px; height: 28px; font-size: 20px; white-space: nowrap; }
+      & i { flex: none; display: grid; place-items: center; width: 76px; height: 76px; background: var(--paper); border-radius: 50%; }
+      & i .pawn { width: 54px; height: 54px; }
+      & p { font-size: 24px; line-height: 25px; }
+      & b { display: block; font-size: 33px; line-height: 36px; white-space: nowrap; }
+      & span { display: flex; align-items: center; gap: 6px; height: 25px; font-size: 20px; white-space: nowrap; }
       & span .pawn { width: 26px; height: 26px; }
     }
-    & .round { position: absolute; inset: 116px 0 8px 288px; display: grid; place-content: center; font-size: 19px; white-space: nowrap; font-variant-numeric: lining-nums; }
-    & .verdict { padding-block-start: 12px; font-size: 38px; line-height: 56px; }
+    & .round { position: absolute; inset: 102px 0 0 252px; display: grid; place-content: center; font-size: 19px; white-space: nowrap; font-variant-numeric: lining-nums; }
+  }
+  .verdict {
+    color: var(--paper);
+    text-align: center;
+    & p { padding-block-start: 12px; font-size: 38px; line-height: 56px; }
     & small { display: block; font-size: 22px; line-height: 26px; }
   }
 
@@ -388,6 +415,7 @@
     border-radius: 50%;
     box-shadow: 0 0 0 5px #fff;
   }
+  .gap { border: 8px dashed var(--paper); border-radius: 12px; animation: beckon 700ms ease-in-out infinite alternate; }
   .notice.refused { --seat: var(--danger); --on-seat: #fff; }
   .notice {
     display: grid;

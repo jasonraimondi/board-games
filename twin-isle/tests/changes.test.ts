@@ -34,7 +34,7 @@ test('a tap on the row before the own tile is placed calls the active seat', () 
 
 test('the last opening claim deals the next column without moving one over', () => {
   const { changes } = step(act(opening, playing[0]), playing[1])
-  assert.deepEqual(changes, [{ kind: 'dealt', hasMoved: false }, { kind: 'turn', seat: 2 }])
+  assert.deepEqual(changes, [{ kind: 'dealt' }, { kind: 'turn', seat: 2 }])
 })
 
 test('a placed tile reports its cells and points, then the next turn', () => {
@@ -49,7 +49,7 @@ test('the last turn of a round moves the next column over', () => {
   const { after } = step(firstTurn, beside)
   const { changes } = step(after, { ...beside, claim: 1 })
   assert.deepEqual(changes.map(change => change.kind), ['placed', 'dealt', 'turn'])
-  assert.deepEqual(changes[1], { kind: 'dealt', hasMoved: true })
+  assert.deepEqual(changes[1], { kind: 'dealt' })
 })
 
 test('a tile with no room is a discard, and the last one ends the game', () => {
@@ -72,7 +72,7 @@ test('a new game calls the first player and compares nothing with the old one', 
 
 test('the turn sound waits for the placing sound, and so does the end', () => {
   const placed = { kind: 'placed', seat: 2, cells: [], points: 0 } as const
-  assert.deepEqual(cuesFor([placed, { kind: 'dealt', hasMoved: true }, { kind: 'turn', seat: 1 }]), [
+  assert.deepEqual(cuesFor([placed, { kind: 'dealt' }, { kind: 'turn', seat: 1 }]), [
     { tune: 'place', after: 0 }, { tune: 'turn', after: 0.35 },
   ])
   assert.deepEqual(cuesFor([{ kind: 'discarded', seat: 1 }, { kind: 'over' }]), [

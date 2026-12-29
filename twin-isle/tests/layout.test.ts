@@ -19,9 +19,9 @@ const bothSides = (...names: (keyof typeof controls)[]): Named =>
 const playing: Named = [
   ...seats.flatMap(seat => (['island', 'well', 'rotate', 'badge'] as const)
     .map(area => [`${area} ${seat}`, seatAreas[seat][area]] as const)),
-  ...draftSlots.current.map((area, index) => [`current ${index}`, area] as const),
-  ...draftSlots.next.map((area, index) => [`next ${index}`, area] as const),
-  ...bothSides('newGame', 'sound'),
+  ...draftSlots.left.map((area, index) => [`left ${index}`, area] as const),
+  ...draftSlots.right.map((area, index) => [`right ${index}`, area] as const),
+  ...bothSides('newGame', 'soundInPlay'),
 ]
 const screens: readonly Named[] = [
   playing,
@@ -78,10 +78,24 @@ test('each large pawn sits between its tray and its player', () => {
 })
 
 test('the draft and the center strips fill the middle', () => {
-  assert.deepEqual(draftSlots.current.map(({ x, y }) => [x, y]), [[768, 244], [768, 412], [768, 580], [768, 748]])
-  assert.deepEqual(draftSlots.next.map(({ x, y }) => [x, y]), [[976, 244], [976, 412], [976, 580], [976, 748]])
-  for (const { width, height } of [...draftSlots.current, ...draftSlots.next]) assert.deepEqual([width, height], [176, 88])
-  assert.deepEqual(controls.strip, { north: box(768, 24, 384, 196), south: box(768, 860, 384, 196) })
+  assert.deepEqual(draftSlots.left.map(({ x, y }) => [x, y]), [[768, 208], [768, 400], [768, 592], [768, 784]])
+  assert.deepEqual(draftSlots.right.map(({ x, y }) => [x, y]), [[976, 208], [976, 400], [976, 592], [976, 784]])
+  for (const { width, height } of [...draftSlots.left, ...draftSlots.right]) assert.deepEqual([width, height], [176, 88])
+  assert.deepEqual(controls.strip, { north: box(768, 8, 384, 150), south: box(768, 922, 384, 150) })
+})
+
+test('Pieces fit side by side on every tile, and cover no button, island, tray or question', () => {
+  const pieceWidth = 173
+  const middles = [...draftSlots.left, ...draftSlots.right].map(({ x, y }) => ({ x: x + 88, y: y + 44 }))
+  const covered = middles.map(({ x, y }) => box(x - pieceWidth / 2, y - pieceWidth / 2, pieceWidth, pieceWidth))
+  for (const [index, a] of middles.entries()) {
+    for (const b of middles.slice(index + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) - pieceWidth >= 19)
+  }
+  const others = [
+    ...seatAreas.flatMap(({ tray, island }) => [tray, island]),
+    ...(['strip', 'question', 'newGame', 'soundInPlay'] as const).flatMap(name => [controls[name].north, controls[name].south]),
+  ]
+  for (const piece of covered) for (const other of others) assert.equal(overlap(piece, other), false)
 })
 
 test('no tappable area overlaps another, the settings button or the table edge', () => {

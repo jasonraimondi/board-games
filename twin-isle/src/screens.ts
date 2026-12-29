@@ -9,7 +9,7 @@ export const pawn = (seat: Seat, state = '') =>
   `<svg class="pawn ${state}" data-seat="${seat}" viewBox="0 0 56 56" aria-hidden="true"><use href="#pawn-${seat}"/></svg>`
 
 export function titleMarkup(setup: Setup) {
-  const hint = canStart(setup) ? `${setup.seats.length} players`
+  const hint = canStart(setup) ? `${setup.seats.length} players${setup.pickWith === 'pieces' && setup.seats.length === 2 ? ', two Pieces each' : ''}`
     : setup.pickWith === 'pieces' ? 'Put 2 to 4 Pieces in the rings' : 'Tap 2 to 4 corners to sit'
   return `<h1>Twin Isle</h1><p>${hint}</p>`
 }
@@ -70,12 +70,12 @@ function roundOf({ players, deck, next }: Match) {
 const listOf = (names: readonly string[]) =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('')
 
-export function stripMarkup(named: Named, match: Match, bonuses: Setup['bonuses'], turn: TurnGuide | undefined) {
-  if (!turn) {
-    const names = result(match, bonuses).winners.map(seat => nameOf(named, seat))
-    return names.length > 1
-      ? `<p class="verdict">Shared win</p><small>${listOf(names)}</small>` : `<p class="verdict">${listOf(names)} wins</p>`
-  }
+export function verdictMarkup(named: Named, match: Match, bonuses: Setup['bonuses']) {
+  const names = result(match, bonuses).winners.map(seat => nameOf(named, seat))
+  return names.length > 1 ? `<p>Shared win</p><small>${listOf(names)}</small>` : `<p>${listOf(names)} wins</p>`
+}
+
+export function stripMarkup(match: Match, turn: TurnGuide) {
   const { round, total } = roundOf(match)
   const { placing = [] } = turn
   if (placing.length > 1) {
@@ -87,8 +87,8 @@ export function stripMarkup(named: Named, match: Match, bonuses: Setup['bonuses'
     <p class="round">Round ${round}<br>of ${total}</p>`
 }
 
-export function noteMarkup(match: Match) {
-  const note = roundNote(match)
+export function noteMarkup(match: Match, pickWith: Setup['pickWith']) {
+  const note = roundNote(match, pickWith)
   return note ? `<h2>${note.title}</h2><p>${note.text}</p>` : ''
 }
 
@@ -106,9 +106,9 @@ export function resultMarkup(named: Named, match: Match, { centered, complete }:
   return `<table>${heading}${scores.map(row).join('')}</table>`
 }
 
-export function finalTrayMarkup(named: Named, match: Match, bonuses: Setup['bonuses'], seat: Seat) {
+export function finalTrayMarkup(named: Named, match: Match, bonuses: Setup['bonuses'], { seat, isPieceLeft }: { seat: Seat; isPieceLeft: boolean }) {
   const { scores, winners } = result(match, bonuses)
   const total = scores.find(earned => earned.seat === seat)?.score
   return `<header>${pawn(seat)}<h2>${nameOf(named, seat)}</h2></header>
-    <div class="well final"><output aria-label="Final score">${total}</output><p>${winners.includes(seat) ? 'Winner' : 'points'}</p></div>`
+    <div class="well final"><output aria-label="Final score">${total}</output><p>${winners.includes(seat) ? 'Winner' : 'points'}</p>${isPieceLeft ? '<p>Take your Piece off the row</p>' : ''}</div>`
 }

@@ -7,9 +7,10 @@ import type { Change } from '../src/changes.ts'
 import { fromBoard, piecesOn } from '../src/contacts.ts'
 import { playFrame } from '../src/frame.ts'
 import { trayGuide, turnGuide } from '../src/guide.ts'
-import { homes, seatAreas, slotUnder } from '../src/layout.ts'
+import { draftSlots, homes, seatAreas, slotUnder } from '../src/layout.ts'
 import { start, turnOf } from '../src/match.ts'
 import { createPlan } from '../src/plan.ts'
+import { claimedTiles } from '../src/table.ts'
 import { tiles } from '../src/tiles.ts'
 import type { Seat } from '../src/types.ts'
 
@@ -22,8 +23,8 @@ Object.assign(globalThis, { window: { BoardSDK: {}, boardTouch } })
 const home: Record<Seat, Spot> = { 0: [164, 68], 1: [1690, 68], 2: [164, 1012], 3: [1756, 1012] }
 const corner: Record<Seat, Spot> = { 0: [492, 276], 1: [1428, 276], 2: [492, 804], 3: [1428, 804] }
 /** The middle of each open tile in the opening. */
-const row: readonly Spot[] = [[856, 288], [856, 456], [856, 624], [856, 792]]
-const next: readonly Spot[] = [[1064, 288], [1064, 456], [1064, 624], [1064, 792]]
+const row: readonly Spot[] = [[856, 252], [856, 444], [856, 636], [856, 828]]
+const next: readonly Spot[] = [[1064, 252], [1064, 444], [1064, 636], [1064, 828]]
 /** Made-up numbers. Two Pieces of each color, as in the set. */
 const colors: GlyphColors = new Map([
   [31, 'purple'], [51, 'purple'], [7, 'orange'], [22, 'orange'], [32, 'pink'], [23, 'pink'], [33, 'yellow'], [41, 'yellow'],
@@ -227,7 +228,7 @@ test('during a match a new Piece of the own color or of a free color is taken, a
   table.lift(7)
   table.put(32, home[2])
   table.wait(700)
-  assert.deepEqual([table.owners, table.app.colors.get(2)], [[[1, 22], [2, 32]], 'pink'])
+  assert.deepEqual([table.app.strays, table.app.colors.get(2)], [[], 'pink'])
   table.lift(32)
   table.wait(3100)
   table.put(41, home[2])
@@ -355,16 +356,13 @@ test('taking the Piece home after the pick keeps the pick', () => {
   assert.equal(table.app.match?.current[1]?.claimedBy, 2)
 })
 
-test('the Piece of another player and an unknown Piece never pick, and are asked to leave', () => {
+test('the Piece of another player and an unknown Piece never pick, and only the unknown one is told so', () => {
   const table = playing()
   table.put(22, row[0]!)
   table.put(40, row[2]!)
   table.wait(5000)
   assert.equal(table.claim, undefined)
-  assert.deepEqual(table.app.strays, [
-    { seat: 1, x: 856, y: 288, advice: 'back' }, { seat: undefined, x: 856, y: 624, advice: 'back' },
-  ])
-  assert.equal(trayGuide({ ...table.app, match: table.app.match! }, 1).say, 'Take your Piece back')
+  assert.deepEqual(table.app.strays, [{ x: 856, y: 636, advice: 'stranger' }])
 })
 
 test('a hand never picks while the player has a Piece, near the Piece or away from it', () => {
@@ -433,19 +431,160 @@ test('a new Piece in the home of a player whose Piece is gone becomes theirs', (
   assert.deepEqual(table.owners, [[1, 22], [2, 41]])
 })
 
-test('a Piece left standing does not pick for the next turn until it is lifted or moved', () => {
-  const table = playing([2, 2, 1])
+/** Drags the tile of Indigo or Amber from the tray, by default to the square beside their lighthouse. */
+function placeTile(table: ReturnType<typeof playing>, seat: 1 | 2, to: Spot = seat === 2 ? [564, 864] : [1356, 216]) {
+  const from: Spot = seat === 2 ? [84, 688] : [1836, 392]
+  for (const at of [from, to]) {
+    table.put(0, at, 1)
+    table.frame()
+  }
+  table.lift(0, 1)
+  table.wait(16)
+}
+
+/** Indigo has picked tile 2 and Amber tile 3, and their Pieces stand there. The first round begins with Indigo. */
+function standing() {
+  const table = playing()
   table.put(23, row[1]!)
   table.wait(816 + 2000)
-  assert.deepEqual(table.pawns, [2, 1])
-  table.put(23, row[1]!)
+  table.put(22, row[2]!)
+  table.wait(816 + 2000)
+  assert.deepEqual(table.app.match?.phase, { kind: 'playing', slot: 1 })
+  table.wait(400)
+  return table
+}
+
+test('Pieces stay on their tiles for whole rounds, and each moves straight from its old tile to a new one', () => {
+  const table = standing()
+  const guide = () => turnGuide({ ...table.app, match: table.app.match! })
+  const picks = () => table.app.match!.next.map(({ claimedBy }) => claimedBy)
+  assert.deepEqual([guide()?.title, guide()?.action], ['Pink', 'Picks next'])
   table.wait(5000)
-  assert.equal(table.claim, undefined)
-  assert.deepEqual(table.app.strays, [{ seat: 2, x: 856, y: 456, advice: 'again' }])
-  assert.equal(turnGuide({ ...table.app, match: table.app.match! })?.hint, 'Lift your Piece first')
-  table.put(23, row[2]!)
+  assert.deepEqual([table.claim, table.app.strays], [undefined, []])
+  placeTile(table, 2)
+  assert.deepEqual([guide()?.hint, trayGuide({ ...table.app, match: table.app.match! }, 2).say], ['Move your Piece to it', 'Move your Piece to a new tile'])
+  table.wait(5000)
+  assert.equal(table.claim, undefined, 'the Piece on the old tile does not pick')
+  table.put(23, next[3]!)
+  table.wait(832 + 2000)
+  assert.deepEqual(picks(), [undefined, undefined, undefined, 2])
+  placeTile(table, 1)
+  table.put(22, next[0]!)
+  table.wait(832 + 2000)
+  const match = table.app.match!
+  assert.deepEqual(match.phase, { kind: 'playing', slot: 0 })
+  assert.deepEqual(match.current.map(({ claimedBy }) => claimedBy), [1, undefined, undefined, 2])
+  assert.deepEqual(claimedTiles(match, 1).map(({ area }) => [area.x, area.y]), [[976, 208]], 'under the Piece that stands there')
+  table.wait(5000)
+  assert.deepEqual([table.claim, table.app.strays, picks()], [undefined, [], [undefined, undefined, undefined, undefined]])
+  placeTile(table, 1, [1644, 216])
+  table.put(22, row[2]!)
   table.wait(832)
-  assert.deepEqual(table.claim, { seat: 2, slot: 2 })
+  assert.deepEqual(table.claim, { seat: 1, slot: 2 }, 'the second round opens on the other side')
+})
+
+test('a standing Piece never picks by itself, when it flickers, is nudged or its neighbor moves', () => {
+  const table = standing()
+  placeTile(table, 2)
+  for (let step = 0; step < 40; step++) {
+    const [x, y] = row[1]!
+    if (step % 4 === 0) table.lift(23, 123, 4)
+    else table.put(23, [x + (step % 3) * 12, y - (step % 5) * 8])
+    if (step % 7 === 0) table.lift(22, 122, 4)
+    else table.put(22, [row[2]![0] - (step % 4) * 9, row[2]![1]])
+    table.wait(150)
+  }
+  assert.equal(table.claim, undefined)
+  assert.deepEqual(table.app.match?.phase, { kind: 'playing', slot: 1 })
+})
+
+test('a Piece lifted or knocked away before its turn leaves the order alone, and its tile shows where it belongs', () => {
+  const table = standing()
+  table.lift(22)
+  table.wait(190)
+  assert.deepEqual(table.app.strays, [])
+  table.wait(100)
+  const gap = { seat: 1, x: 856, y: 636, advice: 'gap' }
+  assert.deepEqual(table.app.strays, [gap])
+  table.put(22, next[2]!)
+  table.wait(700)
+  assert.deepEqual(table.app.strays, [gap])
+  assert.equal(table.app.match?.current[2]?.claimedBy, 1)
+  table.put(22, row[2]!)
+  table.wait(700)
+  assert.deepEqual(table.app.strays, [])
+  table.lift(22)
+  table.wait(3100)
+  assert.deepEqual(table.app.strays, [], 'a Piece that was put away is not asked for')
+})
+
+test('a Piece moved to its new tile before the own tile is placed picks it as soon as that is done', () => {
+  const table = standing()
+  table.put(23, next[1]!)
+  table.wait(3000)
+  assert.equal(table.claim, undefined)
+  placeTile(table, 2)
+  table.wait(832)
+  assert.deepEqual(table.claim, { seat: 2, slot: 1 })
+})
+
+test('a player without a Piece picks with a finger between Pieces that stand on the row', () => {
+  const table = playing([2, 2, 1, 1])
+  table.put(23, row[0]!)
+  table.wait(816 + 2000)
+  table.put(32, row[2]!)
+  table.wait(816 + 2000)
+  assert.deepEqual(table.pawns, [1, 1])
+  table.lift(22)
+  table.wait(3300)
+  table.tap(row[1]!)
+  assert.deepEqual(table.claim, { seat: 1, slot: 1 })
+  table.tap(row[3]!)
+  assert.deepEqual(table.claim, { seat: 1, slot: 3 })
+})
+
+test('with two players both Pieces of a color play, and each stays on its own tile', () => {
+  const table = playing([2, 1, 2, 1])
+  const place = (glyph: number, spot: Spot) => {
+    table.put(glyph, spot)
+    table.wait(832 + 2000)
+  }
+  place(23, row[0]!)
+  place(22, row[1]!)
+  place(32, row[2]!)
+  place(7, row[3]!)
+  assert.deepEqual(table.app.match?.current.map(({ claimedBy }) => claimedBy), [2, 1, 2, 1])
+  assert.deepEqual(table.app.strays, [])
+  placeTile(table, 2)
+  table.wait(3000)
+  assert.equal(table.claim, undefined)
+  place(23, next[1]!)
+  assert.equal(table.app.match?.next[1]?.claimedBy, 2)
+  assert.deepEqual([table.app.match?.phase, table.app.strays], [{ kind: 'playing', slot: 1 }, []])
+})
+
+test('with two players one Piece each is enough: it moves on, and the screen keeps the first tile', () => {
+  const table = playing([2, 2, 1, 1])
+  table.put(23, row[0]!)
+  table.wait(832 + 2000)
+  table.wait(3000)
+  assert.equal(table.claim, undefined)
+  table.put(23, row[1]!)
+  table.wait(832 + 2000)
+  assert.deepEqual(table.app.match?.current.map(({ claimedBy }) => claimedBy), [2, 2, undefined, undefined])
+  table.wait(1000)
+  assert.deepEqual(table.app.strays, [])
+})
+
+test('in the last round no Piece is asked for, and none does anything', () => {
+  const { match } = standing().app
+  const app = newApp({ ...match!, next: [], deck: [] })
+  const owners = new Map<Seat, number>([[1, 22], [2, 23]])
+  const table = board({ ...app, setup: { ...app.setup, pickWith: 'pieces' }, pieces: { ...app.pieces, owners } })
+  table.put(22, [600, 640])
+  table.put(23, next[0]!)
+  table.wait(5000)
+  assert.deepEqual([table.claim, table.app.strays], [undefined, []])
 })
 
 test('a Piece put down before its turn has to be lifted, and then picks the same tile', () => {
@@ -501,7 +640,8 @@ test('in a round a Piece picks only after the own tile is placed by finger', () 
 for (const pickWith of ['fingers', 'pieces'] as const) {
   test(`with ${pickWith}, another player drags and places during a pick, and neither disturbs the other`, () => {
     const app = newApp(start(tiles, [2, 1], 5))
-    const table = board({ ...app, setup: { ...app.setup, pickWith } })
+    const owners = pickWith === 'pieces' ? new Map<Seat, number>([[1, 22], [2, 23]]) : app.pieces.owners
+    const table = board({ ...app, setup: { ...app.setup, pickWith }, pieces: { ...app.pieces, owners } })
     const pick = (glyph: number, spot: Spot, seat: Seat) => {
       if (pickWith === 'fingers') return table.tap(spot)
       table.put(glyph, spot)
@@ -546,13 +686,13 @@ for (const pickWith of ['fingers', 'pieces'] as const) {
   })
 }
 
-test('a tile reaches 72 pixels up and down and 104 to each side, and the gaps belong to no tile', () => {
-  assert.equal(slotUnder('next', { x: 1064, y: 456 + 72 }), 1)
-  assert.equal(slotUnder('next', { x: 1064, y: 456 + 84 }), undefined)
-  assert.equal(slotUnder('next', { x: 1064, y: 456 + 96 }), 2)
-  assert.equal(slotUnder('next', { x: 1064 - 104, y: 456 }), 1)
-  assert.equal(slotUnder('next', { x: 1064 - 105, y: 456 }), undefined)
-  assert.equal(slotUnder('current', { x: 959, y: 456 }), 1)
+test('a tile reaches 84 pixels up and down and 104 to each side, and the gaps belong to no tile', () => {
+  assert.equal(slotUnder(draftSlots.right, { x: 1064, y: 444 + 84 }), 1)
+  assert.equal(slotUnder(draftSlots.right, { x: 1064, y: 444 + 96 }), undefined)
+  assert.equal(slotUnder(draftSlots.right, { x: 1064, y: 444 + 108 }), 2)
+  assert.equal(slotUnder(draftSlots.right, { x: 1064 - 104, y: 444 }), 1)
+  assert.equal(slotUnder(draftSlots.right, { x: 1064 - 105, y: 444 }), undefined)
+  assert.equal(slotUnder(draftSlots.left, { x: 959, y: 444 }), 1)
 })
 
 test('a Piece and the hand on it stay clear of Board\'s settings button in every home', () => {

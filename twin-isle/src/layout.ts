@@ -46,14 +46,17 @@ const northEastBadge = rect(1646, 24, 88, 88)
 /** Seats run north-west, north-east, south-west, south-east. */
 export const seatAreas = [northAreas(southEast), { ...northAreas(southWest), badge: northEastBadge }, southWest, southEast] as const
 
-const column = (x: number) => [244, 412, 580, 748].map(y => rect(x, y, 176, 88))
-export const draftSlots = { current: column(768), next: column(976) } as const
-export const rowArea = rect(746, 220, 428, 640)
+/** Pieces stand on neighboring tiles. One is about 48 mm wide (173 pixels), so 192 pixels from tile to tile leave 5 mm between two of them. */
+const column = (x: number) => [208, 400, 592, 784].map(y => rect(x, y, 176, 88))
+export const draftSlots = { left: column(768), right: column(976) } as const
+export type Column = keyof typeof draftSlots
+/** Everything that a Piece on a tile can cover. */
+export const rowArea = rect(746, 156, 428, 768)
 
-/** A tile is 48 by 24 mm, about as wide as a Piece. The gap of 24 pixels between two tiles belongs to neither. */
-export function slotUnder(name: keyof typeof draftSlots, point: Point): number | undefined {
-  const index = draftSlots[name].findIndex(({ x, y, width, height }) =>
-    Math.abs(point.x - x - width / 2) <= 104 && Math.abs(point.y - y - height / 2) <= 72)
+/** The gap of 24 pixels between the reach of two tiles belongs to neither. */
+export function slotUnder(slots: readonly Rect[], point: Point): number | undefined {
+  const index = slots.findIndex(({ x, y, width, height }) =>
+    Math.abs(point.x - x - width / 2) <= 104 && Math.abs(point.y - y - height / 2) <= 84)
   return index < 0 ? undefined : index
 }
 
@@ -68,13 +71,16 @@ const facing = (south: Rect): Readonly<Record<Side, Rect>> => ({ north: turnArou
 
 export const sides: readonly Side[] = ['north', 'south']
 export const controls = {
-  strip: facing(rect(768, 860, 384, 196)),
+  strip: facing(rect(768, 922, 384, 150)),
+  soundInPlay: facing(rect(768, 1024, 72, 48)),
+  newGame: facing(rect(856, 1024, 160, 48)),
+  /** Over an island and not over the row, where Pieces stand. */
+  question: facing(rect(300, 608, 384, 392)),
+  keep: facing(rect(324, 772, 336, 88)),
+  end: facing(rect(324, 884, 336, 88)),
+  roundNote: { north: rect(976, 208, 176, 316), south: rect(976, 556, 176, 316) },
+  verdict: facing(rect(768, 860, 384, 112)),
   sound: facing(rect(768, 976, 72, 72)),
-  newGame: facing(rect(872, 976, 176, 72)),
-  question: facing(rect(768, 344, 384, 392)),
-  keep: facing(rect(792, 508, 336, 88)),
-  end: facing(rect(792, 620, 336, 88)),
-  roundNote: { north: rect(976, 244, 176, 280), south: rect(976, 556, 176, 280) },
   title: facing(rect(768, 548, 384, 88)),
   pickWith: facing(rect(768, 640, 384, 28)),
   fingers: facing(rect(768, 672, 186, 68)),

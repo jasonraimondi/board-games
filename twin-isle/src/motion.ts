@@ -27,9 +27,6 @@ export function holdStill(chart: Element) {
   slides.delete(chart)
 }
 
-export const moveOver = (slot: Element, distance: number) =>
-  play(slot, [{ translate: `${distance}px` }, { translate: '0px' }], { duration: 300, easing: 'ease-in-out' })
-
 export const appear = (element: Element, delay = 0) =>
   play(element, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay, fill: 'backwards' })
 

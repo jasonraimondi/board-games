@@ -99,9 +99,9 @@ test('in the last round the table waits for everyone who still has a tile, and n
 
 test('a waiting player with no tile is told why', () => {
   const say = (match: Match) => trayGuide({ match, plan: planOf(), isAgain: false }, 0).say
-  assert.equal(say(playing), 'Placed')
+  assert.equal(say(playing), 'Your next tile')
   assert.equal(say(last), 'All placed')
-  assert.equal(say(opening), 'Picked')
+  assert.equal(say(opening), 'Your tile')
 })
 
 test('a waiting player with no room is told so', () => {
@@ -118,12 +118,14 @@ test('a second turn in a row is called out to the player and to the table', () =
 
 test('only the opening and the last round have a note, and two players are told about their two tiles', () => {
   const duel = (match: Match): Match => ({ ...match, players: [player(1), player(2)] })
-  assert.equal(roundNote(playing), undefined)
-  assert.deepEqual(roundNote(opening), { title: 'Opening', text: 'Everyone picks one tile. The order is random.' })
-  assert.deepEqual(roundNote(duel(opening)), { title: 'Opening', text: 'Everyone picks two tiles. The order is random.' })
-  assert.deepEqual(roundNote(last), { title: 'Last round', text: 'Place your last tile. There is nothing left to pick.' })
-  assert.deepEqual(roundNote(duel(last)), { title: 'Last round', text: 'Place your last tiles. There is nothing left to pick.' })
-  assert.equal(roundNote({ ...last, phase: { kind: 'over' } }), undefined)
+  assert.equal(roundNote(playing, 'fingers'), undefined)
+  assert.deepEqual(roundNote(opening, 'fingers'), { title: 'Opening', text: 'Everyone picks one tile. The order is random.' })
+  assert.deepEqual(roundNote(duel(opening), 'fingers'), { title: 'Opening', text: 'Everyone picks two tiles. The order is random.' })
+  assert.deepEqual(roundNote(last, 'fingers'), { title: 'Last round', text: 'Place your last tile. There is nothing left to pick.' })
+  assert.deepEqual(roundNote(duel(last), 'fingers'), { title: 'Last round', text: 'Place your last tiles. There is nothing left to pick.' })
+  assert.equal(roundNote(duel(opening), 'pieces')?.text, 'Everyone picks two tiles, one with each Piece. The order is random.')
+  assert.equal(roundNote(last, 'pieces')?.text, 'Place your last tile. Take your Pieces off the row now.')
+  assert.equal(roundNote({ ...last, phase: { kind: 'over' } }, 'fingers'), undefined)
 })
 
 test('nobody is waited for when the match is over', () => {

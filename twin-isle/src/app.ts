@@ -4,12 +4,12 @@ import { dealGame } from './deal.ts'
 import { contains, controls, homes, quarters, rowArea, seatAreas, seats, sides, slotUnder, type Point, type Rect, type Side } from './layout.ts'
 import { act, turnOf } from './match.ts'
 import {
-  aimWith, createPieces, deadlines, forgetContacts, give, isResting, look, markMissing, newcomer, openPick, ownerOf, pickedSlot, pieceOf, release,
-  type Piece, type Pieces,
+  aimWith, beginTurn, createPieces, deadlines, flicker, forgetContacts, give, isResting, look, markMissing, newcomer, pickedSlot, pieceOf, release, withoutAim,
+  type Piece, type Pieces, type Sighting,
 } from './pieces.ts'
 import { canPick, cancelTouches, claimSlot, commit, createPlan, pauseDraft, settlingMove, touch, type Commit, type Move, type Plan } from './plan.ts'
 import { canStart, chooseSize, newSetup, seatPlayers, toggleBonus, toggleSeat, type Bonuses, type Setup } from './setup.ts'
-import { claimColumn, tableOf, turnState } from './table.ts'
+import { claimColumn, claimedTiles, slotAreas, tableOf, turnState } from './table.ts'
 import type { Match, Seat } from './types.ts'
 
 type Command =
@@ -24,11 +24,13 @@ type Button = { readonly area: Rect; readonly command: Command }
 /** A finished move that takes effect at `endsAt`, unless its player changes it. */
 export type Settling = { readonly key: string; readonly endsAt: number; readonly length: number }
 
-/** A Piece that stands in the way. Its player has to lift it, and then keep it (`back`) or put it on a tile (`again`). */
-type Obstacle = Point & { readonly seat?: Seat; readonly advice: 'back' | 'again' }
+/** `again`: the active player's Piece stood here before the turn, so it has to be lifted once. `stranger`: a Piece on the row that nobody plays with. */
+type Obstacle = Point & { readonly seat?: Seat; readonly advice: 'again' | 'stranger' }
+/** A picked tile whose Piece was lifted or stands elsewhere. */
+type Gap = Point & { readonly seat: Seat; readonly advice: 'gap' }
 /** A Piece that this seat cannot have, because another player has its color (`taken`) or the game does not know it. */
 export type Refused = Point & { readonly seat: Seat; readonly advice: 'taken' | 'unknown'; readonly color?: PieceColor }
-export type Stray = Obstacle | Refused
+export type Stray = Obstacle | Gap | Refused
 export const isRefused = (stray: Stray): stray is Refused => stray.advice === 'taken' || stray.advice === 'unknown'
 
 export type App = {
@@ -148,7 +150,8 @@ function seatPieces(app: App, now: number): App {
 /** During a match only a player whose own Piece is away takes a new one, in a color that nobody has. */
 function replacePieces(app: App, match: Match, now: number): App {
   return match.players.reduce((app, { seat }) => {
-    const glyph = newcomer(app.pieces, seat, {
+    if (hasPiece(app, seat)) return app
+    const glyph = newcomer(app.pieces, {
       isAt: point => contains(homes[seat]!, point),
       isWelcome: glyph => refusalOf(app, seat, glyph) === undefined,
     }, now)
@@ -181,41 +184,67 @@ function refusedPieces(app: App, now: number): readonly Refused[] {
   })
 }
 
+type Table = Partial<Pick<App, 'pieces' | 'glyphColors' | 'colors'>>
+
+/** During a match both Pieces of a color belong to the player of that color, and either can do the next move. */
+export function piecesOf({ pieces, glyphColors, colors }: Table, seat: Seat): readonly (readonly [glyph: number, sighting: Sighting])[] {
+  const color = colors?.get(seat)
+  return color && pieces ? [...pieces.seen].filter(([glyph]) => glyphColors?.get(glyph) === color) : []
+}
+
+/** Whether the seat has a Piece to pick with, or has to pick with a finger. */
+export const hasPiece = (table: Table, seat: Seat) => piecesOf(table, seat).some(([, { isMissing }]) => !isMissing)
+
+const openSlotUnder = (match: Match, openSlots: readonly number[]) => (point: Point) => {
+  const slot = slotUnder(slotAreas(match, claimColumn(match)), point)
+  return slot !== undefined && openSlots.includes(slot) ? slot : undefined
+}
+
 function pickWithPiece(app: App, now: number): App {
   const { match, plan, asking } = app
-  const { active, openSlots } = match && !asking ? turnState(match) : { openSlots: [] }
-  const isOpen = match && active && openSlots.length > 0 && canPick(plan, active)
-  const pick = isOpen ? JSON.stringify([match.phase, match.deck.length]) : undefined
-  const opened = openPick(app.pieces, pick, active?.seat, point => contains(rowArea, point))
-  if (!isOpen) return { ...app, pieces: opened }
-  const openSlotAt = (point: Point) => {
-    const slot = slotUnder(claimColumn(match), point)
-    return slot !== undefined && openSlots.includes(slot) ? slot : undefined
-  }
-  const pieces = aimWith(opened, active.seat, openSlotAt, now)
-  const slot = pickedSlot(pieces, active.seat, now)
+  if (!match) return { ...app, pieces: beginTurn(app.pieces, undefined, [], () => false) }
+  const { active, openSlots } = turnState(match)
+  const glyphs = active ? piecesOf(app, active.seat).map(([glyph]) => glyph) : []
+  const begun = beginTurn(app.pieces, JSON.stringify([match.phase, match.deck.length]), glyphs, point => contains(rowArea, point))
+  if (!active || asking || openSlots.length === 0 || !canPick(plan, active)) return { ...app, pieces: withoutAim(begun) }
+  const pieces = aimWith(begun, glyphs, openSlotUnder(match, openSlots), now)
+  const slot = pickedSlot(pieces, now)
   return { ...app, pieces, plan: slot === undefined || slot === plan.claim?.slot ? plan : claimSlot(plan, active.seat, slot) }
 }
 
-function straysOf({ match, pieces }: App, now: number): readonly Stray[] {
+const middleOf = ({ x, y, width, height }: Rect): Point => ({ x: x + width / 2, y: y + height / 2 })
+
+function straysOf(app: App, now: number): readonly Stray[] {
+  const { match, plan, pieces, colors, glyphColors } = app
   if (!match || match.phase.kind === 'over') return []
-  const picker = pieces.pick === undefined ? undefined : turnOf(match)?.seat
-  return [...pieces.seen].flatMap(([glyph, sighting]): readonly Stray[] => {
-    const { x, y, parked } = sighting
-    const isOnRow = contains(rowArea, sighting)
-    if (homes.some(home => contains(home, sighting))) return []
-    if (!isResting(sighting, now) || !isOnRow && !match.players.some(({ seat }) => contains(seatAreas[seat].island, sighting))) return []
-    const seat = ownerOf(pieces, glyph)
-    if (seat === undefined || seat !== picker) return [{ seat, x, y, advice: 'back' }]
-    return parked && isOnRow ? [{ seat, x, y, advice: 'again' }] : []
+  const { active, openSlots } = turnState(match)
+  const isLastRound = match.phase.kind === 'playing' && openSlots.length === 0
+  if (isLastRound) return []
+  const strangers = [...pieces.seen].flatMap(([glyph, sighting]): readonly Stray[] => {
+    const isPlaying = [...colors.values()].some(color => color === glyphColors.get(glyph))
+    return !isPlaying && isResting(sighting, now) && contains(rowArea, sighting) ? [{ x: sighting.x, y: sighting.y, advice: 'stranger' }] : []
   })
+  const openSlotAt = openSlotUnder(match, openSlots)
+  const early = active && canPick(plan, active)
+    ? piecesOf(app, active.seat).filter(([, sighting]) => sighting.parked && isResting(sighting, now) && openSlotAt(sighting) !== undefined) : []
+  return [
+    ...strangers,
+    ...early.map(([, { x, y }]): Stray => ({ seat: active!.seat, x, y, advice: 'again' })),
+    ...match.players.flatMap(({ seat }) => seat === active?.seat ? [] : gapsOf(app, match, seat, now)),
+  ]
 }
 
-/** Whether the active seat has a Piece to pick with, or has to pick with a finger. */
-export function hasPieceToPick({ match, pieces }: Pick<App, 'match' | 'pieces'>): boolean {
-  const seat = match && turnOf(match)?.seat
-  const sighting = seat === undefined ? undefined : pieceOf(pieces, seat)
-  return sighting !== undefined && !sighting.isMissing
+/** The picked tiles of a seat that wait for a Piece which is on the table, but not on any tile of its player. */
+function gapsOf(app: App, match: Match, seat: Seat, now: number): readonly Stray[] {
+  const spots = claimedTiles(match, seat).map(({ area }) => area)
+  const standsOn = (spot: Rect) => (sighting: Point) => slotUnder([spot], sighting) !== undefined
+  const known = piecesOf(app, seat).map(([, sighting]) => sighting).filter(({ isMissing }) => !isMissing)
+  const isAway = known.some(sighting => sighting.isHere
+    ? isResting(sighting, now) && !contains(homes[seat]!, sighting) && !spots.some(spot => standsOn(spot)(sighting))
+    : now - sighting.at > flicker)
+  if (!isAway) return []
+  return spots.filter(spot => !known.some(sighting => sighting.isHere && standsOn(spot)(sighting)))
+    .map(spot => ({ seat, ...middleOf(spot), advice: 'gap' }))
 }
 
 const isHandOnRow = ({ match, pieces: { seen } }: App, point: Point) =>
@@ -246,7 +275,7 @@ function respond(app: App, contact: Contact, { now, random }: Clock): App {
     if (app.asking && contains(controls.question[app.asking], contact)) return app
   }
   if (!app.match) return app
-  return finish(app, app.match, touch(app.plan, contact, tableOf(app.match, app.plan, { now, canFingerPick: !hasPieceToPick(app) })), now)
+  return finish(app, app.match, touch(app.plan, contact, tableOf(app.match, app.plan, { now, canFingerPick: !hasPiece(app, turnOf(app.match)?.seat ?? 0) })), now)
 }
 
 function finish(app: App, before: Match, { plan, commit }: { readonly plan: Plan; readonly commit?: Commit }, now: number): App {
@@ -262,7 +291,8 @@ const changeScreen = (app: App, now: number, { match, plan }: Pick<App, 'match' 
 function buttonsOf({ match, asking }: App): readonly Button[] {
   const onBothSides = (area: Readonly<Record<Side, Rect>>, command: Command) =>
     sides.map((side): Button => ({ area: area[side], command }))
-  const sound = onBothSides(controls.sound, { kind: 'sound' })
+  const isPlaying = match !== undefined && match.phase.kind !== 'over'
+  const sound = onBothSides(isPlaying ? controls.soundInPlay : controls.sound, { kind: 'sound' })
   if (!match) {
     return [
       ...sound,
@@ -276,7 +306,7 @@ function buttonsOf({ match, asking }: App): readonly Button[] {
       ...onBothSides(controls.start, { kind: 'deal' }),
     ]
   }
-  if (match.phase.kind === 'over') {
+  if (!isPlaying) {
     return [...sound, ...onBothSides(controls.again, { kind: 'deal' }), ...onBothSides(controls.change, { kind: 'setup' })]
   }
   return [

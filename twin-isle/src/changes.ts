@@ -7,8 +7,8 @@ export type Change =
   | { readonly kind: 'claimed'; readonly seat: Seat; readonly slot: number }
   | { readonly kind: 'placed'; readonly seat: Seat; readonly cells: readonly Cell[]; readonly points: number }
   | { readonly kind: 'discarded'; readonly seat: Seat }
-  /** A new next column was dealt. After the opening, the old one also moved over to become the current one. */
-  | { readonly kind: 'dealt'; readonly hasMoved: boolean }
+  /** A new next column was dealt. */
+  | { readonly kind: 'dealt' }
   | { readonly kind: 'turn'; readonly seat: Seat }
   /** Someone tapped the row while this seat still had to place its tile. */
   | { readonly kind: 'early'; readonly seat: Seat }
@@ -62,8 +62,7 @@ function playerChange(before: Player | undefined, { seat, island, discards }: Pl
 
 function columnChange(before: Match, after: Match): readonly Change[] {
   if (after.phase.kind !== 'playing') return []
-  if (before.phase.kind === 'opening') return [{ kind: 'dealt', hasMoved: false }]
-  return before.current === after.current ? [] : [{ kind: 'dealt', hasMoved: true }]
+  return before.phase.kind === 'playing' && before.current === after.current ? [] : [{ kind: 'dealt' }]
 }
 
 function turnChange(match: Match): readonly Change[] {

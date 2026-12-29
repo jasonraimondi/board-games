@@ -11,27 +11,27 @@ export type Sighting = Point & {
   /** It has stayed within `wobble` of this spot since `since`. */
   readonly anchor: Point
   readonly since: number
-  /** Where it stood when a turn to pick began. It picks nothing there until it is moved or lifted. */
+  /** Where it stood on the row when its player's turn began. It picks nothing there until it is moved or lifted. */
   readonly parked?: Point
   /** Not seen for so long that its player may pick with a finger. */
   readonly isMissing: boolean
 }
-export type Aim = { readonly slot: number; readonly since: number }
+export type Aim = { readonly slot: number; readonly glyph: number; readonly since: number }
 
 export type Pieces = {
   readonly owners: ReadonlyMap<Seat, number>
   readonly seen: ReadonlyMap<number, Sighting>
   /** The open tile that the active seat's Piece is on. */
   readonly aim?: Aim
-  /** Names the pick that is open now, to notice when the next one opens. */
-  readonly pick?: string
+  /** Names the turn, to notice when the next one begins. */
+  readonly turn?: string
 }
 
 /** Pixels. Board has about 3.6 to a millimeter. */
 const wobble = 24
 const parkedReach = 40
 /** Milliseconds. A shorter gap is a sensor flicker, not a lift. */
-const flicker = 200
+export const flicker = 200
 const liftedAfter = 1000
 const missingAfter = 3000
 export const restMs = 600
@@ -93,15 +93,12 @@ export function forgetContacts(pieces: Pieces, now: number): Pieces {
   return { ...pieces, seen: new Map(seen), aim: undefined }
 }
 
-/** The free Piece that has come to rest in a seat which has none, or whose own Piece is missing. */
-export function newcomer(
-  pieces: Pieces, seat: Seat, { isAt, isWelcome }: { isAt: (point: Point) => boolean; isWelcome: (glyph: number) => boolean }, now: number,
-): number | undefined {
-  const own = pieceOf(pieces, seat)
-  if (own && !own.isMissing) return undefined
-  return [...pieces.seen].find(([glyph, sighting]) =>
+/** The free Piece that has come to rest at a seat which has none. */
+export const newcomer = (
+  pieces: Pieces, { isAt, isWelcome }: { isAt: (point: Point) => boolean; isWelcome: (glyph: number) => boolean }, now: number,
+): number | undefined =>
+  [...pieces.seen].find(([glyph, sighting]) =>
     isResting(sighting, now) && isAt(sighting) && isWelcome(glyph) && ownerOf(pieces, glyph) === undefined)?.[0]
-}
 
 export const give = (pieces: Pieces, seat: Seat, glyph: number): Pieces =>
   ({ ...pieces, owners: new Map(pieces.owners).set(seat, glyph) })
@@ -112,30 +109,37 @@ export function release(pieces: Pieces, seat: Seat): Pieces {
   return { ...pieces, owners }
 }
 
-/** Opens a pick once. A Piece that already stands on the row then has to be moved or lifted first. */
-export function openPick(pieces: Pieces, pick: string | undefined, seat: Seat | undefined, isOnRow: (point: Point) => boolean): Pieces {
-  if (pick === pieces.pick) return pieces
-  const glyph = seat === undefined ? undefined : pieces.owners.get(seat)
-  const sighting = glyph === undefined ? undefined : pieces.seen.get(glyph)
-  const opened = { ...pieces, pick, aim: undefined }
-  if (pick === undefined || glyph === undefined || !sighting || !isOnRow(sighting)) return opened
-  return { ...opened, seen: new Map(pieces.seen).set(glyph, { ...sighting, parked: { x: sighting.x, y: sighting.y } }) }
+/** Begins a turn once. The player's Pieces that already stand on the row pick nothing until they are moved or lifted. */
+export function beginTurn(pieces: Pieces, turn: string | undefined, glyphs: readonly number[], isOnRow: (point: Point) => boolean): Pieces {
+  if (turn === pieces.turn) return pieces
+  const parked = glyphs.flatMap(glyph => {
+    const sighting = pieces.seen.get(glyph)
+    return sighting && isOnRow(sighting) ? [[glyph, { ...sighting, parked: { x: sighting.x, y: sighting.y } }] as const] : []
+  })
+  return { ...pieces, turn, aim: undefined, seen: parked.length > 0 ? new Map([...pieces.seen, ...parked]) : pieces.seen }
 }
 
-/** `slotAt` names an open tile. A lost Piece keeps its aim for a flicker, but picks only while Board sees it. */
-export function aimWith(pieces: Pieces, seat: Seat, slotAt: (point: Point) => number | undefined, now: number): Pieces {
-  const sighting = pieceOf(pieces, seat)
-  const isNear = sighting && !sighting.parked && (sighting.isHere || now - sighting.at <= flicker)
-  const slot = isNear ? slotAt(sighting) : undefined
-  if (!sighting || slot === undefined) return pieces.aim ? { ...pieces, aim: undefined } : pieces
-  const since = pieces.aim?.slot === slot ? Math.max(pieces.aim.since, sighting.since) : now
-  return since === pieces.aim?.since && slot === pieces.aim.slot ? pieces : { ...pieces, aim: { slot, since } }
-}
+export const withoutAim = (pieces: Pieces): Pieces => pieces.aim ? { ...pieces, aim: undefined } : pieces
 
-/** The tile that the active seat's Piece has stood on for long enough. */
-export function pickedSlot(pieces: Pieces, seat: Seat, now: number): number | undefined {
+/** `slotAt` names an open tile. Of two Pieces on open tiles, the one put down last counts. A lost Piece keeps its aim for a flicker, but picks only while Board sees it. */
+export function aimWith(pieces: Pieces, glyphs: readonly number[], slotAt: (point: Point) => number | undefined, now: number): Pieces {
+  const aims = glyphs.flatMap((glyph): readonly Aim[] => {
+    const sighting = pieces.seen.get(glyph)
+    const isNear = sighting && !sighting.parked && (sighting.isHere || now - sighting.at <= flicker)
+    const slot = isNear ? slotAt(sighting) : undefined
+    return !sighting || slot === undefined ? [] : [{ slot, glyph, since: sighting.since }]
+  })
+  const [latest] = aims.sort((a, b) => b.since - a.since)
+  if (!latest) return withoutAim(pieces)
   const { aim } = pieces
-  return aim && pieceOf(pieces, seat)?.isHere && now - aim.since >= aimMs ? aim.slot : undefined
+  const isSame = aim?.slot === latest.slot && aim.glyph === latest.glyph
+  const since = isSame ? Math.max(aim.since, latest.since) : now
+  return isSame && since === aim.since ? pieces : { ...pieces, aim: { ...latest, since } }
+}
+
+/** The tile that a Piece of the active seat has stood on for long enough. */
+export function pickedSlot({ aim, seen }: Pieces, now: number): number | undefined {
+  return aim && seen.get(aim.glyph)?.isHere && now - aim.since >= aimMs ? aim.slot : undefined
 }
 
 /** When something changes although no contact does. */
