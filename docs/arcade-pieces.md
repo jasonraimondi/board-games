@@ -14,7 +14,16 @@ Board publishes no list of these. They were read on the user's own Board on 2026
 | 7 | Spaceship | Purple |
 | 8 | Spaceship | Orange |
 
-"Pink" is the name on the product photos. The plastic is a deep raspberry red.
+## Colors
+
+| Color | Median | Most common |
+|---|---|---|
+| Purple | `#5b3be0` | `#5c3ce4` |
+| Orange | `#f06f00` | `#f47404` |
+| Pink | `#e82c86` | `#ec348c` |
+| Yellow | `#efc314` | `#f4cc2c` |
+
+Board publishes no color values that we could find. These were measured on 2026-12-29 from Board's product picture, https://board.fun/cdn/shop/files/game-piece-set__arcade__center.png, on the evenly lit face of each Spaceship. The Robots read darker there, because more of them is in shadow. Use the medians.
 
 ## Direction
 
