@@ -29,6 +29,7 @@ Report these as "not tested on Board" until someone has tried them there since y
 ## Builds and installs
 
 - End a playable change with a packed build (`.webapp.zip` or `.apk`) and its path. Commit its source, or say plainly that it is uncommitted.
+- After a finished playable change, add one to three screenshots as `docs/screenshots/README.md` says. Pokémon screenshots stay out of git, because the repository is public and they show copyrighted cards: put them in `$AI_NOTEBOOK_PATH/_bulk/board-fun/pokemon-screenshots/`.
 - Install, push and merge only after the user approves it for that build. In the same question, ask whether Board is awake.
 - Install with `scripts/board-install <file> <id>`. It checks an APK's signer, launches, and says running, running with script errors, asleep, crashed, not reachable or not sure. Look at the screenshot it names, also when it says running. A sleeping Board still reports `ready` and "Launched": ask the user to wake Board, then run `board-connect launch <id>` and take a new screenshot.
 - **All Godot games share one signing key**, and Board accepts an update only with that key. It is in the main checkout, ignored by git: `texas-holdem/build/home/Library/Application Support/Godot/keystores/debug.keystore`. Never delete or clean `texas-holdem/build/` there. If the key is missing, stop and ask; a new key cannot replace it.
