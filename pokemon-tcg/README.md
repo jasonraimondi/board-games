@@ -27,7 +27,7 @@ bash build.sh apk      # build/pokemon-debug.apk
 
 `jvm` passes further arguments to Gradle, such as `--tests 'pokemon.MatchTest'`. Tests pick a free port, so several worktrees can run them at once.
 
-`PlayTest` joins the real rules, server, phone page and Board table: two browsers and simulated touches on `table.gd` play whole matches to a win, one with every battle action on Board, one with everything on the phones, one between Zap! and Blackout, and a planned match and rematch that mix both. It takes about nine minutes. At every step it checks that Board and both phones name the same player and the same next choice. `MATCH_CAPTURES=<folder> bash build.sh test --tests pokemon.PlayTest` opens a window and saves the table and both phones at the same moments.
+`PlayTest` joins the real rules, server, phone page and Board table: two browsers and simulated touches on `table.gd` play whole matches to a win, one with every battle action on Board, one with everything on the phones, one between Zap! and Blackout, and a planned match and rematch that mix both. At every step it checks that Board and both phones name the same player and the same next choice. The full `build.sh test` takes more than 20 minutes. `MATCH_CAPTURES=<folder> bash build.sh test --tests pokemon.PlayTest` opens a window and saves the table and both phones at the same moments.
 
 `prepare.sh` runs first every time. It takes the Board SDK from `../sdk/`, the Android template from the installed export templates, and the Arcade model from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The first Gradle run needs internet, or a copy of `build/home/gradle/` from another checkout.
 

@@ -12,4 +12,4 @@ Games for [Board](https://board.fun). Each folder is a separate app with its own
 | Texas Hold'em | [`texas-holdem/`](texas-holdem/) | A play-chip poker table for two to six people, with private cards on phones |
 | Twin Isle | [`twin-isle/`](twin-isle/) | A tile-drafting island game for two to four players on one screen |
 
-Run each game's commands from its folder. Reef Pairs, Rune & Rook and Scrap Salvo use the Web SDK and start with `npm ci`. Pokémon TCG and Texas Hold'em use the Godot SDK and build with `build.sh`. Each README says which Piece Set Model the game needs.
+Run each game's commands from its folder. Reef Pairs, Rune & Rook, Scrap Salvo and Twin Isle use the Web SDK and start with `npm ci`. Pokémon TCG and Texas Hold'em use the Godot SDK and build with `build.sh`. Each README says which Piece Set Model the game needs.
