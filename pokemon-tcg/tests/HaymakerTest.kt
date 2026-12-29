@@ -1,5 +1,6 @@
 package pokemon
 
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -230,15 +231,15 @@ class HaymakerTest {
         assertEquals(9, table.state.turn)
     }
 
-    @Test fun scoopUpOnTheLastPokemonLosesAndSaysSoFirst() {
+    @Test fun scoopUpOnTheLastPokemonLosesAndOnlyItsOwnerIsWarned() {
         val table = Table(9, 0, decks = names) { a, b ->
             listOf(a.side(a.pokemon(1, "20"), hand = "78 97"), b.side(b.pokemon(2, "58")))
         }
         assertEquals(mapOf("78" to true, "97" to false),
             phone(table, 0).ask!!.options.filter { it.card != null }.associate { it.card to it.loses })
-        fun aimed(number: String) = boardView(emptyList(), table.game, Aim(1, 0, table.state.asks.single().id, table.inHand(0, number))).aim!!
-        assertEquals(listOf(true, false), listOf(aimed("78"), aimed("97")).map { it.loses })
-        assertNull(aimed("78").from)
+        fun aimed(number: String) = Aim(1, 0, table.state.asks.single().id, table.inHand(0, number))
+            .let { json.encodeToString(boardView(emptyList(), table.game, it)) to json.encodeToString(phoneView(1, emptyList(), table.game, it)) }
+        assertEquals("Board and the other phone cannot tell the two cards apart", aimed("97"), aimed("78"))
         table.play(0, "78", 1)
         assertEquals(Result(1, listOf(Reason.NoPokemon)), table.state.result)
         assertEquals(6, table.side(1).prizes.count { it != null })

@@ -311,26 +311,6 @@ func _doubles(first: int) -> void:
 	await _capture("find-many" + suffix)
 	await _expect(first, 1388, 295, "answer 70 card:93")
 
-	await _show("aiming", func(state): state.aim.merge({"targets": [1], "loses": true}, true))
-	await _expect(first, 960, 190, "")
-	if not "You lose the match at once." in board.upright[first]:
-		_fail("Player %d is not asked before scooping up the last Pokémon" % first)
-	await _capture("last-pokemon" + suffix)
-	bridge.sent.clear()
-	await _touch(Vector2(1920, 1080) - Vector2(750, 640) if first else Vector2(750, 640))
-	if not bridge.sent.is_empty() or board.modal != "":
-		_fail("Cancel scoops up the last Pokémon")
-	await _expect(first, 960, 190, "")
-	await _touch(Vector2(1920, 1080) - Vector2(1170, 640) if first else Vector2(1170, 640))
-	if bridge.sent != ["target 4 1"]:
-		_fail("The last Pokémon cannot be scooped up: %s" % [bridge.sent])
-	await _expect(first, 960, 190, "")
-	bridge.change = func(_state): pass
-	bridge.moment = "turn"
-	board._refresh()
-	if board.modal != "":
-		_fail("The question stays after the card was taken back")
-
 func _guards() -> void:
 	await _show("turn")
 	await _tap_half(0, 1180, 302)

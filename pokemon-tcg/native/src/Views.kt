@@ -93,7 +93,7 @@ data class OptionView(
 )
 
 @Serializable
-data class AimView(val id: Int, val player: Int, val from: Int?, val targets: List<Int>, val loses: Boolean = false)
+data class AimView(val id: Int, val player: Int, val from: Int?, val targets: List<Int>)
 
 data class Aim(val id: Int, val player: Int, val ask: Int, val card: Int)
 
@@ -179,5 +179,5 @@ private fun Option.view(cards: List<CardDef>) = when (this) {
 }
 
 private fun Aim.view(state: State, private: Boolean) = state.asks.first { it.id == ask }.let { menu ->
-    AimView(id, player, card.takeIf { private }, menu.targets(card), menu.plays(card).any { it.loses })
+    AimView(id, player, card.takeIf { private }, menu.targets(card))
 }

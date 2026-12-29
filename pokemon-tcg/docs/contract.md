@@ -73,7 +73,7 @@ cardImage(number: String) -> PackedByteArray   # JPEG 600x825, empty if missing
 - Each player has at most one open ask. While any other ask is open there is no `Menu`. An accepted `Menu` answer always closes it, and the next one has a new ID.
 - With `result` set, `asks` is empty.
 - Every legal action is an option, and an option is never illegal. Interfaces enable a control only if its key is offered. Never build or parse keys: send `key` as received and read the other `OptionView` fields.
-- `Play.target` is null when the card needs no target. `effect = false` marks a play that does nothing, for "Play with no effect". `loses = true` marks Scoop Up on the last Pokémon: Board and phone ask once more before they send it.
+- `Play.target` is null when the card needs no target. `effect = false` marks a play that does nothing, for "Play with no effect". `loses = true` marks Scoop Up on the last Pokémon. Only the phone of its owner knows, and it warns before it aims the card, so that Board shows the same as for any other card.
 
 | Kind | Who, and when | Options | Min–max | Shown on |
 |---|---|---|---|---|

@@ -230,8 +230,6 @@ func _refresh() -> void:
 		calm_since = Time.get_ticks_msec()
 	if incoming.step != latest.get("step") or incoming.aim or incoming.table == null:
 		_stay()
-	if modal.begins_with("ask-lose") and (incoming.aim == null or incoming.aim.id != latest.aim.id):
-		modal = ""
 	previous = snapshot
 	latest = incoming
 	_show_view()
@@ -295,9 +293,6 @@ func _activate(tapped: String) -> void:
 	if modal.is_empty():
 		facing = int(key != tapped)
 	match key.get_slice(" ", 0):
-		"ask-lose":
-			facing = int(view.aim.player)
-			_open(key)
 		"exit":
 			Board.application.quit()
 		"sound":
@@ -465,7 +460,7 @@ func _answer(ask: Dictionary, option: Dictionary) -> String:
 func _pokemon_command(id: int) -> String:
 	if view.aim:
 		var command := "target %d %d" % [view.aim.id, id]
-		return "" if not view.aim.targets.any(func(target): return int(target) == id) else "ask-lose " + command if view.aim.loses else command
+		return command if view.aim.targets.any(func(target): return int(target) == id) else ""
 	if retreating:
 		for option in _retreats():
 			if int(option.pokemon) == id and option.energy == payment:
@@ -1150,8 +1145,6 @@ func _draw() -> void:
 			_confirm("Close this table?", "Every phone loses its seat.", "close", "Close table")
 		"ask-end":
 			_confirm("Change decks?", "This match ends. Phones, names and decks stay.", "end-match", "End match")
-		"ask-lose":
-			_confirm("Scoop up your last Pokémon?", "You lose the match at once.", modal.trim_prefix("ask-lose "), "Lose the match")
 		"ask-release":
 			var player := int(modal.get_slice(" ", 1))
 			_confirm("Connect a new phone for %s?" % _who(player), "The old phone stops working. The next scan takes this side.",

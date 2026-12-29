@@ -250,6 +250,9 @@
       refresh();
     }
 
+    // Board may not learn about the warning, because it would tell which card is aimed. So the card is aimed only after it.
+    const unsure = () => !reading.sure && optionsOf(reading.from).some(({ loses }) => loses);
+
     function makeSure() {
       if (performance.now() < guardedUntil) return;
       reading = { ...reading, sure: true };
@@ -452,12 +455,12 @@
         return [back, choose];
       }
       if (option.pokemon === null) return [back, button(!option.effect ? 'Play with no effect' : face.kind === 'Pokemon' ? 'Put on Bench' : 'Play', () => answer(option), 'main')];
-      if (reading.sure) return [el('p', { className: 'wide' }, 'This is your last Pokémon. Without it you lose the match at once.'), back,
-        button('Lose the match', () => answer(option), 'main')];
+      if (unsure()) return [el('p', { className: 'wide' }, 'This is your last Pokémon. Without it you lose the match at once.'), back,
+        button('Play it anyway', makeSure, 'main')];
       const found = places();
       return [el('div', { className: 'targets' }, ...options.map(target => {
         const { pokemon, place } = found[target.pokemon];
-        return el('button', { type: 'button', className: 'main', onclick: () => target.loses ? makeSure() : answer(target) }, faces[pokemon.card].name,
+        return el('button', { type: 'button', className: 'main', onclick: () => answer(target) }, faces[pokemon.card].name,
           el('small', {}, `${place} · ${target.loses ? 'your last Pokémon' : target.effect ? `${pokemon.left} HP` : 'no effect'}${target.power ? ` · ${target.power}` : ''}`));
       })), back];
     }
@@ -523,7 +526,7 @@
       if (resending) return 'No answer. Sending again…';
       if (offline) return 'Reconnecting…';
       if (!table) return rival.joined ? 'Tap Start here or on Board' : 'Choose the computer, or scan the code with a second phone';
-      if (screen === 'reader' && reading.sure) return 'Are you sure?';
+      if (screen === 'reader' && unsure()) return 'Are you sure?';
       if (screen === 'reader' && reading.from !== null && ask?.kind === 'Menu' && optionsOf(reading.from)[0]?.pokemon) {
         if (faces[reading.card].name === 'Super Energy Removal') return 'Tap your Pokémon that pays 1 Energy, on Board or here';
         const rain = optionsOf(reading.from).filter(({ power }) => power).length;
@@ -632,7 +635,7 @@
     function settleAim() {
       const { ask, aim } = view;
       if (stopped || sending || ask?.kind !== 'Menu') return false;
-      const wanted = reading && optionsOf(reading.from).some(({ pokemon }) => pokemon !== null) ? reading.from : null;
+      const wanted = reading && !unsure() && optionsOf(reading.from).some(({ pokemon }) => pokemon !== null) ? reading.from : null;
       if (wanted === (aim?.from ?? null)) return false;
       sync('aim', wanted === null ? `${ask.id}` : `${ask.id} ${wanted}`);
       return true;
