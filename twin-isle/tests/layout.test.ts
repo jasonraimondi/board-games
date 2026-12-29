@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  cellToTable, contains, controls, draftSlots, firstSquareCenter, isTurned, seatAreas, seats, squareSize, tableToCell,
+  cellToTable, contains, controls, doneArea, draftSlots, firstSquareCenter, isTurned, seatAreas, seats, squareSize, tableToCell,
   type IslandFrame, type Rect,
 } from '../src/layout.ts'
 
@@ -17,7 +17,7 @@ const bothSides = (...names: (keyof typeof controls)[]): Named =>
   names.flatMap(name => [[`north ${name}`, controls[name].north], [`south ${name}`, controls[name].south]] as const)
 
 const playing: Named = [
-  ...seats.flatMap(seat => (['island', 'well', 'rotate', 'done', 'badge'] as const)
+  ...seats.flatMap(seat => (['island', 'well', 'rotate', 'badge'] as const)
     .map(area => [`${area} ${seat}`, seatAreas[seat][area]] as const)),
   ...draftSlots.current.map((area, index) => [`current ${index}`, area] as const),
   ...draftSlots.next.map((area, index) => [`next ${index}`, area] as const),
@@ -45,14 +45,32 @@ test('trays and islands sit in the four corners', () => {
 })
 
 test('each tray runs from the center line out to its player', () => {
-  const { name, well, rotate, done } = seatAreas[2]
-  assert.deepEqual([name, well, rotate, done], [
-    box(24, 552, 192, 40), box(40, 608, 160, 160), box(32, 784, 176, 72), box(32, 872, 176, 88),
-  ])
+  const { name, well, rotate } = seatAreas[2]
+  assert.deepEqual([name, well, rotate], [box(24, 552, 192, 40), box(32, 608, 176, 240), box(32, 864, 176, 88)])
   const north = seatAreas[1]
-  assert.deepEqual([north.name, north.well, north.rotate, north.done], [
-    box(1704, 488, 192, 40), box(1720, 312, 160, 160), box(1712, 224, 176, 72), box(1712, 120, 176, 88),
+  assert.deepEqual([north.name, north.well, north.rotate], [
+    box(1704, 488, 192, 40), box(1712, 232, 176, 240), box(1712, 128, 176, 88),
   ])
+})
+
+test('Done stands on free water next to the last tile, on the player\'s side when it can', () => {
+  const land = { terrain: 'dunes', stars: 0 } as const
+  const island = { size: 5, squares: new Map([['1,0', land]]) } as const
+  const placement = { at: { x: 1, y: 1 }, turn: 0 } as const
+  assert.deepEqual(doneArea(2, island, placement), box(492, 912, 144, 72))
+  assert.deepEqual(doneArea(1, island, placement), box(1284, 96, 144, 72))
+  assert.deepEqual(doneArea(3, { ...island, size: 7 }, placement), box(1372, 888, 168, 56))
+})
+
+test('Done never hides land, the tile or the edge of the window, even on a full island', () => {
+  const land = { terrain: 'dunes', stars: 0 } as const
+  const squares = new Map(Array.from({ length: 25 }, (_, index) => [`${index % 5},${Math.floor(index / 5)}`, land] as const)
+    .filter(([key]) => !['0,0', '2,2', '3,2'].includes(key)))
+  const area = doneArea(2, { size: 5, squares }, { at: { x: 2, y: 2 }, turn: 0 })
+  assert.deepEqual([area.width, area.height], [144, 72])
+  assert.equal(overlap(area, box(312, 624, 360, 360)), false)
+  const { x, y, width, height } = seatAreas[2].island
+  assert.ok(area.x >= x && area.y >= y && area.x + area.width <= x + width && area.y + area.height <= y + height)
 })
 
 test('each large pawn sits between its tray and its player', () => {
@@ -67,7 +85,7 @@ test('the draft and the center strips fill the middle', () => {
 })
 
 test('no tappable area overlaps another, the settings button or the table edge', () => {
-  assert.deepEqual(screens.map(areas => areas.length), [32, 18, 20])
+  assert.deepEqual(screens.map(areas => areas.length), [28, 18, 20])
   for (const areas of screens) {
     for (const [index, [name, area]] of areas.entries()) {
       assert.ok(area.x >= 0 && area.y >= 0 && area.x + area.width <= 1920 && area.y + area.height <= 1080, name)

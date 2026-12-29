@@ -41,6 +41,12 @@ export const fly = (pawn: Element, { x, y }: Point) =>
     { opacity: 1, translate: `${x}px ${y}px`, scale: 1 },
   ], { duration: 750 })
 
+export const swell = (strip: Element) =>
+  play(strip, [{ scale: 1 }, { scale: 1.12, offset: 0.4 }, { scale: 1 }], { duration: 450 })
+
+export const shake = (tray: Element) =>
+  play(tray, [0, 14, -14, 14, -14, 0].map(x => ({ translate: `${x}px` })), { duration: 400 })
+
 export const land = (badge: Element) =>
   play(badge, [{ scale: 0.4 }, { scale: 1.3, offset: 0.5 }, { scale: 1 }], { duration: 380, delay: 700, fill: 'backwards' })
 

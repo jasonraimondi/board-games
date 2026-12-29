@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cancelTouches, createPlan, dragOf, moveOf, readyMove, touch, type Commit, type Table, type Target } from '../src/plan.ts'
+import { cancelTouches, commit, createPlan, dragOf, moveOf, readyMove, settlingMove, touch, type Commit, type Table, type Target } from '../src/plan.ts'
 import type { Contact } from '../src/contacts.ts'
 import type { Cell, Island, Seat, Square, Tile } from '../src/types.ts'
 
@@ -79,6 +79,13 @@ function game(options: Partial<Pick<Table, 'openSlots'>> & { island?: Island } =
     placement: (seat: Seat) => moveOf(plan, seat).placement,
     held: (seat: Seat) => dragOf(plan, seat),
     ready: () => readyMove(plan, table),
+    settling: () => settlingMove(plan, table),
+    early: () => plan.earlyPicks,
+    finish() {
+      const result = commit(plan, table)
+      plan = result.plan
+      if (result.commit) commits.push(result.commit)
+    },
   }
 }
 
@@ -269,7 +276,8 @@ test('pausing cancels drags and presses but keeps previews and the claim', () =>
 })
 
 test('a tap on an open slot sets the active seat\'s claim, and a later tap moves it', () => {
-  const { tap, move } = game()
+  const { drag, tap, move } = game()
+  drag('84,700', '564,864')
   tap('1064,288')
   assert.equal(move(0).claim, 0)
   tap('1064,456')
@@ -279,54 +287,55 @@ test('a tap on an open slot sets the active seat\'s claim, and a later tap moves
   assert.equal(move(1).claim, undefined)
 })
 
-test('Done commits the placement and claim together, then clears them', () => {
-  const { drag, tap, move, commits } = game()
+test('the row is closed until the active seat\'s tile fits, and each tap on it is counted', () => {
+  const { drag, tap, move, early } = game()
+  tap('1064,288')
+  drag('84,700', '492,864')
+  tap('1064,288')
+  tap('1064,456')
+  assert.equal(move(0).claim, undefined)
+  assert.equal(early(), 2, 'a taken tile does not count')
+})
+
+test('a finished turn commits the placement and claim together, then clears them', () => {
+  const { drag, tap, move, commits, finish } = game()
   drag('84,700', '564,864')
-  tap('120,900')
+  finish()
   assert.deepEqual(commits, [], 'no claim yet')
   tap('1064,624')
-  tap('120,900')
+  finish()
   assert.deepEqual(commits, [{ seat: 0, move: { placement: { at: { x: 1, y: 0 }, turn: 0 }, claim: 2 } }])
   assert.deepEqual(move(0), { placement: undefined, claim: undefined })
 })
 
-test('Done needs a placement while the tile fits somewhere', () => {
-  const { tap, commits } = game()
+test('a picked turn waits while a finger is on its tile', () => {
+  const { drag, tap, send, targets, settling } = game()
+  drag('84,700', '564,864')
+  assert.equal(settling(), undefined)
   tap('1064,288')
-  tap('120,900')
-  assert.deepEqual(commits, [])
-})
-
-test('Done waits until the tile is let go', () => {
-  const { send, tap, commits } = game()
-  tap('1064,288')
-  send(1, 'down', '84,700')
-  send(1, 'move', '564,864')
-  tap('120,900')
-  assert.deepEqual(commits, [])
-  send(1, 'up', '564,864')
-  tap('120,900')
-  assert.equal(commits.length, 1)
+  assert.deepEqual(settling(), { placement: { at: { x: 1, y: 0 }, turn: 0 }, claim: 0 })
+  targets['564,804'] = { kind: 'tile', seat: 0, square: 0 }
+  send(1, 'down', '564,804')
+  assert.equal(settling(), undefined)
 })
 
 test('Done does nothing for a seat that is not active', () => {
-  const { drag, tap, placement, commits } = game()
+  const { drag, tap, placement, commits } = game({ openSlots: [] })
   drag('84,700', '564,864')
   drag('84,380', '420,216')
-  tap('1064,288')
   tap('120,140')
   assert.deepEqual(commits, [])
   assert.deepEqual(placement(1), { at: { x: 1, y: 0 }, turn: 0 })
 })
 
 test('a commit leaves the other seats\' previews and drags alone', () => {
-  const { drag, send, tap, table, placement, commits } = game()
+  const { drag, send, tap, table, placement, commits, finish } = game()
   drag('84,700', '564,864')
   drag('84,380', '420,216')
   send(3, 'down', '1836,380')
   send(3, 'move', '1428,144')
   tap('1064,288')
-  tap('120,900')
+  finish()
   table.active.seat = 1
   assert.equal(commits.length, 1)
   send(3, 'move', '1356,216')
@@ -334,33 +343,36 @@ test('a commit leaves the other seats\' previews and drags alone', () => {
   assert.deepEqual(placement(2), { at: { x: 1, y: 0 }, turn: 0 })
 })
 
-test('when nothing fits, Done discards the tile but still needs a claim', () => {
-  const { drag, tap, commits } = game({ island: noRoom })
+test('when nothing fits, the pick also discards the tile', () => {
+  const { drag, tap, commits, finish } = game({ island: noRoom })
   drag('84,700', '636,864')
-  tap('120,900')
+  finish()
   assert.deepEqual(commits, [])
   tap('1064,288')
-  tap('120,900')
+  finish()
   assert.deepEqual(commits, [{ seat: 0, move: { placement: undefined, claim: 0 } }])
 })
 
-test('the last round takes no claim', () => {
-  const { drag, tap, commits } = game({ openSlots: [] })
+test('the last placement needs Done, and a last tile with no room needs nothing', () => {
+  const { drag, tap, commits, settling } = game({ openSlots: [] })
   drag('84,700', '564,864')
   tap('1064,288')
+  assert.equal(settling(), undefined)
   tap('120,900')
   assert.deepEqual(commits, [{ seat: 0, move: { placement: { at: { x: 1, y: 0 }, turn: 0 }, claim: undefined } }])
+  assert.deepEqual(game({ island: noRoom, openSlots: [] }).settling(), { placement: undefined, claim: undefined })
 })
 
 test('draft taps are ignored for 300 ms after a commit', () => {
-  const { drag, tap, send, table, move, commits } = game()
+  const { drag, tap, send, table, move, commits, finish } = game()
   drag('84,700', '564,864')
   tap('1064,288')
   send(8, 'down', '1064,624')
-  tap('120,900')
+  finish()
   assert.equal(commits.length, 1)
   table.active.seat = 1
   table.openSlots = [2]
+  drag('84,380', '420,216')
   table.now = 10_299
   send(9, 'down', '1064,624')
   table.now = 10_400

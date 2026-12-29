@@ -89,6 +89,8 @@ Pawns act from the top of the current column to the bottom, so whoever claimed t
 1. **Place** the tile your pawn is on into your island.
 2. **Claim** any unoccupied tile in the next column by moving your pawn onto it.
 
+On the screen, claiming is called picking. The row opens when your tile is placed, and the pick ends your turn after two seconds. Until then you can pick another tile or move the one you placed. In the last round there is no pick, so you tap Done beside your tile.
+
 With three players, the unclaimed tile in the current column is skipped and leaves the game.
 
 After every pawn has acted, the next column becomes the current one and a new column is dealt. In the final round there is nothing left to claim, so players only place.

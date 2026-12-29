@@ -44,6 +44,8 @@ export type Plan = {
   readonly claim?: { readonly seat: Seat; readonly slot: number }
   readonly touches: ReadonlyMap<number, Press | Drag>
   readonly draftOpensAt: number
+  /** How often a tile in the row was tapped before the active seat could pick. */
+  readonly earlyPicks: number
 }
 
 const dragThreshold = 20
@@ -54,7 +56,7 @@ const draftPauseMs = 300
 const nextTurn = [1, 2, 3, 0] as const
 const oppositeTurn = [2, 3, 0, 1] as const
 
-export const createPlan = (): Plan => ({ previews: new Map(), touches: new Map(), draftOpensAt: 0 })
+export const createPlan = (): Plan => ({ previews: new Map(), touches: new Map(), draftOpensAt: 0, earlyPicks: 0 })
 
 export const pauseDraft = (plan: Plan, now: number): Plan => ({ ...plan, draftOpensAt: now + draftPauseMs })
 
@@ -74,7 +76,14 @@ export function moveOf(plan: Plan, seat: Seat): Move {
   }
 }
 
-/** What the active seat's Done would commit now. Without a placement it is a discard. */
+/** The active seat picks from the row only after its own tile fits, or fits nowhere. */
+export function canPick(plan: Plan, { tile, island, seat }: NonNullable<Table['active']>) {
+  if (!tile || legalPlacements(island, tile).length === 0) return true
+  const { placement } = moveOf(plan, seat)
+  return placement !== undefined && !dragOf(plan, seat) && isLegal(island, tile, placement)
+}
+
+/** What the active seat would commit now. Without a placement it is a discard. */
 export function readyMove(plan: Plan, { active, openSlots }: Pick<Table, 'active' | 'openSlots'>): Move | undefined {
   if (!active || dragOf(plan, active.seat)) return
   const { placement, claim } = moveOf(plan, active.seat)
@@ -82,6 +91,23 @@ export function readyMove(plan: Plan, { active, openSlots }: Pick<Table, 'active
   const { tile, island } = active
   if (!tile || legalPlacements(island, tile).length === 0) return { placement: undefined, claim }
   return placement && isLegal(island, tile, placement) ? { placement, claim } : undefined
+}
+
+/**
+ * A move that needs no button: it takes effect after a short time to change it.
+ * A last-round placement is not one, because nothing after it could put it right.
+ */
+export function settlingMove(plan: Plan, table: Pick<Table, 'active' | 'openSlots'>): Move | undefined {
+  if (table.active && isTileHeld(plan, table.active.seat)) return
+  const move = readyMove(plan, table)
+  return move?.placement && move.claim === undefined ? undefined : move
+}
+
+export function commit(plan: Plan, table: Pick<Table, 'active' | 'openSlots' | 'now'>): ReturnType<typeof touch> {
+  const move = readyMove(plan, table)
+  if (!move || !table.active) return { plan }
+  const { seat } = table.active
+  return { plan: afterCommit(plan, seat, table.now), commit: { seat, move } }
 }
 
 export function touch(plan: Plan, contact: Contact, table: Table): { readonly plan: Plan; readonly commit?: Commit } {
@@ -169,12 +195,10 @@ function tap(plan: Plan, target: Target, table: Table): ReturnType<typeof touch>
     case 'slot': {
       const { active, openSlots } = table
       if (!active || !openSlots.includes(target.slot)) return { plan }
+      if (!canPick(plan, active)) return { plan: { ...plan, earlyPicks: plan.earlyPicks + 1 } }
       return { plan: { ...plan, claim: { seat: active.seat, slot: target.slot } } }
     }
-    case 'done': {
-      const move = target.seat === table.active?.seat && readyMove(plan, table)
-      return move ? { plan: afterCommit(plan, target.seat, table.now), commit: { seat: target.seat, move } } : { plan }
-    }
+    case 'done': return target.seat === table.active?.seat ? commit(plan, table) : { plan }
   }
 }
 

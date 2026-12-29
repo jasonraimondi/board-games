@@ -10,6 +10,8 @@ export type Change =
   /** A new next column was dealt. After the opening, the old one also moved over to become the current one. */
   | { readonly kind: 'dealt'; readonly hasMoved: boolean }
   | { readonly kind: 'turn'; readonly seat: Seat }
+  /** Someone tapped the row while this seat still had to place its tile. */
+  | { readonly kind: 'early'; readonly seat: Seat }
   | { readonly kind: 'over' }
 
 type Moment = Pick<App, 'match' | 'plan'>
@@ -17,7 +19,9 @@ type Moment = Pick<App, 'match' | 'plan'>
 export function changesBetween(before: Moment, after: Moment): readonly Change[] {
   if (!after.match) return []
   if (!before.match || before.match.phase.kind === 'over') return after.match === before.match ? [] : turnChange(after.match)
+  const active = turnOf(after.match)?.seat
   return [
+    ...(after.plan.earlyPicks > before.plan.earlyPicks && active !== undefined ? [{ kind: 'early', seat: active } as const] : []),
     ...claimChange(before, after),
     ...after.match.players.flatMap((player, index) => playerChange(before.match?.players[index], player)),
     ...columnChange(before.match, after.match),

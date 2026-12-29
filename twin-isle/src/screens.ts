@@ -45,21 +45,15 @@ function roundOf({ players, deck, next }: Match) {
 const listOf = (names: readonly string[]) =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('')
 
-export function stripMarkup(match: Match, bonuses: Setup['bonuses'], turn: TurnGuide | undefined, isTurned: boolean) {
+export function stripMarkup(match: Match, bonuses: Setup['bonuses'], turn: TurnGuide | undefined) {
   if (!turn) {
     const names = result(match, bonuses).winners.map(seat => seatNames[seat])
     return names.length > 1
       ? `<p class="verdict">Shared win</p><small>${listOf(names)}</small>` : `<p class="verdict">${listOf(names)} wins</p>`
   }
   const { round, total } = roundOf(match)
-  const isOpening = match.phase.kind === 'opening'
-  const isClaiming = turn.target === 'slots'
-  const labels = [
-    `<span class="${isOpening && isClaiming ? 'lit' : ''}">${isOpening ? 'Claim one' : 'Place now'}</span>`,
-    `<span class="${!isOpening && isClaiming ? 'lit' : ''}">${match.next.length > 0 ? 'Claim next' : ''}</span>`,
-  ]
-  return `<div class="labels">${(isTurned ? labels.reverse() : labels).join('')}</div>
-    <div class="banner" data-seat="${turn.seat}">${pawn(turn.seat)}<p><b>${turn.title}</b>${turn.doing}</p></div>
+  const line = turn.hint ?? (turn.then.length > 0 ? `Then ${turn.then.map(seat => pawn(seat)).join('')}` : '')
+  return `<div class="banner" data-seat="${turn.seat}"><i>${pawn(turn.seat)}</i><p>${turn.title}<b>${turn.action}</b><span>${line}</span></p></div>
     <p class="round">Round ${round}<br>of ${total}</p>`
 }
 

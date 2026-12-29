@@ -2,7 +2,17 @@
 
 A tile-drafting island game for two to four players on one screen. Tap a corner to sit there, choose the island size and the bonuses, then tap **Start**. Both long sides have the same controls. [`RULES.md`](RULES.md) has the full rules.
 
-The lit corner with the large pawn is the player to act. Its tray names the next step, and the thing to touch has a pulsing gold ring. The banner on each side says who the table is waiting for. Waiting players can already place their own tile. `src/guide.ts` holds all of these words.
+The banners on both long sides wear the active player's color and symbol. They name the player, the one next step, and who comes after. The place to act is lit in the same color, and the waiting corners go dark:
+
+| Step | The table waits for | Lit |
+|---|---|---|
+| Place your tile | the active player's tile on their island | that corner, with a pulsing ring on the tile |
+| Pick a tile | a tap on an open tile | the row of tiles, with an arrow in the corner |
+| Picked! | nothing: the turn ends after 2 seconds, or another tap changes the pick | the picked tile, with a line that runs out around it |
+| Tap Done | a tap, only after placing in the last round | a button beside the placed tile |
+| No room, last round | nothing: the tile goes away after 4 seconds | the tile, with the same line |
+
+Waiting players can already place their own tile. `src/guide.ts` holds all of these words, and `src/app.ts` the two times.
 
 The speaker button turns the sound off and on. `src/sound.ts` makes the sounds, so there are no audio files. A browser plays them only after the first touch.
 

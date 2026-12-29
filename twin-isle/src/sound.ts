@@ -1,6 +1,6 @@
 import type { Change } from './changes.ts'
 
-type Tune = 'claim' | 'place' | 'discard' | 'turn' | 'end'
+type Tune = 'claim' | 'place' | 'discard' | 'turn' | 'early' | 'end'
 export type Cue = { readonly tune: Tune; readonly after: number }
 type Note = { readonly at: number; readonly from: number; readonly to: number; readonly length: number; readonly level: number; readonly wave: OscillatorType }
 
@@ -14,7 +14,8 @@ const tunes: Readonly<Record<Tune, readonly Note[]>> = {
     { at: 0, from: 330, to: 220, length: 0.16, level: 0.06, wave: 'triangle' },
     { at: 0.15, from: 220, to: 130, length: 0.26, level: 0.06, wave: 'triangle' },
   ],
-  turn: [bell(0, 440, 0.2, 0.04), bell(0.1, 587, 0.32, 0.04)],
+  turn: [bell(0, 440, 0.2, 0.08), bell(0.12, 587, 0.2, 0.08), bell(0.24, 880, 0.45, 0.08)],
+  early: [bell(0, 196, 0.12, 0.09), bell(0.14, 165, 0.2, 0.09)],
   end: [bell(0, 392, 0.5), bell(0.16, 494, 0.5), bell(0.32, 587, 0.5), bell(0.48, 784, 1.1)],
 }
 
@@ -28,6 +29,7 @@ export function cuesFor(changes: readonly Change[]): readonly Cue[] {
       case 'discarded': return [{ tune: 'discard', after: 0 }]
       case 'dealt': return []
       case 'turn': return [{ tune: 'turn', after: hasMove ? 0.35 : 0 }]
+      case 'early': return [{ tune: 'early', after: 0 }]
       case 'over': return [{ tune: 'end', after: 0.45 }]
     }
   })

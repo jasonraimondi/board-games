@@ -1,9 +1,9 @@
-import { cellsOf, type bounds } from './island.ts'
-import type { Cell, Island, Seat, Turn } from './types.ts'
+import { bounds, cellsOf, keyOf } from './island.ts'
+import type { Cell, Island, Placement, Seat, Turn } from './types.ts'
 
 export type Point = { readonly x: number; readonly y: number }
 export type Rect = Point & { readonly width: number; readonly height: number }
-export type SeatAreas = Readonly<Record<'tray' | 'island' | 'name' | 'well' | 'rotate' | 'done' | 'badge', Rect>>
+export type SeatAreas = Readonly<Record<'tray' | 'island' | 'name' | 'well' | 'rotate' | 'badge', Rect>>
 export type Side = 'north' | 'south'
 export type IslandFrame = {
   readonly seat: Seat
@@ -23,9 +23,8 @@ const southAreas = (trayX: number, islandX: number, badgeX: number): SeatAreas =
   tray: rect(trayX, 552, 192, 408),
   island: rect(islandX, 552, 504, 504),
   name: rect(trayX, 552, 192, 40),
-  well: rect(trayX + 16, 608, 160, 160),
-  rotate: rect(trayX + 8, 784, 176, 72),
-  done: rect(trayX + 8, 872, 176, 88),
+  well: rect(trayX + 8, 608, 176, 240),
+  rotate: rect(trayX + 8, 864, 176, 88),
   badge: rect(badgeX, 968, 88, 88),
 })
 
@@ -35,7 +34,6 @@ const northAreas = (opposite: SeatAreas): SeatAreas => ({
   name: turnAround(opposite.name),
   well: turnAround(opposite.well),
   rotate: turnAround(opposite.rotate),
-  done: turnAround(opposite.done),
   badge: turnAround(opposite.badge),
 })
 
@@ -93,6 +91,35 @@ function windowOf({ seat, size, bounds }: IslandFrame) {
 export function cellToTable(frame: IslandFrame, cell: Cell): Point {
   const { center, middle, scale } = windowOf(frame)
   return { x: center.x + (cell.x - middle.x) * scale, y: center.y + (cell.y - middle.y) * scale }
+}
+
+const doneCells = { 5: 2, 7: 3 } as const
+
+/** Where Done stands in the last round: on the free water nearest to the tile, so it hides no land. */
+export function doneArea(seat: Seat, island: Island, placement: Placement): Rect {
+  const frame = { seat, size: island.size, bounds: bounds(island) }
+  const middle = middleOf(frame.bounds)
+  const length = doneCells[island.size]
+  const reach = seatAreas[seat].island.width / squareSize(island.size) / 2
+  const tile = cellsOf(placement)
+  const center = { x: (tile[0].x + tile[1].x) / 2, y: (tile[0].y + tile[1].y) / 2 }
+  const taken = new Set(['0,0', ...island.squares.keys(), ...tile.map(keyOf)])
+  const west = Math.ceil(middle.x - reach + 0.5)
+  const north = Math.ceil(middle.y - reach + 0.5)
+  const spots: { readonly first: Cell; readonly last: Cell; readonly distance: number }[] = []
+  for (let y = north; y <= middle.y + reach - 0.5; y++) {
+    for (let x = west; x + length - 1 <= middle.x + reach - 0.5; x++) {
+      const cells = Array.from({ length }, (_, step) => ({ x: x + step, y }))
+      if (cells.some(cell => taken.has(keyOf(cell)))) continue
+      const distance = Math.hypot(x + (length - 1) / 2 - center.x, y - center.y)
+      spots.push({ first: { x, y }, last: { x: x + length - 1, y }, distance })
+    }
+  }
+  const [nearest] = spots.sort((a, b) => a.distance - b.distance || b.first.y - a.first.y)
+  if (!nearest) throw new Error('An island always has free water around it')
+  const [a, b] = [cellToTable(frame, nearest.first), cellToTable(frame, nearest.last)]
+  const size = squareSize(island.size)
+  return rect(Math.min(a.x, b.x) - size / 2, a.y - size / 2, length * size, size)
 }
 
 /** The nearest cell, even for a point outside the island window. */

@@ -2,9 +2,9 @@ import type { Contact } from './contacts.ts'
 import { dealGame } from './deal.ts'
 import { contains, controls, seatAreas, seats, sides, type Rect, type Side } from './layout.ts'
 import { act, turnOf } from './match.ts'
-import { cancelTouches, createPlan, pauseDraft, touch, type Move, type Plan } from './plan.ts'
+import { cancelTouches, commit, createPlan, pauseDraft, settlingMove, touch, type Commit, type Move, type Plan } from './plan.ts'
 import { canStart, chooseSize, newSetup, toggleBonus, toggleSeat, type Bonuses, type Setup } from './setup.ts'
-import { tableOf } from './table.ts'
+import { tableOf, turnState } from './table.ts'
 import type { Match, Seat } from './types.ts'
 
 type Command =
@@ -14,6 +14,9 @@ type Command =
   | { readonly kind: 'deal' | 'setup' | 'keep' | 'sound' }
   | { readonly kind: 'ask'; readonly side: Side }
 type Button = { readonly area: Rect; readonly command: Command }
+
+/** A finished move that takes effect at `endsAt`, unless its player changes it. */
+export type Settling = { readonly key: string; readonly endsAt: number; readonly length: number }
 
 export type App = {
   readonly setup: Setup
@@ -25,11 +28,14 @@ export type App = {
   /** The side of the table that the open "Start a new game?" question faces. */
   readonly asking?: Side
   readonly isMuted: boolean
+  readonly settling?: Settling
   readonly buttonTouches: ReadonlyMap<number, Button>
   readonly buttonsOpenAt: number
 }
 
 const buttonPauseMs = 300
+const pickMs = 2000
+const discardMs = 4000
 
 export function createApp(match?: Match, plan: Plan = createPlan()): App {
   const setup = match
@@ -38,9 +44,32 @@ export function createApp(match?: Match, plan: Plan = createPlan()): App {
   return { setup, match, plan, isAgain: false, isMuted: false, buttonTouches: new Map(), buttonsOpenAt: 0 }
 }
 
-export const cancelAll = (app: App): App => ({ ...app, plan: cancelTouches(app.plan), buttonTouches: new Map() })
+/** Also gives a finished move its whole time again. */
+export const cancelAll = (app: App, now: number): App =>
+  settled({ ...app, plan: cancelTouches(app.plan), buttonTouches: new Map(), settling: undefined }, now)
 
-export function receive(app: App, contact: Contact, { now, random }: { now: number; random: () => number }): App {
+function settled(app: App, now: number): App {
+  const { match, plan, asking, settling } = app
+  const move = match && !asking && settlingMove(plan, turnState(match))
+  if (!move) return settling ? { ...app, settling: undefined } : app
+  const key = JSON.stringify([match.phase, match.deck.length, move])
+  if (key === settling?.key) return app
+  const length = move.claim === undefined ? discardMs : pickMs
+  return { ...app, settling: { key, endsAt: now + length, length } }
+}
+
+/** Ends the turn when the time to change a finished move is over. */
+export function advance(app: App, now: number): App {
+  const { match, plan, settling } = app
+  if (!match || !settling || now < settling.endsAt) return app
+  return settled(finish(app, match, commit(plan, { ...turnState(match), now }), now), now)
+}
+
+export const receive = (app: App, contact: Contact, clock: Clock): App => settled(respond(app, contact, clock), clock.now)
+
+type Clock = { readonly now: number; readonly random: () => number }
+
+function respond(app: App, contact: Contact, { now, random }: Clock): App {
   const pressed = app.buttonTouches.get(contact.id)
   if (pressed) {
     if (contact.phase === 'move') return app
@@ -58,9 +87,12 @@ export function receive(app: App, contact: Contact, { now, random }: { now: numb
     if (app.asking && contains(controls.question[app.asking], contact)) return app
   }
   if (!app.match) return app
-  const { plan, commit } = touch(app.plan, contact, tableOf(app.match, app.plan, now))
+  return finish(app, app.match, touch(app.plan, contact, tableOf(app.match, app.plan, now)), now)
+}
+
+function finish(app: App, before: Match, { plan, commit }: { readonly plan: Plan; readonly commit?: Commit }, now: number): App {
   if (!commit) return { ...app, plan }
-  const match = commitMove(app.match, commit.move)
+  const match = commitMove(before, commit.move)
   return match.phase.kind === 'over' ? changeScreen(app, now, { match, plan }) : { ...app, plan, match, isAgain: turnOf(match)?.seat === commit.seat }
 }
 

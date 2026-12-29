@@ -1,7 +1,7 @@
-import type { App } from './app.ts'
+import type { App, Settling } from './app.ts'
 import type { Change } from './changes.ts'
 import { seatNames, trayGuide, turnGuide, type Target, type TrayGuide, type TurnGuide } from './guide.ts'
-import { bounds, cellOf, cellsOf, createIsland, isLegal, keyOf, legalPlacements, score } from './island.ts'
+import { bounds, cellOf, cellsOf, createIsland, isLegal, keyOf, score } from './island.ts'
 import {
   cellToTable, controls, draftSlots, firstSquareCenter, isTurned, seatAreas, seats, sides, squareSize,
   type Point, type Rect, type Side,
@@ -13,9 +13,10 @@ import {
   choicesOf, cornerMarkup, finalTrayMarkup, noteMarkup, pawn, resultMarkup, soundMarkup, stripMarkup, titleMarkup,
 } from './screens.ts'
 import { canStart } from './setup.ts'
+import { claimColumn, doneButton } from './table.ts'
 import type { Cell, Island, Match, Placement, Player, Seat, Slot, Square, Tile } from './types.ts'
 
-export type Scene = Pick<App, 'setup' | 'match' | 'plan' | 'isAgain' | 'asking' | 'isMuted'>
+export type Scene = Pick<App, 'setup' | 'match' | 'plan' | 'isAgain' | 'asking' | 'isMuted' | 'settling'>
 
 const outerStars = [{ x: 22, y: 23 }, { x: 22, y: 77 }] as const
 const cornerStars = [{ x: 20, y: 21 }, { x: 80, y: 21 }, { x: 20, y: 79 }] as const
@@ -96,34 +97,37 @@ function slidePosition(island: Island) {
   return `translate(${252 - (minX + maxX + 1) / 2 * size}px, ${252 - (minY + maxY + 1) / 2 * size}px)`
 }
 
+/** A line round the edge that runs out while a finished move can still be changed. */
+const ringMarkup = ({ key, length }: Settling, width: number, height: number) =>
+  `<svg class="ring" data-key='${key}' viewBox="0 0 ${width} ${height}" style="--time:${length}ms" aria-hidden="true"><rect width="${width}" height="${height}" rx="8" pathLength="1"/></svg>`
+
 function trayMarkup(
-  { player, tile, isOut, isStuck, isActive, turn, guide }: {
-    player: Player; tile: Tile | undefined; isOut: boolean; isStuck: boolean; isActive: boolean; turn: TurnGuide; guide: TrayGuide
+  { player, tile, isOut, guide, leaving }: {
+    player: Player; tile: Tile | undefined; isOut: boolean; guide: TrayGuide; leaving: Settling | undefined
   },
 ) {
   const { seat, island } = player
-  const { heading, say, missing, target } = guide
+  const { heading, say, target } = guide
   const lit = (name: Target) => target === name ? 'lit' : ''
-  const done = missing === undefined ? isStuck ? 'Discard' : 'Done'
-    : `${isActive ? '' : pawn(turn.seat)}<span>${missing}</span>`
-  return `<header>${isActive ? '' : pawn(seat)}<h2>${heading}</h2><output aria-label="Score">${score(island)}</output></header>
-    <div class="well ${lit('tile')}">${tile && !isOut ? wellTile(tile) : ''}<p>${say}</p></div>
-    <button class="rotate ${lit('rotate')}" ${isOut ? '' : 'disabled'}><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#turn"/></svg>Rotate</button>
-    <button class="done ${lit('done')}" ${missing === undefined ? '' : 'disabled'}>${done}</button>`
+  const picture = target === 'slots' ? `<svg class="pointer" viewBox="0 0 100 60" aria-hidden="true"><use href="#pointer"/></svg>`
+    : tile && !isOut ? wellTile(tile) : ''
+  return `<header>${pawn(seat)}<h2>${heading}</h2><output aria-label="Score">${score(island)}</output></header>
+    <div class="well ${lit('tile')}">${picture}<p>${say}</p>${leaving ? ringMarkup(leaving, 176, 240) : ''}</div>
+    <button class="rotate ${lit('rotate')}" ${isOut ? '' : 'hidden'}><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#turn"/></svg>Rotate</button>`
 }
 
-function slotMarkup(slot: Slot, { state, claim }: { state: string; claim: Seat | undefined }) {
+function slotMarkup(slot: Slot, { state, claim, settling }: { state: string; claim: Seat | undefined; settling: Settling | undefined }) {
   const { tile, claimedBy } = slot
   if (state === 'gone') return ''
   const mark = claimedBy !== undefined ? pawn(claimedBy, state === 'leaving' ? 'leaving' : '')
-    : claim !== undefined ? pawn(claim, 'pending') : ''
+    : claim !== undefined ? `${settling ? ringMarkup(settling, 176, 88) : ''}${pawn(claim, 'pending')}` : ''
   return `${draftTile(tile)}${mark}`
 }
 
-function slotState({ phase, current }: Match, column: 'current' | 'next', index: number, hasClaim: boolean) {
+function slotState({ phase, current }: Match, column: 'current' | 'next', index: number, { hasClaim, isPicking }: { hasClaim: boolean; isPicking: boolean }) {
   if (phase.kind === 'over') return 'gone'
   if (phase.kind === 'opening') return column === 'current' && current[index]?.claimedBy === undefined ? 'open' : 'taken'
-  if (column === 'next') return 'open'
+  if (column === 'next') return isPicking ? 'open' : 'later'
   if (index < phase.slot) return 'gone'
   if (index > phase.slot) return current[index]?.claimedBy === undefined ? 'unclaimed' : 'taken'
   return hasClaim ? 'leaving' : 'active'
@@ -166,21 +170,28 @@ export function createView(root: HTMLElement) {
     return { seat, window, tray, badge, chart: window.querySelector<SVGGElement>('.chart')! }
   })
 
-  function addMarks({ x, width, outerX }: { x: number; width: number; outerX: number }) {
+  const plates = {
+    current: add('div', 'plate', { x: 749, y: 230, width: 214, height: 620 }),
+    next: add('div', 'plate', { x: 957, y: 230, width: 214, height: 620 }),
+  }
+
+  function addMarks(name: 'current' | 'next', { x, width, outerX }: { x: number; width: number; outerX: number }) {
     return draftSlots.current.flatMap(({ y, height }, index) => {
       const marks = add('div', 'marks', { x: outerX, y, width: 12, height })
       marks.innerHTML = dots(index + 1)
       const arrow = { x: x + width / 2 - 20, y: y - 52, width: 40, height: 24 }
-      return index > 0 ? [marks, add('div', 'order', arrow)] : [marks]
+      return index > 0 ? [marks, add('div', `order ${name}`, arrow)] : [marks]
     })
   }
-  const currentMarks = addMarks({ ...draftSlots.current[0]!, outerX: 751 })
-  const nextMarks = addMarks({ ...draftSlots.next[0]!, outerX: 1157 })
+  const currentMarks = addMarks('current', { ...draftSlots.current[0]!, outerX: 751 })
+  const nextMarks = addMarks('next', { ...draftSlots.next[0]!, outerX: 1157 })
   const middleMarks = draftSlots.current.map(({ y, height }, index) => {
     const marks = add('div', 'marks', { x: 954, y, width: 12, height })
     marks.innerHTML = dots(index + 1)
     return marks
   })
+
+  const orders = { current: [...root.querySelectorAll('.order.current')], next: [...root.querySelectorAll('.order.next')] }
 
   const columns = (['current', 'next'] as const).map(name =>
     ({ name, slots: draftSlots[name].map(area => add('button', 'slot', area)) }))
@@ -236,6 +247,9 @@ export function createView(root: HTMLElement) {
     return { seat, tile, points }
   })
 
+  const doneTile = add('button', 'done', { x: 0, y: 0, width: 0, height: 0 })
+  doneTile.textContent = 'Done'
+
   const herald = add('div', 'herald', { x: 916, y: 496, width: 88, height: 88 })
 
   const show = (elements: readonly HTMLElement[], isShown: boolean) => {
@@ -248,7 +262,7 @@ export function createView(root: HTMLElement) {
       const button = seatButtons[seat]!
       const island = createIsland(setup.size)
       window.hidden = false
-      window.classList.remove('active', 'waiting', 'lit')
+      window.classList.remove('active', 'waiting', 'busy', 'lit')
       button.classList.toggle('seated', isSeated)
       button.setAttribute('aria-pressed', String(isSeated))
       fill(button, cornerMarkup(seat, isSeated))
@@ -266,7 +280,7 @@ export function createView(root: HTMLElement) {
     for (const button of startButtons) button.toggleAttribute('disabled', !canStart(setup))
   }
 
-  function renderSeats({ match, plan, isAgain }: Scene & { match: Match }, turn: TurnGuide | undefined, bonuses: Scene['setup']['bonuses']) {
+  function renderSeats({ match, plan, isAgain, settling }: Scene & { match: Match }, turn: TurnGuide | undefined, bonuses: Scene['setup']['bonuses']) {
     const winners = turn ? [] : result(match, bonuses).winners
     for (const { seat, window, tray, badge, chart } of corners) {
       const player = match.players.find(player => player.seat === seat)
@@ -276,6 +290,7 @@ export function createView(root: HTMLElement) {
       for (const element of [window, tray, badge]) {
         element.classList.toggle('active', isLit)
         element.classList.toggle('waiting', turn !== undefined && !isLit)
+        element.classList.toggle('picking', isLit && turn?.target === 'slots')
       }
       const { island } = player
       const { placement } = moveOf(plan, seat)
@@ -285,15 +300,15 @@ export function createView(root: HTMLElement) {
       const preview = tile && placement
         ? previewMarkup(tile, placement, size, isLegal(island, tile, placement)) : ''
 
+      window.classList.toggle('busy', drag !== undefined || placement !== undefined)
       window.classList.toggle('lit', turn?.seat === seat && turn.target === 'island')
       if (isTileHeld(plan, seat)) motion.holdStill(chart)
       fill(chart, chartMarkup(island, preview))
       chart.style.transform = slidePosition(island)
       fill(tray, turn ? trayMarkup({
-        player, tile, turn,
+        player, tile,
         isOut: drag !== undefined || placement !== undefined,
-        isStuck: tile !== undefined && legalPlacements(island, tile).length === 0,
-        isActive: seat === turn.seat,
+        leaving: seat === turn.seat && turn.target === undefined ? settling : undefined,
         guide: trayGuide({ match, plan, isAgain }, seat),
       }) : finalTrayMarkup(match, bonuses, seat))
 
@@ -310,22 +325,38 @@ export function createView(root: HTMLElement) {
     }
   }
 
-  function renderDraft(match: Match, plan: Scene['plan'], turn: TurnGuide | undefined) {
+  function renderDraft({ match, plan, settling }: Scene & { match: Match }, turn: TurnGuide | undefined) {
     const active = turn?.seat
     const claim = active === undefined ? undefined : moveOf(plan, active).claim
-    const claimColumn = match.phase.kind === 'opening' ? 'current' : 'next'
+    const isPicking = turn?.target === 'slots'
+    const column = claimColumn(match)
+    for (const name of ['current', 'next'] as const) {
+      const isLit = isPicking && name === column
+      plates[name].hidden = !isLit
+      plates[name].dataset.seat = String(active)
+      for (const mark of orders[name]) fill(mark, isLit ? pawn(turn.seat) : '')
+    }
+    root.classList.toggle('picking', isPicking)
+    root.classList.toggle('picked', isPicking && claim !== undefined)
+    const done = doneButton(match, plan)
+    doneTile.hidden = !done
+    if (done) {
+      placeAt(doneTile, done.area)
+      doneTile.dataset.seat = String(done.seat)
+      doneTile.classList.toggle('turned', isTurned(done.seat))
+    }
     for (const { name, slots } of columns) {
       for (const [index, button] of slots.entries()) {
         const slot = match[name][index]
         button.hidden = !slot
         if (!slot) continue
-        const state = slotState(match, name, index, claim !== undefined)
+        const state = slotState(match, name, index, { hasClaim: claim !== undefined, isPicking })
         button.dataset.state = state
-        button.classList.toggle('lit', turn?.target === 'slots' && name === claimColumn && slot.claimedBy === undefined)
-        const isClaim = name === claimColumn && index === claim
+        button.classList.toggle('lit', isPicking && name === column && slot.claimedBy === undefined && claim === undefined)
+        const isClaim = name === column && index === claim
         const owner = slot.claimedBy === undefined ? 'open' : `claimed by ${seatNames[slot.claimedBy]}`
         button.setAttribute('aria-label', `${describe(slot.tile)}, ${owner}`)
-        fill(button, slotMarkup(slot, { state, claim: isClaim ? active : undefined }))
+        fill(button, slotMarkup(slot, { state, claim: isClaim ? active : undefined, settling }))
       }
     }
   }
@@ -334,6 +365,7 @@ export function createView(root: HTMLElement) {
     switch (change.kind) {
       case 'placed': return animatePlacing(change, match, slidFrom[change.seat] ?? '')
       case 'turn': return announce(change.seat)
+      case 'early': return motion.shake(corners[change.seat]!.tray)
       case 'dealt':
         for (const { name, slots } of columns) {
           for (const slot of slots) {
@@ -354,9 +386,11 @@ export function createView(root: HTMLElement) {
     const { badge } = corners[seat]!
     const { x, y } = seatAreas[seat].badge
     herald.innerHTML = pawn(seat)
+    herald.dataset.seat = String(seat)
     herald.classList.toggle('turned', isTurned(seat))
     motion.fly(herald, { x: x - 916, y: y - 496 })
     motion.land(badge)
+    for (const strip of strips) motion.swell(strip)
   }
 
   function animatePlacing(
@@ -405,13 +439,14 @@ export function createView(root: HTMLElement) {
     if (!match) {
       for (const { tray, badge } of corners) tray.hidden = badge.hidden = true
       for (const { slots } of columns) show(slots, false)
+      show([plates.current, plates.next, doneTile], false)
       return renderStart(setup)
     }
     const turn = turnGuide({ ...scene, match })
     renderSeats({ ...scene, match }, turn, setup.bonuses)
-    renderDraft(match, plan, turn)
+    renderDraft({ ...scene, match }, turn)
     for (const note of notes) fill(note, noteMarkup(match))
-    for (const [index, strip] of strips.entries()) fill(strip, stripMarkup(match, setup.bonuses, turn, sides[index] === 'north'))
+    for (const strip of strips) fill(strip, stripMarkup(match, setup.bonuses, turn))
     if (isOver) for (const element of results) fill(element, resultMarkup(match, setup.bonuses))
     for (const change of changes) animate(change, match, slidFrom)
   }

@@ -28,6 +28,10 @@ test('choosing a tile is a claim, and choosing it again is not', () => {
   assert.deepEqual(changesBetween({ match: firstTurn, plan: claimed(2) }, { match: firstTurn, plan: claimed(3) }), [{ kind: 'claimed', seat: 2, slot: 3 }])
 })
 
+test('a tap on the row before the own tile is placed calls the active seat', () => {
+  assert.deepEqual(changesBetween({ match: firstTurn, plan }, { match: firstTurn, plan: { ...plan, earlyPicks: 1 } }), [{ kind: 'early', seat: 2 }])
+})
+
 test('the last opening claim deals the next column without moving one over', () => {
   const { changes } = step(act(opening, playing[0]), playing[1])
   assert.deepEqual(changes, [{ kind: 'dealt', hasMoved: false }, { kind: 'turn', seat: 2 }])

@@ -1,6 +1,6 @@
 import './style.css'
 import { Board } from '@board.fun/web-sdk'
-import { cancelAll, createApp, receive } from './app.ts'
+import { advance, cancelAll, createApp, receive } from './app.ts'
 import { changesBetween, type Change } from './changes.ts'
 import { fromBoard, fromPointer, type Contact } from './contacts.ts'
 import { fixtures } from './fixtures.ts'
@@ -18,10 +18,36 @@ function openingApp() {
   return createApp(scene.match, scene.plan)
 }
 
-let app = openingApp()
+let app = cancelAll(openingApp(), performance.now())
 let paused = false
 const render = createView(root)
 const sound = createSound()
+
+let alarm: ReturnType<typeof setTimeout> | undefined
+let alarmAt: number | undefined
+
+/** Contacts can stop coming while nothing on the table moves, so a turn that ends by itself needs its own clock. */
+function setAlarm() {
+  const at = paused ? undefined : app.settling?.endsAt
+  if (at === alarmAt) return
+  clearTimeout(alarm)
+  alarmAt = at
+  if (at !== undefined) alarm = setTimeout(ring, at - performance.now())
+}
+
+function ring() {
+  alarmAt = undefined
+  const before = app
+  app = advance(app, performance.now())
+  show(changesBetween(before, app))
+}
+
+function show(changes: readonly Change[]) {
+  setAlarm()
+  sound.mute(app.isMuted)
+  sound.play(changes)
+  render(app, changes)
+}
 
 function handle(contacts: readonly Contact[]) {
   if (paused) return
@@ -32,14 +58,12 @@ function handle(contacts: readonly Contact[]) {
     app = receive(app, contact, { now: performance.now(), random: Math.random })
     changes.push(...changesBetween(before, app))
   }
-  sound.mute(app.isMuted)
-  sound.play(changes)
-  render(app, changes)
+  show(changes)
 }
 
 function dropTouches() {
-  app = cancelAll(app)
-  render(app)
+  app = cancelAll(app, performance.now())
+  show([])
 }
 
 function fitTable() {
@@ -58,6 +82,7 @@ if (Board.isOnDevice) {
   })
   Board.application.onResume(() => {
     paused = false
+    dropTouches()
     sound.wake()
   })
   Board.input.subscribe(contacts => handle(fromBoard(contacts)))
@@ -75,4 +100,4 @@ window.addEventListener('pointerup', () => { if (!paused) sound.wake() })
 root.addEventListener('contextmenu', event => event.preventDefault())
 window.addEventListener('resize', fitTable)
 fitTable()
-render(app)
+show([])
