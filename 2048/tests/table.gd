@@ -2,7 +2,9 @@ extends SceneTree
 
 const Fixture := preload("res://tests/board_fixture.gd")
 const Saved := preload("res://saved.gd")
+const Tile := preload("res://tile.gd")
 const Skins := preload("res://skins.gd")
+const Player := preload("res://tests/player.gd")
 const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
@@ -19,7 +21,7 @@ const MUTE := Vector2(1665, 622)
 const EXIT := Vector2(1665, 726)
 const FIRST := Vector2(770, 668)
 const SECOND := Vector2(1150, 668)
-const MIDDLE := Vector2(960, 668)
+const KEEP_PLAYING := Vector2(960, 848)
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
@@ -51,6 +53,8 @@ func _run() -> void:
 	_skins()
 	_a_lost_game()
 	_a_won_game()
+	_two_ways()
+	_a_max_game()
 	_broken_start()
 	_clean()
 	check.finish(self, "Table")
@@ -110,7 +114,7 @@ func _shown() -> Array:
 	var found := []
 	found.resize(16)
 	found.fill(0)
-	var tiles: Array = main.grid.get_children().filter(func(tile): return not tile.is_queued_for_deletion())
+	var tiles: Array = main.grid.get_children().filter(func(tile): return tile is Tile and not tile.is_queued_for_deletion())
 	for tile in tiles:
 		for cell in 16:
 			if tile.position == Vector2(116 + cell % 4 * 216, 116 + floori(cell / 4.0) * 216) and tile.scale == Vector2.ONE and not found[cell]:
@@ -283,7 +287,7 @@ func _buttons() -> void:
 	check.same(main.panel.kind, "restart", "New game asks first")
 	_swipe(L)
 	check.same(_values(), MERGING, "swipes wait for the answer")
-	_tap(SECOND)
+	_tap(KEEP_PLAYING)
 	check.same([_values(), main.panel.kind], [MERGING, ""], "Keep playing")
 	_tap(NEW_GAME)
 	_tap(FIRST)
@@ -363,13 +367,13 @@ func _a_lost_game() -> void:
 		check.same([main.panel.kind, main.panel.modulate.a], ["over", 1.0], "Game over shows")
 		_reopen()
 		check.same(main.panel.kind, "over", "Game over is there after closing the app")
-		_tap(MIDDLE)
+		_tap(FIRST)
 		check.same([main.game.status, main.game.score, main.panel.kind], ["playing", 0, ""], "New game after Game over")
 
 func _a_won_game() -> void:
 	var moves := 0
 	while main.game.status == "playing" and moves < 3000:
-		_swipe(_best_direction())
+		_swipe(Player.best(main.game))
 		moves += 1
 	check.same([main.game.status, 2048 in _values()], ["won", true], "a whole game to 2048 in %d moves" % moves)
 	print("Won in %d moves with %d points" % [moves, main.game.score])
@@ -387,48 +391,77 @@ func _a_won_game() -> void:
 	_swipe(L)
 	_wait(1000)
 	_tap(SECOND)
+	check.same([main.panel.kind, main.game.status], ["restart", "won"], "New game after a win asks how to play")
+	_tap(KEEP_PLAYING)
+	check.same(main.panel.kind, "won", "and can go back")
+	_tap(SECOND)
+	_tap(FIRST)
 	check.same([main.game.score, main.game.status, main.game.past_win], [0, "playing", false], "New game after a win")
+
+func _two_ways() -> void:
+	main.saved.best = 9000
+	main.saved.best_max = 0
+	_deal(MERGING, 5520)
+	_tap(NEW_GAME)
+	check.same(main.panel.is_max, false, "Endless is marked while it is played")
+	_tap(SECOND)
+	check.same([main.game.is_max, main.game.score, main.panel.kind, main.shown_best], [true, 0, "", 0.0], "2048 max starts, with its own best score")
+	_deal(MERGING)
+	_swipe(L)
+	_wait(800)
+	check.same([main.saved.best, main.saved.best_max, main.shown_best], [9000, 732, 732.0], "a score in 2048 max")
+	_reopen()
+	check.same([main.game.is_max, main.game.score, main.shown_best], [true, 732, 732.0], "the open game keeps its way after closing the app")
+	_tap(NEW_GAME)
+	check.same(main.panel.is_max, true, "2048 max is marked while it is played")
+	_tap(KEEP_PLAYING)
+	check.same([main.game.is_max, main.game.score], [true, 732], "Keep playing keeps the way")
+	_tap(NEW_GAME)
+	_tap(FIRST)
+	check.same([main.game.is_max, main.shown_best, main.saved.best_max], [false, 9000.0, 732], "Endless again, with its own best score")
+
+func _a_max_game() -> void:
+	_tap(NEW_GAME)
+	_tap(SECOND)
+	main.sound.hush()
+	_deal([2048, 2048, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 100)
+	main.sound.hush()
+	_swipe(L)
+	_wait(32)
+	check.same(_sounds(), ["vanish"], "a sound of its own")
+	check.same([main.grid.bursts.get_child_count(), main.game.score], [1, 4196], "the pair vanishes with its points")
+	_wait(400)
+	check.same(_shown(), _values(), "the tile behind it and the new tile are in their cells")
+	check.same([_values()[0], main.panel.kind], [4, ""], "play goes on")
+	_wait(1000)
+	check.same(main.grid.bursts.get_children().filter(func(burst): return not burst.is_queued_for_deletion()).size(), 0, "nothing stays behind")
+	_deal(WINNING)
+	_swipe(L)
+	_wait(1000)
+	check.same([_values()[0], main.game.status, main.panel.kind], [2048, "playing", ""], "2048 does not stop the game")
+	_deal([2048, 2048, 0, 0, 2048, 2048, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+	for direction in [L, R, D, L]:
+		_swipe(direction)
+	_wait(1500)
+	check.same(_shown(), _values(), "every tile finds its cell after quick swipes and two vanishings")
+	_deal([2048, 512, 8, 32, 2048, 256, 64, 8, 16, 128, 32, 16, 8, 32, 16, 128])
+	_swipe(U)
+	_wait(1500)
+	check.same([_shown(), main.game.status, main.game.score], [_values(), "playing", 4096], "a vanishing saves a full table")
+	var moves := 0
+	while main.game.status == "playing" and moves < 3000:
+		_swipe([L, D, R, U].pick_random())
+		moves += 1
+	_wait(1500)
+	check.same([main.game.status, main.panel.kind, _shown()], ["over", "over", _values()], "the game ends when no tile can move")
+	_tap(SECOND)
+	check.same([main.game.is_max, main.game.score, main.panel.kind], [true, 0, ""], "2048 max again")
 
 func _any_direction() -> Vector2i:
 	return [L, D, R, U].filter(func(direction): return main.game.shift(direction).moved)[0]
 
-## Looks one slide and one new tile ahead, and keeps the big tiles in a snake from the bottom left.
-func _best_direction() -> Vector2i:
-	var best := -1.0
-	var found := L
-	var game = main.game.get_script().new()
-	for direction in [L, D, R, U]:
-		game.cells = main.game.cells
-		var shift: Dictionary = game.shift(direction)
-		if not shift.moved:
-			continue
-		var worth := 0.0
-		var empty := range(16).filter(func(cell): return shift.cells[cell] == 0)
-		for cell in empty:
-			game.cells = shift.cells.duplicate()
-			game.cells[cell] = 2
-			var next := 0.0
-			for reply in [L, D, R, U]:
-				var after: Dictionary = game.shift(reply)
-				if after.moved:
-					next = maxf(next, _worth(after.cells))
-			worth += next / empty.size()
-		if worth > best:
-			best = worth
-			found = direction
-	return found
-
-func _worth(cells: PackedInt32Array) -> float:
-	const SNAKE := [12, 13, 14, 15, 11, 10, 9, 8, 4, 5, 6, 7, 3, 2, 1, 0]
-	var total := 0.0
-	var weight := 1.0
-	for cell in SNAKE:
-		total += cells[cell] * weight
-		weight *= 0.5
-	return total * (1 + 0.1 * cells.count(0))
-
 func _broken_start() -> void:
 	board.model_works = false
 	_reopen()
-	check.same(main.hint[0], "Board cannot read touches.", "a start without touches says so")
+	check.same(main.trouble[0], "Board cannot read touches.", "a start without touches says so")
 	board.model_works = true

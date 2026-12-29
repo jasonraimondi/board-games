@@ -7,6 +7,7 @@ const MIDDLE := [256, 64, 8, 2, 128, 32, 4, 0, 16, 8, 2, 0, 4, 2, 0, 0]
 const MERGING := [2, 2, 4, 4, 32, 32, 8, 8, 128, 64, 64, 16, 512, 256, 256, 2]
 const WINNING := [1024, 1024, 8, 2, 128, 32, 4, 0, 16, 8, 2, 0, 4, 2, 0, 0]
 const ENDING := [0, 64, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 128]
+const MAX := [8, 2048, 2048, 4, 128, 512, 32, 4, 16, 8, 2, 0, 4, 2, 0, 0]
 const EGYPT := [8192, 512, 32, 4, 4096, 256, 16, 2, 2048, 128, 8, 2, 1024, 64, 4, 0]
 const EGYPT_VALUES := [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]
 const VALUES := [2, 4, 8, 16, 256, 128, 64, 32, 512, 1024, 2048, 4096, 0, 131072, 16384, 8192]
@@ -62,6 +63,31 @@ func _run() -> void:
 	_deal(EGYPT_VALUES, 99999, 99999)
 	await _picture("egypt-values", 400)
 	main._press("skin numbers")
+	main._press("restart")
+	main._press("start max")
+	_deal(MAX, 41236, 41236)
+	await _picture("max-playing", 400)
+	_flick(Vector2i.LEFT)
+	await _picture("max-vanish-1", 130)
+	await _picture("max-vanish-2", 200)
+	await _picture("max-vanish-3", 400)
+	main._press("skin egypt")
+	main._press("close")
+	_deal(MAX, 41236, 41236)
+	_step(400)
+	_flick(Vector2i.LEFT)
+	await _picture("egypt-max-vanish-1", 130)
+	await _picture("egypt-max-vanish-2", 200)
+	main._press("skin numbers")
+	main._press("restart")
+	await _picture("max-choose", 100)
+	_deal(ENDING, 45332, 41236)
+	_step(400)
+	seed(1)
+	_flick(Vector2i.LEFT)
+	await _picture("max-over", 1200)
+	main._press("start")
+	main._press("skins")
 	main._press("close")
 	main._press("restart")
 	await _picture("new-game", 100)
@@ -80,7 +106,10 @@ func _deal(cells: Array, score: int, best: int) -> void:
 	main.game.score = score
 	main.game.status = "playing"
 	main.game.past_win = false
-	main.saved.best = best
+	if main.game.is_max:
+		main.saved.best_max = best
+	else:
+		main.saved.best = best
 	main.shown_score = score
 	main.shown_best = best
 	main.panel.open("", 0, main.saved.skin)
@@ -98,7 +127,7 @@ func _picture(title: String, milliseconds: int) -> void:
 	var image := root.get_texture().get_image()
 	if image.get_size() != Vector2i(1920, 1080):
 		push_error("The picture is %s" % image.get_size())
-	image.save_png("%s/%s.png" % [folder, title if title.begins_with("egypt") else "2048-godot-" + title])
+	image.save_png("%s/%s.png" % [folder, title if title.begins_with("egypt") or title.begins_with("max") else "2048-godot-" + title])
 
 func _touch(at: Vector2, pressed: bool) -> void:
 	var event := InputEventScreenTouch.new()

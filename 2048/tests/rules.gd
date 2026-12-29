@@ -9,6 +9,7 @@ const L := Vector2i.LEFT
 const R := Vector2i.RIGHT
 const U := Vector2i.UP
 const D := Vector2i.DOWN
+const Player := preload("res://tests/player.gd")
 
 var check := preload("res://tests/check.gd").new()
 
@@ -16,6 +17,9 @@ func _init() -> void:
 	_slides()
 	_new_tiles()
 	_endings()
+	_max_slides()
+	_max_endings()
+	_max_whole_game()
 	_swipes()
 	_hands()
 	_leaning()
@@ -76,6 +80,93 @@ func _endings() -> void:
 	var pair := _game([0, 64, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 16])
 	pair.slide(L, low)
 	check.same(pair.status, "playing", "a full grid with a pair")
+
+func _max_game(values: Array) -> Rules:
+	var game := _game(values)
+	game.is_max = true
+	return game
+
+func _max_slides() -> void:
+	for case in [
+		[[2048, 2048, 0, 0], [0, 0, 0, 0], 4096, "a pair vanishes, and a move that does only that counts"],
+		[[2048, 0, 0, 2048], [0, 0, 0, 0], 4096, "a pair with a gap"],
+		[[2048, 2048, 4, 8], [4, 8, 0, 0], 4096, "the tiles behind slide on to the edge"],
+		[[8, 2048, 2048, 4], [8, 4, 0, 0], 4096, "the tile in front stays"],
+		[[2048, 2048, 4, 4], [8, 0, 0, 0], 4104, "tiles behind may merge"],
+		[[4, 2048, 2048, 4], [8, 0, 0, 0], 4104, "tiles on both sides of the pair may meet"],
+		[[2048, 2048, 2048, 2048], [0, 0, 0, 0], 8192, "two pairs in one row"],
+		[[2048, 2048, 2048, 0], [2048, 0, 0, 0], 4096, "the third stays"],
+		[[1024, 1024, 2048, 0], [2048, 2048, 0, 0], 2048, "a new 2048 does not vanish in the same move"],
+		[[2048, 1024, 1024, 0], [2048, 2048, 0, 0], 2048, "nor behind another"],
+		[[2, 2, 2048, 2048], [4, 0, 0, 0], 4100, "a merge in front of a pair"],
+		[[1024, 1024, 4, 4], [2048, 8, 0, 0], 2056, "other merges are as in Endless"],
+	]:
+		var game := _max_game(case[0])
+		var result := game.slide(L, func(): return 1.0)
+		check.yes(not result.is_empty(), "%s: legal" % case[3])
+		# With these rolls the new tile is a 4 in the last cell.
+		check.same([Array(game.cells).slice(0, 4), game.cells[15], game.score], [case[1], 4, case[2]], case[3])
+	var columns := _max_game([2048, 0, 2, 2048, 2048, 0, 0, 2048])
+	var result := columns.slide(U, func(): return 1.0)
+	check.same([Array(columns.cells), columns.score], [[0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4], 8192], "two pairs in two columns")
+	check.same(result.vanished, {0: [0, 4], 3: [3, 7]}, "which tiles vanish, and where")
+	check.same(_max_game([4, 2048, 2048, 4]).shift(L).moves, {0: 0, 1: 1, 2: 1, 3: 0}, "where each tile goes")
+	check.same(_max_game([2048, 2048, 2048, 2048]).shift(R).vanished, {3: [3, 2, 1, 0]}, "two pairs that vanish in one place")
+	var endless := _game([2048, 2048, 4, 0])
+	endless.past_win = true
+	endless.slide(L, func(): return 1.0)
+	check.same([Array(endless.cells).slice(0, 4), endless.score], [[4096, 4, 0, 0], 4096], "Endless still makes 4096")
+
+func _max_endings() -> void:
+	var low := func(): return 0.0
+	var made := _max_game([1024, 1024])
+	made.slide(L, low)
+	check.same(made.status, "playing", "2048 does not stop the game")
+	var saved := _max_game([2048, 2048, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 128])
+	saved.slide(L, low)
+	check.same([Array(saved.cells), saved.status], [[8, 32, 2, 0, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 128], "playing"],
+		"a pair that vanishes saves a full table")
+	var full := _max_game([0, 2048, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 128])
+	full.slide(L, low)
+	check.same(full.status, "over", "a full table without a pair")
+	var pair := _max_game([0, 4, 8, 32, 128, 16, 64, 8, 2048, 256, 32, 16, 2048, 32, 16, 128])
+	pair.slide(L, low)
+	check.same(pair.status, "playing", "a full table with only a pair of 2048 goes on")
+
+func _max_whole_game() -> void:
+	seed(11)
+	# Every new tile is a 4 in a random cell, because this player seldom gets so far with a 2.
+	var is_cell := [false]
+	var rolls := func():
+		is_cell[0] = not is_cell[0]
+		return randf() if is_cell[0] else 1.0
+	var game := Rules.new()
+	game.is_max = true
+	game.start(rolls)
+	var moves := 0
+	var pairs := 0
+	var wrong := 0
+	while game.status == "playing" and moves < 20000:
+		# Plays well until a pair has vanished, then at random until the end.
+		var direction: Vector2i = Player.best(game) if pairs == 0 else [L, R, U, D].pick_random()
+		var sum: int = Array(game.cells).reduce(func(total, value): return total + value)
+		var twos := game.cells.count(2048)
+		var score := game.score
+		if game.slide(direction, rolls).is_empty():
+			continue
+		moves += 1
+		var lost: int = sum - Array(game.cells).reduce(func(total, value): return total + value)
+		if lost > 0:
+			pairs += 1
+			if lost != 4092 or game.cells.count(2048) != twos - 2 or game.score < score + 4096:
+				wrong += 1
+		elif lost != -4:
+			wrong += 1
+		if Array(game.cells).max() > 2048:
+			wrong += 1
+	check.same([game.status, wrong], ["over", 0], "a whole game of 2048 max")
+	check.yes(pairs > 0, "with a pair that vanishes")
+	print("2048 max: %d moves, %d vanishings, %d points" % [moves, pairs, game.score])
 
 ## Each step is [milliseconds, finger, "down", "move" or "up", x, y].
 func _play(steps: Array) -> Array:
@@ -189,6 +280,27 @@ func _saves() -> void:
 		[[2, 0, 131072, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 1234, "playing", true, 5678, true, "fruit"], "a saved game")
 	Skins.list.pop_back()
 	check.same(Saved.read().skin, "numbers", "a skin that is gone")
+	FileAccess.open(Saved.path, FileAccess.WRITE).store_string("""{
+"best": 18432,
+"cells": PackedInt32Array(2, 0, 0, 4096, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4),
+"muted": true,
+"past_win": true,
+"score": 9364,
+"skin": "egypt",
+"status": "playing"
+}""")
+	var old := Saved.read()
+	check.same([old.best, old.best_max, old.game.is_max, old.game.score, old.game.cells[3], old.game.past_win, old.skin, old.muted],
+		[18432, 0, false, 9364, 4096, true, "egypt", true], "a game from before 2048 max is Endless")
+	old.game.is_max = true
+	old.game.score = 12000
+	old.keep_best()
+	old.write()
+	var both := Saved.read()
+	check.same([both.best, both.best_max, both.shown_best(), both.game.is_max], [18432, 12000, 12000, true], "each way has its own best score")
+	both.game.is_max = false
+	both.keep_best()
+	check.same([both.best, both.best_max, both.shown_best()], [18432, 12000, 18432], "and a lower score changes neither")
 	FileAccess.open(Saved.path, FileAccess.WRITE).store_string("")
 	check.same(Saved.read().best, 0, "an empty file")
 	DirAccess.remove_absolute(Saved.path)

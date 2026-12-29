@@ -12,6 +12,7 @@ const Swipes := preload("res://swipes.gd")
 ## Board draws its settings button here.
 const KEPT := Rect2(1824, 16, 80, 80)
 const HINT := ["Swipe anywhere to slide", "the tiles. Two tiles with the", "same value become one."]
+const HINT_MAX := ["Swipe anywhere to slide.", "Two equal tiles become one.", "Two 2048 tiles vanish."]
 const NO_TOUCH := ["Board cannot read touches.", "The game closes in", "15 seconds."]
 
 var saved: Saved
@@ -21,7 +22,8 @@ var grid := Grid.new()
 var panel := Overlay.new()
 var sound := Sound.new()
 var now := Time.get_ticks_msec
-var hint := HINT
+## Shown instead of the hint.
+var trouble := []
 var shown_score := 0.0
 var shown_best := 0.0
 var held := ""
@@ -40,7 +42,7 @@ func _ready() -> void:
 		saved.game.start()
 	game = saved.game
 	shown_score = game.score
-	shown_best = saved.best
+	shown_best = saved.shown_best()
 	add_child(sound)
 	sound.muted = saved.muted
 	grid.position = Vector2(520, 100)
@@ -48,6 +50,8 @@ func _ready() -> void:
 	Skins.prepare(saved.skin)
 	grid.use_skin(saved.skin)
 	grid.deal(game)
+	# Over the bursts of the grid.
+	panel.z_index = 2
 	add_child(panel)
 	if game.status != "playing":
 		_open(game.status)
@@ -58,7 +62,7 @@ func _start_board() -> void:
 	Board.initialize("00000000-0000-0000-0000-000000000000")
 	Board.pause.pause_result_received.connect(_menu_closed)
 	if not Board.input.activate("models/arcade_v1.4.2.tflite"):
-		hint = NO_TOUCH
+		trouble = NO_TOUCH
 		get_tree().create_timer(15.0).timeout.connect(Board.application.quit)
 		return
 	Board.input.subscribe()
@@ -125,11 +129,15 @@ func _press(button: String) -> void:
 	match button:
 		"restart", "skins":
 			_open(button)
+		"again":
+			_open("restart")
 		"close":
 			_open("" if game.status == "playing" else game.status)
-		"start":
+		"start", "start max":
+			game.is_max = button == "start max"
 			game.start()
 			shown_score = 0
+			shown_best = saved.shown_best()
 			_until_result = INF
 			grid.deal(game)
 			_open("")
@@ -153,7 +161,7 @@ func _press(button: String) -> void:
 	queue_redraw()
 
 func _open(kind: String) -> void:
-	panel.open(kind, game.score, saved.skin)
+	panel.open(kind, game.score, saved.skin, game.is_max)
 
 func _can_play() -> bool:
 	return panel.kind.is_empty() and game.status == "playing"
@@ -167,11 +175,11 @@ func _slide(direction: Vector2i) -> void:
 		sound.play("blocked")
 		return
 	grid.slide(result)
-	saved.best = maxi(saved.best, game.score)
+	saved.keep_best()
 	saved.write()
 	_play_cue()
 	var biggest: int = result.merged.map(func(cell): return game.cells[cell]).max() if result.merged else 0
-	_cue = Sound.merge_name(biggest) if biggest else "slide"
+	_cue = "vanish" if result.vanished else Sound.merge_name(biggest) if biggest else "slide"
 	_until_cue = Feel.CONTACT - Feel.SOUND_LEAD
 	if game.status != "playing":
 		_until_result = Feel.RESULT_AFTER
@@ -207,10 +215,10 @@ func _show_result(delta: float) -> void:
 	panel.modulate.a = minf(1, panel.modulate.a + delta / Feel.RESULT_FADE)
 
 func _count(delta: float) -> void:
-	if shown_score == game.score and shown_best == saved.best:
+	if shown_score == game.score and shown_best == saved.shown_best():
 		return
 	shown_score = _closer(shown_score, game.score, delta)
-	shown_best = _closer(shown_best, saved.best, delta)
+	shown_best = _closer(shown_best, saved.shown_best(), delta)
 	queue_redraw()
 
 static func _closer(shown: float, goal: float, delta: float) -> float:
@@ -219,10 +227,12 @@ static func _closer(shown: float, goal: float, delta: float) -> float:
 func _draw() -> void:
 	var left := HORIZONTAL_ALIGNMENT_LEFT
 	Paint.text(self, Vector2(56, 163), "2048", 136, 900, Paint.CHALK, left)
+	Paint.text(self, Vector2(60, 244), Overlay.WAYS["start max" if game.is_max else "start"][0], 36, 700, Paint.GOLD, left)
 	Paint.text(self, Vector2(60, 291), "Score", 28, 500, Paint.CHALK_DIM, left)
 	Paint.text(self, Vector2(58, 348), str(roundi(shown_score)), 72, 700, Paint.CHALK, left)
 	Paint.text(self, Vector2(60, 447), "Best", 28, 500, Paint.CHALK_DIM, left)
 	Paint.text(self, Vector2(58, 504), str(roundi(shown_best)), 72, 700, Paint.CHALK, left)
+	var hint: Array = trouble if trouble else HINT_MAX if game.is_max else HINT
 	for line in hint.size():
 		Paint.text(self, Vector2(60, 890 + line * 37), hint[line], 28, 500, Paint.CHALK_DIM, left)
 	var all := _buttons()

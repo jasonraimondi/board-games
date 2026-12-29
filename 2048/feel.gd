@@ -31,6 +31,10 @@ const SOUND_LEAD := 0.03
 const GROW := 0.13
 const POP := 0.16
 const POP_SIZE := 0.08
+## Two 2048 tiles that vanish swell by this part while they fade, and their points stay for BURST.
+const VANISH := 0.25
+const VANISH_SIZE := 0.35
+const BURST := 1.1
 const SPRING_FADE := 0.05
 const SPRING_SWING := 0.28
 const SPRING_END := 0.35

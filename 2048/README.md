@@ -1,6 +1,13 @@
 # 2048
 
-The number puzzle for one player, on Board. Swipe anywhere except on a button to slide the tiles. Two tiles with the same value become one. Make a 2048 to win, then keep going if you like. The game in progress, the best score, the chosen tiles and the sound setting survive closing the app.
+The number puzzle for one player, on Board. Swipe anywhere except on a button to slide the tiles. Two tiles with the same value become one. The game in progress, the best scores, the chosen tiles and the sound setting survive closing the app.
+
+**New game** asks how to play. A game keeps its way until the end, and each way has its own best score.
+
+- **Endless:** a 2048 wins. Then stop, or keep going to 4096 and more.
+- **2048 max:** play for the highest score until no tile can move. Two 2048 tiles that meet vanish for 4096 points.
+
+In 2048 max, both places of the pair are free at once: the tiles behind slide on, and may merge with what is in front. A 2048 made in a move cannot vanish in that same move, as every tile merges once in a move. Two pairs in one move both count. A move that only makes a pair vanish is a move, so a full table with such a pair is not over.
 
 It is a Godot game in GDScript alone. An earlier web version is on the branch `jason/feat/2048`.
 
@@ -53,7 +60,7 @@ A tile is 200 pixels (55 mm) wide on Board, and 400 pixels shrink to exactly hal
 | `main.gd` | Touches, buttons, Board's menu, score |
 | `rules.gd` | The rules, without anything on the screen |
 | `swipes.gd` | Which touches are a swipe, and how far the tiles lean |
-| `grid.gd`, `tile.gd` | The tiles and their movement |
+| `grid.gd`, `tile.gd`, `burst.gd` | The tiles, their movement, and the vanishing of two 2048 tiles |
 | `panel.gd`, `paint.gd` | The panels over the grid, and colors, text and boxes |
 | `saved.gd`, `skins.gd`, `sound.gd` | The saved game, the tile pictures, the sounds |
 

@@ -7,6 +7,8 @@ var cells := PackedInt32Array()
 var score := 0
 var status := "playing"
 var past_win := false
+## In "2048 max", two 2048 tiles that meet vanish, and 2048 does not stop the game.
+var is_max := false
 
 ## `random` gives numbers from 0 to 1.
 func start(random := randf) -> void:
@@ -22,33 +24,41 @@ func go_on() -> void:
 	past_win = true
 	status = "playing" if _can_slide() else "over"
 
-## What a slide would do, without the new tile. `moves` has the new cell of every tile.
+## What a slide would do, without the new tile. `moves` has the new cell of every tile, and `vanished` has the
+## old cells of the tiles that vanish, by the cell where they meet.
 func shift(direction: Vector2i) -> Dictionary:
 	var after := PackedInt32Array()
 	after.resize(16)
 	var moves := {}
 	var merged := []
+	var vanished := {}
 	var gained := 0
 	for lane in 4:
 		var place := -1
-		var can_merge := false
+		var came_from := {}
 		for step in 4:
 			var from := _cell(direction, lane, step)
 			var value := cells[from]
 			if value == 0:
 				continue
-			if can_merge and after[_cell(direction, lane, place)] == value:
-				value *= 2
-				gained += value
-				merged.append(_cell(direction, lane, place))
-				can_merge = false
-			else:
+			var ahead := _cell(direction, lane, maxi(place, 0))
+			if after[ahead] != value or ahead in merged:
 				place += 1
-				can_merge = true
-			moves[from] = _cell(direction, lane, place)
-			after[moves[from]] = value
+				ahead = _cell(direction, lane, place)
+				after[ahead] = value
+				came_from[ahead] = from
+			elif is_max and value == WIN:
+				gained += value * 2
+				after[ahead] = 0
+				vanished[ahead] = vanished.get(ahead, []) + [came_from[ahead], from]
+				place -= 1
+			else:
+				gained += value * 2
+				after[ahead] = value * 2
+				merged.append(ahead)
+			moves[from] = ahead
 	var moved := moves.keys().any(func(from): return moves[from] != from)
-	return {"cells": after, "moves": moves, "merged": merged, "gained": gained, "moved": moved}
+	return {"cells": after, "moves": moves, "merged": merged, "gained": gained, "moved": moved, "vanished": vanished}
 
 ## Returns the shift with the cell of the new tile as `born`, or nothing when no tile can move that way.
 func slide(direction: Vector2i, random := randf) -> Dictionary:
@@ -60,7 +70,7 @@ func slide(direction: Vector2i, random := randf) -> Dictionary:
 	cells = result.cells
 	score += result.gained
 	result.born = _add_tile(random)
-	if not past_win and result.merged.any(func(cell): return cells[cell] >= WIN):
+	if not is_max and not past_win and result.merged.any(func(cell): return cells[cell] >= WIN):
 		status = "won"
 	elif not _can_slide():
 		status = "over"

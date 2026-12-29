@@ -1,5 +1,6 @@
 extends Node2D
 
+const Burst := preload("res://burst.gd")
 const Feel := preload("res://feel.gd")
 const Paint := preload("res://paint.gd")
 const Rules := preload("res://rules.gd")
@@ -8,6 +9,7 @@ const WIDTH := 880.0
 const STEP := 216.0
 
 var tiles := {}
+var bursts := Node2D.new()
 var skin := ""
 var _game: Rules
 var _leaning := Vector2.ZERO
@@ -15,6 +17,10 @@ var _shifts := {}
 ## The merges that wait for the contact: the tile that stays, the tile that goes, and the new value.
 var _meeting := []
 var _until_contact := 0.0
+
+func _init() -> void:
+	bursts.z_index = 1
+	add_child(bursts)
 
 static func spot(cell: int) -> Vector2:
 	return Vector2(116 + cell % 4 * STEP, 116 + floori(cell / 4.0) * STEP)
@@ -31,6 +37,8 @@ func deal(game: Rules) -> void:
 	for merge in _meeting:
 		merge.goes.queue_free()
 	_meeting.clear()
+	for burst in bursts.get_children():
+		burst.queue_free()
 	_forget_lean()
 	tiles.clear()
 	for cell in 16:
@@ -47,8 +55,15 @@ func use_skin(id: String) -> void:
 func slide(result: Dictionary) -> void:
 	meet()
 	_forget_lean()
+	for cell in result.vanished:
+		var gone: Array = result.vanished[cell].map(func(from): return tiles[from])
+		for tile in gone:
+			remove_child(tile)
+		bursts.add_child(Burst.new(gone, spot(cell)))
 	var after := {}
 	for from in result.moves:
+		if tiles[from].get_parent() != self:
+			continue
 		var to: int = result.moves[from]
 		var tile: Tile = tiles[from]
 		tile.slide_to(spot(to))
@@ -97,6 +112,8 @@ func advance(delta: float) -> void:
 		tile.advance(delta)
 	for merge in _meeting:
 		merge.goes.advance(delta)
+	for burst in bursts.get_children():
+		burst.advance(delta)
 
 func _forget_lean() -> void:
 	_leaning = Vector2.ZERO
