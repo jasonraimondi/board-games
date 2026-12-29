@@ -1,4 +1,4 @@
-The pictures were painted by Nano Banana through the Antigravity command line. To make one again, give it the reference pictures and three texts: SAME, STYLE and the text of the picture. 2048 was made first, without SAME. Then scale the square result to 400x400.
+To make a picture again, give an image tool the reference pictures and three texts: SAME, STYLE and the text of the picture. 2048 was made first, without SAME. Then scale the square result to 400x400.
 
 SAME: The references show the same plot of land at another time in its life. Keep from them, exactly: the camera, the square slab of earth with its size, corners and cut sides, the place of the sun disc, the painting style and the light. Only the house, what stands on the plot, and the color of the sky change.
 
@@ -47,3 +47,9 @@ now a great palace, nearly the whole plot: two stepped terraces with painted lot
 
 2048. References: none, it came first.
 the most magnificent mansion of ancient Egypt, which fills the whole square plot. Three stepped terraces with painted lotus columns, lapis and gold cornices, hanging gardens, a central tower with a shining gold pyramid roof that rises almost to the top of the picture, four corner pavilions with gold tops, two seated stone statues and two small sphinxes at the front stairs, turquoise pools with lotus flowers, long red banners, palms. Clear big shapes and a strong silhouette, because it is seen very small. Sky: deep night-lapis blue. Sun disc: bright gold, with broad pale gold rays.
+
+4096. References: 2048 and 2.
+the mansion of reference-1 with its gold pyramid roof now stands at the back half of the plot, a little smaller, and the whole front half is a great garden. A broad straight avenue of pale stone runs through the garden to the mansion's stairs, with a row of big golden sphinx statues along each side, long turquoise pools and dense dark green trees behind them. Two giant plain obelisks of white stone with gold tips stand left and right of the avenue and rise as high as the mansion. Their sides are smooth and empty. Clear big shapes, because it is seen very small. Sky: strong hot magenta pink of a desert sunset, even, not pale. Sun disc: very large, pale gold, without rays.
+
+8192. References: 4096, 2 and 2048.
+a whole palace city of pure gold at night fills the plot from edge to edge. In the middle one huge smooth golden pyramid, nearly as wide as half the plot, rises almost to the top of the picture. Around it stand many golden palaces, domes, columned halls and tall slim towers in stepped rows, with hundreds of warm glowing windows and small fires, and a shining canal through the middle. Everything of the city is gleaming gold, and no green gardens are left. Clear big shapes and a strong silhouette, because it is seen very small. It is night: instead of the sun disc there is one very large round silver-white full moon at the same place, and the light comes from the moon and from the glowing windows. Sky: black, even, with a few small white stars.

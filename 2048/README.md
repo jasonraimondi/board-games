@@ -44,7 +44,7 @@ If the sound is late or early on Board, change `SOUND_LEAD`.
 
 A tile is 200 pixels (55 mm) wide on Board, and 400 pixels shrink to exactly half, which stays sharpest. Draw bold shapes. The game rounds the corners and puts the value in a small label at the bottom right, so keep that corner free: about 45% of the width and 21% of the height for 2048. Values above the largest picture show that picture with a gold frame and a larger gold label. A gap below it shows the number tile, so a skin can be played before it is finished. The panel has room for six skins.
 
-**Ancient Egypt** is in `skins/egypt/`: one home that grows from a reed hut at 2 to a palace at 2048. The pictures for 256, 512 and 1024 are still to come, so these values show the number tile. `prompts.txt` there has the text and the reference pictures for each picture. To change one, put a new 400x400 picture over the old one, with the same name.
+**Ancient Egypt** is in `skins/egypt/`: one home that grows from a reed hut at 2 to a palace at 2048, then to a golden city at 8192. The values from 16384 on share the picture of 8192. `prompts.txt` there has the text and the reference pictures for each picture. To change one, put a new 400x400 picture over the old one, with the same name.
 
 ## Files
 

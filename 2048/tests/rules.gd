@@ -153,7 +153,7 @@ func _leaning() -> void:
 func _skins() -> void:
 	check.same(Skins.list[0].id, "numbers", "numbers is the first tile set")
 	check.same(Saved.new().skin, "numbers", "and the one at the start")
-	for value in [2, 4, 8, 16, 32, 64, 128, 2048]:
+	for value in [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]:
 		var picture := Skins.picture("egypt", value)
 		check.same(picture.get_size() if picture else Vector2.ZERO, Vector2(400, 400), "the Egyptian picture for %d" % value)
 	Skins.folder = "res://tests/skins"
