@@ -68,6 +68,20 @@ install "no screenshot" 6 "There is no usable screenshot"
 install "a crash" 4 "CRASHED"
 { line 21:48:16.027 9924 OnResume; echo '12-27 21:48:16.030 I/GodotPluginRegistry( 9924): Registering runtime plugin AndroidRuntime'; } | board lit
 install "a harmless line that names AndroidRuntime" 0 "RUNNING"
+script_error() { printf '12-29 %s E/godot   ( %s): %s\n' "$1" "$2" "SCRIPT ERROR: $3" "$1" "$2" "   at: $4"; }
+{
+    line 21:48:16.027 9924 OnResume
+    script_error 21:48:17.000 9924 "Invalid operands 'int' and 'bool'." "_follow_menu (res://table.gd:173)"
+    script_error 21:48:17.016 9924 "A later error." "_draw (res://table.gd:9)"
+} | board lit
+install "script errors in a running game" 7 "RUNNING, WITH SCRIPT ERRORS: 2."
+if [[ $output != *"Invalid operands 'int' and 'bool'."*"_follow_menu (res://table.gd:173)"* ]] || [[ $output == *"A later error."* ]]; then
+    echo "FAILED: does not show the first script error alone: $output"
+    failures=$((failures + 1))
+fi
+line 21:48:16.027 9924 OnResume | board lit
+script_error 21:08:14.000 8984 "An old error." "_draw (res://table.gd:9)" >> "$BOARD/old.log"
+install "a script error of an earlier run" 0 "RUNNING"
 line 21:48:16.027 9924 OnResume | board lit
 install "a wrong id" 1 "NOT LAUNCHED" other
 line 21:48:16.027 9924 OnResume | board lit

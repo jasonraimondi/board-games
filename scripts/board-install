@@ -1,7 +1,7 @@
 #!/bin/bash
 # Usage: board-install <file.apk | file.webapp.zip> <app id>
 # Installs and launches one app on Board, then says what became of it. The id is the APK's package name, or a web app's appId UUID.
-# Exit: 0 running, 1 not installed or launched, 2 usage, 3 not reachable, 4 crashed, 5 asleep, 6 not sure.
+# Exit: 0 running, 1 not installed or launched, 2 usage, 3 not reachable, 4 crashed, 5 asleep, 6 not sure, 7 running with script errors.
 set -eu
 umask 077
 if [ $# -ne 2 ] || [ ! -f "$1" ]; then sed -n 2,4p "$0" >&2; exit 2; fi
@@ -50,11 +50,19 @@ life=$(awk '
 if grep -E 'FATAL EXCEPTION|Fatal signal' "$seen/new.log"; then
     say 4 "CRASHED: see $seen/new.log"
 fi
+errors=$(grep -c 'SCRIPT ERROR:' "$seen/new.log" || true)
+if [ "$errors" != 0 ]; then
+    echo "Script errors in $seen/new.log: $errors. The first:"
+    grep -m 1 -A 1 'SCRIPT ERROR:' "$seen/new.log"
+fi
 # In the five sleeping launches with a kept log, the app stopped 63 to 68 ms after it resumed.
 if [ "$screen" = black ] && [[ $life =~ ^[0-9]+$ ]] && [ "$life" -le 150 ]; then
     say 5 "ASLEEP: black screen, and the app was stopped after $life ms. It is installed. Ask the user to wake Board, then run: board-connect launch $id"
 fi
-if [ "$screen" = lit ] && [ "$life" = up ]; then say 0 "RUNNING"; fi
+if [ "$screen" = lit ] && [ "$life" = up ]; then
+    if [ "$errors" != 0 ]; then say 7 "RUNNING, WITH SCRIPT ERRORS: $errors. Part of the game does not work."; fi
+    say 0 "RUNNING"
+fi
 
 case "$life" in
     unseen) log="the log shows no start or stop, which is normal for a web app" ;;
