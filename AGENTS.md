@@ -5,6 +5,7 @@
 - **Read the SDK's agent guide in full before code that uses Board input, pause, saves, start-up or packaging.** Searching the SDK source instead has missed rules that it states.
   - Godot: `<game>/addons/board_sdk/AGENTS.md`. Before `prepare.sh` has unpacked it: `unzip -p sdk/board-godot-sdk-*.zip '*/addon/addons/board_sdk/AGENTS.md'`.
   - Web: `<game>/node_modules/@board.fun/web-sdk/AGENTS.md`, after `npm ci`.
+- **Build new games in Godot.** Use the Web SDK only for a clear reason, such as a quick experiment, and name that reason to the user first. Move an existing web game only when the user asks.
 - **Choose the language by where the game is played.**
   - A game with phones must be a Godot game: a Web SDK app cannot host them, because it can only make outbound HTTPS and WSS connections. Read `hex-isle/docs/phone-join.md` before you design one.
   - In a Godot game, GDScript draws the table and takes its touches. A game played only on Board is GDScript alone.
