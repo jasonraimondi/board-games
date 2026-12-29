@@ -1,8 +1,8 @@
 import '@fontsource/fredoka/latin-700.css'
 import '@fontsource-variable/nunito'
 import './style.css'
-import { connectBoard } from './board'
-import { Game } from './game'
+import { connectBoard } from './board.ts'
+import { Game } from './game.ts'
 
 const cards = document.querySelector('#cards')!
 const dialog = document.querySelector('dialog')!
