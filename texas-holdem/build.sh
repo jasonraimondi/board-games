@@ -29,7 +29,7 @@ export/android/shutdown_adb_on_exit = false
 EOF
 "$godot" --headless --import
 if [ "${1:-}" = family ]; then
-    apk="$PWD/build/family-v14-debug.apk"
+    apk="$PWD/build/family-v15-debug.apk"
     rm -f "$apk"
     "$godot" --headless --export-debug Family "$apk"
     bash ../scripts/signer.sh apk "$apk" || { mv "$apk" "$apk.wrong-key"; exit 1; }
