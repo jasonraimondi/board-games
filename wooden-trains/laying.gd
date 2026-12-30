@@ -7,16 +7,17 @@ const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 const STRIDE := 0.25
 
-## By heading, for a straight, a right curve and a left curve: the piece, its layers from the cell ahead, and the step to its far joint.
-static var _ways := _all_ways([["straight", 0, 0], ["curve", 0, 0], ["curve", 1, 1]])
-## The same with bends, which only the game lays, to join two ends.
-static var _joining_ways := _all_ways([["straight", 0, 0], ["curve", 0, 0], ["curve", 1, 1], ["bend_right", 0, 0], ["bend_left", 0, 0]])
+## By heading, for a straight, a right and a left curve, and both bends: the piece, its layers from the cell ahead, and the step to
+## its far joint.
+static var _ways := _all_ways([["straight", 0, 0], ["curve", 0, 0], ["curve", 1, 1], ["bend_right", 0, 0], ["bend_left", 0, 0]])
 ## By the place and heading of a joint, as seen from another that points east: the length of the shortest way there on a bare floor.
 static var _shortest := _all_shortest()
 
 var layout: Layout
 var from: Vector2
 var finger: Vector2
+## Drawn along behind the finger as if on a short string, so that the way from here to the finger is its course without the wobble.
+var tail: Vector2
 ## The joint that the first piece is entered through.
 var start: Vector3i
 var goes_on := false
@@ -25,6 +26,8 @@ var is_drawing := false
 var laid := []
 ## Whether a line may only join an end that lies ahead of it, however near the finger is.
 var _only_ahead := false
+## Every piece with a higher id than this was laid by the stroke itself.
+var _last_before := 0
 ## Layers for pieces that do not lie yet.
 var _kept: Array[Vector3i] = []
 var _plan := {}
@@ -52,7 +55,7 @@ static func _all_shortest() -> Dictionary:
 	while at < queue.size():
 		var joint: Vector3i = queue[at]
 		at += 1
-		for way in _joining_ways[joint.z]:
+		for way in _ways[joint.z]:
 			var after := _after(joint, way)
 			var length: float = found[joint] + Kinds.ALL[way.kind].length
 			if length <= Feel.CLOSE_LENGTH and length < found.get(after, INF) - 0.001:
@@ -71,6 +74,8 @@ static func begin(on: Layout, at: Vector2, others := [], is_bare := on.is_free(V
 	stroke.layout = on
 	stroke.from = at
 	stroke.finger = at
+	stroke.tail = at
+	stroke._last_before = on.pieces.keys().max() if on.pieces else 0
 	var in_use := others.map(func(other): return other.end())
 	var nearest := Feel.REACH_END
 	for end in on.open_ends() if is_bare else on.loose_ends():
@@ -160,6 +165,7 @@ func move(to: Vector2) -> void:
 	var before := finger
 	for i in ceili(before.distance_to(to) / STRIDE):
 		finger = finger.move_toward(to, STRIDE)
+		tail = finger + (tail - finger).limit_length(Feel.STRING)
 		_follow()
 
 func _follow() -> void:
@@ -177,19 +183,35 @@ func _follow() -> void:
 		pass
 
 func _lay() -> bool:
-	var joint := end()
-	var ahead := Kinds.cell_ahead(joint)
-	var nearest := finger.distance_to(Kinds.place_of(joint)) - Feel.NEARER
+	return _lay_from(end(), finger.distance_to(Kinds.place_of(end())) - Feel.NEARER)
+
+## Lays the piece that ends nearest to the finger, and at most this far from it, in the place of the last pieces, whose ids are given.
+func _lay_from(joint: Vector3i, nearest: float, instead_of := [], is_blocked := false) -> bool:
 	var best := {}
 	for way in _ways[joint.z]:
 		var distance := finger.distance_to(Kinds.place_of(_after(joint, way)))
-		if distance <= nearest and _can_lay(way, joint):
+		if distance <= nearest and (is_blocked or _is_meant(way, joint)) and _can_lay(way, joint, instead_of):
 			nearest = distance
 			best = way
 	if best.is_empty():
 		return false
-	laid.append([layout.put(best.kind, ahead + best.cell, best.turn), _after(joint, best)])
+	for id in instead_of:
+		layout.take(id)
+	laid.resize(laid.size() - instead_of.size())
+	laid.append([layout.put(best.kind, Kinds.cell_ahead(joint) + best.cell, best.turn), _after(joint, best)])
 	return true
+
+## Whether the finger really leaves the line that runs straight on from this joint, and does not only wobble or drift.
+func _is_meant(way: Dictionary, joint: Vector3i) -> bool:
+	if way.kind == "straight":
+		return true
+	var ahead := Vector2(Kinds.STEPS[joint.z])
+	var side := signf(ahead.cross(way.step))
+	var aside := ahead.cross(finger - Kinds.place_of(joint)) * side
+	if way.kind != "curve":
+		return aside >= Feel.BEND_ASIDE
+	var course := finger - tail
+	return aside + Feel.CURVE_AHEAD * ahead.cross(course) * side / maxf(absf(ahead.dot(course)), 0.1) >= Feel.CURVE_ASIDE
 
 func _take_back() -> bool:
 	if laid.is_empty():
@@ -208,27 +230,23 @@ func _take_back() -> bool:
 		goes_on = layout.next(Kinds.opposite(start)) != Vector2i.ZERO
 	return true
 
-## Leads a line that has run into something, such as its own hook, out another way: takes up some pieces and lays one that ends nearer.
+## Takes up the last pieces and lays one that ends nearer: where the finger has left a straight line, and where the line has run into
+## something, such as its own hook. Only in the second case may that be track that lay there before.
 func _turn_out() -> bool:
-	var distance := finger.distance_to(Kinds.place_of(end()))
-	if distance <= Feel.LEFT_BEHIND or layout.next(end()) != Vector2i.ZERO:
+	if layout.next(end()) != Vector2i.ZERO:
 		return false
+	var distance := finger.distance_to(Kinds.place_of(end()))
+	var is_blocked := distance > Feel.LEFT_BEHIND
 	var ids := []
-	for cut in range(1, mini(Feel.CLOSE_TAKE_BACK, laid.size() - 1) + 1):
-		ids.append(laid[-cut][0])
-		if layout.busy.has(laid[-cut][0]):
+	for cut in range(1, mini(Feel.CLOSE_TAKE_BACK if is_blocked else 2, laid.size() - 1) + 1):
+		var id: int = laid[-cut][0]
+		if layout.busy.has(id) or not is_blocked and (id <= _last_before or layout.pieces[id].kind != "straight"):
 			return false
+		ids.append(id)
 		var joint: Vector3i = laid[-cut - 1][1]
-		var ahead := Kinds.cell_ahead(joint)
-		var most := minf(distance, finger.distance_to(Kinds.place_of(joint))) - Feel.NEARER
-		for way in _ways[joint.z]:
-			if finger.distance_to(Kinds.place_of(_after(joint, way))) > most:
-				continue
-			if _can_lay(way, joint, ids):
-				for id in ids:
-					layout.take(id)
-				laid.resize(laid.size() - cut)
-				return _lay()
+		var most := minf(distance, finger.distance_to(Kinds.place_of(joint))) - (Feel.NEARER if is_blocked else Feel.NEARER_TURNED)
+		if _lay_from(joint, most, ids, is_blocked):
+			return true
 	return false
 
 ## Whether a piece fits, once some pieces are taken up. A line crosses other track only after the finger has crossed it.
@@ -345,7 +363,7 @@ func _search(cuts: Array, goals: Array, most: int, limit: float) -> Dictionary:
 		if entry[2] == most:
 			continue
 		var ahead := Kinds.cell_ahead(joint)
-		for way in _joining_ways[joint.z]:
+		for way in _ways[joint.z]:
 			if way.layers.all(func(layer): return _can_use(layer + Vector3i(ahead.x, ahead.y, 0), entry[5].ids, entries, at)):
 				var cost: float = Kinds.ALL[way.kind].length + (Feel.CROSSING_COST if way.kind == "straight" and _owner_across(joint) not in [0] + entry[5].ids else 0.0)
 				_enter(queue, entries, [_after(joint, way), at, entry[2] + 1, way, entry[4] + cost, entry[5]], ends)

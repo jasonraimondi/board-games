@@ -4,8 +4,17 @@ extends RefCounted
 
 ## A new piece must bring the end of the track this much nearer to the finger.
 const NEARER := 0.35
+## A piece that takes the place of the last straights must bring it this much nearer, so that the track does not flicker.
+const NEARER_TURNED := 0.8
+## The course of a finger is measured over this length.
+const STRING := 1.0
+## A line moves over by one cell once the finger is this far beside it.
+const BEND_ASIDE := 1.3
+## A line turns if the finger, this far ahead on its course, would be that far beside it.
+const CURVE_AHEAD := 2.0
+const CURVE_ASIDE := 2.2
 ## A line that is blocked this far behind the finger looks for another way.
-const LEFT_BEHIND := 3.0
+const LEFT_BEHIND := 2.0
 ## A finger must travel this far before track or a tap is decided.
 const START := 0.35
 ## A finger this near to the place half a cell ahead of an open end goes on from it.

@@ -12,6 +12,7 @@ func _init() -> void:
 	_pieces()
 	_smallest_loop()
 	_drawing()
+	_unsteady_lines()
 	_closing_rule()
 	_rough_ovals()
 	_unfinished_lines()
@@ -97,7 +98,7 @@ func _drawing() -> void:
 	hands.move(1, Vector2(5.4, 2.6))
 	check.same(_kinds(hands.layout), [["straight", Vector2i(2, 2), 0], ["straight", Vector2i(3, 2), 0], ["straight", Vector2i(4, 2), 0]], "straights follow the finger")
 	hands.move(1, Vector2(6.5, 4.0))
-	check.same(_kinds(hands.layout).back(), ["curve", Vector2i(6, 2), 0], "a curve follows a turn")
+	check.same(_kinds(hands.layout).back(), ["curve", Vector2i(5, 2), 0], "a curve follows a turn and ends at the finger")
 	hands.move(1, Vector2(5.2, 2.6))
 	hands.move(1, Vector2(3.1, 2.5))
 	check.same(_kinds(hands.layout), [["straight", Vector2i(2, 2), 0]], "a finger that goes back takes its pieces up")
@@ -115,13 +116,40 @@ func _drawing() -> void:
 	check.same([hands.layout.pieces.size(), hands.layout.owners_of(Vector2i(5, 2)).size()], [11, 2], "track crosses a straight")
 	hands.clear()
 	hands.layout.put("curve", Vector2i(5, 2), 0)
-	_draw(hands, 4, [Vector2(2.5, 3.5), Vector2(9.5, 3.5)])
-	check.same(_kinds(hands.layout).filter(func(piece): return piece[1].x > 5 and piece[0] == "straight"), [], "and stops in front of a curve")
+	_draw(hands, 4, [Vector2(2.5, 3.5), Vector2(6.5, 3.5)])
+	check.same(_kinds(hands.layout).slice(1), range(2, 6).map(func(x): return ["straight", Vector2i(x, 3), 0]), "and stops in front of a curve")
+	hands.move(4, Vector2(9.5, 3.5))
+	check.same([hands.layout.pieces.values()[0].kind, hands.strokes[4].end()], ["curve", Vector3i(18, 9, 0)], "until the finger is far enough past it to go around")
 	hands.clear()
 	check.same([hands.layout.pieces.size(), hands.layout.open_ends().size()], [0, 0], "the table is empty")
 	_draw(hands, 1, [Vector2(3.5, 5.5), Vector2(8.0, 5.5)])
 	_draw(hands, 2, [Vector2(6.5, 2.5), Vector2(6.5, 8.0)])
 	check.same([hands.strokes[1].laid.size(), hands.layout.pieces[hands.strokes[1].laid[3][0]].cell, hands.layout.owners_of(Vector2i(6, 5)).size()], [5, Vector2i(6, 5), 2], "a finger that crosses the line of another takes nothing from it")
+
+## A finger that means a straight line: it begins anywhere in a cell, leans by up to 3 degrees, and sways.
+func _unsteady_lines() -> void:
+	var crooked := []
+	for heading in 4:
+		var ahead := Vector2(Kinds.STEPS[heading])
+		for beside in [-0.4, 0.0, 0.4]:
+			for lean in [-0.6, 0.0, 0.6]:
+				for phase in 4:
+					var hands := Hands.new()
+					_draw(hands, 1, range(121).map(func(step):
+						var sway := 0.12 * (sin(phase * PI / 2 + step / 25.0) - sin(phase * PI / 2))
+						return Vector2(0.5, 0.5) + ahead * step / 10.0 + ahead.orthogonal() * (beside + lean * step / 120.0 + sway)))
+					if hands.layout.pieces.values().any(func(piece): return piece.kind != "straight" or piece.turn != heading):
+						crooked.append([heading, beside, lean, phase])
+	check.same(crooked, [], "an unsteady finger lays a straight line")
+	var hands := Hands.new()
+	_draw(hands, 1, [Vector2(0.5, 0.5), Vector2(4.4, 0.5), Vector2(9.4, 2.0)])
+	check.same(_kinds(hands.layout).slice(-2), [["straight", Vector2i(5, 0), 0], ["bend_right", Vector2i(6, 0), 0]], "a line that the finger leaves slowly moves over by one cell")
+	hands.clear()
+	for x in 4:
+		hands.layout.put("straight", Vector2i(x, 0), 0)
+	var before := hands.layout.pieces.keys()
+	_draw(hands, 1, range(5, 41).map(func(tenths): return Vector2(4.5, tenths / 10.0)))
+	check.same([hands.layout.pieces.size() > 4, hands.layout.pieces.keys().slice(0, 4)], [true, before], "a turn right after the end of older track leaves that track alone")
 
 func _closing_rule() -> void:
 	var hands := Hands.new()

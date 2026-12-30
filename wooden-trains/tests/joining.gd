@@ -121,7 +121,8 @@ func _ride(hands: Hands, second: Vector3i) -> void:
 		for car in 3:
 			jumps += int(cars[car].origin.distance_to(last[car].origin) > 2 * STEP + 0.001)
 		last = cars
-		if train.track[0].x == goal:
+		# A train that landed on the join may face the other way, and then its last car comes first.
+		if goal in [train.track[0].x, train.track[-1].x]:
 			rides += 1
 			return
 	stuck += 1
