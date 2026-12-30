@@ -3,7 +3,6 @@ extends RefCounted
 ## The pieces. Places are cells. A joint is Vector3i(x, y, heading): the middle of a cell edge in half cells, and a quarter turn
 ## clockwise from east. The two ends of a piece are joints that point out of it.
 
-const SIZE := Vector2i(16, 11)
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
 const ALL := {

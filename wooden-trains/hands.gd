@@ -20,10 +20,24 @@ func down(finger: int, at: Vector2, raised := at) -> void:
 	var train := trains.train_at(raised)
 	if train:
 		_taps[finger] = [train, at]
-	elif Layout.in_field(Vector2i(at.floor())):
-		var stroke := Laying.begin(layout, at)
-		if stroke:
-			strokes[finger] = stroke
+	else:
+		_begin(finger, at)
+
+func _begin(finger: int, at: Vector2) -> void:
+	var stroke := Laying.begin(layout, at, strokes.values())
+	if stroke:
+		strokes[finger] = stroke
+
+func is_drawing() -> bool:
+	return strokes.values().any(func(stroke): return stroke.is_drawing)
+
+## The floor has moved below a finger that rests on it, which must not count as drawing.
+func floor_moved(finger: int, at: Vector2) -> void:
+	if carried.has(finger):
+		carried[finger] = at
+	elif strokes.has(finger):
+		strokes.erase(finger)
+		_begin(finger, at)
 
 func carry(finger: int, at: Vector2) -> void:
 	cancel(finger)

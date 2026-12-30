@@ -12,17 +12,17 @@ var _owners := {}
 ## From a joint that points out of a piece to Vector2i(id, direction), where 1 is the way from the first end to the second.
 var _ends := {}
 var _last_id := 0
-var _open: Array[Vector3i] = []
-var _open_version := -1
-
-static func in_field(cell: Vector2i) -> bool:
-	return Rect2i(Vector2i.ZERO, Kinds.SIZE).has_point(cell)
+var _loose := []
+var _loose_version := -1
 
 func owner_of(cell: Vector2i) -> int:
 	return _owners.get(cell, 0)
 
 func is_free(cell: Vector2i) -> bool:
-	return in_field(cell) and not _owners.has(cell)
+	return not _owners.has(cell)
+
+func cells() -> Array:
+	return _owners.keys()
 
 ## Returns the id of the new piece, or 0 if it does not fit.
 func put(kind: String, cell: Vector2i, turn: int) -> int:
@@ -70,12 +70,13 @@ func next(joint: Vector3i) -> Vector2i:
 	var found: Vector2i = _ends.get(Kinds.opposite(joint), Vector2i.ZERO)
 	return Vector2i(found.x, -found.y)
 
-## The joints that point out of a piece into a free cell.
-func open_ends() -> Array[Vector3i]:
-	if _open_version != version:
-		_open_version = version
-		_open.clear()
-		for end in _ends:
-			if is_free(Kinds.cell_ahead(end)):
-				_open.append(end)
-	return _open
+## The joints that point out of a piece and lead to no other, also where something is in the way.
+func loose_ends() -> Array:
+	if _loose_version != version:
+		_loose_version = version
+		_loose = _ends.keys().filter(func(end): return next(end) == Vector2i.ZERO)
+	return _loose
+
+## The loose ends with a free cell ahead.
+func open_ends() -> Array:
+	return loose_ends().filter(func(end): return is_free(Kinds.cell_ahead(end)))

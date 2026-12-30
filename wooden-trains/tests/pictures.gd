@@ -2,11 +2,16 @@ extends SceneTree
 
 ## Opens a window and saves pictures of the game to a folder.
 
-const TableCamera := preload("res://table_camera.gd")
 const LOOP := [Vector2(3.5, 2.5), Vector2(10.0, 2.4), Vector2(12.4, 4.2), Vector2(12.5, 6.5), Vector2(10.6, 8.6), Vector2(5.0, 8.5), Vector2(2.6, 7.0)]
+## Goes far beyond the first view, around the first loop.
+const LARGE := [Vector2(-3.5, -3.5), Vector2(3, -3.5), Vector2(5, -6.5), Vector2(18, -6.5), Vector2(21.5, -3), Vector2(21.5, 4), Vector2(25.5, 7),
+	Vector2(25.5, 13), Vector2(22, 16.5), Vector2(14, 16.5), Vector2(11, 13.5), Vector2(4, 13.5), Vector2(1, 16.5), Vector2(-5, 16.5), Vector2(-8.5, 13),
+	Vector2(-8.5, 1), Vector2(-6, -3.2)]
+const INNER := [Vector2(2.5, 11.5), Vector2(16, 11.5), Vector2(18.5, 9), Vector2(18.5, 2), Vector2(16, -0.5), Vector2(2, -0.5), Vector2(-0.5, 2), Vector2(-0.5, 9.5)]
 
 var folder := ""
 var main: Node2D
+var clock := 1000
 
 func _init() -> void:
 	folder = OS.get_cmdline_user_args()[0]
@@ -18,6 +23,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	main = load("res://main.tscn").instantiate()
+	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
 	await _picture("empty")
@@ -28,41 +34,45 @@ func _run() -> void:
 	_drag(Vector2(2.6, 5.3))
 	await _picture("preview", Vector2(2.6, 5.3))
 	_touch(Vector2(2.6, 5.3), false)
-	_touch(TableCamera.screen_to_ground(main.BOXES[0].get_center()), true)
+	_touch(main.view.camera.screen_to_ground(main.BOXES[0].get_center()), true)
 	_drag(Vector2(7.5, 3.1))
 	await _picture("carrying", Vector2(7.5, 3.1))
 	_touch(Vector2(7.5, 3.1), false)
 	main.hands.trains.all[0].goes = true
 	_step(2900)
 	await _picture("running")
+	main.view.camera.look_at_floor(Vector2(8, 5), 48)
+	for loop in [LARGE, INNER]:
+		_touch(loop[0], true)
+		for place in loop.slice(1):
+			_drag(place)
+		_touch(loop.back(), false)
+	main._press("show all")
+	_step(1500)
+	await _picture("large")
+	main.view.camera.look_at_floor(Vector2(18, 0), 104)
+	await _picture("slid")
+	main.view.camera.look_at_floor(Vector2(10, 3), 156)
+	await _picture("near")
 	main._press("speed")
-	for setting in 5:
-		main.speed.choose(setting)
+	for row in 6:
+		main.speed.choose(row)
 		_step(3000)
-		await _picture("speed-%d" % (setting + 1))
+		await _picture("speed-%d" % (row + 1))
 	main._press("back")
 	await _picture("after-speed")
-	main._press("speed")
-	main.set_process(true)
-	var began := Time.get_ticks_msec()
-	while main.speed.results.size() < 5 or not main.speed.is_done():
-		if Time.get_ticks_msec() - began > 120000:
-			push_error("The speed test did not end")
-			break
-		await process_frame
-	main.set_process(false)
-	await _picture("speed")
 	print("Pictures saved")
 	quit()
 
 func _step(milliseconds: int) -> void:
 	for i in roundi(milliseconds / 16.0):
+		clock += 16
 		main._process(0.016)
 
 func _picture(title: String, finger := Vector2.INF) -> void:
 	var mark := Node2D.new()
 	if finger != Vector2.INF:
-		mark.draw.connect(func(): mark.draw_circle(TableCamera.ground_to_screen(finger), 30, Color(1, 1, 1, 0.55)))
+		mark.draw.connect(func(): mark.draw_circle(main.view.camera.ground_to_screen(finger), 30, Color(1, 1, 1, 0.55)))
 	root.add_child(mark)
 	main._process(0.0)
 	for i in 3:
@@ -71,16 +81,19 @@ func _picture(title: String, finger := Vector2.INF) -> void:
 	var image := root.get_texture().get_image()
 	if image.get_size() != Vector2i(1920, 1080):
 		push_error("The picture is %s" % image.get_size())
-	image.save_png("%s/step1-%s.png" % [folder, title])
+	image.save_png("%s/%s.png" % [folder, title])
 	mark.free()
 
 func _touch(at: Vector2, is_down: bool) -> void:
 	var event := InputEventScreenTouch.new()
-	event.position = TableCamera.ground_to_screen(at)
+	event.position = main.view.camera.ground_to_screen(at)
 	event.pressed = is_down
 	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	clock += 200
 
 func _drag(at: Vector2) -> void:
 	var event := InputEventScreenDrag.new()
-	event.position = TableCamera.ground_to_screen(at)
+	event.position = main.view.camera.ground_to_screen(at)
 	Input.parse_input_event(event)
+	Input.flush_buffered_events()

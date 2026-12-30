@@ -14,6 +14,7 @@ func _init() -> void:
 	_drawing()
 	_closing_rule()
 	_rough_ovals()
+	_unfinished_lines()
 	_train_on_a_loop()
 	_train_at_an_end()
 	_random_tables()
@@ -44,7 +45,6 @@ func _pieces() -> void:
 					wrong += 1
 	check.same(wrong, 0, "every path runs from end to end, inside its cells, with its stated length")
 	var layout := Layout.new()
-	check.same([layout.put("straight", Vector2i(16, 0), 0), layout.put("curve", Vector2i(15, 0), 0)], [0, 0], "nothing outside the field")
 	var id := layout.put("curve", Vector2i(3, 3), 0)
 	check.same([id > 0, layout.put("straight", Vector2i(4, 4), 0), layout.put("straight", Vector2i(3, 4), 0) > 0], [true, 0, true], "one owner for each cell")
 	layout.busy[id] = true
@@ -98,7 +98,7 @@ func _drawing() -> void:
 	check.same([_kinds(hands.layout).slice(2), hands.strokes[2].goes_on], [[["straight", Vector2i(4, 2), 0], ["straight", Vector2i(5, 2), 0], ["straight", Vector2i(6, 2), 0]], true], "a drag near an open end goes on from it")
 	hands.cancel(2)
 	check.same([hands.layout.pieces.size(), hands.strokes.size()], [5, 0], "a canceled touch leaves its track")
-	_draw(hands, 3, [Vector2(5.5, 2.5), Vector2(5.5, 6.5)])
+	_draw(hands, 3, [Vector2(4.5, 2.5), Vector2(4.5, 6.5)])
 	check.same(hands.layout.pieces.size(), 5, "a drag from the middle of a track lays nothing")
 	_draw(hands, 4, [Vector2(5.5, 6.5), Vector2(5.5, 0.5)])
 	check.same(hands.layout.pieces.size(), 9, "track stops in front of other track")
@@ -120,9 +120,10 @@ func _closing_rule() -> void:
 	check.same([_loop(hands.layout).size(), hands.layout.open_ends().size()], [hands.layout.pieces.size(), 0], "a lift near the start closes the loop")
 	check.same(hands.layout.pieces.size(), drawn + plan.get("put", []).size(), "with the pieces that were shown")
 	hands.clear()
-	_draw(hands, 1, path.slice(0, -1))
-	hands.up(1, Vector2(2.5, 6.0))
-	check.same(hands.layout.open_ends().size(), 2, "a lift more than three cells from the start closes nothing")
+	_draw(hands, 1, path.slice(0, -2))
+	hands.move(1, Vector2(3.0, 7.5))
+	hands.up(1, Vector2(3.0, 7.5))
+	check.same(hands.layout.open_ends().size(), 2, "a lift more than four cells from the start closes nothing")
 	hands.clear()
 	_draw(hands, 1, [Vector2(1.5, 5.5), Vector2(5.0, 5.5)])
 	hands.up(1, Vector2(5.0, 5.5))
@@ -138,7 +139,8 @@ func _rough_ovals() -> void:
 	for i in 1000:
 		var hands := Hands.new()
 		var half := Vector2(randf_range(1.8, 7), randf_range(1.8, 4.75))
-		var middle := Vector2(randf_range(half.x + 0.25, 15.75 - half.x), randf_range(half.y + 0.25, 10.75 - half.y))
+		# All around the origin, so that most ovals have negative cells or cross where the field once ended.
+		var middle := Vector2(randf_range(-20, 20), randf_range(-20, 20))
 		var begin := randf_range(0, TAU)
 		var side: int = [1, -1].pick_random()
 		var stop := randf_range(0.92, 1.0)
@@ -168,6 +170,63 @@ func _rough_ovals() -> void:
 	print("%d of 1000 rough ovals closed; the longest search took %.1f ms" % [closed, longest / 1000.0])
 	check.yes(closed >= 950, "at least 950 of 1000 rough ovals close, found %d" % closed)
 	check.same(broken, 0, "no cell has two owners")
+
+func _is_loop(hands: Hands) -> bool:
+	return _loop(hands.layout).size() == hands.layout.pieces.size()
+
+## What a player does after a line that did not close.
+func _unfinished_lines() -> void:
+	seed(9)
+	var gone_on := 0
+	var gone_past := 0
+	for i in 300:
+		var half := Vector2(randf_range(3, 7), randf_range(3, 6))
+		var begin := randf_range(0, TAU)
+		var around := func(part: float): return half * Vector2.from_angle(begin + part * TAU)
+		var hands := Hands.new()
+		_draw(hands, 1, range(61).map(func(step): return around.call(step / 100.0)))
+		hands.up(1, around.call(0.6))
+		var ends: Array = hands.layout.open_ends().map(Kinds.place_of)
+		ends.sort_custom(func(a, b): return a.distance_to(around.call(0.6)) < b.distance_to(around.call(0.6)))
+		_draw(hands, 1, [ends[0] + Vector2.from_angle(randf_range(0, TAU)) * 1.4] + range(64, 97).map(func(step): return around.call(step / 100.0)))
+		hands.up(1, around.call(0.96))
+		gone_on += int(_is_loop(hands))
+		hands = Hands.new()
+		var past := randf_range(1.0, 1.1)
+		_draw(hands, 1, range(101).map(func(step): return around.call(step / 100.0 * past)))
+		hands.up(1, around.call(past))
+		gone_past += int(_is_loop(hands))
+	print("Of 300 loops, %d closed in two strokes and %d past their start" % [gone_on, gone_past])
+	check.yes(gone_on >= 285, "a second stroke from beside the end finishes the loop, found %d of 300" % gone_on)
+	check.yes(gone_past >= 285, "a finger that goes on past the start closes the loop, found %d of 300" % gone_past)
+	var hands := Hands.new()
+	for bend in [[Vector2(7.5, 3.5), Vector2(11.5, -0.5)], [Vector2(5.5, 3.5), Vector2(8.5, 7.5)], [Vector2(6.5, -3.5), Vector2(8.5, -5.5)]]:
+		_draw(hands, 1, [Vector2(0.5, 0.5), Vector2(6.5, 0.5)] + bend)
+		var behind: float = bend[1].distance_to(Kinds.place_of(hands.strokes[1].end()))
+		check.yes(behind < 2, "a line that hooks into itself finds the way to the finger again, found %.1f cells behind" % behind)
+		hands.clear()
+	_draw(hands, 1, [Vector2(6.5, -7.5), Vector2(6.5, 8.5)])
+	hands.up(1, Vector2(6.5, 8.5))
+	_draw(hands, 1, [Vector2(-1.5, 0.5), Vector2(5.9, 0.5)])
+	hands.up(1, Vector2(5.9, 0.5))
+	var stuck := hands.layout.pieces.size()
+	check.same(hands.layout.open_ends().size(), 3, "a line that runs into another one has a dead end")
+	hands.down(1, Vector2(5.5, 0.5))
+	check.same(hands.strokes[1].plan(), {}, "a finger that rests on it offers nothing")
+	hands.move(1, Vector2(5.7, 0.5))
+	check.same(hands.layout.pieces.size(), stuck, "and a small movement takes nothing up")
+	hands.move(1, Vector2(2.5, 0.5))
+	check.yes(hands.layout.pieces.size() <= stuck - 3, "a new drag back along the line takes track up")
+	hands.move(1, Vector2(4.4, 2.4))
+	hands.move(1, Vector2(4.4, 5.5))
+	hands.cancel(1)
+	check.same(hands.layout.open_ends().size(), 4, "and the line goes on another way")
+	hands.clear()
+	_draw(hands, 1, [Vector2(0.5, 0.5), Vector2(5.0, 0.5)])
+	_draw(hands, 2, [Vector2(0.5, 0.5), Vector2(-4.0, 0.5)])
+	var first: Array = hands.strokes[1].laid.duplicate()
+	hands.move(2, Vector2(3.0, 0.5))
+	check.same([hands.strokes[1].laid, first.all(func(entry): return hands.layout.pieces.has(entry[0]))], [first, true], "two fingers draw both ends of one line, and neither takes up what the other drew")
 
 ## The distance from the middle line of a track of 8 by 5 cells with corners of 1.5 cells, around (6.5, 5).
 static func _off_the_line(at: Vector2) -> float:

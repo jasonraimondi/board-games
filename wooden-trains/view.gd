@@ -12,12 +12,11 @@ const STANDING := 2
 const PICTURE := 4
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
-const PIECES := 176
-## Each setting keeps the savings of the ones before it.
-const SETTINGS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture"]
+const FLOOR := Color("7f9a78")
 
 var camera := TableCamera.new()
 var sun := DirectionalLight3D.new()
+## 0 to 4. Each keeps the savings of the ones before it.
 var setting := 0
 var _painted := Shapes.painted()
 var _pale := Shapes.pale()
@@ -29,20 +28,27 @@ var _car_blobs: MultiMeshInstance3D
 var _cars: Array[MeshInstance3D] = []
 var _car_count := 0
 var _car_meshes := {}
-var _boxes: Array[MeshInstance3D] = []
+var _ground: MeshInstance3D
+## The toy boxes, which stay where they are on the screen.
+var _tray := Node3D.new()
 var _box_places: Array[Vector2] = []
 var _shown := []
 var _picture := SubViewport.new()
+var _picture_eye := TableCamera.new()
+var _backdrop := MeshInstance3D.new()
+var _seen_from := []
 
 func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_light()
-	_ground()
+	_ground = _flat(Shapes.box(Vector3(60, 0.01, 60), FLOOR))
+	add_child(_ground)
+	add_child(_tray)
 	for kind in Kinds.ALL:
 		var mesh := Shapes.track(kind)
-		_track[kind] = _many(mesh, _painted, PIECES, FLAT)
-		_preview[kind] = _many(mesh, _pale, PIECES, STANDING)
+		_track[kind] = _many(mesh, _painted, 256, FLAT)
+		_preview[kind] = _many(mesh, _pale, 16, STANDING)
 		_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trees = _many(Shapes.tree(), _painted, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
@@ -54,30 +60,22 @@ func _light() -> void:
 	sun.look_at_from_position(Vector3.ZERO, SUN)
 	sun.light_color = Color("fff1dc")
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = camera.far
 	sun.shadow_opacity = 0.75
 	add_child(sun)
 	var around := WorldEnvironment.new()
 	around.environment = Environment.new()
 	around.environment.background_mode = Environment.BG_COLOR
-	around.environment.background_color = Color("5a6c5b")
+	around.environment.background_color = FLOOR
 	around.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	around.environment.ambient_light_color = Color("cfd8e6")
 	around.environment.ambient_light_energy = 0.45
 	add_child(around)
 
-func _ground() -> void:
-	var field := Vector2(Kinds.SIZE)
-	_flat(Shapes.box(Vector3(26, 0.01, 18), Color("5a6c5b")), Vector3(field.x / 2, -0.03, field.y / 2))
-	_flat(Shapes.box(Vector3(field.x, 0.01, field.y), Color("7f9a78")), Vector3(field.x / 2, -0.01, field.y / 2))
-
-func _flat(mesh: Mesh, at: Vector3) -> MeshInstance3D:
+func _flat(mesh: Mesh) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.material_override = _painted
-	node.position = at
 	node.layers = FLAT
-	add_child(node)
 	return node
 
 func _many(mesh: Mesh, material: Material, most: int, layer: int) -> MultiMeshInstance3D:
@@ -87,7 +85,6 @@ func _many(mesh: Mesh, material: Material, most: int, layer: int) -> MultiMeshIn
 	node.multimesh.mesh = mesh
 	node.multimesh.instance_count = most
 	node.multimesh.visible_instance_count = 0
-	node.multimesh.custom_aabb = AABB(Vector3(-4, -1, -4), Vector3(24, 3, 20))
 	node.material_override = material
 	node.layers = layer
 	add_child(node)
@@ -116,20 +113,16 @@ func _picture_of_flat_parts() -> void:
 	_picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_picture.msaa_3d = Viewport.MSAA_2X
 	add_child(_picture)
-	var eye := TableCamera.new()
-	eye.cull_mask = FLAT
-	_picture.add_child(eye)
+	_picture_eye.cull_mask = FLAT
+	_picture.add_child(_picture_eye)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_texture = _picture.get_texture()
-	var backdrop := MeshInstance3D.new()
-	backdrop.mesh = QuadMesh.new()
-	backdrop.mesh.size = TableCamera.SCREEN / TableCamera.CELL
-	backdrop.material_override = material
-	backdrop.position.z = 0.5 - camera.far
-	backdrop.layers = PICTURE
-	backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	camera.add_child(backdrop)
+	_backdrop.mesh = QuadMesh.new()
+	_backdrop.material_override = material
+	_backdrop.layers = PICTURE
+	_backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	camera.add_child(_backdrop)
 
 func use(new_setting: int) -> void:
 	setting = new_setting
@@ -148,11 +141,33 @@ func _refresh_picture() -> void:
 
 func add_boxes(on_screen: Array[Rect2]) -> void:
 	for place in on_screen:
-		var middle := TableCamera.screen_to_ground(place.get_center())
-		var size := TableCamera.screen_to_ground(place.end) - TableCamera.screen_to_ground(place.position)
+		var middle := camera.screen_to_ground(place.get_center()) - camera.middle
+		var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
 		_box_places.append(middle)
-		_boxes.append(_flat(Shapes.box(Vector3(size.x, 0.12, size.y), Shapes.GROOVE), Vector3(middle.x, -0.02, middle.y)))
-		_boxes.append(_flat(Shapes.box(Vector3(size.x - 0.12, 0.01, size.y - 0.12), Color("7c5429")), Vector3(middle.x, 0.1, middle.y)))
+		for part in [[Vector3(size.x, 0.12, size.y), Shapes.GROOVE, -0.02], [Vector3(size.x - 0.12, 0.01, size.y - 0.12), Color("7c5429"), 0.1]]:
+			var node := _flat(Shapes.box(part[0], part[1]))
+			node.position = Vector3(middle.x, part[2], middle.y)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_tray.add_child(node)
+
+func _follow_camera() -> void:
+	var now := [camera.middle, camera.cell]
+	if now == _seen_from:
+		return
+	_seen_from = now
+	var middle := Vector3(camera.middle.x, 0, camera.middle.y)
+	var out := camera.zoomed_out()
+	_ground.position = middle - Vector3(0, 0.01, 0)
+	# Nearer to the eye, so that no toy on the floor sticks out through a box.
+	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * 2 * out)
+	sun.directional_shadow_max_distance = camera.far
+	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
+	for many in _track.values() + _preview.values() + [_trees, _tree_blobs, _car_blobs]:
+		many.multimesh.custom_aabb = seen
+	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
+	_backdrop.position.z = 0.5 - camera.far
+	_picture_eye.look_at_floor(camera.middle, camera.cell)
+	_refresh_picture()
 
 func set_trees(places: Array) -> void:
 	_trees.multimesh.visible_instance_count = places.size()
@@ -163,6 +178,7 @@ func set_trees(places: Array) -> void:
 	_refresh_picture()
 
 func present(hands: Hands, with_boxes := true) -> void:
+	_follow_camera()
 	_show_track(hands)
 	_car_count = 0
 	for i in hands.trains.all.size():
@@ -175,9 +191,8 @@ func present(hands: Hands, with_boxes := true) -> void:
 			_show_train(hands.trains.cars(landing), 0, 0.0, _pale)
 	if with_boxes and hands.has_train_in_box():
 		for place in _box_places:
-			_show_train(_lone_train(place), 0, 0.05, _painted)
-	for box in _boxes:
-		box.visible = with_boxes
+			_show_train(_lone_train(place), 0, 0.05, _painted, _tray.transform)
+	_tray.visible = with_boxes
 	for i in range(_car_count, _cars.size()):
 		_cars[i].visible = false
 	_car_blobs.multimesh.visible_instance_count = _car_count
@@ -207,12 +222,12 @@ func _show_track(hands: Hands) -> void:
 func _fill(kinds: Dictionary, pieces: Array) -> void:
 	for kind in kinds:
 		var many: MultiMesh = kinds[kind].multimesh
-		var count := 0
-		for piece in pieces:
-			if piece[0] == kind and count < many.instance_count:
-				many.set_instance_transform(count, _pose(Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + Vector2(0.5, 0.5))))
-				count += 1
-		many.visible_instance_count = count
+		var shown := pieces.filter(func(piece): return piece[0] == kind)
+		if shown.size() > many.instance_count:
+			many.instance_count = nearest_po2(shown.size())
+		for i in shown.size():
+			many.set_instance_transform(i, _pose(Transform2D(shown[i][2] * PI / 2, Vector2(shown[i][1]) + Vector2(0.5, 0.5))))
+		many.visible_instance_count = shown.size()
 
 static func _lone_train(middle: Vector2) -> Array[Transform2D]:
 	var cars: Array[Transform2D] = []
@@ -220,7 +235,7 @@ static func _lone_train(middle: Vector2) -> Array[Transform2D]:
 		cars.append(Transform2D(PI / 2, middle + Vector2(0, Trains.LENGTH / 2 - place)))
 	return cars
 
-func _show_train(cars: Array[Transform2D], color: int, height: float, material: Material) -> void:
+func _show_train(cars: Array[Transform2D], color: int, height: float, material: Material, on := Transform3D.IDENTITY) -> void:
 	for i in cars.size():
 		if _car_count == _cars.size():
 			var made := MeshInstance3D.new()
@@ -231,9 +246,9 @@ func _show_train(cars: Array[Transform2D], color: int, height: float, material: 
 		node.visible = true
 		node.mesh = _car_mesh(i, color)
 		node.material_override = material
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if material == _pale else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		node.transform = _pose(cars[i], height)
-		_car_blobs.multimesh.set_instance_transform(_car_count, _blob_pose(cars[i], Vector2(1.15, 0.7), 0.11))
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if material == _pale or on != Transform3D.IDENTITY else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		node.transform = on * _pose(cars[i], height)
+		_car_blobs.multimesh.set_instance_transform(_car_count, on * _blob_pose(cars[i], Vector2(1.15, 0.7), 0.11))
 		_car_count += 1
 
 func _car_mesh(car: int, color: int) -> ArrayMesh:

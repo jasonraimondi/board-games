@@ -16,6 +16,7 @@ var finger: Vector2
 ## The joint that the first piece is entered through.
 var start: Vector3i
 var goes_on := false
+var is_drawing := false
 ## Each entry is a piece's id and the joint after it.
 var laid := []
 var _plan := {}
@@ -35,20 +36,37 @@ static func _all_ways() -> Array:
 		all.append(ways)
 	return all
 
-## Returns null where no track can start.
-static func begin(on: Layout, at: Vector2) -> RefCounted:
+## Returns null where no track can start. `others` are the strokes of the other fingers.
+static func begin(on: Layout, at: Vector2, others := []) -> RefCounted:
 	var stroke := new()
 	stroke.layout = on
 	stroke.from = at
 	stroke.finger = at
+	var is_bare := on.is_free(Vector2i(at.floor()))
+	var in_use := others.map(func(other): return other.end())
 	var nearest := Feel.REACH_END
-	for end in on.open_ends():
-		var distance := at.distance_to(Kinds.place_of(end))
-		if distance <= nearest:
+	for end in on.open_ends() if is_bare else on.loose_ends():
+		var distance := at.distance_to(Kinds.place_of(end) + Vector2(Kinds.STEPS[end.z]) / 2)
+		if distance <= nearest and end not in in_use:
 			nearest = distance
 			stroke.start = end
 			stroke.goes_on = true
-	return stroke if stroke.goes_on or on.is_free(Vector2i(at.floor())) else null
+	if stroke.goes_on:
+		stroke._take_over(others)
+	return stroke if stroke.goes_on or is_bare else null
+
+## The line up to here becomes part of this stroke, as if the finger that drew it had never lifted.
+func _take_over(others: Array) -> void:
+	var held := {}
+	for other in others:
+		for entry in other.laid:
+			held[entry[0]] = true
+	var entry := layout.next(Kinds.opposite(start))
+	while entry != Vector2i.ZERO and not held.has(entry.x):
+		laid.append([entry.x, start])
+		start = Kinds.opposite(layout.ends(entry.x)[1 if entry.y > 0 else 0])
+		entry = layout.next(Kinds.opposite(start))
+	laid.reverse()
 
 func end() -> Vector3i:
 	return laid.back()[1] if laid else start
@@ -60,6 +78,9 @@ func move(to: Vector2) -> void:
 		_follow()
 
 func _follow() -> void:
+	if not is_drawing and from.distance_to(finger) < Feel.START:
+		return
+	is_drawing = true
 	if laid.is_empty() and not goes_on:
 		var travel := finger - from
 		if travel.length() < Feel.START:
@@ -67,7 +88,7 @@ func _follow() -> void:
 		var heading := (0 if travel.x > 0 else 2) if absf(travel.x) > absf(travel.y) else (1 if travel.y > 0 else 3)
 		var middle := Vector2i(from.floor()) * 2 + Vector2i.ONE - Kinds.STEPS[heading]
 		start = Vector3i(middle.x, middle.y, heading)
-	while _lay() or _take_back():
+	while _lay() or _take_back() or _turn_out():
 		pass
 
 func _lay() -> bool:
@@ -89,24 +110,54 @@ func _take_back() -> bool:
 	if laid.is_empty():
 		return false
 	var before: Vector3i = laid[-2][1] if laid.size() > 1 else start
-	if finger.distance_to(Kinds.place_of(before)) > finger.distance_to(Kinds.place_of(end())) - Feel.NEARER:
+	var distance := finger.distance_to(Kinds.place_of(end()))
+	if distance > Feel.REACH_TAKE_BACK and layout.next(end()) != Vector2i.ZERO:
+		return false
+	if finger.distance_to(Kinds.place_of(before)) > distance - Feel.NEARER:
 		return false
 	if not layout.take(laid.back()[0]):
 		return false
 	laid.pop_back()
+	if laid.is_empty():
+		from = finger
+		goes_on = layout.next(Kinds.opposite(start)) != Vector2i.ZERO
 	return true
+
+## Leads a line that has run into something, such as its own hook, out another way: takes up some pieces and lays one that ends nearer.
+func _turn_out() -> bool:
+	var distance := finger.distance_to(Kinds.place_of(end()))
+	if distance <= Feel.LEFT_BEHIND or layout.next(end()) != Vector2i.ZERO:
+		return false
+	var ids := []
+	for cut in range(1, mini(Feel.CLOSE_TAKE_BACK, laid.size() - 1) + 1):
+		ids.append(laid[-cut][0])
+		if layout.busy.has(laid[-cut][0]):
+			return false
+		var joint: Vector3i = laid[-cut - 1][1]
+		var ahead := Kinds.cell_ahead(joint)
+		var most := minf(distance, finger.distance_to(Kinds.place_of(joint))) - Feel.NEARER
+		for way in _ways[joint.z]:
+			if finger.distance_to(Kinds.place_of(_after(joint, way))) > most:
+				continue
+			if way.cells.all(func(cell): return layout.is_free(ahead + cell) or layout.owner_of(ahead + cell) in ids):
+				for id in ids:
+					layout.take(id)
+				laid.resize(laid.size() - cut)
+				return _lay()
+	return false
 
 static func _after(joint: Vector3i, way: Dictionary) -> Vector3i:
 	return Vector3i(joint.x + way.step.x, joint.y + way.step.y, way.heading)
 
 ## What a lift would do now: {take: [ids], put: [[kind, cell, turn]]}, or nothing.
 func plan() -> Dictionary:
-	if laid.is_empty() or layout.next(end()) != Vector2i.ZERO:
+	if not is_drawing or laid.is_empty() or layout.next(end()) != Vector2i.ZERO:
 		return {}
 	var goals := {}
-	for open in layout.open_ends():
-		if open != end() and finger.distance_to(Kinds.place_of(open)) <= Feel.REACH_CLOSE:
-			goals[Kinds.opposite(open)] = true
+	# An end that is blocked now may be free once some of the stroke is taken back.
+	for loose in layout.loose_ends():
+		if loose != end() and finger.distance_to(Kinds.place_of(loose)) <= Feel.REACH_CLOSE:
+			goals[Kinds.opposite(loose)] = true
 	var asked := [end(), layout.version, goals.keys(), layout.busy.keys()]
 	if asked != _planned_for:
 		_planned_for = asked
@@ -124,7 +175,7 @@ func close() -> bool:
 	return true
 
 func _find_plan(goals: Dictionary) -> Dictionary:
-	var may_cut_start := not goes_on and goals.has(start)
+	var may_cut_start := goals.has(start)
 	for cut in mini(Feel.CLOSE_TAKE_BACK, laid.size() - 1) + 1:
 		for from_start in cut + 1 if may_cut_start else 1:
 			var taken := laid.slice(0, from_start) + laid.slice(laid.size() - cut + from_start)
@@ -171,8 +222,6 @@ static func _is_near(joint: Vector3i, goals: Dictionary, pieces: int) -> bool:
 	return false
 
 func _can_use(cell: Vector2i, ignored: Array, queue: Array, at: int) -> bool:
-	if not Layout.in_field(cell):
-		return false
 	var owner := layout.owner_of(cell)
 	if owner and owner not in ignored:
 		return false

@@ -3,9 +3,13 @@ extends Node2D
 ## Measures how fast Board draws a full table, once for each setting of the view.
 
 const Hands := preload("res://hands.gd")
-const Kinds := preload("res://kinds.gd")
 const Paint := preload("res://paint.gd")
+const TableCamera := preload("res://table_camera.gd")
 const View := preload("res://view.gd")
+## The large layout comes last, drawn as in the first row.
+const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out"]
+const LARGE := 5
+const FIELD := Vector2i(16, 11)
 const SETTLE := 1.5
 const MEASURE := 12.0
 const GOAL_MEDIAN := 17.0
@@ -13,6 +17,7 @@ const GOAL_SLOW := 25.0
 const TREES := 30
 const PANEL := Rect2(470, 130, 980, 820)
 const BACK := Rect2(1800, 872, 112, 88)
+## The loops with a train and a finger.
 const LOOPS := [Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 6), Vector2i(8, 6)]
 ## From the corner of a loop. The stroke of a finger lays 8 cells there and takes them up again.
 const DRAG := [Vector2(1.5, 1.5), Vector2(5.0, 1.5), Vector2(5.6, 2.9), Vector2(6.5, 4.0)]
@@ -21,34 +26,57 @@ const DRAG_TIME := 2.4
 const LEFT := HORIZONTAL_ALIGNMENT_LEFT
 const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 
-var hands := Hands.new()
+var hands: Hands
 var view: View
+var row := 0
 ## Goes through all settings by itself until someone chooses one.
 var is_auto := true
-## By setting: {median, slow, count}.
+## By row: {median, slow, count}.
 var results := {}
 var _frames := PackedFloat32Array()
 var _elapsed := 0.0
 var _counted_at := 0.0
 var _clock := 0.0
+var _view_before := []
 
 func _init(on: View) -> void:
 	view = on
+	_view_before = [view.camera.middle, view.camera.cell]
 
 func _ready() -> void:
-	for corner in LOOPS:
-		_lay_loop(corner)
-	for x in range(3, 13):
-		hands.layout.put("straight", Vector2i(x, 5), 0)
-	for finger in LOOPS.size():
-		hands.down(finger, _drag_place(finger, 0))
-	_drag(DRAG_TIME)
+	_lay_table(false)
 	view.set_trees(_places_for_trees())
 	_measure(0)
+
+func _lay_table(is_large: bool) -> void:
+	hands = Hands.new()
+	if is_large:
+		for x in range(0, 32, 8):
+			for y in range(0, 24, 6):
+				_lay_loop(Vector2i(x, y))
+		for x in range(3, 17):
+			for y in [5, 11, 17, 23]:
+				hands.layout.put("straight", Vector2i(x, y), 0)
+		view.camera.look_at_floor(Vector2(16, 12), TableCamera.CELL_FAR)
+	else:
+		for corner in LOOPS:
+			_lay_loop(corner)
+		for x in range(3, 13):
+			hands.layout.put("straight", Vector2i(x, 5), 0)
+		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
+	for corner in LOOPS:
+		var train := hands.trains.landing(Vector2(corner) + Vector2(4, 0.5))
+		train.goes = true
+		hands.trains.add(train)
+	for finger in LOOPS.size():
+		hands.down(finger, _drag_place(finger, 0))
+	_clock = 0
+	_drag(DRAG_TIME)
 
 func _exit_tree() -> void:
 	view.set_trees([])
 	view.use(0)
+	view.camera.look_at_floor(_view_before[0], _view_before[1])
 
 func _lay_loop(corner: Vector2i) -> void:
 	for piece in [[Vector2i(6, 0), 0], [Vector2i(7, 3), 1], [Vector2i(1, 4), 2], [Vector2i(0, 1), 3]]:
@@ -61,9 +89,6 @@ func _lay_loop(corner: Vector2i) -> void:
 	for x in range(1, 6):
 		for y in [2, 3]:
 			hands.layout.put("straight", corner + Vector2i(x, y), 0)
-	var train := hands.trains.landing(Vector2(corner) + Vector2(4, 0.5))
-	train.goes = true
-	hands.trains.add(train)
 
 static func _drag_place(finger: int, part: float) -> Vector2:
 	var left := part * DRAG_LENGTH
@@ -77,8 +102,8 @@ static func _drag_place(finger: int, part: float) -> Vector2:
 ## Corners of four cells that no track touches, spread over the table.
 func _places_for_trees() -> Array:
 	var found := []
-	for x in range(1, Kinds.SIZE.x):
-		for y in range(1, Kinds.SIZE.y):
+	for x in range(1, FIELD.x):
+		for y in range(1, FIELD.y):
 			if _distance_to_track(Vector2(x, y)) > 0.45:
 				found.append(Vector2(x, y))
 	return range(TREES).map(func(i): return found[i * found.size() / TREES])
@@ -95,9 +120,12 @@ func _drag(delta: float) -> void:
 	for finger in LOOPS.size():
 		hands.move(finger, _drag_place(finger, pingpong(_clock / DRAG_TIME, 1.0)))
 
-func _measure(setting: int) -> void:
-	view.use(setting)
-	results.erase(setting)
+func _measure(new_row: int) -> void:
+	if (new_row == LARGE) != (row == LARGE):
+		_lay_table(new_row == LARGE)
+	row = new_row
+	view.use(0 if row == LARGE else row)
+	results.erase(row)
 	restart()
 
 ## The time that Board's menu was open must not count as a slow frame.
@@ -107,9 +135,9 @@ func restart() -> void:
 	_counted_at = 0
 	queue_redraw()
 
-func choose(setting: int) -> void:
+func choose(new_row: int) -> void:
 	is_auto = false
-	_measure(setting)
+	_measure(new_row)
 
 func is_done() -> bool:
 	return _elapsed >= SETTLE + MEASURE
@@ -124,13 +152,13 @@ func advance(delta: float) -> void:
 	_frames.append(delta * 1000)
 	if is_done() or _elapsed - _counted_at > 0.5:
 		_counted_at = _elapsed
-		results[view.setting] = summary(_frames)
+		results[row] = summary(_frames)
 		queue_redraw()
 	if is_done():
-		var found: Dictionary = results[view.setting]
-		print("Speed, %s: median %.1f ms, 99%% %.1f ms, %d frames" % [View.SETTINGS[view.setting], found.median, found.slow, found.count])
-		if is_auto and view.setting + 1 < View.SETTINGS.size():
-			_measure(view.setting + 1)
+		var found: Dictionary = results[row]
+		print("Speed, %s: median %.1f ms, 99%% %.1f ms, %d frames" % [ROWS[row], found.median, found.slow, found.count])
+		if is_auto and row + 1 < ROWS.size():
+			_measure(row + 1)
 
 static func summary(frames: PackedFloat32Array) -> Dictionary:
 	var sorted := frames.duplicate()
@@ -139,25 +167,25 @@ static func summary(frames: PackedFloat32Array) -> Dictionary:
 
 static func buttons() -> Dictionary:
 	var found := {"back": BACK}
-	for i in View.SETTINGS.size():
-		found["setting %d" % i] = Rect2(PANEL.position + Vector2(20, 210 + i * 118), Vector2(PANEL.size.x - 40, 108))
+	for i in ROWS.size():
+		found["setting %d" % i] = Rect2(PANEL.position + Vector2(20, 205 + i * 100), Vector2(PANEL.size.x - 40, 92))
 	return found
 
 func _draw() -> void:
 	var at := PANEL.position
 	Paint.box(self, PANEL, Color(Paint.DARK, 0.86), 28)
 	Paint.text(self, at + Vector2(48, 62), "Speed test", 60, 800, Paint.CHALK, LEFT)
-	Paint.text(self, at + Vector2(48, 122), "Each row keeps the savings above it.", 26, 500, Paint.CHALK_DIM, LEFT)
+	Paint.text(self, at + Vector2(48, 122), "Rows 2 to 5 keep the savings above them.", 26, 500, Paint.CHALK_DIM, LEFT)
 	Paint.text(self, at + Vector2(48, 164), "Tap a row to measure it again.", 26, 500, Paint.CHALK_DIM, LEFT)
 	for column in [[700, "Median, ms", GOAL_MEDIAN], [932, "99%, ms", GOAL_SLOW]]:
 		Paint.text(self, at + Vector2(column[0], 122), column[1], 28, 700, Paint.CHALK, RIGHT)
 		Paint.text(self, at + Vector2(column[0], 164), "goal %d" % column[2], 26, 500, Paint.CHALK_DIM, RIGHT)
-	for i in View.SETTINGS.size():
-		var row: Rect2 = buttons()["setting %d" % i]
-		var is_used := i == view.setting
-		var middle := row.get_center().y
-		Paint.box(self, row, Color(Paint.CHALK, 0.22 if is_used else 0.07))
-		Paint.text(self, Vector2(at.x + 48, middle - (18 if is_used else 0)), View.SETTINGS[i], 36, 700, Paint.CHALK, LEFT)
+	for i in ROWS.size():
+		var place: Rect2 = buttons()["setting %d" % i]
+		var is_used := i == row
+		var middle := place.get_center().y
+		Paint.box(self, place, Color(Paint.CHALK, 0.22 if is_used else 0.07))
+		Paint.text(self, Vector2(at.x + 48, middle - (18 if is_used else 0)), ROWS[i], 36, 700, Paint.CHALK, LEFT)
 		if is_used:
 			Paint.text(self, Vector2(at.x + 48, middle + 28), "in use, measured" if is_done() else "in use, measuring", 26, 500, Paint.CHALK_DIM, LEFT)
 		if results.has(i):

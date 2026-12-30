@@ -32,5 +32,19 @@ static func text(item: CanvasItem, middle: Vector2, message: String, size: int, 
 	item.draw_string(font(weight), Vector2(middle.x - before, middle.y + size * CAPITAL / 2).round(), message, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 static func button(item: CanvasItem, rect: Rect2, label: String, is_held: bool) -> void:
-	box(item, rect.grow(-4) if is_held else rect, DARK.lightened(0.15) if is_held else DARK)
+	_key(item, rect, is_held)
 	text(item, rect.get_center(), label, 32, 700, CHALK)
+
+## A picture of a whole loop between the four corners of a frame.
+static func show_all_button(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
+	_key(item, rect, is_held)
+	var middle := rect.get_center()
+	for side in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var corner: Vector2 = middle + side * Vector2(38, 28)
+		item.draw_polyline([corner - side * Vector2(14, 0), corner, corner - side * Vector2(0, 14)], CHALK, 5, true)
+	item.draw_set_transform(middle, 0, Vector2(1, 0.6))
+	item.draw_arc(Vector2.ZERO, 22, 0, TAU, 32, CHALK, 6, true)
+	item.draw_set_transform(Vector2.ZERO)
+
+static func _key(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
+	box(item, rect.grow(-4) if is_held else rect, DARK.lightened(0.15) if is_held else DARK)
