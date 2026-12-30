@@ -54,3 +54,10 @@ To add one: save `<game>/<YYYY-MM-DD>-<nn>-<what>.webp` at the size of the sourc
 | 2026-12-29 | [<img src="2048/2026-12-29-10-through-time.webp" width="320" alt="through time">](2048/2026-12-29-10-through-time.webp) | A third tile set, Through Time, shows clay homes from old to new, each a little bigger than the one before. | [`a8baf0d`](https://github.com/jasonraimondi/board-games/commit/a8baf0d) |
 | 2026-12-29 | [<img src="2048/2026-12-29-11-three-tile-sets.webp" width="320" alt="three tile sets">](2048/2026-12-29-11-three-tile-sets.webp) | Players choose between three tile sets. | [`a8baf0d`](https://github.com/jasonraimondi/board-games/commit/a8baf0d) |
 | 2026-12-30 | [<img src="2048/2026-12-30-01-new-game.webp" width="320" alt="new game">](2048/2026-12-30-01-new-game.webp) | Players choose the tiles together with the way to play, and the tiles stay from the first slide on. | [`ad6c6d9`](https://github.com/jasonraimondi/board-games/commit/ad6c6d9) |
+
+## Wooden Trains
+
+| Date | Picture | What changed | Commit |
+| --- | --- | --- | --- |
+| 2026-12-30 | [<img src="wooden-trains/2026-12-30-01-drawing-a-loop.webp" width="320" alt="drawing a loop">](wooden-trains/2026-12-30-01-drawing-a-loop.webp) | A finger draws track, and the pieces that would close the loop show pale. The white disc stands for the finger. | [`02a7210`](https://github.com/jasonraimondi/board-games/commit/02a7210) |
+| 2026-12-30 | [<img src="wooden-trains/2026-12-30-02-first-train.webp" width="320" alt="first train">](wooden-trains/2026-12-30-02-first-train.webp) | The first train runs on a closed loop, in plain shapes. | [`02a7210`](https://github.com/jasonraimondi/board-games/commit/02a7210) |
