@@ -1,14 +1,32 @@
 extends RefCounted
 
 ## The pieces. Places are cells. A joint is Vector3i(x, y, heading): the middle of a cell edge in half cells, and a quarter turn
-## clockwise from east. The two ends of a piece are joints that point out of it. The middle of a piece is seen from the center of its
+## clockwise from east. The ends of a piece are joints that point out of it. The middle of a piece is seen from the center of its
 ## first cell.
+## A path leads from one end to another. A switch has two, both from its first end, the stem. Trees and houses have no ends.
+## Every cell has three layers, Vector3i(x, y, layer): the ground along x, the ground along y, and the deck of a bridge. A straight
+## takes only the layer along its track, so that another can cross it, or lie below a bridge that crosses it.
 
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
 ## A bend is two arcs that move the track one cell sideways over three cells.
 const BEND_RADIUS := 2.5
 const BEND_LENGTH := 2 * BEND_RADIUS * 0.6435011088
+const CURVE_LENGTH := CURVE_RADIUS * PI / 2
+const DECK := 2
+## The cell of a bridge that has a deck.
+const FLAT := 2
+const BRIDGE_LENGTH := 5.0
+## The deck lets a train pass below. Its ramps are straight, with a rounding at both ends.
+const BRIDGE_HEIGHT := 0.72
+const RAMP := 2.0
+const RAMP_ROUNDING := 0.4
+## The upper side of track above the ground that it lies on.
+const TRACK_HEIGHT := 0.1
+## Where a finger hits a raised piece: this far to the side of a bridge's track, and on trees and houses half of this size.
+const BRIDGE_SIDE := 0.35
+const TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8)}
+const MIRRORED := {"switch_right": "switch_left", "switch_left": "switch_right"}
 const ALL := {
 	"straight": {
 		"cells": [Vector2i(0, 0)],
@@ -19,7 +37,7 @@ const ALL := {
 	"curve": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
 		"ends": [Vector3i(0, 1, 2), Vector3i(3, 4, 1)],
-		"length": CURVE_RADIUS * PI / 2,
+		"length": CURVE_LENGTH,
 		"middle": Vector2(0.5, 0.5),
 	},
 	"bend_right": {
@@ -34,7 +52,44 @@ const ALL := {
 		"length": BEND_LENGTH,
 		"middle": Vector2(1, -0.5),
 	},
+	"switch_right": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(4, 1, 0), Vector3i(3, 4, 1)],
+		"paths": [[0, 1, "straight", 2.0], [0, 2, "curve", CURVE_LENGTH]],
+		"middle": Vector2(0.5, 0.5),
+	},
+	"switch_left": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, -1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(4, 1, 0), Vector3i(3, -2, 3)],
+		"paths": [[0, 1, "straight", 2.0], [0, 2, "curve_left", CURVE_LENGTH]],
+		"middle": Vector2(0.5, -0.5),
+	},
+	"bridge": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(10, 1, 0)],
+		"length": BRIDGE_LENGTH,
+		"middle": Vector2(2, 0),
+	},
+	"tree": {
+		"cells": [Vector2i(0, 0)],
+		"ends": [],
+		"middle": Vector2.ZERO,
+	},
+	"house": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0)],
+		"ends": [],
+		"middle": Vector2(0.5, 0),
+	},
 }
+
+## By kind, its paths: [first end, second end, shape, length].
+static var paths := _all_paths()
+
+static func _all_paths() -> Dictionary:
+	var all := {}
+	for kind in ALL:
+		all[kind] = ALL[kind].get("paths", [[0, 1, kind, ALL[kind].length]] if ALL[kind].has("length") else [])
+	return all
 
 static func turned(place: Vector2i, turn: int) -> Vector2i:
 	for i in turn:
@@ -45,6 +100,15 @@ static func cells(kind: String, cell: Vector2i, turn: int) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
 	for place in ALL[kind].cells:
 		found.append(cell + turned(place, turn))
+	return found
+
+static func layers(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
+	var found: Array[Vector3i] = []
+	var all := cells(kind, cell, turn)
+	for i in all.size():
+		var is_flat := kind == "bridge" and i == FLAT
+		for layer in [turn % 2] if kind == "straight" else [turn % 2, DECK] if is_flat else [0, 1]:
+			found.append(Vector3i(all[i].x, all[i].y, layer))
 	return found
 
 static func ends(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
@@ -68,19 +132,42 @@ static func place_of(joint: Vector3i) -> Vector2:
 static func cell_ahead(joint: Vector3i) -> Vector2i:
 	return (Vector2i(joint.x, joint.y) + STEPS[joint.z] - Vector2i.ONE) / 2
 
-## The point on a piece's path at this distance from its first end, turned along the path.
-static func spot(kind: String, cell: Vector2i, turn: int, along: float) -> Transform2D:
+## The point on a path at this distance from its first end, turned along the path.
+static func spot(kind: String, cell: Vector2i, turn: int, along: float, path := 0) -> Transform2D:
+	var shape: String = paths[kind][path][2]
+	var side := -1 if shape.ends_with("left") else 1
 	var place := Vector2(along - 0.5, 0)
 	var angle := 0.0
-	if kind == "curve":
+	if shape.begins_with("curve"):
 		angle = along / CURVE_RADIUS
 		place = Vector2(-0.5, CURVE_RADIUS) + Vector2(sin(angle), -cos(angle)) * CURVE_RADIUS
-	elif kind != "straight":
-		var side := 1 if kind == "bend_right" else -1
+	elif shape.begins_with("bend"):
 		var is_past := along > BEND_LENGTH / 2
 		angle = (BEND_LENGTH - along if is_past else along) / BEND_RADIUS
 		var gone := Vector2(sin(angle), 1 - cos(angle)) * BEND_RADIUS
-		place = (Vector2(2.5, 1) - gone if is_past else gone - Vector2(0.5, 0)) * Vector2(1, side)
-		angle *= side
+		place = Vector2(2.5, 1) - gone if is_past else gone - Vector2(0.5, 0)
 	var quarter := turn * PI / 2
-	return Transform2D(angle + quarter, place.rotated(quarter) + Vector2(cell) + Vector2(0.5, 0.5))
+	return Transform2D(angle * side + quarter, (place * Vector2(1, side)).rotated(quarter) + Vector2(cell) + Vector2(0.5, 0.5))
+
+## How high the track of a piece lies above the floor at this distance from its first end.
+static func height(kind: String, along: float) -> float:
+	if kind != "bridge":
+		return 0.0
+	var up := minf(along, BRIDGE_LENGTH - along)
+	var steepness := BRIDGE_HEIGHT / (RAMP - RAMP_ROUNDING)
+	if up < RAMP_ROUNDING:
+		return maxf(0, up) ** 2 * steepness / 2 / RAMP_ROUNDING
+	if up > RAMP - RAMP_ROUNDING:
+		return BRIDGE_HEIGHT - maxf(0, RAMP - up) ** 2 * steepness / 2 / RAMP_ROUNDING
+	return (up - RAMP_ROUNDING / 2) * steepness
+
+## Whether a raised part of a piece is at this place and height.
+static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
+	var from_middle := (place - Vector2(piece.cell) - middle(piece.kind, piece.turn)).rotated(-piece.turn * PI / 2)
+	if TALL.has(piece.kind):
+		var size: Vector3 = TALL[piece.kind]
+		return absf(from_middle.x) <= size.x / 2 and absf(from_middle.y) <= size.z / 2 and up <= size.y
+	if piece.kind != "bridge" or absf(from_middle.y) > BRIDGE_SIDE:
+		return false
+	var along := from_middle.x + BRIDGE_LENGTH / 2
+	return up <= height("bridge", along) + TRACK_HEIGHT and (up >= BRIDGE_HEIGHT or absf(from_middle.x) > 0.5)

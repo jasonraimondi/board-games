@@ -17,6 +17,8 @@ const REACH_TAKE_BACK := 2.5
 const REACH_CLOSE := 4.0
 ## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
 const REACH_JOIN := 2.0
+## The middle of a bridge is this much further from its ends than that of a straight.
+const REACH_JOIN_BRIDGE := REACH_JOIN + 2.0
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
 ## No more track than this is added to close a gap.
@@ -27,6 +29,8 @@ const CLOSE_EFFORT := 300
 ## each cell of track that is taken back counts a little.
 const FAR_END_COST := 6.0
 const TAKEN_COST := 0.15
+## Track that the game adds goes this many cells around other track rather than across it.
+const CROSSING_COST := 3.0
 
 ## A train that is dropped this near to track lands on it.
 const REACH_TRACK := 1.25
@@ -65,3 +69,6 @@ const REST_TIME := 400
 
 ## Milliseconds after Board's menu closes in which a new touch does nothing.
 const AFTER_MENU := 300
+
+static func reach_join(kind: String) -> float:
+	return REACH_JOIN_BRIDGE if kind == "bridge" else REACH_JOIN

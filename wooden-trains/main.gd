@@ -3,6 +3,7 @@ extends Node2D
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Layout := preload("res://layout.gd")
 const Paint := preload("res://paint.gd")
 const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
@@ -12,6 +13,9 @@ const View := preload("res://view.gd")
 ## Board draws its settings button here.
 const KEPT := Rect2(1824, 16, 80, 80)
 const BOXES: Array[Rect2] = [Rect2(8, 400, 112, 280), Rect2(1800, 400, 112, 280)]
+## Beside the boxes of the trains. Each holds the pieces below, from top to bottom.
+const TOY_BOXES: Array[Rect2] = [Rect2(128, 300, 112, 480), Rect2(1680, 300, 112, 480)]
+const TOYS := ["switch_right", "bridge", "tree", "house"]
 const EXIT := Rect2(1800, 976, 112, 88)
 const SHOW_ALL := Rect2(8, 976, 112, 88)
 const TAKE_BACK := Rect2(8, 872, 112, 88)
@@ -64,11 +68,13 @@ func _ready() -> void:
 	# Board comes first, so that Exit and the menu work even if the table cannot be drawn.
 	if Board.is_on_device:
 		_start_board()
+	Layout.lean = Vector2(0, tan(TableCamera.TILT))
 	hands = Saved.read()
 	known = _toys()
 	view = View.new()
 	add_child(view)
 	view.add_boxes(BOXES)
+	view.add_toy_boxes(TOY_BOXES, TOYS)
 	view.camera.show_all(hands.layout.cells())
 
 func _start_board() -> void:
@@ -166,7 +172,7 @@ func _down(finger: int, at: Vector2) -> void:
 	if not button and _is_in_box(at):
 		if not speed:
 			places[finger] = at
-			hands.carry(finger, view.camera.screen_to_ground(at))
+			_take_toy(finger, at)
 		return
 	var others := _palm_with(at)
 	landed[finger] = {"time": now.call(), "at": at}
@@ -189,7 +195,15 @@ func _down(finger: int, at: Vector2) -> void:
 			view_before_pair = [view.camera.middle, view.camera.cell]
 
 func _is_in_box(at: Vector2) -> bool:
-	return BOXES.any(func(box): return box.has_point(at))
+	return (BOXES + TOY_BOXES).any(func(box): return box.has_point(at))
+
+func _take_toy(finger: int, at: Vector2) -> void:
+	var ground := view.camera.screen_to_ground(at)
+	for box in TOY_BOXES:
+		if box.has_point(at):
+			hands.bring(finger, TOYS[int((at.y - box.position.y) / box.size.y * TOYS.size())], ground)
+			return
+	hands.carry(finger, ground)
 
 ## The touches that are one palm with a new touch at this place, or nothing.
 func _palm_with(at: Vector2) -> Array:

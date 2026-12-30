@@ -3,6 +3,7 @@ extends RefCounted
 ## What every finger on the table does, from down to up. Places are cells.
 
 const Feel := preload("res://feel.gd")
+const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
 const Trains := preload("res://trains.gd")
@@ -12,11 +13,14 @@ var trains := Trains.new(layout)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
-## By finger, the piece of track that it holds above the table: {at, from, id, piece}.
+## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from the box.
+## `grip` leads along the piece from the finger to its middle, and turns with it, and `aside` across.
 var held := {}
 var _taps := {}
 ## By finger, the id of the piece that it went down on.
 var _touched := {}
+## By finger, where it went down on that piece.
+var _touched_at := {}
 
 ## `raised` is the place that the finger points at on the height of a train.
 func down(finger: int, at: Vector2, raised := at) -> void:
@@ -25,35 +29,63 @@ func down(finger: int, at: Vector2, raised := at) -> void:
 	if train:
 		_taps[finger] = [train, at]
 	else:
-		_touched[finger] = layout.owner_of(Vector2i(at.floor()))
+		_touched[finger] = layout.piece_at(at)
+		_touched_at[finger] = at
 		_begin(finger, at)
 
 ## The finger has rested since it went down. If it still is on the same piece, it lifts it.
 func hold(finger: int, at: Vector2) -> void:
 	var id: int = _touched.get(finger, 0)
 	_touched.erase(finger)
-	if not layout.pieces.has(id) or layout.owner_of(Vector2i(at.floor())) != id or strokes.has(finger) and strokes[finger].is_drawing:
+	if not layout.pieces.has(id) or layout.piece_at(at) != id or strokes.has(finger) and strokes[finger].is_drawing:
 		return
 	strokes.erase(finger)
 	for stroke in strokes.values():
 		stroke.lose(id)
 	trains.free_piece(id)
-	held[finger] = {"at": at, "from": at, "id": id, "piece": layout.lift(id), "known": {}}
+	var piece := layout.lift(id)
+	var grip := Vector2.ZERO
+	var aside := Vector2.ZERO
+	# A bridge is so long that it would jump away if its middle came to the finger. The part of it that the finger took stays there.
+	if piece.kind == "bridge":
+		var to_middle := Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn) - at
+		grip = to_middle.project(Vector2.RIGHT.rotated(piece.turn * PI / 2))
+		aside = to_middle - grip
+	held[finger] = {"at": at, "from": at, "id": id, "piece": piece, "grip": grip, "aside": aside, "known": {}}
+
+## A new piece from the box.
+func bring(finger: int, kind: String, at: Vector2) -> void:
+	cancel(finger)
+	var piece := {"kind": kind, "cell": Vector2i.ZERO, "turn": 0}
+	if Kinds.paths[kind].size() > 1:
+		piece.way = 0
+	held[finger] = {"at": at, "from": Vector2.INF, "id": 0, "piece": piece, "grip": Vector2.ZERO, "aside": Vector2.ZERO, "known": {}}
 
 ## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it.
 func drop_of(finger: int) -> Dictionary:
 	var it: Dictionary = held[finger]
 	if it.at.distance_to(it.from) < Feel.START:
 		return {"place": it.piece, "put": [], "joins": []}
-	return Laying.drop(layout, it.piece, it.at, it.known)
+	return Laying.drop(layout, it.piece, it.at + it.aside, it.known, it.id, it.grip)
 
+## Where the middle of a held piece is when it is turned this way.
+func middle_in_hand(finger: int, turn: int) -> Vector2:
+	var it: Dictionary = held[finger]
+	return it.at + it.aside + it.grip.rotated((turn - it.piece.turn) * PI / 2)
+
+## Empty if a piece from the box fits nowhere.
 func landing(finger: int) -> Dictionary:
 	return drop_of(finger).place
 
 func _lay(finger: int, place: Dictionary) -> void:
-	layout.release(held[finger].piece)
+	_forget_held(finger)
+	if place:
+		layout.lay(place)
+
+func _forget_held(finger: int) -> void:
+	if held[finger].id:
+		layout.release(held[finger].piece)
 	held.erase(finger)
-	layout.put(place.kind, place.cell, place.turn)
 
 ## The open ends that a lift of any finger would join, and those that a line has just reached.
 func joins() -> Array:
@@ -69,7 +101,8 @@ func joins() -> Array:
 	return found
 
 func _begin(finger: int, at: Vector2) -> void:
-	var stroke := Laying.begin(layout, at, strokes.values())
+	var is_bare := layout.is_free(Vector2i(at.floor())) and not layout.raised_at(at)
+	var stroke := Laying.begin(layout, at, strokes.values(), is_bare)
 	if stroke:
 		strokes[finger] = stroke
 
@@ -124,7 +157,10 @@ func _lift(finger: int, at: Vector2) -> void:
 
 func up(finger: int, at: Vector2) -> void:
 	move(finger, at)
-	if strokes.has(finger):
+	var is_tap: bool = _touched.has(finger) and at.distance_to(_touched_at[finger]) <= Feel.START and not (strokes.has(finger) and strokes[finger].is_drawing)
+	if is_tap:
+		_tap(_touched[finger])
+	elif strokes.has(finger):
 		strokes[finger].close()
 	elif carried.has(finger):
 		var train := trains.landing(at)
@@ -140,19 +176,29 @@ func up(finger: int, at: Vector2) -> void:
 		_taps[finger][0].goes = not _taps[finger][0].goes
 	cancel(finger)
 
+## Changes the way of a switch that is joined to other track, and turns a piece that is not.
+func _tap(id: int) -> void:
+	if not layout.pieces.has(id) or layout.is_in_use(id):
+		return
+	if not layout.is_joined(id):
+		for stroke in strokes.values():
+			stroke.lose(id)
+		layout.turn(id)
+	elif layout.pieces[id].has("way"):
+		layout.change_way(id)
+
 func has_toy(finger: int) -> bool:
 	return carried.has(finger) or held.has(finger)
 
 func put_away(finger: int) -> void:
 	if held.has(finger):
-		layout.release(held[finger].piece)
-		held.erase(finger)
+		_forget_held(finger)
 	cancel(finger)
 
-## Track that is already laid stays, a carried train goes back into its box, and a held piece to its old place.
+## Track that is already laid stays, a carried train goes back into its box, and a held piece to its old place or its box.
 func cancel(finger: int) -> void:
 	if held.has(finger):
-		_lay(finger, held[finger].piece)
+		_lay(finger, held[finger].piece if held[finger].id else {})
 	strokes.erase(finger)
 	carried.erase(finger)
 	_taps.erase(finger)

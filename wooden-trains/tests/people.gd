@@ -254,10 +254,10 @@ func _wrong_cells(hands: Hands) -> int:
 	var owners := {}
 	var wrong := 0
 	for piece in hands.layout.pieces.values() + hands.held.values().map(func(held): return held.piece):
-		for cell in Kinds.cells(piece.kind, piece.cell, piece.turn):
-			wrong += int(owners.has(cell) or hands.layout.is_free(cell))
-			owners[cell] = true
-	return wrong + int(owners.size() != hands.layout.cells().size()) + int(hands.layout._ends.size() != hands.layout.pieces.size() * 2)
+		for layer in Kinds.layers(piece.kind, piece.cell, piece.turn):
+			wrong += int(owners.has(layer) or hands.layout.owner(layer) == 0)
+			owners[layer] = true
+	return wrong + int(owners.size() != hands.layout._owners.size()) + int(hands.layout._ends.size() != hands.layout.pieces.size() * 2)
 
 func _wrong_trains(hands: Hands) -> int:
 	var wrong := 0

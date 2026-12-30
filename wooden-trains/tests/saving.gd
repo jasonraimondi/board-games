@@ -278,6 +278,8 @@ func _run_alike(hands: Hands, loaded: Hands) -> bool:
 			train.goes = true
 			train.speed = 0.0
 			train.waits = 0.0
+			# A train that stands has not claimed the piece ahead, and a file does not say that it had.
+			table.trains._claim(train)
 	for frame in 300:
 		hands.trains.advance(1 / 30.0)
 		loaded.trains.advance(1 / 30.0)

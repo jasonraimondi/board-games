@@ -27,26 +27,8 @@ func _pieces() -> void:
 	var wrong := 0
 	for kind in Kinds.ALL:
 		for turn in 4:
-			var cell := Vector2i(7, 5)
-			var ends := Kinds.ends(kind, cell, turn)
-			var length: float = Kinds.ALL[kind].length
-			for side in 2:
-				var spot := Kinds.spot(kind, cell, turn, length * side)
-				var out := Vector2.RIGHT.rotated(ends[side].z * PI / 2) * (1 if side else -1)
-				if spot.origin.distance_to(Vector2(ends[side].x, ends[side].y) / 2) > 0.0001 or spot.x.distance_to(out) > 0.0001:
-					wrong += 1
-				if Kinds.cell_ahead(Kinds.opposite(ends[side])) not in Kinds.cells(kind, cell, turn):
-					wrong += 1
-			for i in 20:
-				var before := Kinds.spot(kind, cell, turn, length * i / 20.0)
-				var after := Kinds.spot(kind, cell, turn, length * (i + 1) / 20.0)
-				if absf(before.origin.distance_to(after.origin) - length / 20) > 0.001:
-					wrong += 1
-				var middle := before.origin.lerp(after.origin, 0.5)
-				# The side of a curve touches its fourth cell.
-				for side in [0.0] if kind == "curve" else [-0.22, 0.0, 0.22]:
-					if Vector2i((middle + before.x.orthogonal() * side).floor()) not in Kinds.cells(kind, cell, turn):
-						wrong += 1
+			for path in Kinds.paths[kind].size():
+				wrong += _wrong_places(kind, turn, path)
 	check.same(wrong, 0, "every path runs from end to end, inside its cells, with its stated length")
 	var layout := Layout.new()
 	var id := layout.put("curve", Vector2i(3, 3), 0)
@@ -55,6 +37,31 @@ func _pieces() -> void:
 	check.same([layout.take(id), layout.owner_of(Vector2i(4, 4))], [false, id], "a piece under a train stays")
 	layout.busy.clear()
 	check.same([layout.take(id), layout.is_free(Vector2i(4, 4))], [true, true], "a piece can be taken")
+
+func _wrong_places(kind: String, turn: int, path: int) -> int:
+	var wrong := 0
+	var cell := Vector2i(7, 5)
+	var way: Array = Kinds.paths[kind][path]
+	var ends := [Kinds.ends(kind, cell, turn)[way[0]], Kinds.ends(kind, cell, turn)[way[1]]]
+	var length: float = way[3]
+	for side in 2:
+		var spot := Kinds.spot(kind, cell, turn, length * side, path)
+		var out := Vector2.RIGHT.rotated(ends[side].z * PI / 2) * (1 if side else -1)
+		if spot.origin.distance_to(Vector2(ends[side].x, ends[side].y) / 2) > 0.0001 or spot.x.distance_to(out) > 0.0001:
+			wrong += 1
+		if Kinds.cell_ahead(Kinds.opposite(ends[side])) not in Kinds.cells(kind, cell, turn):
+			wrong += 1
+	for i in 20:
+		var before := Kinds.spot(kind, cell, turn, length * i / 20.0, path)
+		var after := Kinds.spot(kind, cell, turn, length * (i + 1) / 20.0, path)
+		if absf(before.origin.distance_to(after.origin) - length / 20) > 0.001:
+			wrong += 1
+		var middle := before.origin.lerp(after.origin, 0.5)
+		# The side of a curve touches its fourth cell.
+		for side in [0.0] if way[2].begins_with("curve") else [-0.22, 0.0, 0.22]:
+			if Vector2i((middle + before.x.orthogonal() * side).floor()) not in Kinds.cells(kind, cell, turn):
+				wrong += 1
+	return wrong
 
 ## The example in the plan.
 func _smallest_loop() -> void:
@@ -105,12 +112,16 @@ func _drawing() -> void:
 	_draw(hands, 3, [Vector2(4.5, 2.5), Vector2(4.5, 6.5)])
 	check.same(hands.layout.pieces.size(), 5, "a drag from the middle of a track lays nothing")
 	_draw(hands, 4, [Vector2(5.5, 6.5), Vector2(5.5, 0.5)])
-	check.same(hands.layout.pieces.size(), 9, "track stops in front of other track")
+	check.same([hands.layout.pieces.size(), hands.layout.owners_of(Vector2i(5, 2)).size()], [11, 2], "track crosses a straight")
+	hands.clear()
+	hands.layout.put("curve", Vector2i(5, 2), 0)
+	_draw(hands, 4, [Vector2(2.5, 3.5), Vector2(9.5, 3.5)])
+	check.same(_kinds(hands.layout).filter(func(piece): return piece[1].x > 5 and piece[0] == "straight"), [], "and stops in front of a curve")
 	hands.clear()
 	check.same([hands.layout.pieces.size(), hands.layout.open_ends().size()], [0, 0], "the table is empty")
 	_draw(hands, 1, [Vector2(3.5, 5.5), Vector2(8.0, 5.5)])
 	_draw(hands, 2, [Vector2(6.5, 2.5), Vector2(6.5, 8.0)])
-	check.same([hands.strokes[1].laid.size(), hands.layout.owner_of(Vector2i(6, 5))], [5, hands.strokes[1].laid[3][0]], "the first finger to claim a cell keeps it")
+	check.same([hands.strokes[1].laid.size(), hands.layout.pieces[hands.strokes[1].laid[3][0]].cell, hands.layout.owners_of(Vector2i(6, 5)).size()], [5, Vector2i(6, 5), 2], "a finger that crosses the line of another takes nothing from it")
 
 func _closing_rule() -> void:
 	var hands := Hands.new()
@@ -168,7 +179,7 @@ func _rough_ovals() -> void:
 			closed += 1
 		var cells := 0
 		for id in hands.layout.pieces:
-			cells += Kinds.cells(hands.layout.pieces[id].kind, hands.layout.pieces[id].cell, hands.layout.pieces[id].turn).size()
+			cells += Kinds.layers(hands.layout.pieces[id].kind, hands.layout.pieces[id].cell, hands.layout.pieces[id].turn).size()
 		if cells != hands.layout._owners.size():
 			broken += 1
 	print("%d of 1000 rough ovals closed; the longest search took %.1f ms" % [closed, longest / 1000.0])
@@ -386,7 +397,7 @@ func _random_tables() -> void:
 						wrong += 1
 			var cells := 0
 			for id in hands.layout.pieces:
-				cells += Kinds.ALL[hands.layout.pieces[id].kind].cells.size()
+				cells += 1 if hands.layout.pieces[id].kind == "straight" else 2 * Kinds.ALL[hands.layout.pieces[id].kind].cells.size()
 			if cells != hands.layout._owners.size() or hands.layout._ends.size() != hands.layout.pieces.size() * 2:
 				wrong += 1
 	check.yes(rides > 100000 and most == Trains.MOST, "up to %d trains made %d steps" % [most, rides])

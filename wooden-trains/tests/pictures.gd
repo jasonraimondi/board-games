@@ -96,10 +96,50 @@ func _run() -> void:
 	_touch(Vector2(7.8, 9.3), false, 1)
 	_touch(Vector2(8.8, 4.0), false, 2)
 	await _picture("snapped")
+	main._press("clear")
+	await _all_pieces()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
 	print("Pictures saved")
 	quit()
+
+## A loop with a siding, a bridge above another line, and a crossing.
+func _all_pieces() -> void:
+	var layout: RefCounted = main.hands.layout
+	for x in [3, 4, 5, 6, 12]:
+		layout.put("straight", Vector2i(x, 2), 0)
+	layout.put("bridge", Vector2i(7, 2), 0)
+	layout.put("curve", Vector2i(13, 2), 0)
+	layout.put("switch_left", Vector2i(14, 4), 1)
+	layout.put("straight", Vector2i(14, 6), 1)
+	layout.put("curve", Vector2i(14, 7), 1)
+	for x in range(3, 13):
+		layout.put("straight", Vector2i(x, 8), 2)
+	layout.put("curve", Vector2i(2, 8), 2)
+	for y in [4, 5, 6]:
+		layout.put("straight", Vector2i(1, y), 3)
+	layout.put("curve", Vector2i(1, 3), 3)
+	for y in range(-1, 11):
+		layout.put("straight", Vector2i(9, y), 1)
+	layout.put("switch_right", Vector2i(3, 5), 0)
+	layout.put("straight", Vector2i(5, 5), 0)
+	for toy in [["tree", Vector2i(12, 5)], ["tree", Vector2i(11, 4)], ["house", Vector2i(6, 6)], ["tree", Vector2i(3, 0)]]:
+		layout.put(toy[0], toy[1], 0)
+	for place in [Vector2(9.5, 1.8), Vector2(9.4, 3.2), Vector2(4, 8.5)]:
+		_place_train(place)
+		main.hands.trains.all.back().goes = false
+	await _picture("above-and-below")
+	main.view.camera.look_at_floor(Vector2(9.5, 3), 156)
+	await _picture("bridge-near")
+	main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
+	main.hands.trains.clear()
+	_touch(Vector2(9.5, 1.8), true, 1)
+	_step(500)
+	_drag(Vector2(9.5, 4.2), 1)
+	var slot: Vector2 = main.TOY_BOXES[0].position + Vector2(56, 60)
+	_touch(main.view.camera.screen_to_ground(slot), true, 2)
+	_drag(Vector2(6.8, 5.2), 2)
+	await _picture("in-the-hand", [Vector2(9.5, 4.2), Vector2(6.8, 5.2)])
 
 func _draw_loop(points: Array) -> void:
 	_touch(points[0], true)

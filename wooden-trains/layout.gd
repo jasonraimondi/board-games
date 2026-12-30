@@ -3,19 +3,25 @@ extends RefCounted
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 
-## By kind and turn, for a piece in the cell (0, 0): {cells, ends, middle}.
+## The step on the floor from the place that a finger covers to the place below what it covers at the height of one cell. The camera
+## decides it.
+static var lean := Vector2.ZERO
+## By kind and turn, for a piece in the cell (0, 0): {layers, ends, middle}.
 static var _poses := _all_poses()
 
-## By id: {kind, cell, turn}.
+## By id: {kind, cell, turn}, and for a switch the number of the path that is set as its way.
 var pieces := {}
 ## By id, the train that has the piece. It cannot be taken.
 var busy := {}
-## The trains that lost their track. Each has its cells.
+## The trains that lost their track. Each has its cells, and the decks that it stood on.
 var loose_trains := []
 ## Changes with every piece that comes or goes.
 var version := 0
+## Changes when a train sets a switch.
+var ways_version := 0
+## By layer of a cell, as Kinds.layers gives it.
 var _owners := {}
-## From a joint that points out of a piece to Vector2i(id, direction), where 1 is the way from the first end to the second.
+## From a joint that points out of a piece to Vector2i(id, number of the end).
 var _ends := {}
 var _last_id := 0
 var _loose := []
@@ -24,33 +30,98 @@ var _loose_version := -1
 static func _all_poses() -> Dictionary:
 	var all := {}
 	for kind in Kinds.ALL:
-		all[kind] = range(4).map(func(turn): return {"cells": Kinds.cells(kind, Vector2i.ZERO, turn),
+		all[kind] = range(4).map(func(turn): return {"layers": Kinds.layers(kind, Vector2i.ZERO, turn),
 			"ends": Kinds.ends(kind, Vector2i.ZERO, turn), "middle": Kinds.middle(kind, turn)})
 	return all
 
+## The piece that is seen from above in this cell, or 0. Of two straights that cross, it is the one that was laid last.
 func owner_of(cell: Vector2i) -> int:
-	return _owners.get(cell, 0)
+	if is_bridged(cell):
+		return owner(Vector3i(cell.x, cell.y, Kinds.DECK))
+	var all := owners_of(cell)
+	return all.max() if all else 0
+
+func owner(layer: Vector3i) -> int:
+	return _owners.get(layer, 0)
+
+## The pieces in a cell, one below the other or across.
+func owners_of(cell: Vector2i) -> Array:
+	var found := []
+	for layer in 3:
+		var id := owner(Vector3i(cell.x, cell.y, layer))
+		if pieces.has(id) and id not in found:
+			found.append(id)
+	return found
+
+func is_bridged(cell: Vector2i) -> bool:
+	return pieces.has(owner(Vector3i(cell.x, cell.y, Kinds.DECK)))
 
 func is_free(cell: Vector2i) -> bool:
-	return not _owners.has(cell)
+	return not _owners.has(Vector3i(cell.x, cell.y, 0)) and not _owners.has(Vector3i(cell.x, cell.y, 1))
 
 func cells() -> Array:
-	return _owners.keys()
+	var found := {}
+	for layer in _owners:
+		found[Vector2i(layer.x, layer.y)] = true
+	return found.keys()
+
+## The other straight in the cell of a straight, or 0.
+func across(id: int) -> int:
+	var piece: Dictionary = pieces[id]
+	if piece.kind != "straight":
+		return 0
+	var other := owner(Vector3i(piece.cell.x, piece.cell.y, 1 - piece.turn % 2))
+	return other if pieces.has(other) and pieces[other].kind == "straight" else 0
+
+## The straight under a bridge, or 0.
+func below(id: int) -> int:
+	if pieces[id].kind != "bridge":
+		return 0
+	var cell := cells_of(id)[Kinds.FLAT]
+	var found := owner(Vector3i(cell.x, cell.y, 1 - pieces[id].turn % 2))
+	return found if pieces.has(found) else 0
+
+## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them.
+func piece_at(at: Vector2) -> int:
+	var raised := raised_at(at)
+	var id := raised if raised else owner_of(Vector2i(at.floor()))
+	if raised or not lean or not id:
+		return id
+	var under := below(id) if is_bridged(Vector2i(at.floor())) else 0
+	return under if under else id
+
+## The piece whose raised part a finger covers, or 0.
+func raised_at(at: Vector2) -> int:
+	for step in range(9, 0, -1) if lean else []:
+		var place: Vector2 = at + lean * step / 10.0
+		var id := owner_of(Vector2i(place.floor()))
+		if pieces.has(id) and Kinds.is_raised_at(pieces[id], place, step / 10.0):
+			return id
+	return 0
 
 ## Returns the id of the new piece, or 0 if it does not fit.
-func put(kind: String, cell: Vector2i, turn: int, id := _last_id + 1) -> int:
-	var cells := Kinds.cells(kind, cell, turn)
-	if not cells.all(is_free):
+func put(kind: String, cell: Vector2i, turn: int, id := _last_id + 1, way := 0) -> int:
+	if not fits(kind, cell, turn):
 		return 0
 	_last_id = maxi(_last_id, id)
 	version += 1
 	pieces[id] = {"kind": kind, "cell": cell, "turn": turn}
-	for place in cells:
-		_owners[place] = id
+	if Kinds.paths[kind].size() > 1:
+		pieces[id].way = way
+	for layer in Kinds.layers(kind, cell, turn):
+		_owners[layer] = id
 	var ends := Kinds.ends(kind, cell, turn)
-	_ends[ends[0]] = Vector2i(id, -1)
-	_ends[ends[1]] = Vector2i(id, 1)
+	for i in ends.size():
+		_ends[ends[i]] = Vector2i(id, i)
 	return id
+
+## Puts down a piece as `pieces` has it.
+func lay(piece: Dictionary) -> int:
+	return put(piece.kind, piece.cell, piece.turn, _last_id + 1, piece.get("way", 0))
+
+## `own` is a piece whose layers count as free.
+func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
+	return _poses[kind][turn].layers.all(func(layer): return owner(layer + Vector3i(cell.x, cell.y, 0)) in [0, own])
 
 func take(id: int) -> bool:
 	if not pieces.has(id) or busy.has(id):
@@ -68,35 +139,71 @@ func lift(id: int) -> Dictionary:
 	return piece
 
 func release(piece: Dictionary) -> void:
-	for place in Kinds.cells(piece.kind, piece.cell, piece.turn):
-		_owners.erase(place)
+	for layer in Kinds.layers(piece.kind, piece.cell, piece.turn):
+		_owners.erase(layer)
 	version += 1
 
-## The places where a lifted piece fits near this point, each with its joints and the distance of its middle: around the point, and
-## at every open end within reach of it.
-func places_near(piece: Dictionary, at: Vector2) -> Array:
-	var found := []
-	var own := owner_of(piece.cell)
-	for i in 4:
+func is_joined(id: int) -> bool:
+	return ends(id).any(func(end): return next(end) != Vector2i.ZERO)
+
+func change_way(id: int) -> void:
+	pieces[id].way = 1 - pieces[id].way
+	version += 1
+
+## A train that comes from a branch sets the switch.
+func set_way(entry: Vector2i) -> void:
+	var piece: Dictionary = pieces[entry.x]
+	if piece.has("way") and piece.way != absi(entry.y) - 1:
+		piece.way = absi(entry.y) - 1
+		ways_version += 1
+
+## Turns a piece a quarter around the cell nearest to its middle, if it fits, and otherwise around another or further.
+func turn(id: int) -> void:
+	var piece: Dictionary = pieces[id]
+	var pivots: Array = Kinds.ALL[piece.kind].cells.duplicate()
+	var distances := pivots.map(func(cell): return Kinds.ALL[piece.kind].middle.distance_to(cell))
+	pivots.push_front(pivots.pop_at(distances.find(distances.min())))
+	for i in range(1, 4):
 		var turn: int = (piece.turn + i) % 4
-		var pose: Dictionary = _poses[piece.kind][turn]
-		var corner: Vector2 = at - pose.middle
-		var from := Vector2i((corner - Vector2.ONE * Feel.REACH_PLACE).ceil())
-		var to := Vector2i((corner + Vector2.ONE * Feel.REACH_PLACE).floor())
-		var cells := {}
-		for x in range(from.x, to.x + 1):
-			for y in range(from.y, to.y + 1):
-				if corner.distance_to(Vector2(x, y)) <= Feel.REACH_PLACE:
-					cells[Vector2i(x, y)] = true
-		for loose in loose_ends():
-			if at.distance_to(Kinds.place_of(loose)) <= Feel.REACH_JOIN:
-				for end in pose.ends:
-					if (end.z + 2) % 4 == loose.z:
-						cells[Vector2i(loose.x - end.x, loose.y - end.y) / 2] = true
-		for cell in cells:
-			if pose.cells.all(func(part): return owner_of(cell + part) in [0, own]):
-				var joints: Array = pose.ends.map(func(end): return end + Vector3i(cell.x * 2, cell.y * 2, 0)).filter(func(end): return next(end) != Vector2i.ZERO)
-				found.append({"place": {"kind": piece.kind, "cell": cell, "turn": turn}, "joints": joints, "distance": corner.distance_to(cell)})
+		for pivot in pivots:
+			var cell: Vector2i = piece.cell + Kinds.turned(pivot, piece.turn) - Kinds.turned(pivot, turn)
+			if fits(piece.kind, cell, turn, id):
+				release(lift(id))
+				put(piece.kind, cell, turn, id, piece.get("way", 0))
+				return
+
+## The places where a piece in a hand fits near this point, each with its joints, the distance of its middle, and where its middle
+## should be: around the point, and at every open end within reach of it. `grip` leads from the finger to the middle, and turns with
+## the piece. `own` is the id that the piece had on the table.
+func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO) -> Array:
+	var found := []
+	for kind in [piece.kind, Kinds.MIRRORED[piece.kind]] if Kinds.MIRRORED.has(piece.kind) else [piece.kind]:
+		# A bridge looks the same after half a turn, which would only move it along below the finger.
+		for i in 2 if kind == "bridge" else 4:
+			var turn: int = (piece.turn + i) % 4
+			var pose: Dictionary = _poses[kind][turn]
+			var middle := at + grip.rotated(i * PI / 2)
+			var corner: Vector2 = middle - pose.middle
+			var from := Vector2i((corner - Vector2.ONE * Feel.REACH_PLACE).ceil())
+			var to := Vector2i((corner + Vector2.ONE * Feel.REACH_PLACE).floor())
+			var cells := {}
+			for x in range(from.x, to.x + 1):
+				for y in range(from.y, to.y + 1):
+					if corner.distance_to(Vector2(x, y)) <= Feel.REACH_PLACE:
+						cells[Vector2i(x, y)] = true
+			for loose in loose_ends() if pose.ends else []:
+				if middle.distance_to(Kinds.place_of(loose)) <= Feel.reach_join(kind):
+					for end in pose.ends:
+						if (end.z + 2) % 4 == loose.z:
+							cells[Vector2i(loose.x - end.x, loose.y - end.y) / 2] = true
+			for cell in cells:
+				if fits(kind, cell, turn, own):
+					var place := piece.duplicate()
+					place.merge({"kind": kind, "cell": cell, "turn": turn}, true)
+					var joints: Array = pose.ends.map(func(end): return end + Vector3i(cell.x * 2, cell.y * 2, 0)).filter(func(end): return next(end) != Vector2i.ZERO)
+					# A toy without ends has nothing to turn for, except to fit at all.
+					var distance := corner.distance_to(cell) + (0.0 if pose.ends else 10.0 * i)
+					found.append({"place": place, "joints": joints, "distance": distance, "middle": middle})
 	return found
 
 func clear() -> void:
@@ -106,7 +213,14 @@ func clear() -> void:
 
 ## Whether a train stands on the piece or has claimed it.
 func is_in_use(id: int) -> bool:
-	return busy.has(id) or loose_trains.any(func(train): return cells_of(id).any(func(cell): return train.cells.has(cell)))
+	return busy.has(id) or has_loose_train(id)
+
+## Whether a train that lost its track stands on the piece. One that stood on a bridge which is gone stands on the floor.
+func has_loose_train(id: int) -> bool:
+	if loose_trains.is_empty():
+		return false
+	var cells := ground_cells_of(id)
+	return loose_trains.any(func(train): return cells.any(func(cell): return train.cells.has(cell) or train.decks.has(cell) and not is_bridged(cell)))
 
 func ends(id: int) -> Array[Vector3i]:
 	return Kinds.ends(pieces[id].kind, pieces[id].cell, pieces[id].turn)
@@ -114,16 +228,30 @@ func ends(id: int) -> Array[Vector3i]:
 func cells_of(id: int) -> Array[Vector2i]:
 	return Kinds.cells(pieces[id].kind, pieces[id].cell, pieces[id].turn)
 
-func length(id: int) -> float:
-	return Kinds.ALL[pieces[id].kind].length
+## Without the cell below a deck.
+func ground_cells_of(id: int) -> Array[Vector2i]:
+	var found := cells_of(id)
+	if pieces[id].kind == "bridge":
+		found.remove_at(Kinds.FLAT)
+	return found
 
-func spot(id: int, along: float) -> Transform2D:
-	return Kinds.spot(pieces[id].kind, pieces[id].cell, pieces[id].turn, along)
+func length(id: int, path := 0) -> float:
+	return Kinds.paths[pieces[id].kind][path][3]
 
-## The piece that is entered through this joint and the direction on it, or Vector2i.ZERO.
+func spot(id: int, along: float, path := 0) -> Transform2D:
+	return Kinds.spot(pieces[id].kind, pieces[id].cell, pieces[id].turn, along, path)
+
+## The piece that is entered through this joint and the way on it, or Vector2i.ZERO. The way is the number of a path, counted from 1,
+## and negative from its second end to its first.
 func next(joint: Vector3i) -> Vector2i:
 	var found: Vector2i = _ends.get(Kinds.opposite(joint), Vector2i.ZERO)
-	return Vector2i(found.x, -found.y)
+	if found.x == 0:
+		return found
+	return Vector2i(found.x, -found.y if found.y > 0 else pieces[found.x].get("way", 0) + 1)
+
+## The joint through which a train leaves this piece on this way.
+func far_joint(entry: Vector2i) -> Vector3i:
+	return ends(entry.x)[Kinds.paths[pieces[entry.x].kind][absi(entry.y) - 1][1 if entry.y > 0 else 0]]
 
 ## The joints that point out of a piece and lead to no other, also where something is in the way.
 func loose_ends() -> Array:

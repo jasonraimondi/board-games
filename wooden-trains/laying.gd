@@ -7,7 +7,7 @@ const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 const STRIDE := 0.25
 
-## By heading, for a straight, a right curve and a left curve: the piece, its cells from the cell ahead, and the step to its far joint.
+## By heading, for a straight, a right curve and a left curve: the piece, its layers from the cell ahead, and the step to its far joint.
 static var _ways := _all_ways([["straight", 0, 0], ["curve", 0, 0], ["curve", 1, 1]])
 ## The same with bends, which only the game lays, to join two ends.
 static var _joining_ways := _all_ways([["straight", 0, 0], ["curve", 0, 0], ["curve", 1, 1], ["bend_right", 0, 0], ["bend_left", 0, 0]])
@@ -25,8 +25,8 @@ var is_drawing := false
 var laid := []
 ## Whether a line may only join an end that lies ahead of it, however near the finger is.
 var _only_ahead := false
-## Cells for a piece that is still in the hand.
-var _kept: Array[Vector2i] = []
+## Layers for pieces that do not lie yet.
+var _kept: Array[Vector3i] = []
 var _plan := {}
 var _planned_for := []
 
@@ -40,7 +40,7 @@ static func _all_ways(kinds: Array) -> Array:
 			var entry := Kinds.opposite(ends[way[2]])
 			var far: Vector3i = ends[1 - way[2]]
 			var cell := -Kinds.cell_ahead(entry)
-			ways.append({"kind": way[0], "turn": turn, "cell": cell, "cells": Kinds.cells(way[0], cell, turn),
+			ways.append({"kind": way[0], "turn": turn, "cell": cell, "layers": Kinds.layers(way[0], cell, turn),
 				"step": Vector2i(far.x - entry.x, far.y - entry.y), "heading": far.z})
 		all.append(ways)
 	return all
@@ -64,13 +64,13 @@ static func _length_between(from: Vector3i, to: Vector3i) -> float:
 	var step := Kinds.turned(Vector2i(to.x - from.x, to.y - from.y), (4 - from.z) % 4)
 	return _shortest.get(Vector3i(step.x, step.y, posmod(to.z - from.z, 4)), INF)
 
-## Returns null where no track can start. `others` are the strokes of the other fingers.
-static func begin(on: Layout, at: Vector2, others := []) -> RefCounted:
+## Returns null where no track can start. `others` are the strokes of the other fingers. `is_bare` says whether the finger covers only
+## the floor.
+static func begin(on: Layout, at: Vector2, others := [], is_bare := on.is_free(Vector2i(at.floor()))) -> RefCounted:
 	var stroke := new()
 	stroke.layout = on
 	stroke.from = at
 	stroke.finger = at
-	var is_bare := on.is_free(Vector2i(at.floor()))
 	var in_use := others.map(func(other): return other.end())
 	var nearest := Feel.REACH_END
 	for end in on.open_ends() if is_bare else on.loose_ends():
@@ -83,14 +83,15 @@ static func begin(on: Layout, at: Vector2, others := []) -> RefCounted:
 		stroke._take_over(others)
 	return stroke if stroke.goes_on or is_bare else null
 
-## The line up to here becomes part of this stroke, as if the finger that drew it had never lifted.
+## The line up to here becomes part of this stroke, as if the finger that drew it had never lifted. Nobody draws a switch or a bridge,
+## so the line begins after them.
 func _take_over(others: Array) -> void:
 	var held := {}
 	for other in others:
 		for entry in other.laid:
 			held[entry[0]] = true
 	var entry := layout.next(Kinds.opposite(start))
-	while entry != Vector2i.ZERO and not held.has(entry.x):
+	while entry != Vector2i.ZERO and not held.has(entry.x) and layout.pieces[entry.x].kind not in ["bridge", "switch_right", "switch_left"]:
 		laid.append([entry.x, start])
 		start = Kinds.opposite(layout.ends(entry.x)[1 if entry.y > 0 else 0])
 		entry = layout.next(Kinds.opposite(start))
@@ -105,43 +106,52 @@ func lose(id: int) -> void:
 			goes_on = true
 			return
 
-## Where a held piece would land at this point: {place, put, joins}. It takes the place with the most joints, and then the nearest. If one
-## of its ends is still open near another one, the game lays the missing pieces between them. `known` keeps those of earlier calls.
-static func drop(on: Layout, piece: Dictionary, at: Vector2, known: Dictionary) -> Dictionary:
+## Where a held piece would land at this point: {place, put, joins}. It takes the place with the most joints, and then the nearest. If
+## some of its ends are still open near other ones, the game lays the missing pieces between them. Without any place it stays where it
+## was, or `place` is empty if `own`, its id on the table, is 0. `known` keeps the missing pieces of earlier calls.
+static func drop(on: Layout, piece: Dictionary, at: Vector2, known: Dictionary, own: int, grip := Vector2.ZERO) -> Dictionary:
 	if known.get("version") != on.version:
 		known.clear()
 		known.version = on.version
-	var best := {"place": piece, "put": [], "joins": []}
+	var best := {"place": piece if own else {}, "put": [], "joins": []}
 	var most := -1
 	var nearest := INF
-	for found in on.places_near(piece, at):
-		var gap := {}
-		if found.joints.size() == 1:
+	for found in on.places_near(piece, at, own, grip):
+		var gaps := []
+		if found.joints and found.joints.size() < Kinds.ALL[piece.kind].ends.size():
 			if not known.has(found.place):
-				known[found.place] = _fill(on, piece, found)
-			gap = known[found.place]
-			if gap and at.distance_to(Kinds.place_of(gap.goal)) > Feel.REACH_JOIN:
-				gap = {}
-		var joined: int = found.joints.size() * 2 + int(not gap.is_empty())
+				known[found.place] = _fill(on, own, found)
+			gaps = known[found.place].filter(func(gap): return found.middle.distance_to(Kinds.place_of(gap.goal)) <= Feel.reach_join(piece.kind))
+		var joined: int = found.joints.size() * 2 + gaps.size()
 		if joined > most or joined == most and found.distance < nearest - 0.001:
 			most = joined
 			nearest = found.distance
-			best = {"place": found.place, "put": gap.get("put", []), "joins": found.joints + ([gap.goal] if gap else [])}
+			best = {"place": found.place, "put": [], "joins": found.joints + gaps.map(func(gap): return gap.goal)}
+			for gap in gaps:
+				best.put.append_array(gap.put)
 	return best
 
-static func _fill(on: Layout, piece: Dictionary, found: Dictionary) -> Dictionary:
-	var stroke := new()
-	stroke.layout = on
-	stroke._only_ahead = true
-	stroke._kept = Kinds.cells(found.place.kind, found.place.cell, found.place.turn)
-	var own := on.owner_of(piece.cell)
-	for open in Kinds.ends(found.place.kind, found.place.cell, found.place.turn):
+## For each end that is still open, the pieces that join it to another one: {put, goal}.
+static func _fill(on: Layout, own: int, found: Dictionary) -> Array:
+	var gaps := []
+	var place: Dictionary = found.place
+	var kept := Kinds.layers(place.kind, place.cell, place.turn)
+	var taken: Array = found.joints.map(Kinds.opposite)
+	for open in Kinds.ends(place.kind, place.cell, place.turn):
 		if open not in found.joints:
+			var stroke := new()
+			stroke.layout = on
+			stroke._only_ahead = true
+			stroke._kept = kept
 			stroke.finger = Kinds.place_of(open)
-			var goals := on.loose_ends().filter(func(end): return end != Kinds.opposite(found.joints[0]) and stroke._distance(end) <= Feel.REACH_CLOSE).map(Kinds.opposite)
-			if goals:
-				return stroke._search([{"joint": open, "ids": [own], "cost": 0.0}], goals, Feel.CLOSE_PIECES, INF)
-	return {}
+			var goals := on.loose_ends().filter(func(end): return end not in taken and stroke._distance(end) <= Feel.REACH_CLOSE).map(Kinds.opposite)
+			var gap := stroke._search([{"joint": open, "ids": [own], "cost": 0.0}], goals, Feel.CLOSE_PIECES, INF) if goals else {}
+			if gap:
+				gaps.append(gap)
+				taken.append(Kinds.opposite(gap.goal))
+				for piece in gap.put:
+					kept.append_array(Kinds.layers(piece[0], piece[1], piece[2]))
+	return gaps
 
 func end() -> Vector3i:
 	return laid.back()[1] if laid else start
@@ -173,7 +183,7 @@ func _lay() -> bool:
 	var best := {}
 	for way in _ways[joint.z]:
 		var distance := finger.distance_to(Kinds.place_of(_after(joint, way)))
-		if distance <= nearest and way.cells.all(func(cell): return layout.is_free(ahead + cell)):
+		if distance <= nearest and _can_lay(way, joint):
 			nearest = distance
 			best = way
 	if best.is_empty():
@@ -214,12 +224,28 @@ func _turn_out() -> bool:
 		for way in _ways[joint.z]:
 			if finger.distance_to(Kinds.place_of(_after(joint, way))) > most:
 				continue
-			if way.cells.all(func(cell): return layout.is_free(ahead + cell) or layout.owner_of(ahead + cell) in ids):
+			if _can_lay(way, joint, ids):
 				for id in ids:
 					layout.take(id)
 				laid.resize(laid.size() - cut)
 				return _lay()
 	return false
+
+## Whether a piece fits, once some pieces are taken up. A line crosses other track only after the finger has crossed it.
+func _can_lay(way: Dictionary, joint: Vector3i, without := []) -> bool:
+	var ahead := Kinds.cell_ahead(joint)
+	for layer in way.layers:
+		var owner := layout.owner(layer + Vector3i(ahead.x, ahead.y, 0))
+		if owner and owner not in without:
+			return false
+	if way.kind != "straight" or _owner_across(joint) in [0] + without:
+		return true
+	return (finger - Kinds.place_of(_after(joint, way))).dot(Kinds.STEPS[joint.z]) >= 0
+
+## The piece that a straight from this joint would cross or go below, or 0.
+func _owner_across(joint: Vector3i) -> int:
+	var ahead := Kinds.cell_ahead(joint)
+	return layout.owner(Vector3i(ahead.x, ahead.y, 1 - joint.z % 2))
 
 static func _after(joint: Vector3i, way: Dictionary) -> Vector3i:
 	return Vector3i(joint.x + way.step.x, joint.y + way.step.y, way.heading)
@@ -320,8 +346,9 @@ func _search(cuts: Array, goals: Array, most: int, limit: float) -> Dictionary:
 			continue
 		var ahead := Kinds.cell_ahead(joint)
 		for way in _joining_ways[joint.z]:
-			if way.cells.all(func(cell): return _can_use(ahead + cell, entry[5].ids, entries, at)):
-				_enter(queue, entries, [_after(joint, way), at, entry[2] + 1, way, entry[4] + Kinds.ALL[way.kind].length, entry[5]], ends)
+			if way.layers.all(func(layer): return _can_use(layer + Vector3i(ahead.x, ahead.y, 0), entry[5].ids, entries, at)):
+				var cost: float = Kinds.ALL[way.kind].length + (Feel.CROSSING_COST if way.kind == "straight" and _owner_across(joint) not in [0] + entry[5].ids else 0.0)
+				_enter(queue, entries, [_after(joint, way), at, entry[2] + 1, way, entry[4] + cost, entry[5]], ends)
 	return {}
 
 func _enter(queue: Array, entries: Array, entry: Array, ends: Dictionary) -> void:
@@ -346,15 +373,16 @@ func _most_length(joint: Vector3i, goal: Vector3i) -> float:
 		return Feel.CLOSE_LENGTH
 	return 0.0 if goal.z == (joint.z + 2) % 4 else distance * 1.6 + 1
 
-func _can_use(cell: Vector2i, ignored: Array, queue: Array, at: int) -> bool:
-	if cell in _kept:
+func _can_use(layer: Vector3i, ignored: Array, queue: Array, at: int) -> bool:
+	if layer in _kept:
 		return false
-	var owner := layout.owner_of(cell)
+	var owner := layout.owner(layer)
 	if owner and owner not in ignored:
 		return false
 	while queue[at][1] >= 0:
 		var before: int = queue[at][1]
-		if cell - Kinds.cell_ahead(queue[before][0]) in queue[at][3].cells:
+		var ahead := Kinds.cell_ahead(queue[before][0])
+		if queue[at][3].layers.any(func(own): return own.x == layer.x - ahead.x and own.y == layer.y - ahead.y):
 			return false
 		at = before
 	return true

@@ -91,7 +91,7 @@ func _random_layouts() -> void:
 	for i in LAYOUTS:
 		var hands := Hands.new()
 		for stroke in randi_range(2, 5):
-			_draw(hands, _oval() if randf() < 0.6 else _wander())
+			_draw(hands, _oval() if randf() < 0.75 else _wander())
 		for attempt in 300:
 			if hands.layout.pieces and hands.has_train_in_box():
 				var train := _place(hands, hands.layout.spot(hands.layout.pieces.keys().pick_random(), 0.5).origin)
@@ -156,9 +156,9 @@ func _run(hands: Hands, seconds: int, with_taps := false) -> void:
 					overlaps += int(_touch(all_cars[i], all_cars[j]))
 
 func _has_free_way(hands: Hands, train: Trains.Train) -> bool:
-	for joint in [hands.trains._far(train.track[0]), hands.trains._near(train.track.back())]:
+	for joint in [hands.layout.far_joint(train.track[0]), hands.trains._near(train.track.back())]:
 		var id := hands.layout.next(joint).x
-		if id and hands.layout.busy.get(id, train) == train:
+		if id and not hands.trains._is_taken(id, train):
 			return true
 	return false
 
