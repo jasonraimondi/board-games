@@ -10,9 +10,9 @@ const Trains := preload("res://trains.gd")
 var layout := Layout.new()
 var trains := Trains.new(layout)
 var strokes := {}
-## By finger, the train that it holds above the table: {at, color}.
+## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
-## By finger, the piece of track that it holds above the table: {at, from, piece}.
+## By finger, the piece of track that it holds above the table: {at, from, id, piece}.
 var held := {}
 var _taps := {}
 ## By finger, the id of the piece that it went down on.
@@ -38,7 +38,7 @@ func hold(finger: int, at: Vector2) -> void:
 	for stroke in strokes.values():
 		stroke.lose(id)
 	trains.free_piece(id)
-	held[finger] = {"at": at, "from": at, "piece": layout.lift(id)}
+	held[finger] = {"at": at, "from": at, "id": id, "piece": layout.lift(id)}
 
 ## Where the piece that this finger holds would land.
 func landing(finger: int) -> Dictionary:
@@ -102,7 +102,7 @@ func _lift(finger: int, at: Vector2) -> void:
 	_taps.erase(finger)
 	if train in trains.all or train in trains.loose:
 		trains.remove(train)
-		carried[finger] = {"at": at, "color": train.color}
+		carried[finger] = {"at": at, "color": train.color, "train": train}
 
 func up(finger: int, at: Vector2) -> void:
 	move(finger, at)

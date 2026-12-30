@@ -5,6 +5,8 @@ const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 
 const MOST := 8
+## By number of the color, its name in a file.
+const COLORS := ["red", "blue", "green", "purple", "orange", "pink", "turquoise", "gray"]
 const LENGTH := 2.7
 const CAR := 0.82
 ## The middle of the engine and of each wagon, from the front of the train.
@@ -66,6 +68,13 @@ func landing(at: Vector2) -> Train:
 func add(train: Train) -> void:
 	all.append(train)
 	_claim(train)
+
+## Whether the pieces under a train from a file lie in one line and are long enough for it.
+func is_on_track(train: Train) -> bool:
+	for i in range(1, train.track.size()):
+		if layout.next(_near(train.track[i - 1])) != Vector2i(train.track[i].x, -train.track[i].y):
+			return false
+	return train.at >= 0 and train.at <= layout.length(train.track[0].x) + 0.001 and _covered(train) >= LENGTH - 0.01
 
 func remove(train: Train) -> void:
 	all.erase(train)

@@ -4,6 +4,7 @@ const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
 const Paint := preload("res://paint.gd")
+const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
@@ -13,6 +14,9 @@ const KEPT := Rect2(1824, 16, 80, 80)
 const BOXES: Array[Rect2] = [Rect2(8, 400, 112, 280), Rect2(1800, 400, 112, 280)]
 const EXIT := Rect2(1800, 976, 112, 88)
 const SHOW_ALL := Rect2(8, 976, 112, 88)
+const TAKE_BACK := Rect2(8, 872, 112, 88)
+## Milliseconds from a change to the file.
+const SAVE_AFTER := 500
 const MENU := {
 	"game_name": "Wooden Trains",
 	"offer_save_option": false,
@@ -28,6 +32,12 @@ var view: View
 var speed: Speed
 var now := Time.get_ticks_msec
 var trouble := []
+## The table before it was cleared, until new track lies on it.
+var cleared := ""
+## What lay on the table at the last look, apart from how far the trains have gone. Empty until the file has been read.
+var known := []
+## When the next save is due, or -1.
+var save_at := -1
 var menu_offered := false
 var calm_until := 0
 ## By finger, the button that it went down on.
@@ -54,9 +64,12 @@ func _ready() -> void:
 	# Board comes first, so that Exit and the menu work even if the table cannot be drawn.
 	if Board.is_on_device:
 		_start_board()
+	hands = Saved.read()
+	known = _toys()
 	view = View.new()
 	add_child(view)
 	view.add_boxes(BOXES)
+	view.camera.show_all(hands.layout.cells())
 
 func _start_board() -> void:
 	Board.initialize("00000000-0000-0000-0000-000000000000")
@@ -75,11 +88,38 @@ func _offer_menu() -> void:
 	Board.pause.set_context(MENU)
 
 func _menu_closed(result: BoardPauseResult) -> void:
-	_drop_touches()
+	# A train in a hand is kept where it stood, also by the save when Android pauses the app. Dropped touches would box it.
 	if result.action in [Board.pause.ACTION_QUIT, Board.pause.ACTION_SAVE_AND_QUIT]:
-		Board.application.quit()
-	elif result.action == Board.pause.ACTION_CUSTOM_BUTTON:
+		_quit()
+		return
+	if result.action == Board.pause.ACTION_CUSTOM_BUTTON:
 		_press(result.custom_button_id)
+	_drop_touches()
+
+func _quit() -> void:
+	_save()
+	Board.application.quit()
+
+func _save() -> void:
+	# A start that failed must not write its empty table over the file.
+	if known:
+		save_at = -1
+		Saved.write(hands)
+
+func _toys() -> Array:
+	return [hands.layout.version, hands.trains.all + hands.trains.loose, hands.carried.keys()]
+
+func _keep_table() -> void:
+	var toys := _toys()
+	if toys != known:
+		known = toys
+		if save_at < 0:
+			save_at = now.call() + SAVE_AFTER
+	if save_at >= 0 and now.call() >= save_at:
+		_save()
+	if cleared and hands.layout.pieces:
+		cleared = ""
+		queue_redraw()
 
 ## The SDK stops reading touches under Board's menu, so the end of a held touch may never come.
 func _drop_touches() -> void:
@@ -100,7 +140,9 @@ func _drop_fingers() -> void:
 	pair.clear()
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_save()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		_drop_touches()
 
 func _input(event: InputEvent) -> void:
@@ -259,6 +301,8 @@ func _up(finger: int, at: Vector2) -> void:
 func _button_at(at: Vector2) -> String:
 	var all := {"exit": EXIT}
 	all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
+	if cleared and not speed:
+		all["take back"] = TAKE_BACK
 	for button in all:
 		if all[button].has_point(at):
 			return button
@@ -267,12 +311,20 @@ func _button_at(at: Vector2) -> String:
 func _press(button: String) -> void:
 	match button:
 		"exit":
-			Board.application.quit()
+			_quit()
 		"clear":
 			_leave_speed()
+			var table := Saved.to_text(hands)
+			if table != Saved.to_text(Hands.new()):
+				cleared = table
 			_drop_fingers()
 			hands.clear()
 			view.camera.show_all([])
+		"take back":
+			_drop_fingers()
+			hands = Saved.from_text(cleared)
+			cleared = ""
+			view.camera.show_all(hands.layout.cells())
 		"show all":
 			if not hands.is_drawing():
 				view.camera.show_all(hands.layout.cells())
@@ -296,6 +348,7 @@ func _leave_speed() -> void:
 
 func _process(delta: float) -> void:
 	_offer_menu()
+	_keep_table()
 	if speed:
 		speed.advance(delta)
 	else:
@@ -313,5 +366,7 @@ func _draw() -> void:
 		Paint.button(self, Speed.BACK, "Back", "back" in pressed.values())
 	else:
 		Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
+		if cleared:
+			Paint.take_back_button(self, TAKE_BACK, "take back" in pressed.values())
 	for line in trouble.size():
 		Paint.text(self, Vector2(960, 500 + line * 70), trouble[line], 56, 700, Paint.CHALK)

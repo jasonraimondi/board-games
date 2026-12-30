@@ -2,6 +2,8 @@ extends SceneTree
 
 ## Opens a window and saves pictures of the game to a folder.
 
+const Saved := preload("res://saved.gd")
+
 const LOOP := [Vector2(3.5, 2.5), Vector2(10.0, 2.4), Vector2(12.4, 4.2), Vector2(12.5, 6.5), Vector2(10.6, 8.6), Vector2(5.0, 8.5), Vector2(2.6, 7.0)]
 ## Goes far beyond the first view, around the first loop.
 const LARGE := [Vector2(-3.5, -3.5), Vector2(3, -3.5), Vector2(5, -6.5), Vector2(18, -6.5), Vector2(21.5, -3), Vector2(21.5, 4), Vector2(25.5, 7),
@@ -22,6 +24,8 @@ func _run() -> void:
 	root.borderless = true
 	root.size = Vector2i(1920, 1080)
 	await process_frame
+	Saved.path = "user://pictures-test.json"
+	DirAccess.remove_absolute(Saved.path)
 	main = load("res://main.tscn").instantiate()
 	main.now = func(): return clock
 	root.add_child(main)
@@ -68,6 +72,7 @@ func _run() -> void:
 	main._press("back")
 	await _picture("after-speed")
 	main._press("clear")
+	await _picture("cleared")
 	_draw_loop(LOOP + [Vector2(2.6, 5.3)])
 	for place in [Vector2(6, 2.5), Vector2(10.7, 7.5)]:
 		_place_train(place)
@@ -77,6 +82,8 @@ func _run() -> void:
 	_touch(Vector2(4.6, 0.5), true, 2)
 	_drag(Vector2(12.2, 0.4), 2)
 	await _picture("together", [Vector2(6.5, 5.6), Vector2(12.2, 0.4)])
+	main.free()
+	DirAccess.remove_absolute(Saved.path)
 	print("Pictures saved")
 	quit()
 

@@ -46,5 +46,14 @@ static func show_all_button(item: CanvasItem, rect: Rect2, is_held: bool) -> voi
 	item.draw_arc(Vector2.ZERO, 22, 0, TAU, 32, CHALK, 6, true)
 	item.draw_set_transform(Vector2.ZERO)
 
+## An arrow that turns back.
+static func take_back_button(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
+	_key(item, rect, is_held)
+	var middle := rect.get_center() + Vector2(4, 4)
+	item.draw_arc(middle, 24, -PI * 0.75, PI * 0.75, 32, CHALK, 7, true)
+	var out := Vector2.from_angle(-PI * 0.75)
+	var end := middle + out * 24
+	item.draw_colored_polygon([end + out * 16, end - out * 16, end + out.orthogonal() * 24], CHALK)
+
 static func _key(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
 	box(item, rect.grow(-4) if is_held else rect, DARK.lightened(0.15) if is_held else DARK)

@@ -1,0 +1,148 @@
+extends RefCounted
+
+## The table as a file that a person can read and write.
+
+const Hands := preload("res://hands.gd")
+const Kinds := preload("res://kinds.gd")
+const Trains := preload("res://trains.gd")
+const FORMAT := 1
+## Joints are half cells in 32 bits, so no cell may lie further out.
+const FAR := 1 << 29
+
+static var path := "user://table.json"
+
+## A file that is not a whole table is put aside, and the table is empty.
+static func read() -> Hands:
+	if not FileAccess.file_exists(path):
+		return Hands.new()
+	var hands := from_text(FileAccess.get_file_as_string(path))
+	if hands:
+		return hands
+	DirAccess.rename_absolute(path, path.get_basename() + ".bad.json")
+	return Hands.new()
+
+## The app can be killed at any time, so the old file stays whole until the new one is.
+static func write(hands: Hands) -> void:
+	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
+	if file and file.store_string(to_text(hands)):
+		file.close()
+		DirAccess.rename_absolute(path + ".new", path)
+
+## What is in a hand counts as lying in its old place.
+static func to_text(hands: Hands) -> String:
+	var pieces := hands.layout.pieces.duplicate()
+	for it in hands.held.values():
+		pieces[it.id] = it.piece
+	var trains := []
+	trains.append_array(hands.trains.all + hands.trains.loose)
+	trains.append_array(hands.carried.values().filter(func(it): return it.has("train")).map(func(it): return it.train))
+	var taken := {}
+	return JSON.stringify({
+		"format": FORMAT,
+		"pieces": pieces.keys().map(func(id): return {"id": id, "kind": pieces[id].kind, "cell": _pair(pieces[id].cell), "turn": pieces[id].turn}),
+		# The old place of a train in a hand may be gone or taken by now. Then it is back in its box.
+		"trains": trains.filter(func(train): return _claim(taken, train, pieces)).map(_describe),
+	}, "", false, true)
+
+static func _describe(train: Trains.Train) -> Dictionary:
+	var found := {"color": Trains.COLORS[train.color], "way": train.way}
+	if train.stands:
+		found.loose = train.stands.map(func(car): return [car.origin.x, car.origin.y, rad_to_deg(car.get_rotation())])
+		found.cells = train.cells.keys().map(_pair)
+	else:
+		# The path is always 0 until there are pieces with two.
+		found.track = train.track.map(func(entry): return [entry.x, 0, entry.y])
+		found.at = train.at
+	return found
+
+static func _pair(cell: Vector2i) -> Array:
+	return [cell.x, cell.y]
+
+## Takes the cells under a train for it. Returns false if its track is gone or another train is there.
+static func _claim(taken: Dictionary, train: Trains.Train, pieces: Dictionary) -> bool:
+	var below := train.cells.duplicate()
+	for entry in train.track if not train.stands else []:
+		if not pieces.has(entry.x):
+			return false
+		for cell in Kinds.cells(pieces[entry.x].kind, pieces[entry.x].cell, pieces[entry.x].turn):
+			below[cell] = true
+	if below.keys().any(func(cell): return taken.has(cell)):
+		return false
+	taken.merge(below)
+	return true
+
+## Returns null if anything in the text cannot be on a table.
+static func from_text(text: String) -> Hands:
+	var json := JSON.new()
+	if json.parse(text) != OK or json.data is not Dictionary:
+		return null
+	var found: Dictionary = json.data
+	if _whole([found.get("format")], 1) != [FORMAT] or found.get("pieces") is not Array or found.get("trains") is not Array:
+		return null
+	var hands := Hands.new()
+	var taken := {}
+	if found.pieces.all(func(piece): return _lay(hands, piece)) and found.trains.all(func(train): return _stand(hands, taken, train)):
+		return hands
+	return null
+
+static func _lay(hands: Hands, found: Variant) -> bool:
+	if found is not Dictionary or not Kinds.ALL.has(found.get("kind")):
+		return false
+	var cell := _whole(found.get("cell"), 2)
+	var numbers := _whole([found.get("id"), found.get("turn")], 2)
+	if not cell or not numbers or numbers[0] < 1 or numbers[1] not in range(4) or hands.layout.pieces.has(numbers[0]):
+		return false
+	return hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0]) > 0
+
+static func _stand(hands: Hands, taken: Dictionary, found: Variant) -> bool:
+	if found is not Dictionary or found.get("color") not in Trains.COLORS:
+		return false
+	var train := Trains.Train.new()
+	train.color = Trains.COLORS.find(found.color)
+	var way := _whole([found.get("way", 1)], 1)
+	if way not in [[1], [-1]] or (hands.trains.all + hands.trains.loose).any(func(other): return other.color == train.color):
+		return false
+	train.way = way[0]
+	if found.has("loose"):
+		if not _read_loose(train, found) or not _claim(taken, train, {}):
+			return false
+		hands.trains.loose.append(train)
+		return true
+	if not _read_track(train, found) or not _claim(taken, train, hands.layout.pieces) or not hands.trains.is_on_track(train):
+		return false
+	hands.trains.add(train)
+	return true
+
+static func _read_loose(train: Trains.Train, found: Dictionary) -> bool:
+	var cars: Variant = found.loose
+	var cells: Variant = found.get("cells")
+	if cars is not Array or cars.size() != Trains.CARS.size() or not cars.all(func(car): return _are_numbers(car, 3)):
+		return false
+	if cells is not Array or not cells.all(func(cell): return _whole(cell, 2) != []):
+		return false
+	for car in cars:
+		train.stands.append(Transform2D(deg_to_rad(car[2]), Vector2(car[0], car[1])))
+	for cell in cells:
+		train.cells[Vector2i(cell[0], cell[1])] = true
+	return true
+
+static func _read_track(train: Trains.Train, found: Dictionary) -> bool:
+	var track: Variant = found.get("track")
+	if track is not Array or track.is_empty() or not _are_numbers([found.get("at")], 1):
+		return false
+	for entry in track:
+		var numbers := _whole(entry, 3)
+		if not numbers or numbers[1] != 0 or numbers[2] not in [1, -1]:
+			return false
+		train.track.append(Vector2i(numbers[0], numbers[2]))
+	train.at = found.at
+	return true
+
+static func _are_numbers(value: Variant, count: int) -> bool:
+	return value is Array and value.size() == count and value.all(func(number): return (number is float or number is int) and absf(number) <= FAR)
+
+## JSON gives every number as a float. Returns nothing if these are not this many whole numbers.
+static func _whole(value: Variant, count: int) -> Array:
+	if not _are_numbers(value, count) or value.any(func(number): return number != floorf(number)):
+		return []
+	return value.map(func(number): return int(number))

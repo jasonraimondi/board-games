@@ -36,19 +36,19 @@ func cells() -> Array:
 	return _owners.keys()
 
 ## Returns the id of the new piece, or 0 if it does not fit.
-func put(kind: String, cell: Vector2i, turn: int) -> int:
+func put(kind: String, cell: Vector2i, turn: int, id := _last_id + 1) -> int:
 	var cells := Kinds.cells(kind, cell, turn)
 	if not cells.all(is_free):
 		return 0
-	_last_id += 1
+	_last_id = maxi(_last_id, id)
 	version += 1
-	pieces[_last_id] = {"kind": kind, "cell": cell, "turn": turn}
+	pieces[id] = {"kind": kind, "cell": cell, "turn": turn}
 	for place in cells:
-		_owners[place] = _last_id
+		_owners[place] = id
 	var ends := Kinds.ends(kind, cell, turn)
-	_ends[ends[0]] = Vector2i(_last_id, -1)
-	_ends[ends[1]] = Vector2i(_last_id, 1)
-	return _last_id
+	_ends[ends[0]] = Vector2i(id, -1)
+	_ends[ends[1]] = Vector2i(id, 1)
+	return id
 
 func take(id: int) -> bool:
 	if not pieces.has(id) or busy.has(id):

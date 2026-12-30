@@ -3,6 +3,7 @@ extends SceneTree
 const Fixture := preload("res://tests/board_fixture.gd")
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
+const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
@@ -33,6 +34,8 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	check.same(root.get_final_transform(), Transform2D.IDENTITY, "the window is as large as Board's screen")
+	Saved.path = "user://table-test.json"
+	_forget()
 	_open()
 	_menu_waits_for_the_services()
 	_the_camera()
@@ -50,8 +53,15 @@ func _run() -> void:
 	_show_all()
 	_speed()
 	_exit()
+	_saves()
+	_take_back()
 	_broken_start()
+	_forget()
 	check.finish(self, "Table")
+
+func _forget() -> void:
+	for ending in [".json", ".json.new", ".bad.json"]:
+		DirAccess.remove_absolute(Saved.path.get_basename() + ending)
 
 func _open() -> void:
 	main = load("res://main.tscn").instantiate()
@@ -130,7 +140,7 @@ func _the_camera() -> void:
 			check.yes(_seen(camera.screen_to_ground(corner, 0.5), 0.5).distance_to(corner) < 0.2, "and at half a cell above the ground")
 			check.yes(camera.ground_to_screen(place).distance_to(corner) < 0.2, "and back")
 	camera.look_at_floor(TableCamera.START, TableCamera.CELL)
-	for rect in main.BOXES + [main.EXIT, main.SHOW_ALL, Speed.BACK, Speed.PANEL]:
+	for rect in main.BOXES + [main.EXIT, main.SHOW_ALL, main.TAKE_BACK, Speed.BACK, Speed.PANEL]:
 		check.yes(not rect.intersects(main.KEPT), "%s leaves Board's settings button free" % rect)
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(rect), "%s is on the screen" % rect)
 
@@ -722,6 +732,133 @@ func _exit() -> void:
 	_wait(400)
 	_tap(EXIT)
 	check.same(board.quits, 3, "Exit in the speed test")
+
+func _reopen() -> void:
+	main.free()
+	board.contexts.clear()
+	_open()
+
+func _track() -> Array:
+	return main.hands.layout.pieces.values().map(func(piece): return [piece.kind, piece.cell, piece.turn])
+
+## How every train stands, by color, on whole thousandths of a cell.
+func _standing() -> Dictionary:
+	var found := {}
+	for train in main.hands.trains.all + main.hands.trains.loose:
+		found[train.color] = [train in main.hands.trains.loose, main.hands.trains.cars(train).map(func(car): return (Vector4(car.origin.x, car.origin.y, car.x.x, car.x.y) * 1000).round())]
+	return found
+
+func _quit_by_menu() -> void:
+	board.pause_result_received.emit("EXIT_GAME_UNSAVED", "", [])
+
+func _saves() -> void:
+	_clear()
+	_wait(1000)
+	_reopen()
+	check.same([_track(), _view(), main.save_at], [[], [TableCamera.START, TableCamera.CELL], -1], "an empty table stays empty after a restart")
+	var ways := {"Exit": func(): _tap(EXIT), "Quit in Board's menu": _quit_by_menu,
+		"a pause of the app": func(): main.notification(NOTIFICATION_APPLICATION_PAUSED)}
+	var lines := [2.5, 6.5, 10.5].map(func(y): return [Vector2(2.5, y), Vector2(9.5, y)])
+	for way in ways:
+		var before := _pieces()
+		_draw(lines.pop_back())
+		var drawn := _track()
+		ways[way].call()
+		_reopen()
+		check.same([_track(), drawn.size() > before], [drawn, true], "%s saves the track of a moment before" % way)
+	var kept := _track()
+	_draw([Vector2(12.5, 1.5), Vector2(12.5, 9.5)])
+	var all := _track()
+	_wait(400)
+	_reopen()
+	check.same(_track(), kept, "nothing is saved within 0.4 seconds")
+	_draw([Vector2(12.5, 1.5), Vector2(12.5, 9.5)])
+	_wait(500)
+	_reopen()
+	check.same(_track(), all, "but it is after 0.5 seconds")
+	_clear()
+	var finger := _down(_seen(Vector2(2.5, 0.5)))
+	_wait(Feel.HAND_TIME)
+	for i in 50:
+		_move(finger, _seen(Vector2(3.5 + i * 0.2, 0.5)))
+	_reopen()
+	check.yes(_pieces() > 0, "someone who draws without a rest does not hold the save up")
+	_clear()
+	_draw(OVAL)
+	_bring([Vector2(6, 2.5), Vector2(6, 7.5)])
+	var train: RefCounted = main.hands.trains.all[0]
+	train.goes = true
+	_wait(1000)
+	var places := _standing()
+	ways["a pause of the app"].call()
+	_reopen()
+	check.same(_standing(), places, "trains are where they were at the last save")
+	_wait(1000)
+	check.same(_standing(), places, "and they stand still")
+	finger = _down(_seen(_middle(0), Shapes.CAR_MIDDLE))
+	_wait(Feel.HAND_TIME)
+	_move(finger, _seen(Vector2(14, 10)))
+	check.same(main.hands.carried.size(), 1, "a train is in a hand")
+	_quit_by_menu()
+	ways["a pause of the app"].call()
+	_reopen()
+	check.same(_standing(), places, "Quit, and the pause that follows it, keeps a train in a hand where it stood")
+	finger = _down(_seen(_middle(0), Shapes.CAR_MIDDLE))
+	_wait(Feel.HAND_TIME)
+	_move(finger, _seen(Vector2(14, 10)))
+	_wait(600)
+	_move(finger, BOX)
+	_up(finger, BOX)
+	_wait(600)
+	_reopen()
+	check.same(_standing().keys(), [1], "a train that is put away is gone after a restart")
+	_clear()
+	main.view.camera.look_at_floor(Vector2(-300, 200), 104)
+	_draw([Vector2(-303.5, 200.5), Vector2(-296.5, 200.5)])
+	_wait(600)
+	_reopen()
+	check.yes(_pieces() > 0 and main.hands.layout.cells().all(func(cell): return Rect2(128, 0, 1664, 1080).has_point(_seen(Vector2(cell) + Vector2(0.5, 0.5)))), "track that lies far away is in view after a restart")
+
+func _middle(color: int) -> Vector2:
+	for train in main.hands.trains.all:
+		if train.color == color:
+			return main.hands.trains.cars(train)[1].origin
+	return Vector2.INF
+
+func _take_back() -> void:
+	var button: Vector2 = main.TAKE_BACK.get_center()
+	_clear()
+	_draw(OVAL)
+	_bring([Vector2(6, 2.5), Vector2(6, 7.5)])
+	main.hands.trains.free_piece(main.hands.trains.all[1].track[0].x)
+	main.hands.trains.all[0].goes = true
+	_wait(700)
+	var track := _track()
+	var places := _standing()
+	check.same(places.values().map(func(train): return train[0]), [false, true], "one train on track and one loose")
+	_tap(button)
+	check.same(_track(), track, "there is nothing to take back yet")
+	places = _standing()
+	_clear()
+	check.same([_pieces(), _standing()], [0, {}], "the table is cleared")
+	_clear()
+	_tap(button)
+	check.same([_track(), _standing()], [track, places], "the button brings exactly the same table back, also after a second Clear")
+	_wait(600)
+	_reopen()
+	check.same([_track(), _standing()], [track, places], "and it is saved")
+	_clear()
+	board.pause_result_received.emit("CUSTOM_ACTION", "speed", [])
+	_wait(400)
+	_tap(button)
+	_tap(BACK)
+	check.same(_pieces(), 0, "the speed test does not have the button")
+	_draw([Vector2(5.5, 5.5), Vector2(7.5, 5.5)])
+	var laid := _track()
+	check.same([laid.size() > 0, main.cleared], [true, ""], "it goes away with the next piece")
+	_tap(button)
+	check.same(_track(), laid, "and brings nothing back")
+	_clear()
 
 func _broken_start() -> void:
 	main.free()

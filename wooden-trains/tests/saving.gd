@@ -1,0 +1,286 @@
+extends SceneTree
+
+const Hands := preload("res://hands.gd")
+const Saved := preload("res://saved.gd")
+const Trains := preload("res://trains.gd")
+const TABLES := 1000
+## The example in the plan, by hand.
+const LOOP := """{"format": 1, "pieces": [
+	{"id": 1, "kind": "curve", "cell": [4, 2], "turn": 0},
+	{"id": 2, "kind": "curve", "cell": [5, 4], "turn": 1},
+	{"id": 3, "kind": "curve", "cell": [3, 5], "turn": 2},
+	{"id": 4, "kind": "curve", "cell": [2, 3], "turn": 3}],
+	"trains": [{"color": "blue", "track": [[1, 0, 1], [4, 0, 1]], "at": 0.8}]}"""
+
+var check := preload("res://tests/check.gd").new()
+
+func _init() -> void:
+	Saved.path = "user://saving-test.json"
+	_forget()
+	_by_hand()
+	_bad_files()
+	_crash()
+	_in_hand()
+	_random_tables()
+	_forget()
+	check.finish(self, "Saving")
+
+func _bad_path() -> String:
+	return "user://saving-test.bad.json"
+
+func _forget() -> void:
+	for file in [Saved.path, Saved.path + ".new", _bad_path()]:
+		DirAccess.remove_absolute(file)
+
+func _store(text: String, path := Saved.path) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+func _read(text: String) -> Hands:
+	_store(text)
+	return Saved.read()
+
+func _by_hand() -> void:
+	check.same(Saved.read().layout.pieces, {}, "without a file the table is empty")
+	var hands := _read(LOOP)
+	check.same(hands.layout.pieces, {1: {"kind": "curve", "cell": Vector2i(4, 2), "turn": 0}, 2: {"kind": "curve", "cell": Vector2i(5, 4), "turn": 1},
+		3: {"kind": "curve", "cell": Vector2i(3, 5), "turn": 2}, 4: {"kind": "curve", "cell": Vector2i(2, 3), "turn": 3}}, "the four curves, with whole numbers")
+	check.same([hands.layout.loose_ends(), hands.trains.all.size(), hands.trains.all[0].color], [[], 1, 1], "a closed loop with the blue train")
+	var train := hands.trains.all[0]
+	var stood := hands.trains.cars(train)[0].origin
+	hands.trains.advance(0.05)
+	check.same(hands.trains.cars(train)[0].origin, stood, "that stands still")
+	hands.down(1, stood)
+	hands.up(1, stood)
+	var turned := 0.0
+	var last := stood - Vector2(4.5, 4.5)
+	for i in 600:
+		hands.trains.advance(1 / 60.0)
+		var at := hands.trains.cars(train)[0].origin - Vector2(4.5, 4.5)
+		turned += last.angle_to(at)
+		last = at
+	check.yes(turned > TAU and train.way == 1, "and after a tap goes around the loop, found %.2f" % turned)
+	check.same(hands.layout.put("straight", Vector2i(20, 20), 0), 5, "a new piece gets a new id")
+	var whole := _read(LOOP.replace("0.8", "1").replace('"id": 1,', '"id": 1.0,'))
+	check.same([whole.layout.pieces.size(), whole.trains.all[0].at, typeof(whole.trains.all[0].at)], [4, 1.0, TYPE_FLOAT], "a number may be written either way")
+
+func _bad_files() -> void:
+	var train := '{"color": "blue", "track": [[1, 0, 1], [4, 0, 1]], "at": 0.8}'
+	var loose := '{"color": "red", "loose": [[1, 2, 90], [1, 3, 90], [1, 4, 90]], "cells": [[1, 2]]}'
+	check.same(_read(LOOP.replace(train, loose)).trains.loose.size(), 1, "a loose train by hand is good")
+	var bad := {
+		"an empty file": "",
+		"no object": "[1, 2]",
+		"another format": LOOP.replace('"format": 1', '"format": 2'),
+		"no format": LOOP.replace('"format": 1,', ""),
+		"no pieces": '{"format": 1, "trains": []}',
+		"no trains": '{"format": 1, "pieces": []}',
+		"an overlap": LOOP.replace("[5, 4]", "[5, 3]"),
+		"an unknown kind": LOOP.replace('"kind": "curve", "cell": [3, 5]', '"kind": "switch", "cell": [3, 5]'),
+		"a kind that is a number": LOOP.replace('"kind": "curve", "cell": [3, 5]', '"kind": 7, "cell": [3, 5]'),
+		"a piece that is a number": LOOP.replace('"pieces": [', '"pieces": [7,'),
+		"an id twice": LOOP.replace('"id": 2', '"id": 1'),
+		"a turn too far": LOOP.replace('"turn": 3', '"turn": 4'),
+		"half a turn": LOOP.replace('"turn": 3', '"turn": 2.5'),
+		"half a cell": LOOP.replace("[2, 3]", "[2.5, 3]"),
+		"a cell out of reach": LOOP.replace("[2, 3]", "[2e12, 3]"),
+		"a cell with one number": LOOP.replace("[2, 3]", "[2]"),
+		"a cell in words": LOOP.replace("[2, 3]", '["2", "3"]'),
+		"a train on missing track": LOOP.replace("[4, 0, 1]]", "[9, 0, 1]]"),
+		"a train on track that does not join": LOOP.replace("[4, 0, 1]]", "[3, 0, 1]]"),
+		"a train that is too long for its track": LOOP.replace(", [4, 0, 1]]", "]"),
+		"a train without track": LOOP.replace("[[1, 0, 1], [4, 0, 1]]", "[]"),
+		"a train beyond its track": LOOP.replace('"at": 0.8', '"at": 2.5'),
+		"a train without a place": LOOP.replace(', "at": 0.8', ""),
+		"a path that no piece has": LOOP.replace("[4, 0, 1]]", "[4, 1, 1]]"),
+		"an unknown color": LOOP.replace("blue", "mauve"),
+		"a color that is a number": LOOP.replace('"blue"', "1"),
+		"two trains in one place": LOOP.replace(train, train + "," + train.replace("blue", "red")),
+		"two trains of one color": LOOP.replace(train, train + "," + loose.replace("red", "blue")),
+		"a train on a loose one": LOOP.replace(train, train + "," + loose.replace("[[1, 2]]", "[[4, 2]]")),
+		"a loose train with two cars": LOOP.replace(train, loose.replace(", [1, 4, 90]", "")),
+		"a loose train without cells": LOOP.replace(train, loose.replace(', "cells": [[1, 2]]', "")),
+	}
+	for cut in range(1, LOOP.length(), 7):
+		bad["a file cut off after %d letters" % cut] = LOOP.left(cut)
+	for what in bad:
+		check.yes(bad[what] != LOOP, "%s is a change" % what)
+		DirAccess.remove_absolute(_bad_path())
+		var hands := _read(bad[what])
+		check.same([hands.layout.pieces.size() + hands.trains.all.size() + hands.trains.loose.size(), FileAccess.file_exists(Saved.path),
+			FileAccess.file_exists(_bad_path()) and FileAccess.get_file_as_string(_bad_path()) == bad[what]], [0, false, true], "%s gives an empty table and is kept" % what)
+	_forget()
+
+func _crash() -> void:
+	_store(LOOP)
+	_store(LOOP.left(100), Saved.path + ".new")
+	var hands := Saved.read()
+	check.same([hands.layout.pieces.size(), hands.trains.all.size(), FileAccess.file_exists(_bad_path())], [4, 1, false], "a save that was cut off leaves the last table whole")
+	hands.layout.put("straight", Vector2i(-7, -9), 1)
+	Saved.write(hands)
+	check.same([Saved.read().layout.pieces.size(), FileAccess.file_exists(Saved.path + ".new")], [5, false], "and the next save works")
+	DirAccess.make_dir_absolute(Saved.path + ".new")
+	hands.clear()
+	Saved.write(hands)
+	DirAccess.remove_absolute(Saved.path + ".new")
+	check.same(Saved.read().layout.pieces.size(), 5, "a file that cannot be written leaves the last table whole")
+	_forget()
+
+## What lies and stands on the table, from its places alone: every piece with its cells, and every train with its cars.
+func _seen(hands: Hands) -> Dictionary:
+	var pieces := {}
+	for id in hands.layout.pieces:
+		var piece: Dictionary = hands.layout.pieces[id]
+		pieces[id] = [piece.kind, piece.cell, piece.turn, hands.layout.cells_of(id).all(func(cell): return hands.layout.owner_of(cell) == id),
+			hands.layout.ends(id).map(hands.layout.next)]
+	var trains := {}
+	for train in hands.trains.all + hands.trains.loose:
+		var under := train.track.map(func(entry): return entry.x) if train in hands.trains.all else train.cells.keys()
+		trains[train.color] = [train in hands.trains.loose, train.way, under, hands.trains.cars(train)]
+	return {"pieces": pieces, "cells": hands.layout.cells().size(), "trains": trains}
+
+## Files hold angles, so the cars may differ in the last digit.
+func _is_same(some: Dictionary, others: Dictionary) -> bool:
+	if some.pieces != others.pieces or some.cells != others.cells or some.trains.size() != others.trains.size():
+		return false
+	for color in some.trains:
+		var one: Array = some.trains[color]
+		var other: Array = others.trains.get(color, [])
+		if one.slice(0, 3) != other.slice(0, 3):
+			return false
+		for i in 3:
+			if one[3][i].origin.distance_to(other[3][i].origin) > 0.0001 or absf(one[3][i].x.angle_to(other[3][i].x)) > 0.0001:
+				return false
+	return true
+
+func _again(hands: Hands) -> Hands:
+	Saved.write(hands)
+	return Saved.read()
+
+func _pull(hands: Hands, at: Vector2) -> void:
+	hands.down(1, at)
+	hands.move(1, at + Vector2(0, 5))
+
+func _in_hand() -> void:
+	var hands := Hands.new()
+	for x in 12:
+		hands.layout.put("straight", Vector2i(x, 0), 0)
+	for x in [3, 9]:
+		hands.carry(1, Vector2(x, 0.5))
+		hands.up(1, Vector2(x, 0.5))
+	var before := _seen(hands)
+	_pull(hands, Vector2(3, 0.5))
+	hands.carry(2, Vector2(20, 20))
+	hands.down(3, Vector2(3.5, 0.5))
+	hands.hold(3, Vector2(3.5, 0.5))
+	hands.move(3, Vector2(20, 20))
+	check.same([hands.carried.size(), hands.held.size()], [2, 1], "two trains and a piece are in hands")
+	check.yes(_is_same(_seen(_again(hands)), before), "a train and the piece that was under it are saved where they were, and a train from the box is not")
+	hands.put_away(3)
+	var after := _seen(_again(hands))
+	check.same([after.pieces.size(), after.trains.keys()], [11, [1]], "a train in a hand whose track is gone is back in its box")
+	hands = Hands.new()
+	for x in 12:
+		hands.layout.put("straight", Vector2i(x, 0), 0)
+	hands.carry(1, Vector2(3, 0.5))
+	hands.up(1, Vector2(3, 0.5))
+	_pull(hands, Vector2(3, 0.5))
+	hands.carry(2, Vector2(4, 0.5))
+	hands.up(2, Vector2(4, 0.5))
+	check.same(_seen(_again(hands)).trains.keys(), [1], "and so is one whose place another train has taken")
+
+func _random_tables() -> void:
+	seed(29)
+	var wrong := 0
+	var astray := 0
+	var had := {"pieces": 0, "on track": 0, "loose": 0, "backward": 0, "held pieces": 0, "held trains": 0, "negative": 0, "far": 0}
+	for table in TABLES:
+		var hands := _random_table()
+		var wanted := _seen(hands)
+		had.pieces += hands.layout.pieces.size()
+		had["on track"] += hands.trains.all.size()
+		had.loose += hands.trains.loose.size()
+		had.backward += hands.trains.all.filter(func(train): return train.way < 0).size()
+		had.negative += int(hands.layout.cells().any(func(cell): return cell.x < 0 or cell.y < 0))
+		had.far += int(hands.layout.cells().any(func(cell): return absi(cell.x) > 1000))
+		if table % 2:
+			_take_in_hand(hands)
+		had["held pieces"] += hands.held.size()
+		had["held trains"] += hands.carried.size()
+		var loaded := _again(hands)
+		wrong += int(not _is_same(_seen(loaded), wanted))
+		if table % 10 == 0:
+			astray += int(not _run_alike(hands, loaded))
+	print("%d tables: %s" % [TABLES, had])
+	check.same([wrong, astray], [0, 0], "every random table is the same after a restart, and its trains go on in the same way")
+	check.same(FileAccess.file_exists(_bad_path()), false, "and no file was refused")
+	check.yes(had.values().all(func(count): return count >= 100), "with everything in it, found %s" % had)
+
+func _random_table() -> Hands:
+	var hands := Hands.new()
+	var corner := Vector2(randi_range(-5000, 5000), randi_range(-5000, 5000)) if randf() < 0.5 else Vector2(randi_range(-15, 5), randi_range(-12, 5))
+	for stroke in randi_range(1, 4):
+		var points := _oval() if randf() < 0.6 else _wander()
+		hands.down(1, corner + points[0])
+		for point in points:
+			hands.move(1, corner + point)
+		hands.up(1, corner + points.back())
+	for i in randi_range(0, 12):
+		if hands.layout.pieces:
+			var at := hands.layout.spot(hands.layout.pieces.keys().pick_random(), randf()).origin
+			hands.carry(1, at)
+			hands.up(1, at)
+	for train in hands.trains.all:
+		train.goes = randf() < 0.8
+		train.way = [1, -1].pick_random()
+	for frame in randi_range(0, 60):
+		hands.trains.advance(1 / 30.0)
+	for train in hands.trains.all.duplicate():
+		if randf() < 0.3:
+			var id: int = train.track.pick_random().x
+			hands.trains.free_piece(id)
+			if randf() < 0.7:
+				hands.layout.take(id)
+	return hands
+
+func _take_in_hand(hands: Hands) -> void:
+	if hands.trains.all + hands.trains.loose:
+		hands._taps[2] = [(hands.trains.all + hands.trains.loose).pick_random(), Vector2.ZERO]
+		hands._lift(2, Vector2.ZERO)
+	var free := hands.layout.pieces.keys().filter(func(id): return not hands.layout.busy.has(id))
+	if free:
+		var id: int = free.pick_random()
+		var at := Vector2(hands.layout.pieces[id].cell) + Vector2(0.5, 0.5)
+		hands._touched[3] = id
+		hands.hold(3, at)
+
+## The trains of both tables start together and go for ten seconds.
+func _run_alike(hands: Hands, loaded: Hands) -> bool:
+	if hands.carried or hands.held:
+		return true
+	for table in [hands, loaded]:
+		table.trains.all.sort_custom(func(one, other): return one.color < other.color)
+		for train in table.trains.all:
+			train.goes = true
+			train.speed = 0.0
+			train.waits = 0.0
+	for frame in 300:
+		hands.trains.advance(1 / 30.0)
+		loaded.trains.advance(1 / 30.0)
+	return _is_same(_seen(hands), _seen(loaded))
+
+func _oval() -> Array:
+	var half := Vector2(randf_range(1.8, 6), randf_range(1.8, 5))
+	var middle := Vector2(randf_range(4, 14), randf_range(3, 10))
+	return range(31).map(func(step): return middle + half * Vector2.from_angle(step / 30.0 * TAU * 0.97))
+
+func _wander() -> Array:
+	var at := Vector2(randf_range(0, 18), randf_range(0, 13))
+	var angle := randf_range(0, TAU)
+	var points := []
+	for step in 30:
+		points.append(at)
+		angle += randf_range(-0.5, 0.5)
+		at += Vector2.from_angle(angle) * 0.5
+	return points
