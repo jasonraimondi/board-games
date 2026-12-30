@@ -1,8 +1,8 @@
-To make a picture again, give an image tool the pictures of 4 and 64 as references and three texts: SAME, STYLE and the text of the picture. 2, 4, 8, 16 and 64 were made with an earlier STYLE, which asked for a smaller home; 2, 4 and 64 came first, together on one sheet, without SAME.
+To make a picture again, give an image tool the pictures of 32, 128 and 256 as references and three texts: SAME, STYLE and the text of the picture.
 
-Every home is bigger than the one before. Scale the square result until the building, without its base and shadow, fills this share of the picture, then to 400x400: 2: 16 %, 4: 19.5 %, 8: 22 %, 16: 24.5 %, 32: 26.5 %, 64: 28.5 %, 128: 33.5 %, 256: 36 %, 512: 39 %, 1024: 42 %, 2048: 46 %, 4096: 50 %, 8192: 54 %.
+Every home is bigger than the one before. Scale the square result until the building, without its base and shadow, fills this share of the picture, then to 400x400: 2: 16 %, 4: 19.5 %, 8: 22 %, 16: 24.5 %, 32: 26.5 %, 64: 28.5 %, 128: 33.5 %, 256: 36 %, 512: 39 %, 1024: 42 %, 2048: 46 %, 4096: 50 %, 8192: 54 %. The colors of 2, 4, 8 and 16 were reduced to 82 % saturation, to match the others.
 
-SAME: The references show two smaller, older homes from the same handmade series. Keep from them, exactly: the clay, the way of making, the camera, the height of the view, the light and the soft shadow. Do not copy their house, colors or background. In this series every home is a little bigger and grander than the one before, and the new home is bigger than both references.
+SAME: The references show three other homes from the same handmade series. The new toy must look as if the same person made and photographed it on the same day: keep exactly their clay, their smooth soft surface, their strong clean saturated colors, their amount of detail, their soft even light, their soft shadow, their yellow glowing windows, the camera, the height of the view and the evenly colored bright background. Do not copy their houses, plants, colors or background color. The new home is an older and smaller one.
 
 STYLE: a photograph of a handmade miniature toy made of soft modeling clay. Round, chubby, thick shapes, slightly uneven with fine fingerprints, matte surface, bright cheerful colors. Few, big details, because the picture is seen very small.
 VIEW: a three-quarter view, slightly from above, exactly as in the references. One single home stands on its own round flat clay base, which is only a little wider than the home. The home is LARGE in the picture: home and base together reach almost to all four edges, with a small free margin of about 4 percent on each side, complete and never cut off. The building itself, not the garden, is what fills the picture. The camera and the height of the view never change.
@@ -10,23 +10,25 @@ LIGHT: soft studio light from the upper left, one soft shadow to the right on th
 FRAME: a square picture that is filled to all four edges by one seamless plain studio paper of a single strong color. The bottom right corner of the picture is calm, empty paper.
 NEVER: no text, no letters, no numbers, no signs, no logos, no border, no frame, no watermark, no people, no animals, no table edge.
 
+For 2, 4, 8, 16 and 64, ask for a free margin of about 12 percent instead of 4, and not for a large home. The others were made from pictures that are no longer in the set, with a SAME that said "bigger" instead of "older and smaller".
+
 2.
-a caveman's tent of the stone age, a pointed tent of brown animal hides over crossed poles, with two big curved white mammoth tusks at its entrance and a campfire in front. Background: strong burnt orange.
+a small caveman's tent of the stone age: one low pointed tent of brown and tan animal hides with big visible stitches over a few crossed wooden poles, two big curved cream-white mammoth tusks at its open entrance, warm yellow light inside, and a small bright campfire with chubby orange and yellow flames in front. Two round grey stones. Base: light brown earth. Background: strong bright orange.
 
 4.
-a log cabin, low and wide, of thick round brown logs that cross at the corners, with a steep snow-covered roof, a stone chimney, one door and one warm lit window. Background: pale ice blue.
+a small log cabin of one room, low and wide: thick round warm-brown logs that cross at the corners, a steep roof under a thick smooth layer of white snow, a grey stone chimney, one brown wooden door and one window with yellow light. Base: smooth white snow. Background: clear bright sky blue.
 
 8.
-a round stone cottage: a low circular house of big round grey field stones under one huge golden thatched roof, a wide cone like a big straw hat that hangs down low, with a small arched red wooden door and one round window. A tiny vegetable patch. Base: green grass. Background: strong fresh leaf green.
+a small round stone cottage: a low round wall of big smooth grey stones under one huge golden-yellow thatched roof like a big straw hat that hangs down low, a red arched wooden door and one window with yellow light on each side of it. A few small flowers. Base: green grass. Background: strong bright leaf green.
 
 16.
-a medieval half-timbered house: tall and narrow, three floors, each upper floor sticking out over the one below, white plaster with bold dark brown timber beams in crosses, and a very steep red tile roof. A small wooden barrel beside the door. Base: grey cobblestones. Background: strong mustard yellow.
+a medieval half-timbered house with exactly two floors and a very steep orange-red tile roof: the upper floor sticks out a little over the lower one, white plaster with bold dark brown timber beams, a brown arched wooden door, windows with yellow light, and one small grey stone chimney. A little wooden barrel beside the door. Base: grey cobblestones. Background: strong bright mustard yellow, more orange than lemon.
 
 32.
 a family house of the 1700s: symmetrical, two floors, wide, with five windows in a row above and two windows on each side of the door below, clean white wooden boards, dark navy shutters, a yellow front door in the middle with a small white triangle roof over it, a broad dark grey roof, and two brick chimneys, one at each end of the roof. Base: green grass with a short path. Background: strong violet purple.
 
 64.
-a tall colorful Victorian house, turquoise and white, with a round corner turret with a pointed purple roof, steep gables, a porch with white columns and a red front door. Background: bright candy pink.
+a Victorian house, turquoise with white trim and purple roofs, wider than it is high: two floors, one round corner turret at the left whose short pointed purple roof is only a little higher than the main roof, two steep purple gables, a wide porch with white columns, a red front door and windows with yellow light. Base: green lawn. Background: strong bright candy pink.
 
 128.
 a large brick family home of the 1920s, clearly wider than it is high: dark red brick, two full floors and an attic with two small dormer windows in a big brown roof with wide eaves, a broad triangle gable at the left, a deep porch along the whole front with four thick square cream columns, cream window frames, and a big brick chimney at the side. It is a house, not a town block. Base: grey paving with a strip of lawn. Background: warm pale cream.
