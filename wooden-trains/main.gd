@@ -1,6 +1,7 @@
 extends Node2D
 
 const Feel := preload("res://feel.gd")
+const Follow := preload("res://follow.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
@@ -34,6 +35,7 @@ const NO_TOUCH := ["Board cannot read touches.", "The game closes in 15 seconds.
 var hands := Hands.new()
 var view: View
 var speed: Speed
+var follow := Follow.new()
 var now := Time.get_ticks_msec
 var trouble := []
 ## The table before it was cleared, until new track lies on it.
@@ -119,6 +121,7 @@ func _keep_table() -> void:
 	var toys := _toys()
 	if toys != known:
 		known = toys
+		queue_redraw()
 		if save_at < 0:
 			save_at = now.call() + SAVE_AFTER
 	if save_at >= 0 and now.call() >= save_at:
@@ -225,14 +228,16 @@ func _ignore(touch: int) -> void:
 	places.erase(touch)
 	if touch in pair:
 		pair.clear()
-		if not hands.is_drawing():
+		if not hands.is_drawing() and not follow.train:
 			view.camera.look_at_floor(view_before_pair[0], view_before_pair[1])
 			_floor_moved()
 
 ## The finger that landed on the floor just before and beside this place, or -1.
 func _same_hand(finger: int, at: Vector2) -> int:
+	# A finger that rests while the floor follows a train draws nothing yet, so a slow second finger can still make it a pinch.
+	var time := Feel.HOLD_TIME if follow.train else Feel.HAND_TIME
 	for other in landed:
-		if other != finger and places.has(other) and now.call() - landed[other].time < Feel.HAND_TIME and places[other].distance_to(at) <= Feel.HAND_WIDTH:
+		if other != finger and places.has(other) and now.call() - landed[other].time < time and places[other].distance_to(at) <= Feel.HAND_WIDTH:
 			return other
 	return -1
 
@@ -245,7 +250,7 @@ func _move(finger: int, at: Vector2) -> void:
 		resting.erase(finger)
 	if finger in pair:
 		var other: Vector2 = places[pair[1] if finger == pair[0] else pair[0]]
-		if not hands.is_drawing():
+		if not hands.is_drawing() and not follow.train:
 			view.camera.pull((before + other) / 2, (at + other) / 2, at.distance_to(other) / maxf(1, before.distance_to(other)))
 			_floor_moved()
 	else:
@@ -255,14 +260,55 @@ func _move(finger: int, at: Vector2) -> void:
 func _point(finger: int) -> void:
 	var at := view.camera.screen_to_ground(places[finger])
 	var age: int = now.call() - landed[finger].time if landed.has(finger) else Feel.HAND_TIME
-	if age >= Feel.HAND_TIME:
+	if age >= Feel.HAND_TIME and not _rests_while_following(finger):
 		hands.move(finger, at)
+		_stop_following_a_line()
 	if age >= Feel.HOLD_TIME and resting.erase(finger):
 		hands.hold(finger, at)
 
 func _floor_moved() -> void:
 	for finger in places:
 		hands.floor_moved(finger, view.camera.screen_to_ground(places[finger]))
+
+## While the floor follows a train, a finger counts from where it landed on the screen. Returns whether it still is there, and
+## otherwise puts what it began on the floor that is there now.
+func _rests_while_following(finger: int) -> bool:
+	if not follow.train or not landed.has(finger) or hands.has_toy(finger):
+		return false
+	var from := view.camera.screen_to_ground(landed[finger].at)
+	if places[finger].distance_to(landed[finger].at) <= Feel.REST_WIDTH or view.camera.screen_to_ground(places[finger]).distance_to(from) <= Feel.START:
+		return true
+	hands.floor_moved(finger, from)
+	return false
+
+func _stop_following_a_line() -> void:
+	if follow.train and hands.is_drawing():
+		_stop_following()
+
+func _stop_following() -> void:
+	if not follow.train:
+		return
+	follow.stop(view.camera)
+	for finger in places:
+		if not hands.strokes.has(finger) or not hands.strokes[finger].is_drawing:
+			hands.floor_moved(finger, view.camera.screen_to_ground(places[finger]))
+	queue_redraw()
+
+func _press_follow(color: int) -> void:
+	var train: RefCounted = hands.trains.all.filter(func(on_track): return on_track.color == color)[0]
+	if train == follow.train:
+		_stop_following()
+	elif not hands.is_drawing():
+		follow.start(train, hands.trains, view.camera)
+
+func _follow(delta: float) -> void:
+	if not follow.train:
+		return
+	var is_certain: bool = pair.all(func(finger): return now.call() - landed[finger].time > Feel.PALM_TIME)
+	if follow.train not in hands.trains.all or follow.hand_slides(pair, places, is_certain):
+		_stop_following()
+	else:
+		follow.advance(hands.trains, view.camera, delta)
 
 ## Moves the floor under the only finger, so that a line can go on beyond the side of the screen: at once if it heads for a near
 ## side, and otherwise once the finger rests there.
@@ -300,7 +346,11 @@ func _let_go(finger: int) -> void:
 
 func _up(finger: int, at: Vector2) -> void:
 	if places.has(finger):
+		places[finger] = at
+		if _rests_while_following(finger):
+			hands.floor_moved(finger, view.camera.screen_to_ground(at))
 		hands.move(finger, view.camera.screen_to_ground(at))
+		_stop_following_a_line()
 		# The floor may have track below the box.
 		if hands.has_toy(finger) and _is_in_box(at):
 			hands.put_away(finger)
@@ -315,6 +365,8 @@ func _up(finger: int, at: Vector2) -> void:
 func _button_at(at: Vector2) -> String:
 	var all := {"exit": EXIT}
 	all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
+	if not speed:
+		all.merge(Follow.buttons(hands.trains))
 	if cleared and not speed:
 		all["take back"] = TAKE_BACK
 	for button in all:
@@ -332,6 +384,7 @@ func _press(button: String) -> void:
 			if table != Saved.to_text(Hands.new()):
 				cleared = table
 			_drop_fingers()
+			_stop_following()
 			hands.clear()
 			view.camera.show_all([])
 		"take back":
@@ -341,11 +394,13 @@ func _press(button: String) -> void:
 			view.camera.show_all(hands.layout.cells())
 		"show all":
 			if not hands.is_drawing():
+				_stop_following()
 				view.camera.show_all(hands.layout.cells())
 				_floor_moved()
 		"speed":
 			if not speed:
 				_drop_fingers()
+				_stop_following()
 				speed = Speed.new(view)
 				add_child(speed)
 		"back":
@@ -353,6 +408,8 @@ func _press(button: String) -> void:
 		_:
 			if speed and button.begins_with("setting "):
 				speed.choose(int(button.trim_prefix("setting ")))
+			elif button.begins_with("follow "):
+				_press_follow(int(button.trim_prefix("follow ")))
 	queue_redraw()
 
 func _leave_speed() -> void:
@@ -372,6 +429,8 @@ func _process(delta: float) -> void:
 	var active := speed.hands if speed else hands
 	# A long frame must not throw a train across the table.
 	active.trains.advance(minf(delta, 0.05))
+	if not speed:
+		_follow(minf(delta, 0.05))
 	view.present(active, speed == null)
 
 func _draw() -> void:
@@ -380,6 +439,7 @@ func _draw() -> void:
 		Paint.button(self, Speed.BACK, "Back", "back" in pressed.values())
 	else:
 		Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
+		follow.draw(self, hands.trains, pressed.values())
 		if cleared:
 			Paint.take_back_button(self, TAKE_BACK, "take back" in pressed.values())
 	for line in trouble.size():

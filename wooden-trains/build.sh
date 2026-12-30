@@ -46,6 +46,7 @@ case "$mode" in
         run 'Joining passed' --headless --script res://tests/joining.gd
         run 'Traffic passed' --headless --script res://tests/traffic.gd
         run 'People passed' --headless --script res://tests/people.gd
+        run 'Following passed' --headless --script res://tests/following.gd --quit-after 60000
         run 'Saving passed' --headless --script res://tests/saving.gd
         run 'More passed' --headless --script res://tests/more.gd
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000

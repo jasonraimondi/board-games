@@ -67,6 +67,14 @@ const GLIDE_LEAD := 4.0
 const REST_WIDTH := 15.0
 const REST_TIME := 400
 
+## A train that someone follows is seen this much closer than before, and is in the middle after this many seconds.
+const FOLLOW_CLOSER := 1.3
+const FOLLOW_TIME := 0.9
+## While the floor follows a train, a hand pinches once its fingers part or close by this many pixels (11 mm). It slides the floor,
+## which ends the following, only if its middle goes this far (22 mm) before that.
+const PINCH_WIDTH := 40.0
+const SLIDE_WIDTH := 80.0
+
 ## Milliseconds after Board's menu closes in which a new touch does nothing.
 const AFTER_MENU := 300
 
