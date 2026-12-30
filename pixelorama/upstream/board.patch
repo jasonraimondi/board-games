@@ -1,0 +1,50 @@
+diff --git a/export_presets.cfg b/export_presets.cfg
+index da7e3b7..bea8641 100644
+--- a/export_presets.cfg
++++ b/export_presets.cfg
+@@ -666,2 +666,2 @@ export_files=PackedStringArray("res://Translations/af_ZA.po", "res://Translation
+-include_filter=""
+-exclude_filter=""
++include_filter="src/Board/data.zip"
++exclude_filter="board/*"
+@@ -692,2 +692,2 @@ gradle_build/export_format=0
+-gradle_build/min_sdk=""
+-gradle_build/target_sdk=""
++gradle_build/min_sdk="29"
++gradle_build/target_sdk="33"
+@@ -695 +695 @@ gradle_build/custom_theme_attributes={}
+-architectures/armeabi-v7a=true
++architectures/armeabi-v7a=false
+@@ -701 +701 @@ version/name="1.2.5"
+-package/unique_name="com.oramainteractive.pixelorama"
++package/unique_name="fun.boardtable.pixelorama"
+diff --git a/project.godot b/project.godot
+index a990b95..d3d639e 100644
+--- a/project.godot
++++ b/project.godot
+@@ -34,0 +35 @@ config/Pxo_Version=8
++BoardTable="*res://src/Board/board_table.gd"
+@@ -58,0 +60 @@ window/energy_saving/keep_screen_on=false
++window/stretch/scale=1.5
+diff --git a/src/Autoload/Export.gd b/src/Autoload/Export.gd
+index a0dd7cb..952124e 100644
+--- a/src/Autoload/Export.gd
++++ b/src/Autoload/Export.gd
+@@ -1026 +1026 @@ func _create_export_path(
+-	if OS.get_name() == "Android":
++	if export_profile.directory_path.begins_with("content://"):
+diff --git a/src/Autoload/OpenSave.gd b/src/Autoload/OpenSave.gd
+index 9b5412f..f02023d 100644
+--- a/src/Autoload/OpenSave.gd
++++ b/src/Autoload/OpenSave.gd
+@@ -495 +495 @@ func save_pxo_file(path: String, autosave: bool, project := Global.current_proje
+-	if FileAccess.file_exists(path) and not OS.get_name() == "Android":
++	if FileAccess.file_exists(path) and not path.begins_with("content://"):
+diff --git a/src/UI/Dialogs/BackupRestoreDialog.gd b/src/UI/Dialogs/BackupRestoreDialog.gd
+index 41d9665..3999c7c 100644
+--- a/src/UI/Dialogs/BackupRestoreDialog.gd
++++ b/src/UI/Dialogs/BackupRestoreDialog.gd
+@@ -90,0 +91 @@ func load_session(index: int) -> void:
++		BoardTable.leave_backup_folder(added_project)
+@@ -114,0 +116 @@ func load_project(index: int) -> void:
++	BoardTable.leave_backup_folder(added_project)
