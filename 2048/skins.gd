@@ -4,6 +4,7 @@ extends RefCounted
 static var list := [
 	{"id": "numbers", "name": "Numbers"},
 	{"id": "egypt", "name": "Ancient Egypt"},
+	{"id": "homes", "name": "Through Time"},
 ]
 
 static var folder := "res://skins"

@@ -1,6 +1,6 @@
-To make a picture again, give an image tool the pictures of 4 and 64 as references and three texts: SAME, STYLE and the text of the picture. 2, 4 and 64 were made first, together on one sheet, without SAME.
+To make a picture again, give an image tool the pictures of 4 and 64 as references and three texts: SAME, STYLE and the text of the picture. 2, 4, 8, 16 and 64 were made with an earlier STYLE, which asked for a smaller home; 2, 4 and 64 came first, together on one sheet, without SAME.
 
-Every home is bigger than the one before. Scale the square result until the building, without its base and shadow, fills this share of the picture, then to 400x400: 2: 19 %, 4: 25 %, 8: 28 %, 16: 31 %, 32: 34 %, 64: 37 %, 128: 40 %, 256: 43.5 %, 512: 47 %, 1024: 50.5 %, 2048: 54 %, 4096: 57 %, 8192: 60 %.
+Every home is bigger than the one before. Scale the square result until the building, without its base and shadow, fills this share of the picture, then to 400x400: 2: 16 %, 4: 19.5 %, 8: 22 %, 16: 24.5 %, 32: 26.5 %, 64: 28.5 %, 128: 33.5 %, 256: 36 %, 512: 39 %, 1024: 42 %, 2048: 46 %, 4096: 50 %, 8192: 54 %.
 
 SAME: The references show two smaller, older homes from the same handmade series. Keep from them, exactly: the clay, the way of making, the camera, the height of the view, the light and the soft shadow. Do not copy their house, colors or background. In this series every home is a little bigger and grander than the one before, and the new home is bigger than both references.
 

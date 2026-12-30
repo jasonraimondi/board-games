@@ -8,8 +8,9 @@ const MERGING := [2, 2, 4, 4, 32, 32, 8, 8, 128, 64, 64, 16, 512, 256, 256, 2]
 const WINNING := [1024, 1024, 8, 2, 128, 32, 4, 0, 16, 8, 2, 0, 4, 2, 0, 0]
 const ENDING := [0, 64, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 128]
 const MAX := [8, 2048, 2048, 4, 128, 512, 32, 4, 16, 8, 2, 0, 4, 2, 0, 0]
-const EGYPT := [8192, 512, 32, 4, 4096, 256, 16, 2, 2048, 128, 8, 2, 1024, 64, 4, 0]
-const EGYPT_VALUES := [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]
+const PICTURE_SETS := ["egypt", "homes"]
+const HIGH := [8192, 512, 32, 4, 4096, 256, 16, 2, 2048, 128, 8, 2, 1024, 64, 4, 0]
+const FROM_4 := [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]
 const VALUES := [2, 4, 8, 16, 256, 128, 64, 32, 512, 1024, 2048, 4096, 0, 131072, 16384, 8192]
 
 var folder := ""
@@ -55,13 +56,14 @@ func _run() -> void:
 	await _picture("values", 400)
 	main._press("skins")
 	await _picture("skins", 100)
-	main._press("skin egypt")
-	await _picture("egypt-choose", 100)
-	main._press("close")
-	_deal(EGYPT, 9364, 18432)
-	await _picture("egypt-playing", 400)
-	_deal(EGYPT_VALUES, 99999, 99999)
-	await _picture("egypt-values", 400)
+	for skin in PICTURE_SETS:
+		main._press("skin " + skin)
+		await _picture(skin + "-choose", 100)
+		main._press("close")
+		_deal(HIGH, 9364, 18432)
+		await _picture(skin + "-playing", 400)
+		_deal(FROM_4, 99999, 99999)
+		await _picture(skin + "-values", 400)
 	main._press("skin numbers")
 	main._press("restart")
 	main._press("start max")
@@ -71,13 +73,14 @@ func _run() -> void:
 	await _picture("max-vanish-1", 130)
 	await _picture("max-vanish-2", 200)
 	await _picture("max-vanish-3", 400)
-	main._press("skin egypt")
-	main._press("close")
-	_deal(MAX, 41236, 41236)
-	_step(400)
-	_flick(Vector2i.LEFT)
-	await _picture("egypt-max-vanish-1", 130)
-	await _picture("egypt-max-vanish-2", 200)
+	for skin in PICTURE_SETS:
+		main._press("skin " + skin)
+		main._press("close")
+		_deal(MAX, 41236, 41236)
+		_step(400)
+		_flick(Vector2i.LEFT)
+		await _picture(skin + "-max-vanish-1", 130)
+		await _picture(skin + "-max-vanish-2", 200)
 	main._press("skin numbers")
 	main._press("restart")
 	await _picture("max-choose", 100)
@@ -94,9 +97,10 @@ func _run() -> void:
 	main._press("start")
 	main.set_process(true)
 	await _measure()
-	main._press("skin egypt")
-	main._press("close")
-	await _measure()
+	for skin in PICTURE_SETS:
+		main._press("skin " + skin)
+		main._press("close")
+		await _measure()
 	DirAccess.remove_absolute(Saved.path)
 	print("Pictures saved")
 	quit()
@@ -127,7 +131,7 @@ func _picture(title: String, milliseconds: int) -> void:
 	var image := root.get_texture().get_image()
 	if image.get_size() != Vector2i(1920, 1080):
 		push_error("The picture is %s" % image.get_size())
-	image.save_png("%s/%s.png" % [folder, title if title.begins_with("egypt") or title.begins_with("max") else "2048-godot-" + title])
+	image.save_png("%s/%s.png" % [folder, title if title.get_slice("-", 0) in PICTURE_SETS + ["max"] else "2048-godot-" + title])
 
 func _touch(at: Vector2, pressed: bool) -> void:
 	var event := InputEventScreenTouch.new()

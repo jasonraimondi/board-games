@@ -53,6 +53,8 @@ A tile is 200 pixels (55 mm) wide on Board, and 400 pixels shrink to exactly hal
 
 **Ancient Egypt** is in `skins/egypt/`: one home that grows from a reed hut at 2 to a palace at 2048, then to a golden city at 8192. The values from 16384 on share the picture of 8192. `prompts.txt` there has the text and the reference pictures for each picture. To change one, put a new 400x400 picture over the old one, with the same name.
 
+**Through Time** is in `skins/homes/`: clay toys of homes from old to new, from a caveman's tent at 2 to a sky house at 2048, a home on Mars at 4096 and a house among the stars at 8192. Every home is a little bigger than the one before, also in the picture: `prompts.txt` has the share of the tile for each. The values from 16384 on share the picture of 8192. To change one, do as for Ancient Egypt.
+
 ## Files
 
 | File | Contents |

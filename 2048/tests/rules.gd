@@ -244,9 +244,12 @@ func _leaning() -> void:
 func _skins() -> void:
 	check.same(Skins.list[0].id, "numbers", "numbers is the first tile set")
 	check.same(Saved.new().skin, "numbers", "and the one at the start")
-	for value in [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]:
-		var picture := Skins.picture("egypt", value)
-		check.same(picture.get_size() if picture else Vector2.ZERO, Vector2(400, 400), "the Egyptian picture for %d" % value)
+	check.same(Skins.list.map(func(entry): return entry.name), ["Numbers", "Ancient Egypt", "Through Time"], "the tile sets")
+	for entry in Skins.list.slice(1):
+		check.same(Skins.largest(entry.id), 8192, "every value to 8192 has its own picture in %s" % entry.name)
+		for value in [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]:
+			var picture := Skins.picture(entry.id, value)
+			check.same(picture.get_size() if picture else Vector2.ZERO, Vector2(400, 400), "the picture for %d in %s" % [value, entry.name])
 	Skins.folder = "res://tests/skins"
 	Skins.list.append({"id": "fruit", "name": "Fruit"})
 	check.yes(Skins.has("fruit") and Skins.name_of("fruit") == "Fruit", "one entry in the list")
