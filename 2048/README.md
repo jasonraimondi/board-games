@@ -2,7 +2,7 @@
 
 The number puzzle for one player, on Board. Swipe anywhere except on a button to slide the tiles. Two tiles with the same value become one. The game in progress, the best scores, the chosen tiles and the sound setting survive closing the app.
 
-**New game** asks how to play. A game keeps its way until the end, and each way has its own best score.
+**New game** shows the tiles, with the last ones chosen, and the two ways to play. A tap on a way starts the game. The tiles can still be changed until the first slide; then they stay until the next new game. A game keeps its way until the end, and each way has its own best score.
 
 - **Endless:** a 2048 wins. Then stop, or keep going to 4096 and more.
 - **2048 max:** play for the highest score until no tile can move. Two 2048 tiles that meet vanish for 4096 points.

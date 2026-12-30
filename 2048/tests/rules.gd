@@ -17,6 +17,7 @@ func _init() -> void:
 	_slides()
 	_new_tiles()
 	_endings()
+	_fresh()
 	_max_slides()
 	_max_endings()
 	_max_whole_game()
@@ -80,6 +81,22 @@ func _endings() -> void:
 	var pair := _game([0, 64, 8, 32, 128, 16, 64, 8, 16, 256, 32, 16, 8, 32, 16, 16])
 	pair.slide(L, low)
 	check.same(pair.status, "playing", "a full grid with a pair")
+
+func _fresh() -> void:
+	var low := func(): return 0.0
+	var game := Rules.new()
+	game.start()
+	check.same(game.is_fresh(), true, "a new game is fresh")
+	var blocked := _game([2, 0, 0, 0, 4])
+	check.same([blocked.slide(L, low), blocked.is_fresh()], [{}, true], "a slide that moves nothing")
+	var moved := _game([0, 2, 0, 0, 4])
+	moved.slide(L, low)
+	check.same([moved.score, moved.is_fresh()], [0, false], "a slide without a merge")
+	var merged := _game([2, 2])
+	merged.slide(L, low)
+	check.same([Array(merged.cells), merged.is_fresh()], [[4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], false], "two tiles after a merge")
+	merged.start()
+	check.same(merged.is_fresh(), true, "fresh again in the next game")
 
 func _max_game(values: Array) -> Rules:
 	var game := _game(values)

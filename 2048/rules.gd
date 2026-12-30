@@ -20,6 +20,10 @@ func start(random := randf) -> void:
 	_add_tile(random)
 	_add_tile(random)
 
+## No slide yet: each one adds a tile, or scores with a merge.
+func is_fresh() -> bool:
+	return score == 0 and cells.count(0) == 14
+
 func go_on() -> void:
 	past_win = true
 	status = "playing" if _can_slide() else "over"

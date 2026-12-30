@@ -108,12 +108,15 @@ func _input(event: InputEvent) -> void:
 				_press(end.button)
 
 func _buttons() -> Dictionary:
-	return {
+	var tiles := {"tiles": [_side(1), _tiles_label()]} if game.is_fresh() else {}
+	return tiles.merged({
 		"restart": [_side(0), "New game"],
-		"skins": [_side(1), "Tiles: " + Skins.name_of(saved.skin)],
 		"mute": [_side(2), "Sound: off" if saved.muted else "Sound: on"],
 		"exit": [_side(3), "Exit"],
-	}
+	})
+
+func _tiles_label() -> String:
+	return "Tiles: " + Skins.name_of(saved.skin)
 
 func _side(row: int) -> Rect2:
 	return Rect2(1470, 372 + row * 104, 390, 84)
@@ -127,8 +130,8 @@ func _button_at(point: Vector2) -> String:
 
 func _press(button: String) -> void:
 	match button:
-		"restart", "skins":
-			_open(button)
+		"restart", "tiles":
+			_open("fresh" if game.is_fresh() else "restart")
 		"again":
 			_open("restart")
 		"close":
@@ -136,6 +139,7 @@ func _press(button: String) -> void:
 		"start", "start max":
 			game.is_max = button == "start max"
 			game.start()
+			_use_skin(panel.chosen)
 			shown_score = 0
 			shown_best = saved.shown_best()
 			_until_result = INF
@@ -153,15 +157,21 @@ func _press(button: String) -> void:
 		"exit":
 			Board.application.quit()
 		_:
-			saved.skin = button.trim_prefix("skin ")
-			Skins.prepare(saved.skin)
-			grid.use_skin(saved.skin)
-			_open("skins")
+			var skin := button.trim_prefix("skin ")
+			Skins.prepare(skin)
+			# A game with a slide keeps its tiles, so the choice waits for the start of the next one.
+			if game.is_fresh():
+				_use_skin(skin)
+			_open(panel.kind, skin)
 	saved.write()
 	queue_redraw()
 
-func _open(kind: String) -> void:
-	panel.open(kind, game.score, saved.skin, game.is_max)
+func _use_skin(skin: String) -> void:
+	saved.skin = skin
+	grid.use_skin(skin)
+
+func _open(kind: String, skin := saved.skin) -> void:
+	panel.open(kind, game.score, skin, game.is_max)
 
 func _can_play() -> bool:
 	return panel.kind.is_empty() and game.status == "playing"
@@ -175,6 +185,7 @@ func _slide(direction: Vector2i) -> void:
 		sound.play("blocked")
 		return
 	grid.slide(result)
+	queue_redraw()
 	saved.keep_best()
 	saved.write()
 	_play_cue()
@@ -238,3 +249,5 @@ func _draw() -> void:
 	var all := _buttons()
 	for id in all:
 		Paint.button(self, all[id][0], all[id][1], false, id == held)
+	if "tiles" not in all:
+		Paint.text(self, _side(1).get_center(), _tiles_label(), 28, 500, Paint.CHALK_DIM)

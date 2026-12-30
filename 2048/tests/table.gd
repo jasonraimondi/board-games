@@ -21,7 +21,9 @@ const MUTE := Vector2(1665, 622)
 const EXIT := Vector2(1665, 726)
 const FIRST := Vector2(770, 668)
 const SECOND := Vector2(1150, 668)
-const KEEP_PLAYING := Vector2(960, 848)
+const KEEP_PLAYING := Vector2(960, 898)
+const EGYPT := Vector2(960, 422)
+const HOMES := Vector2(1220, 422)
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
@@ -310,38 +312,63 @@ func _buttons() -> void:
 	check.same(board.quits, 1, "Exit")
 
 func _skins() -> void:
-	_deal(MERGING)
+	_tap(NEW_GAME)
+	_tap(FIRST)
+	main.saved.best = 9000
+	check.same([main.game.is_fresh(), main._buttons().has("tiles")], [true, true], "the tiles can be chosen before the first slide")
+	var dealt := _values()
 	_tap(TILES)
-	_tap(Vector2(1155, 335))
-	check.same([main.panel.kind, main.saved.skin], ["skins", "egypt"], "choose Ancient Egypt")
-	_tap(Vector2(960, 898))
+	check.same(main.panel.kind, "fresh", "the choice of tiles")
+	_tap(EGYPT)
+	check.same([main.panel.kind, main.panel.chosen, main.saved.skin], ["fresh", "egypt", "egypt"], "choose Ancient Egypt")
+	_tap(HOMES)
+	_tap(KEEP_PLAYING)
+	check.same([main.panel.kind, main.saved.skin, _values() == dealt], ["", "homes", true], "Done keeps the open game, with the last choice")
 	_reopen()
-	check.same(main.saved.skin, "egypt", "Ancient Egypt is remembered")
+	check.same([main.saved.skin, main._buttons().has("tiles")], ["homes", true], "a game without a slide is still open after closing the app")
+	_swipe(_any_direction())
+	check.same([main.game.is_fresh(), main._buttons().has("tiles")], [false, false], "the first slide locks the tiles")
+	_wait(300)
+	var slid := _values()
+	_tap(TILES)
+	check.same([main.panel.kind, main.saved.skin, _values() == slid], ["", "homes", true], "a tap where the button was")
+	_reopen()
+	check.same([main.saved.skin, main._buttons().has("tiles")], ["homes", false], "locked after closing the app")
+	_tap(TILES)
+	check.same([main.panel.kind, main.saved.skin], ["", "homes"], "and a tap there does nothing")
+
 	_deal(WINNING)
 	_swipe(L)
 	_wait(300)
-	var top: Texture2D = main.grid.tiles[0].picture.texture
-	check.same([main.grid.tiles[0].value, top.resource_path], [2048, "res://skins/egypt/2048.webp"], "a merge shows the next picture")
-	_wait(600)
-	_tap(TILES)
-	_tap(Vector2(765, 525))
-	check.same([main.saved.skin, main.grid.tiles[0].picture.texture.resource_path], ["homes", "res://skins/homes/2048.webp"], "choose Through Time")
-	_tap(Vector2(960, 898))
+	check.same([main.grid.tiles[0].value, main.grid.tiles[0].picture.texture.resource_path], [2048, "res://skins/homes/2048.webp"], "a merge shows the next picture")
+
+	_deal(MERGING, 5520)
+	_tap(NEW_GAME)
+	check.same([main.panel.kind, main.panel.chosen], ["restart", "homes"], "New game asks first, with the last tiles chosen")
+	_tap(EGYPT)
+	check.same([main.panel.kind, main.panel.chosen, main.saved.skin], ["restart", "egypt", "homes"], "the choice waits for the new game")
+	_tap(KEEP_PLAYING)
+	check.same([_values(), main.game.score, main.saved.skin, main.grid.tiles[0].picture.texture.resource_path], [MERGING, 5520, "homes", "res://skins/homes/2.webp"], "Keep playing keeps the tiles")
+	_tap(NEW_GAME)
+	check.same(main.panel.chosen, "homes", "a choice that was not used is gone")
+	_tap(EGYPT)
+	_tap(SECOND)
+	check.same([main.game.is_max, main.game.score, main.saved.skin, main.saved.best, main._buttons().has("tiles")], [true, 0, "egypt", 9000, true], "a new game starts with the chosen tiles, and they can be changed again")
+	_reopen()
+	check.same(main.saved.skin, "egypt", "Ancient Egypt is remembered")
+
 	Skins.folder = "res://tests/skins"
 	Skins.list.append({"id": "fruit", "name": "Fruit"})
+	_tap(NEW_GAME)
+	_tap(Vector2(700, 492))
+	_tap(FIRST)
+	check.same([main.panel.kind, main.saved.skin], ["", "fruit"], "a fourth set, in the second row")
 	_deal(MERGING)
-	_tap(TILES)
-	_tap(Vector2(1155, 525))
-	check.same([main.panel.kind, main.saved.skin], ["skins", "fruit"], "choose a skin")
-	_tap(Vector2(960, 898))
-	check.same(main.panel.kind, "", "Done")
 	check.yes(main.grid.tiles[0].picture.texture != null, "a tile with a picture")
 	check.yes(main.grid.tiles[2].picture.texture == null, "a tile without one")
-	_reopen()
-	check.same(main.saved.skin, "fruit", "the skin is remembered")
-	_tap(TILES)
-	_tap(Vector2(765, 335))
-	_tap(Vector2(960, 898))
+	_tap(NEW_GAME)
+	_tap(Vector2(700, 352))
+	_tap(FIRST)
 	Skins.list.pop_back()
 	check.same(main.saved.skin, "numbers", "back to numbers")
 
@@ -372,14 +399,25 @@ func _a_lost_game() -> void:
 		check.same([main.panel.kind, main.panel.modulate.a], ["over", 1.0], "Game over shows")
 		_reopen()
 		check.same(main.panel.kind, "over", "Game over is there after closing the app")
+		var next: Array = [[EGYPT, "egypt"], [HOMES, "homes"], [Vector2(700, 422), "numbers"]][round_number]
+		_tap(next[0])
+		check.same([main.panel.kind, main.panel.chosen], ["over", next[1]], "the tiles can be chosen after Game over")
 		_tap(FIRST)
-		check.same([main.game.status, main.game.score, main.panel.kind], ["playing", 0, ""], "New game after Game over")
+		check.same([main.game.status, main.game.score, main.panel.kind, main.saved.skin], ["playing", 0, "", next[1]], "New game after Game over")
 
 func _a_won_game() -> void:
 	var moves := 0
-	while main.game.status == "playing" and moves < 3000:
-		_swipe(Player.best(main.game))
-		moves += 1
+	# The computer player does not win every game.
+	for attempt in 10:
+		_tap(NEW_GAME)
+		_tap(FIRST)
+		moves = 0
+		while main.game.status == "playing" and moves < 3000:
+			_swipe(Player.best(main.game))
+			moves += 1
+		if main.game.status == "won":
+			break
+		_wait(1000)
 	check.same([main.game.status, 2048 in _values()], ["won", true], "a whole game to 2048 in %d moves" % moves)
 	print("Won in %d moves with %d points" % [moves, main.game.score])
 	_wait(1000)
