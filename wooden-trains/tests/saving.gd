@@ -22,6 +22,7 @@ func _init() -> void:
 	_crash()
 	_in_hand()
 	_older_file()
+	_tables_with_every_kind()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -201,6 +202,23 @@ func _older_file() -> void:
 	check.same([hands.layout.pieces.size(), hands.trains.all.map(func(train): return [train.color, train.way, train.track[0], snappedf(train.at, 0.001)])],
 		[38, [[0, 1, Vector2i(9, 1), 0.033], [1, -1, Vector2i(16, 1), 0.667], [3, 1, Vector2i(40, -1), 1.321]]], "and the same trains")
 	check.same(hands.trains.loose.map(func(train): return [train.color, train.stands[0].origin.snappedf(0.01), train.cells.size()]), [[2, Vector2(8.5, 3.62), 4]], "also the loose one")
+
+## Written by the games before the scenery, with every kind of theirs in every turn and way, and two trains that crashed.
+func _tables_with_every_kind() -> void:
+	for wanted in [["073bded", 73, 9], ["3214462", 113, 16]]:
+		var text := FileAccess.get_file_as_string("res://tests/table-%s.json" % wanted[0])
+		var written: Dictionary = JSON.parse_string(text)
+		var hands := _read(text)
+		var kinds := {}
+		for piece in hands.layout.pieces.values():
+			kinds[piece.kind] = true
+		check.same([hands.layout.pieces.size(), kinds.size(), FileAccess.file_exists(_bad_path())], [wanted[1], wanted[2], false], "a table of %s loads with every kind" % wanted[0])
+		check.same(written.pieces.map(func(piece): return [int(piece.id), piece.kind, Vector2i(piece.cell[0], piece.cell[1]), int(piece.turn), int(piece.get("way", 0))]),
+			hands.layout.pieces.keys().map(func(id):
+				var piece: Dictionary = hands.layout.pieces[id]
+				return [id, piece.kind, piece.cell, piece.turn, piece.get("way", 0)]), "each piece lies as it did")
+		check.same([hands.trains.all.map(func(train): return [train.color, train.way, train.track[0], train.track.size()]), hands.trains.loose.map(func(train): return [train.color, train.stands[0].origin])],
+			[[[2, -1, Vector2i(14, 1), 4], [3, 1, Vector2i(29, 1), 3]], [[0, Vector2(5.5, -10.5)], [1, Vector2(8.5, -10.5)]]], "with two trains on their track and two that crashed beside it")
 
 func _random_tables() -> void:
 	seed(29)

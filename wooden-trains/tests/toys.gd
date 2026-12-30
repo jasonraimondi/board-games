@@ -39,6 +39,7 @@ func _run() -> void:
 	_boxes()
 	_slide()
 	_tabs()
+	_whole_list()
 	_bring_each()
 	_four_at_once()
 	_ways_are_seen()
@@ -137,12 +138,36 @@ func _tabs() -> void:
 		check.same(main.view._toy_boxes[box].map(func(group): return group.toys.any(func(toy): return toy[0].visible)), [false, true], "and hides the other")
 		_tap(Boxes.tab(box, 1).get_center())
 		check.same(main.boxes.shown[box], 0, "a second tap brings back the first group")
-	main.boxes.press("tab 0 1")
-	var finger := _down(Boxes.list(0).end - Vector2(56, 20))
-	_touch(MOVED, finger, _seen(Vector2(8, 5)))
-	_touch(ENDED, finger, _seen(Vector2(8, 5)))
-	check.same(_lying(), [], "an empty place in a box gives nothing")
-	main.boxes.press("tab 0 0")
+
+## The longest list, slid by finger from its first toy to its last.
+func _whole_list() -> void:
+	for box in 2:
+		var list := Boxes.list(box)
+		var inward := 200 if box == 0 else -200
+		main.boxes.press("tab %d 1" % box)
+		_frame()
+		var found := []
+		for stroke in 12:
+			var top := list.position + Vector2(56, 30)
+			var finger := _down(top)
+			_touch(MOVED, finger, top + Vector2(inward, 10))
+			found.append_array(main.hands.held.values().map(func(held): return held.piece.kind))
+			_touch(CANCELED, finger, Vector2.ZERO)
+			var low := list.end - Vector2(56, 20)
+			finger = _down(low)
+			for step in range(1, 9):
+				_touch(MOVED, finger, low - Vector2(0, step * Boxes.TOY_HEIGHT * 2 / 8))
+			check.same(main.hands.held, {}, "a finger that slides the list takes nothing")
+			_touch(ENDED, finger, low - Vector2(0, Boxes.TOY_HEIGHT * 2))
+		var toys: Array = Boxes.GROUPS[1]
+		check.same(found.slice(0, 7), range(0, 14, 2).map(func(i): return toys[i]), "after each slide by two places a finger takes the toy that is two further")
+		var end := list.end - Vector2(56, 30)
+		var last := _down(end)
+		_touch(MOVED, last, end + Vector2(inward, 0))
+		check.same(main.hands.held.values().map(func(held): return held.piece.kind), [toys.back()], "and the last toy can be taken")
+		_touch(CANCELED, last, Vector2.ZERO)
+		check.same([_lying(), main.view._toy_boxes[box][1].toys.back()[0].visible, main.view._toy_boxes[box][1].toys[0][0].visible], [[], true, false], "which is seen in the box")
+		main.boxes.press("tab %d 0" % box)
 
 func _bring_each() -> void:
 	for side in 2:

@@ -17,10 +17,11 @@ The boxes beside the trains hold all pieces that a finger does not draw. The two
 - **Bridge:** another track, and a train on it, can pass below the deck. Dropped onto a line, it goes into one that runs its own way, and over one that runs across. A tap turns a loose bridge.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
 - **End stop:** a train stops at its beam and goes back.
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the second tab. A tap turns one. They only stand there; none of them moves by itself.
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
-`kinds.gd` has the shape of every piece, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.ALL`, its mesh to `Shapes.piece()`, and its name to a group.
+`kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group.
 
 ## Trains that meet
 

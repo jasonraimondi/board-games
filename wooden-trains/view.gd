@@ -6,13 +6,14 @@ const Boxes := preload("res://boxes.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Scenery := preload("res://scenery.gd")
 const Shapes := preload("res://shapes.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const FLAT := 1
 const STANDING := 2
 const PICTURE := 4
-const RAISED := ["bridge", "end_stop", "tunnel", "road", "station", "tree", "house"]
+static var RAISED := ["bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2"]
 ## The most of a toy box that a toy fills, in cells of the first zoom, and how it is on a tab.
@@ -23,6 +24,8 @@ const PRESSED := {"bridge": Vector3(0.4, 1, 1)}
 const BOX_FLOOR := Color("7c5429")
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
+## In cells. The windmill, the tallest toy, needs 2.1.
+const TRAY_NEARER := 2.2
 ## A piece in the hand is drawn this much larger, and so is its shadow.
 const LIFTED_SIZE := 1.12
 ## What is seen where no floor is drawn.
@@ -225,7 +228,7 @@ func show_toys(boxes: Boxes) -> void:
 
 ## A toy that is made to fit into this room, with its middle, as it is seen, on the middle of the tray.
 func _add_toy(kind: String, room: Vector2) -> MeshInstance3D:
-	var toy := _flat(Shapes.piece(kind))
+	var toy := _flat(_track[kind].multimesh.mesh)
 	var size: Vector3 = PRESSED.get(kind, Vector3.ONE)
 	var bounds := toy.mesh.get_aabb()
 	var seen := Vector2(bounds.size.x * size.x, bounds.size.z * size.z * cos(TableCamera.TILT) + bounds.size.y * size.y * sin(TableCamera.TILT))
@@ -269,7 +272,7 @@ func _follow_camera() -> void:
 	var out := camera.zoomed_out()
 	_ground.position = middle - Vector3(0, 0.01, 0)
 	# Nearer to the eye, so that no toy on the floor sticks out through a box.
-	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * 2 * out)
+	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(TRAY_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
 	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_marks, _trees, _tree_blobs, _car_blobs]:

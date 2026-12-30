@@ -3,6 +3,7 @@ extends RefCounted
 ## The toys as meshes. One unit is one cell, y is up, and a car's front is at +x.
 
 const Kinds := preload("res://kinds.gd")
+const Scenery := preload("res://scenery.gd")
 
 const WOOD := Color("d6ab7e")
 const GROOVE := Color("966c43")
@@ -180,6 +181,10 @@ static func outline(kind: String) -> ArrayMesh:
 ## The mesh of a piece by its name: a kind, a switch that is set to another way than its first, as in "switch_left 1", or "crossing".
 static func piece(name: String) -> ArrayMesh:
 	var kind := name.get_slice(" ", 0)
+	if Scenery.ALL.has(kind):
+		var toy := new()
+		Scenery.add(toy, kind)
+		return toy._finish()
 	match kind:
 		"tree":
 			return tree()

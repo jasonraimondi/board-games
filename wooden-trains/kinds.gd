@@ -5,11 +5,12 @@ extends RefCounted
 ## first cell.
 ## An end stop has one end. Its path leads to a second one that is no joint, since nothing goes on there.
 ## A path leads from one end to another. A switch has several, all from its first end, the stem. A cross has two that share no end.
-## Trees and houses have no ends.
+## Trees, houses and the scenery have no ends.
 ## Every cell has three layers, Vector3i(x, y, layer): the ground along x, the ground along y, and the deck of a bridge. A straight
 ## takes only the layer along its track, so that another can cross it, or lie below a bridge that crosses it. Two straights that cross
 ## are two pieces, which come and go one by one. A cross is one.
 
+const Scenery := preload("res://scenery.gd")
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
 ## A bend is two arcs that move the track one cell sideways over three cells.
@@ -28,14 +29,15 @@ const RAMP_ROUNDING := 0.4
 const TRACK_HEIGHT := 0.1
 ## Where a finger hits a raised piece: this far to the side of a bridge's track, and on others half of this size.
 const BRIDGE_SIDE := 0.35
-const TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8)}
+static var TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8)}.merged(Scenery.sizes())
 ## From the middle of a piece to that of its raised part.
 const TALL_ASIDE := {"station": Vector2(0, -0.5)}
 ## What a finger draws. All other pieces come from a box.
 const LINES := ["straight", "curve", "bend_right", "bend_left"]
 ## These look the same after so many quarter turns.
 const SAME_AFTER := {"cross": 1, "bridge": 2, "tunnel": 2, "road": 2}
-const ALL := {
+static var ALL := OWN.merged(Scenery.ALL)
+const OWN := {
 	"straight": {
 		"cells": [Vector2i(0, 0)],
 		"ends": [Vector3i(0, 1, 2), Vector3i(2, 1, 0)],

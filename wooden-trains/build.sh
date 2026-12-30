@@ -52,6 +52,7 @@ case "$mode" in
         run 'Pieces passed' --headless --script res://tests/pieces.gd
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000
         run 'Wood passed' --headless --script res://tests/wood.gd
+        run 'Scenery passed' --headless --script res://tests/scenery.gd --quit-after 60000
         run 'Sound passed' --headless --script res://tests/sound.gd
         run 'Crashes passed' --headless --script res://tests/crashes.gd --quit-after 60000
         run 'Joined passed' --headless --script res://tests/joined.gd --quit-after 60000
@@ -63,6 +64,7 @@ case "$mode" in
         "$godot" --headless --import
         run 'Pictures saved' --script res://tests/pictures.gd -- "${2:?Name a folder}"
         run 'Wood pictures saved' --script res://tests/wood_pictures.gd -- "$2"
+        run 'Scenery pictures saved' --script res://tests/scenery_pictures.gd -- "$2"
         ;;
     apk)
         apk="$PWD/build/wooden-trains-debug.apk"

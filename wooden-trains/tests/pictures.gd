@@ -10,6 +10,17 @@ const LARGE := [Vector2(-3.5, -3.5), Vector2(3, -3.5), Vector2(5, -6.5), Vector2
 	Vector2(25.5, 13), Vector2(22, 16.5), Vector2(14, 16.5), Vector2(11, 13.5), Vector2(4, 13.5), Vector2(1, 16.5), Vector2(-5, 16.5), Vector2(-8.5, 13),
 	Vector2(-8.5, 1), Vector2(-6, -3.2)]
 const INNER := [Vector2(2.5, 11.5), Vector2(16, 11.5), Vector2(18.5, 9), Vector2(18.5, 2), Vector2(16, -0.5), Vector2(2, -0.5), Vector2(-0.5, 2), Vector2(-0.5, 9.5)]
+const VILLAGE := [["curve", 14, 0, 0], ["curve", 15, 7, 1], ["curve", 1, 8, 2], ["curve", 0, 1, 3],
+	["straight", 15, 2, 1], ["straight", 15, 3, 1], ["straight", 15, 4, 1], ["straight", 15, 5, 1], ["straight", 15, 6, 1],
+	["straight", 0, 2, 1], ["straight", 0, 3, 1], ["straight", 0, 4, 1], ["straight", 0, 5, 1], ["straight", 0, 6, 1],
+	["straight", 2, 0, 0], ["station", 3, 0, 0], ["tunnel", 6, 0, 0], ["straight", 8, 0, 0], ["switch_right", 9, 0, 0], ["road", 11, 0, 0], ["straight", 12, 0, 0], ["straight", 13, 0, 0],
+	["straight", 10, 2, 1], ["straight", 10, 3, 1], ["cross", 10, 4, 0], ["straight", 10, 5, 1], ["end_stop", 10, 6, 1], ["straight", 9, 4, 0], ["end_stop", 8, 4, 2],
+	["straight", 11, 4, 0], ["end_stop", 12, 4, 0],
+	["straight", 2, 8, 0], ["straight", 3, 8, 0], ["bridge", 4, 8, 0], ["straight", 9, 8, 0], ["straight", 10, 8, 0], ["straight", 11, 8, 0], ["straight", 12, 8, 0], ["straight", 13, 8, 0],
+	["end_stop", 6, 6, 3], ["straight", 6, 7, 1], ["straight", 6, 8, 1], ["straight", 6, 9, 1], ["end_stop", 6, 10, 1],
+	["barn", 2, 2, 0], ["house", 8, 2, 0], ["farmer", 5, 2, 1], ["dog", 5, 3, 0], ["cow", 7, 3, 1], ["horse", 6, 2, 2], ["fence", 2, 5, 0], ["fence", 3, 5, 0], ["fence", 4, 5, 0],
+	["sheep", 2, 6, 0], ["sheep", 4, 6, 2], ["pig", 3, 6, 1], ["pond", 12, 2, 0], ["duck", 12, 1, 0], ["duck", 14, 3, 2], ["windmill", 13, 6, 0], ["round_tree", 12, 6, 0], ["bush", 14, 5, 0],
+	["car", 11, 1, 1], ["car", 11, -1, 1], ["conductor", 6, -1, 1], ["girl", 2, -1, 0], ["tree", 8, -1, 0], ["round_tree", 13, -1, 0], ["bush", 8, 6, 0], ["tree", 9, 6, 0]]
 
 var folder := ""
 var main: Node2D
@@ -99,6 +110,8 @@ func _run() -> void:
 	main._press("clear")
 	await _all_pieces()
 	await _full_table()
+	main._press("clear")
+	await _village()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
 	print("Pictures saved")
@@ -161,6 +174,29 @@ func _full_table() -> void:
 	main._press("follow 4")
 	_step(6000)
 	await _picture("full-following")
+
+## Track pieces of every kind among scenery of every kind.
+func _village() -> void:
+	for box in 2:
+		main._press("tab %d 1" % box)
+	main.boxes.slid[1] = 9.0 * main.Boxes.TOY_HEIGHT
+	_touch(main.view.camera.screen_to_ground(main.Boxes.list(0).position + Vector2(56, 2.5 * main.Boxes.TOY_HEIGHT)), true)
+	_drag(Vector2(5.5, 5))
+	await _picture("scenery-box", [Vector2(5.5, 5)])
+	_touch(Vector2(5.5, 5), false)
+	main._press("clear")
+	for piece in VILLAGE:
+		if not main.hands.layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3]):
+			push_error("No room for a %s" % piece[0])
+	main._press("show all")
+	for place in [Vector2(5, 0.5), Vector2(12.5, 8.5), Vector2(10.5, 3)]:
+		_place_train(place)
+		main.hands.trains.all.back().goes = false
+	main.boxes.slid[1] = 0.0
+	main.boxes.slid[0] = 3.0 * main.Boxes.TOY_HEIGHT
+	await _picture("village")
+	main.view.camera.look_at_floor(Vector2(8, 4), 130)
+	await _picture("village-near")
 
 func _draw_loop(points: Array) -> void:
 	_touch(points[0], true)

@@ -1,0 +1,396 @@
+extends RefCounted
+
+## Animals, people and other toys that stand beside the track. The origin of each mesh is on the floor below its middle, and the
+## front of an animal, a person and the car is at +x.
+## `Kinds` and `Shapes` load this file, so it cannot load them: `shape` is a `Shapes` that collects one mesh.
+
+const WHITE := Color("f3ead8")
+const BLACK := Color("2b2624")
+const PINK := Color("e79a9c")
+const PIG := Color("ee9fa6")
+const ROSE := Color("cf6f78")
+const CHESTNUT := Color("5f2f1c")
+const MANE := Color("ecd9ac")
+const WOOL := Color("f0e6cf")
+const FACE := Color("3a322f")
+const SADDLE := Color("4a2c1f")
+const DUCK := Color("f7c623")
+const BEAK := Color("e8701c")
+const LEAF := Color("5d9434")
+const LIGHT_LEAF := Color("7fae3c")
+const RED := Color("b8302a")
+const BLUE := Color("2c5f9e")
+const SKY := Color("58a9d6")
+const GLASS := Color("33485a")
+const SLATE := Color("4d5560")
+const WATER := Color("3f8fc4")
+const FOAM := Color("a5d3e6")
+const BANK := Color("6d9a3e")
+const GOLD := Color("e0a51e")
+const STRAW := Color("e9c765")
+const HAIR := Color("6a3a1e")
+const NAVY := Color("2f4478")
+## Hats lean back, so that the face below is seen from above.
+const HAT := Transform3D(Vector3(0.94, 0.342, 0), Vector3(-0.342, 0.94, 0), Vector3.BACK, Vector3(0.19, 0.045, 0))
+
+## As in `Kinds.ALL`, with the size that a finger hits, as in `Kinds.TALL`.
+const ALL := {
+	"cow": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.65, 0.6)},
+	"horse": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.9, 0.6)},
+	"sheep": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.6, 0.6)},
+	"pig": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.5, 0.6)},
+	"dog": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.7, 0.55, 0.6)},
+	"duck": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.45, 0.6)},
+	"farmer": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.8, 0.6)},
+	"conductor": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.8, 0.6)},
+	"girl": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.65, 0.6)},
+	"round_tree": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.7, 1.05, 0.7)},
+	"bush": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.45, 0.7)},
+	"fence": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.45, 0.5)},
+	"car": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
+	"windmill": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 1.5, 0.8)},
+	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
+	"barn": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
+		"size": Vector3(1.8, 1.2, 1.6)},
+}
+
+static func sizes() -> Dictionary:
+	var found := {}
+	for kind in ALL:
+		found[kind] = ALL[kind].size
+	return found
+
+static func add(shape: RefCounted, kind: String) -> void:
+	shape._coat = shape.PAINT
+	match kind:
+		"cow":
+			_cow(shape)
+		"horse":
+			_horse(shape)
+		"sheep":
+			_sheep(shape)
+		"pig":
+			_pig(shape)
+		"dog":
+			_dog(shape)
+		"duck":
+			_duck(shape)
+		"farmer":
+			_farmer(shape)
+		"conductor":
+			_conductor(shape)
+		"girl":
+			_girl(shape)
+		"round_tree":
+			_round_tree(shape)
+		"bush":
+			_bush(shape)
+		"fence":
+			_fence(shape)
+		"car":
+			_car(shape)
+		"windmill":
+			_windmill(shape)
+		"pond":
+			_pond(shape)
+		"barn":
+			_barn(shape)
+
+static func _cow(shape: RefCounted) -> void:
+	_legs(shape, [0.2, -0.24], 0.1, 0.05, 0.26, BLACK)
+	shape._coat = shape.WORN
+	_limb(shape, [[Vector3(-0.27, 0.36, 0), Vector2(0.14, 0.155)], [Vector3(0, 0.35, 0), Vector2(0.16, 0.18)], [Vector3(0.18, 0.37, 0), Vector2(0.14, 0.155)]], WHITE)
+	shape._coat = shape.PAINT
+	# Patches are eggs that lie almost inside the body.
+	_egg(shape, Vector3(-0.19, 0.41, 0.07), Vector3(0.13, 0.12, 0.12), BLACK)
+	_egg(shape, Vector3(0.09, 0.42, -0.08), Vector3(0.13, 0.11, 0.115), BLACK)
+	_egg(shape, Vector3(0.08, 0.35, 0.12), Vector3(0.09, 0.09, 0.075), BLACK)
+	_egg(shape, Vector3(-0.23, 0.36, -0.11), Vector3(0.09, 0.09, 0.075), BLACK)
+	_limb(shape, [[Vector3(0.29, 0.49, 0), Vector2(0.09, 0.095)], [Vector3(0.36, 0.45, 0), Vector2(0.075, 0.075)]], WHITE)
+	_egg(shape, Vector3(0.42, 0.42, 0), Vector3(0.06, 0.062, 0.085), PINK)
+	_pair(shape, Vector3(0.468, 0.44, 0.032), Vector3(0.012, 0.014, 0.014), BLACK, 6)
+	_pair(shape, Vector3(0.35, 0.525, 0.07), Vector3.ONE * 0.02, BLACK, 6)
+	_pair(shape, Vector3(0.25, 0.52, 0.14), Vector3(0.03, 0.035, 0.065), BLACK)
+	shape._coat = shape.BARE
+	for side in [-1, 1]:
+		_limb(shape, [[Vector3(0.27, 0.57, side * 0.05), Vector2(0.022, 0.022)], [Vector3(0.28, 0.62, side * 0.09), Vector2(0.012, 0.012)]], shape.WOOD, 8)
+	shape._coat = shape.PAINT
+	_limb(shape, [[Vector3(-0.41, 0.42, 0), Vector2(0.016, 0.016)], [Vector3(-0.44, 0.24, 0), Vector2(0.016, 0.016)]], WHITE, 6)
+	_egg(shape, Vector3(-0.44, 0.2, 0), Vector3(0.03, 0.05, 0.03), BLACK, 8)
+
+static func _horse(shape: RefCounted) -> void:
+	_legs(shape, [0.17, -0.25], 0.1, 0.05, 0.34, BLACK)
+	shape._coat = shape.WORN
+	_limb(shape, [[Vector3(-0.24, 0.46, 0), Vector2(0.15, 0.165)], [Vector3(-0.04, 0.44, 0), Vector2(0.14, 0.16)], [Vector3(0.14, 0.46, 0), Vector2(0.155, 0.16)]], CHESTNUT)
+	_limb(shape, [[Vector3(0.15, 0.51, 0), Vector2(0.13, 0.115)], [Vector3(0.24, 0.72, 0), Vector2(0.09, 0.085)]], CHESTNUT)
+	_limb(shape, [[Vector3(0.26, 0.77, 0), Vector2(0.08, 0.085)], [Vector3(0.38, 0.67, 0), Vector2(0.065, 0.07)]], CHESTNUT)
+	shape._coat = shape.PAINT
+	_egg(shape, Vector3(0.415, 0.64, 0), Vector3(0.065, 0.065, 0.08), MANE)
+	_pair(shape, Vector3(0.462, 0.665, 0.03), Vector3(0.012, 0.014, 0.014), BLACK, 6)
+	# The blaze on its nose.
+	_limb(shape, [[Vector3(0.32, 0.785, 0), Vector2(0.025, 0.025)], [Vector3(0.41, 0.7, 0), Vector2(0.025, 0.03)]], MANE, 8)
+	_limb(shape, [[Vector3(0.01, 0.6, 0), Vector2(0.05, 0.045)], [Vector3(0.12, 0.76, 0), Vector2(0.06, 0.055)], [Vector3(0.24, 0.85, 0), Vector2(0.05, 0.05)]], MANE, 8)
+	_pair(shape, Vector3(0.31, 0.76, 0.078), Vector3.ONE * 0.021, BLACK, 6)
+	_pair(shape, Vector3(0.21, 0.87, 0.07), Vector3(0.025, 0.06, 0.028), CHESTNUT, 8)
+	_limb(shape, [[Vector3(-0.38, 0.55, 0), Vector2(0.035, 0.045)], [Vector3(-0.42, 0.42, 0), Vector2(0.045, 0.06)], [Vector3(-0.42, 0.25, 0), Vector2(0.02, 0.03)]], MANE, 8)
+
+static func _sheep(shape: RefCounted) -> void:
+	_legs(shape, [0.13, -0.17], 0.08, 0.036, 0.2, FACE)
+	_egg(shape, Vector3(-0.03, 0.31, 0), Vector3(0.27, 0.17, 0.19), WOOL)
+	for x in [-0.2, -0.02, 0.15]:
+		_pair(shape, Vector3(x, 0.33, 0.11), Vector3(0.12, 0.12, 0.11), WOOL)
+		_egg(shape, Vector3(x, 0.42, 0), Vector3(0.12, 0.11, 0.12), WOOL)
+	_egg(shape, Vector3(-0.3, 0.35, 0), Vector3(0.07, 0.07, 0.06), WOOL)
+	_limb(shape, [[Vector3(0.25, 0.44, 0), Vector2(0.075, 0.07)], [Vector3(0.34, 0.37, 0), Vector2(0.055, 0.052)]], FACE)
+	_egg(shape, Vector3(0.23, 0.51, 0), Vector3(0.075, 0.055, 0.085), WOOL)
+	_pair(shape, Vector3(0.24, 0.45, 0.105), Vector3(0.025, 0.028, 0.055), FACE)
+	_pair(shape, Vector3(0.315, 0.455, 0.045), Vector3.ONE * 0.019, WHITE, 6)
+
+static func _pig(shape: RefCounted) -> void:
+	_legs(shape, [0.15, -0.17], 0.09, 0.045, 0.15, ROSE)
+	shape._coat = shape.WORN
+	_limb(shape, [[Vector3(-0.17, 0.25, 0), Vector2(0.14, 0.15)], [Vector3(0, 0.25, 0), Vector2(0.155, 0.17)], [Vector3(0.15, 0.27, 0), Vector2(0.135, 0.145)]], PIG)
+	shape._coat = shape.PAINT
+	_egg(shape, Vector3(0.25, 0.31, 0), Vector3(0.12, 0.12, 0.125), PIG)
+	shape._turned([Vector2(0, 0.055), Vector2(0.05, 0.055), Vector2(0.06, 0.045), Vector2(0.06, -0.03)] as Array[Vector2],
+		Transform3D(shape.ALONG, Vector3(0.36, 0.3, 0)), ROSE, 12)
+	_pair(shape, Vector3(0.415, 0.305, 0.022), Vector3(0.008, 0.016, 0.011), BLACK, 6)
+	_pair(shape, Vector3(0.335, 0.37, 0.06), Vector3.ONE * 0.019, BLACK, 6)
+	_pair(shape, Vector3(0.24, 0.42, 0.085), Vector3(0.03, 0.05, 0.045), ROSE)
+	# The tail is a ring.
+	var curl := range(7).map(func(i): return [Vector3(-0.35, 0.33, 0) + Vector3(0, sin(i * 0.9), cos(i * 0.9)) * 0.038, Vector2(0.014, 0.014)])
+	_limb(shape, curl, ROSE, 6, Vector3.RIGHT)
+
+static func _dog(shape: RefCounted) -> void:
+	_legs(shape, [0.11, -0.15], 0.065, 0.036, 0.2, SADDLE)
+	shape._coat = shape.WORN
+	_limb(shape, [[Vector3(-0.15, 0.26, 0), Vector2(0.09, 0.095)], [Vector3(0.1, 0.28, 0), Vector2(0.105, 0.1)]], WHITE)
+	shape._coat = shape.PAINT
+	_egg(shape, Vector3(-0.05, 0.31, 0), Vector3(0.15, 0.085, 0.108), SADDLE)
+	_limb(shape, [[Vector3(0.14, 0.34, 0), Vector2(0.075, 0.075)], [Vector3(0.17, 0.4, 0), Vector2(0.075, 0.075)]], RED, 10)
+	_egg(shape, Vector3(0.19, 0.46, 0), Vector3(0.11, 0.105, 0.11), WHITE)
+	_egg(shape, Vector3(0.3, 0.43, 0), Vector3(0.075, 0.05, 0.055), WHITE)
+	_egg(shape, Vector3(0.365, 0.45, 0), Vector3(0.024, 0.024, 0.028), BLACK, 8)
+	_pair(shape, Vector3(0.275, 0.5, 0.05), Vector3.ONE * 0.019, BLACK, 6)
+	_pair(shape, Vector3(0.15, 0.45, 0.115), Vector3(0.055, 0.1, 0.03), SADDLE)
+	_limb(shape, [[Vector3(-0.23, 0.32, 0), Vector2(0.026, 0.026)], [Vector3(-0.31, 0.44, 0), Vector2(0.018, 0.018)]], SADDLE, 8)
+
+static func _duck(shape: RefCounted) -> void:
+	_egg(shape, Vector3(-0.03, 0.13, 0), Vector3(0.21, 0.13, 0.145), DUCK)
+	_limb(shape, [[Vector3(-0.17, 0.17, 0), Vector2(0.06, 0.09)], [Vector3(-0.25, 0.26, 0), Vector2(0.02, 0.045)]], DUCK, 10)
+	_limb(shape, [[Vector3(0.09, 0.18, 0), Vector2(0.075, 0.07)], [Vector3(0.12, 0.3, 0), Vector2(0.06, 0.06)]], DUCK, 10)
+	_egg(shape, Vector3(0.13, 0.34, 0), Vector3(0.098, 0.092, 0.09), DUCK)
+	_egg(shape, Vector3(0.245, 0.325, 0), Vector3(0.075, 0.024, 0.055), BEAK)
+	_pair(shape, Vector3(0.18, 0.375, 0.066), Vector3.ONE * 0.019, BLACK, 6)
+	_pair(shape, Vector3(-0.06, 0.17, 0.125), Vector3(0.13, 0.07, 0.035), GOLD)
+
+## A turned peg with a head and a foot of bare wood.
+static func _person(shape: RefCounted, height: float, wide: float, color: Color) -> void:
+	shape._turned([Vector2(0.05, height), Vector2(wide * 0.72, height - 0.035), Vector2(wide * 0.86, height * 0.7), Vector2(wide, height * 0.2),
+		Vector2(wide, 0.05)] as Array[Vector2], Transform3D.IDENTITY, color, 16)
+	var head := Vector3(0, height + 0.085, 0)
+	shape._coat = shape.BARE
+	shape._turned([Vector2(wide - 0.01, 0.055), Vector2(wide + 0.015, 0.045), Vector2(wide + 0.015, 0)] as Array[Vector2], Transform3D.IDENTITY, shape.WOOD, 16)
+	_egg(shape, head, Vector3.ONE * 0.115, shape.WOOD, 14)
+	shape._coat = shape.PAINT
+	_pair(shape, head + Vector3(0.106, 0.012, 0.042), Vector3.ONE * 0.016, BLACK, 6)
+
+static func _farmer(shape: RefCounted) -> void:
+	_person(shape, 0.44, 0.15, BLUE)
+	_pair(shape, Vector3(0, 0.33, 0.125), Vector3(0.05, 0.1, 0.045), RED)
+	shape._turned([Vector2(0, 0.7), Vector2(0.07, 0.695), Vector2(0.1, 0.67), Vector2(0.108, 0.6), Vector2(0.19, 0.585), Vector2(0.19, 0.57), Vector2(0.1, 0.57)] as Array[Vector2],
+		HAT, STRAW, 18)
+	shape._turned([Vector2(0.112, 0.63), Vector2(0.115, 0.6)] as Array[Vector2], HAT, RED, 18)
+
+static func _conductor(shape: RefCounted) -> void:
+	_person(shape, 0.46, 0.145, NAVY)
+	_pair(shape, Vector3(0, 0.35, 0.12), Vector3(0.048, 0.1, 0.045), NAVY)
+	for y in [0.2, 0.29, 0.38]:
+		_egg(shape, Vector3(0.147 - y * 0.05, y, 0), Vector3.ONE * 0.018, GOLD, 6)
+	shape._turned([Vector2(0, 0.71), Vector2(0.125, 0.71), Vector2(0.135, 0.695), Vector2(0.112, 0.64), Vector2(0.112, 0.59)] as Array[Vector2],
+		HAT, NAVY, 18)
+	shape._turned([Vector2(0.115, 0.625), Vector2(0.115, 0.6)] as Array[Vector2], HAT, GOLD, 18)
+	_egg(shape, HAT * Vector3(0.095, 0.6, 0), Vector3(0.055, 0.014, 0.085), BLACK, 12)
+
+static func _girl(shape: RefCounted) -> void:
+	_person(shape, 0.33, 0.155, ROSE)
+	_egg(shape, Vector3(-0.022, 0.44, 0), Vector3(0.115, 0.115, 0.125), HAIR, 12)
+	_pair(shape, Vector3(-0.03, 0.44, 0.155), Vector3(0.05, 0.055, 0.05), HAIR)
+	_pair(shape, Vector3(-0.03, 0.455, 0.118), Vector3(0.03, 0.035, 0.014), WHITE, 6)
+
+static func _round_tree(shape: RefCounted) -> void:
+	shape._coat = shape.BARE
+	shape._turned([Vector2(0.055, 0.5), Vector2(0.055, 0.2), Vector2(0.08, 0.07), Vector2(0.11, 0)] as Array[Vector2], Transform3D.IDENTITY, shape.WOOD.darkened(0.35), 12)
+	shape._coat = shape.PAINT
+	_egg(shape, Vector3(0, 0.68, 0), Vector3(0.33, 0.33, 0.33), LEAF, 18)
+	for apple in [Vector3(0.2, 0.86, 0.12), Vector3(-0.12, 0.92, 0.17), Vector3(0.04, 0.72, 0.32), Vector3(-0.27, 0.72, 0.15), Vector3(0.29, 0.66, 0.1),
+			Vector3(-0.16, 0.88, -0.17), Vector3(0.12, 0.84, -0.24), Vector3(-0.05, 0.62, -0.32)]:
+		_egg(shape, apple, Vector3.ONE * 0.045, RED, 8)
+
+static func _bush(shape: RefCounted) -> void:
+	for ball in [[Vector3(-0.19, 0.19, 0.03), 0.19], [Vector3(0.19, 0.18, -0.04), 0.18], [Vector3(0, 0.25, -0.07), 0.21], [Vector3(0.03, 0.17, 0.14), 0.17]]:
+		_egg(shape, ball[0], Vector3.ONE * ball[1], LIGHT_LEAF, 14)
+	for flower in [Vector3(-0.24, 0.33, 0.08), Vector3(-0.1, 0.25, 0.19), Vector3(0.06, 0.42, 0), Vector3(0.24, 0.31, 0.03), Vector3(0.11, 0.24, 0.26), Vector3(-0.07, 0.38, -0.17), Vector3(0.24, 0.26, -0.17)]:
+		_egg(shape, flower + Vector3(0, 0.03, 0), Vector3.ONE * 0.04, WHITE, 6)
+
+## As long as its cell, so that fences in a row are one.
+static func _fence(shape: RefCounted) -> void:
+	shape._coat = shape.BARE
+	for y in [0.13, 0.27]:
+		shape._box(Vector3(0, y, 0), Vector3(1, 0.065, 0.05), shape.WOOD, 0.01)
+	shape._coat = shape.PAINT
+	for x in [-1 / 3.0, 0, 1 / 3.0]:
+		shape._turned([Vector2(0, 0.46), Vector2(0.02, 0.45), Vector2(0.065, 0.38), Vector2(0.065, 0)] as Array[Vector2], Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), WHITE, 12)
+
+static func _car(shape: RefCounted) -> void:
+	shape._coat = shape.WORN
+	shape._box(Vector3(0, 0.2, 0), Vector3(0.84, 0.17, 0.42), SKY, 0.06)
+	shape._box(Vector3(-0.06, 0.34, 0), Vector3(0.42, 0.18, 0.36), GLASS, 0.05)
+	shape._box(Vector3(-0.06, 0.43, 0), Vector3(0.36, 0.06, 0.36), WHITE, 0.028)
+	shape._coat = shape.PAINT
+	for x in [-0.25, 0.25]:
+		for side in [-1, 1]:
+			var place := Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(x, 0.1, side * 0.2))
+			shape._turned([Vector2(0.04, 0.03), Vector2(0.085, 0.03), Vector2(0.1, 0.015), Vector2(0.1, -0.03)] as Array[Vector2], place, BLACK, 14)
+			shape._turned([Vector2(0, 0.036), Vector2(0.03, 0.036), Vector2(0.045, 0.028)] as Array[Vector2], place, WHITE, 10)
+	_pair(shape, Vector3(0.41, 0.22, 0.13), Vector3(0.03, 0.04, 0.04), STRAW, 8)
+	_pair(shape, Vector3(-0.41, 0.22, 0.14), Vector3(0.02, 0.03, 0.03), RED, 8)
+
+static func _windmill(shape: RefCounted) -> void:
+	shape._coat = shape.BARE
+	shape._turned([Vector2(0.3, 0.12), Vector2(0.33, 0.1), Vector2(0.33, 0)] as Array[Vector2], Transform3D.IDENTITY, shape.WOOD.darkened(0.2))
+	shape._coat = shape.PAINT
+	shape._turned([Vector2(0.19, 1.0), Vector2(0.29, 0.1)] as Array[Vector2], Transform3D.IDENTITY, WHITE)
+	shape._turned([Vector2(0, 1.27), Vector2(0.07, 1.245), Vector2(0.16, 1.14), Vector2(0.23, 1.0), Vector2(0.225, 0.97), Vector2(0.17, 0.97)] as Array[Vector2], Transform3D.IDENTITY, RED)
+	for turn in 4:
+		var facing := Basis(Vector3.UP, turn * PI / 2)
+		shape._box(facing * Vector3(0, 0.62, 0.238), Vector3(0.1, 0.13, 0.04), BLUE, 0, facing)
+	# The sails look between two sides of the cell, so they are never seen from their edge.
+	var ahead := Basis(Vector3.UP, PI / 4) * Basis(Vector3.RIGHT, -0.2)
+	var hub := Vector3(0, 1.05, 0) + ahead * Vector3(0, 0, 0.23)
+	for blade in 4:
+		var turn := ahead * Basis(Vector3.BACK, blade * PI / 2 + 0.5)
+		shape._coat = shape.BARE
+		shape._box(hub + turn * Vector3(0, 0.22, 0), Vector3(0.04, 0.44, 0.035), shape.WOOD, 0, turn)
+		shape._coat = shape.WORN
+		shape._box(hub + turn * Vector3(0.075, 0.275, 0), Vector3(0.16, 0.33, 0.024), WHITE, 0.008, turn)
+	shape._coat = shape.PAINT
+	_egg(shape, hub, Vector3.ONE * 0.05, GOLD)
+
+static func _pond(shape: RefCounted) -> void:
+	var first: int = shape._vertices.size()
+	shape._turned([Vector2(0.86, 0.05), Vector2(0.88, 0.075), Vector2(0.94, 0.075), Vector2(0.98, 0.05), Vector2(1, 0)] as Array[Vector2], Transform3D.IDENTITY, BANK, 36)
+	shape._turned([Vector2(0, 0.05), Vector2(0.87, 0.05)] as Array[Vector2], Transform3D.IDENTITY, WATER, 36)
+	for ring in [0.66, 0.36]:
+		shape._turned([Vector2(ring, 0.052), Vector2(ring + 0.035, 0.052)] as Array[Vector2], Transform3D.IDENTITY, FOAM, 36)
+	_reshape(shape, first, Vector3(0.94, 1, 0.42), Transform3D.IDENTITY)
+	for i in range(first, shape._vertices.size()):
+		shape._vertices[i].z += 0.06 * cos(shape._vertices[i].x * 3.4)
+
+## The ridge lies along x, with a door below each end of it.
+static func _barn(shape: RefCounted) -> void:
+	var long := 0.76
+	var knee := Vector2(0.44, 0.88)
+	var eave := Vector2(0.62, 0.52)
+	var ridge := Vector2(0, 1.08)
+	shape._coat = shape.WORN
+	shape._box(Vector3(0, eave.y / 2, 0), Vector3(long * 2, eave.y, eave.x * 2), RED)
+	shape._coat = shape.PAINT
+	for side in [-1, 1]:
+		var gable := [Vector2(-eave.x, eave.y - 0.04), Vector2(-eave.x, eave.y), Vector2(-knee.x, knee.y), ridge, knee, eave, Vector2(eave.x, eave.y - 0.04)]
+		var first: int = shape._vertices.size()
+		for corner in gable:
+			var place := Vector3(side * long, corner.y, corner.x)
+			shape._point(place, Vector3(side, 0, 0), RED, shape._on_wood(place, Vector3.RIGHT))
+		for i in range(1, gable.size() - 1):
+			shape._three(first, first + i, first + i + 1)
+		var facing := Basis(Vector3.UP, side * PI / 2)
+		shape._box(Vector3(side * long, 0.24, 0), Vector3(0.52, 0.48, 0.03), WHITE, 0, facing)
+		for half in [-0.12, 0.12]:
+			shape._box(Vector3(side * long, 0.24, 0) + facing * Vector3(half, 0, 0.01), Vector3(0.19, 0.4, 0.03), RED.darkened(0.2), 0, facing)
+			for lean in [-0.44, 0.44]:
+				shape._box(Vector3(side * long, 0.24, 0) + facing * Vector3(half, 0, 0.022), Vector3(0.035, 0.42, 0.02), WHITE, 0, facing * Basis(Vector3.BACK, lean))
+		shape._box(Vector3(side * long, 0.74, 0), Vector3(0.24, 0.22, 0.03), WHITE, 0, facing)
+		shape._box(Vector3(side * long, 0.74, 0), Vector3(0.17, 0.15, 0.05), BLACK, 0, facing)
+		for x in [-0.42, 0, 0.42]:
+			shape._box(Vector3(x, 0.28, side * eave.x), Vector3(0.22, 0.24, 0.03), WHITE, 0)
+			shape._box(Vector3(x, 0.28, side * eave.x), Vector3(0.15, 0.17, 0.05), GLASS, 0)
+	shape._coat = shape.WORN
+	for side in [-1, 1]:
+		for part in [[ridge, knee], [knee, eave + (eave - knee) * 0.2]]:
+			var down: Vector2 = part[1] - part[0]
+			var middle: Vector2 = (part[0] + part[1]) / 2 + Vector2(-down.y, down.x).normalized() * 0.03
+			shape._box(Vector3(0, middle.y, side * middle.x), Vector3(long * 2 + 0.18, 0.07, down.length() + 0.05), SLATE, 0.025, Basis(Vector3.RIGHT, -side * down.angle()))
+	shape._box(Vector3(0, 1.14, 0), Vector3(0.24, 0.2, 0.24), WHITE)
+	shape._box(Vector3(0, 1.26, 0), Vector3(0.32, 0.07, 0.32), RED)
+
+## Two pairs of pegs of bare wood, with painted hooves.
+static func _legs(shape: RefCounted, along: Array, side: float, wide: float, high: float, hoof: Color) -> void:
+	for x in along:
+		for z in [-side, side]:
+			var place := Transform3D(Basis.IDENTITY, Vector3(x, 0, z))
+			shape._coat = shape.BARE
+			shape._turned([Vector2(wide, high), Vector2(wide, 0.05)] as Array[Vector2], place, shape.WOOD, 10)
+			shape._coat = shape.PAINT
+			shape._turned([Vector2(wide + 0.004, 0.05), Vector2(wide + 0.004, 0)] as Array[Vector2], place, hoof, 10)
+
+## The same egg on both sides.
+static func _pair(shape: RefCounted, middle: Vector3, half: Vector3, color: Color, parts := 10) -> void:
+	for side in [-1, 1]:
+		_egg(shape, middle * Vector3(1, 1, side), half, color, parts)
+
+static func _egg(shape: RefCounted, middle: Vector3, half: Vector3, color: Color, parts := 12) -> void:
+	var line: Array[Vector2] = []
+	var rows := maxi(3, parts / 2)
+	for i in rows + 1:
+		line.append(Vector2.from_angle(PI / 2 - PI * i / rows))
+	var first: int = shape._vertices.size()
+	shape._turned(line, Transform3D.IDENTITY, color, parts)
+	_reshape(shape, first, half, Transform3D(Basis.IDENTITY, middle))
+
+## Stretches what was added since `first`, and puts it in its place.
+static func _reshape(shape: RefCounted, first: int, scale: Vector3, place: Transform3D) -> void:
+	for i in range(first, shape._vertices.size()):
+		shape._vertices[i] = place * (shape._vertices[i] * scale)
+		shape._normals[i] = place.basis * (shape._normals[i] / scale).normalized()
+		shape._places_on_wood[i] = shape._on_wood(shape._vertices[i], shape._normals[i])
+
+## A round part through these stops, with round ends, where the paint wears off. Each stop is [middle, half of its height and of its width]. `aside` is the
+## direction of the width.
+static func _limb(shape: RefCounted, stops: Array, color: Color, parts := 12, aside := Vector3.BACK) -> void:
+	var rings := []
+	for i in stops.size():
+		var ahead: Vector3 = (stops[mini(i + 1, stops.size() - 1)][0] - stops[maxi(i - 1, 0)][0]).normalized()
+		rings.append([stops[i][0], stops[i][1], ahead])
+	for end in 2:
+		var last: Array = rings.back() if end else rings[0]
+		for angle in [PI / 6, PI / 3, PI / 2]:
+			var size: Vector2 = last[1]
+			var ring := [last[0] + last[2] * minf(size.x, size.y) * sin(angle) * (1 if end else -1), size * cos(angle), last[2]]
+			if end:
+				rings.append(ring)
+			else:
+				rings.push_front(ring)
+	var first: int = shape._vertices.size()
+	var coat: Vector2 = shape._coat
+	for i in rings.size():
+		shape._coat = Vector2(coat.x, 0 if i in range(2, rings.size() - 2) else coat.y)
+		for part in parts + 1:
+			var out := Vector2.from_angle(part * TAU / parts)
+			var place: Vector3 = _on_ring(rings[i], out, aside)
+			var along: Vector3 = _on_ring(rings[mini(i + 1, rings.size() - 1)], out, aside) - _on_ring(rings[maxi(i - 1, 0)], out, aside)
+			var around: Vector3 = _on_ring([Vector3.ZERO, rings[clampi(i, 1, rings.size() - 2)][1], rings[i][2]], out.orthogonal(), aside)
+			var normal := along.cross(around).normalized()
+			if normal.dot(_on_ring([Vector3.ZERO, Vector2.ONE, rings[i][2]], out, aside)) < 0:
+				normal = -normal
+			if i in [0, rings.size() - 1]:
+				normal = rings[i][2] * (1 if i else -1)
+			shape._point(place, normal, color, shape._on_wood(place, normal))
+	shape._coat = coat
+	for i in rings.size() - 1:
+		for part in parts:
+			var at := first + i * (parts + 1) + part
+			shape._four([at, at + 1, at + parts + 2, at + parts + 1])
+
+static func _on_ring(ring: Array, out: Vector2, aside: Vector3) -> Vector3:
+	return ring[0] + aside.cross(ring[2]).normalized() * out.x * ring[1].x + aside * out.y * ring[1].y

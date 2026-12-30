@@ -8,6 +8,7 @@ const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
 const Saved := preload("res://saved.gd")
+const Scenery := preload("res://scenery.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Traffic := preload("res://tests/traffic.gd")
 const Trains := preload("res://trains.gd")
@@ -18,7 +19,7 @@ const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
 const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "tunnel", "road", "station", "end_stop"]
-static var TOYS := TRACK + ["tree", "house"]
+static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
 
 var check := preload("res://tests/check.gd").new()
 
@@ -626,7 +627,7 @@ func _random_table() -> Hands:
 	for i in 12:
 		_drop(hands, TRACK.pick_random(), hands.layout.spot(_track_of(hands), 0.5).origin)
 	for i in 6:
-		_drop(hands, ["tree", "house"].pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
+		_drop(hands, (["tree", "house"] + Scenery.ALL.keys()).pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
 	for attempt in 200:
 		if hands.has_train_in_box() and hands.layout.pieces:
 			var train := _train(hands, hands.layout.spot(_track_of(hands), 0.5).origin)
