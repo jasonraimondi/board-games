@@ -1,0 +1,48 @@
+To make a picture again, give an image tool the pictures of 4 and 64 as references and three texts: SAME, STYLE and the text of the picture. 2, 4 and 64 were made first, together on one sheet, without SAME. Then scale the square result to 400x400.
+
+SAME: The references show two other toys from the same handmade series. Keep from them, exactly: the clay, the way of making, the camera, the height of the view, the scale, the place in the picture, the light and the soft shadow. Do not copy their house, colors or background: the new toy is a different home.
+
+STYLE: a photograph of a handmade miniature toy made of soft modeling clay. Round, chubby, thick shapes, slightly uneven with fine fingerprints, matte surface, bright cheerful colors. Few, big details, because the picture is seen very small.
+VIEW: a three-quarter view, slightly from above, exactly as in the references. One single home stands on its own round flat clay base, which is about 70 percent as wide as the picture. Home and base together are complete, never cut off, in the middle of the picture, with free background on all sides. The camera, the height of the view and the scale never change.
+LIGHT: soft studio light from the upper left, one soft shadow to the right on the ground.
+FRAME: a square picture that is filled to all four edges by one seamless plain studio paper of a single strong color. The bottom right corner of the picture is calm, empty paper.
+NEVER: no text, no letters, no numbers, no signs, no logos, no border, no frame, no watermark, no people, no animals, no table edge.
+
+2.
+a caveman's tent of the stone age, a pointed tent of brown animal hides over crossed poles, with two big curved white mammoth tusks at its entrance and a campfire in front. Background: strong burnt orange.
+
+4.
+a log cabin, low and wide, of thick round brown logs that cross at the corners, with a steep snow-covered roof, a stone chimney, one door and one warm lit window. Background: pale ice blue.
+
+8.
+a round stone cottage: a low circular house of big round grey field stones under one huge golden thatched roof, a wide cone like a big straw hat that hangs down low, with a small arched red wooden door and one round window. A tiny vegetable patch. Base: green grass. Background: strong fresh leaf green.
+
+16.
+a medieval half-timbered house: tall and narrow, three floors, each upper floor sticking out over the one below, white plaster with bold dark brown timber beams in crosses, and a very steep red tile roof. A small wooden barrel beside the door. Base: grey cobblestones. Background: strong mustard yellow.
+
+32.
+a small stone castle: pale grey stone, a square wall with four thick round corner towers with battlements, a higher square keep in the middle, two pointed blue cone roofs, two small plain red flags, and a big arched wooden gate. Base: green grass with a ring of blue water around the castle. Background: strong violet purple.
+
+64.
+a tall colorful Victorian house, turquoise and white, with a round corner turret with a pointed purple roof, steep gables, a porch with white columns and a red front door. Background: bright candy pink.
+
+128.
+a brick town house of the 1920s: one tall, slim, straight block of dark red brick with four floors and a flat roof with a heavy cream cornice, rows of tall windows with cream frames, stone steps up to a black front door, and a round wooden water tank on the roof. One old black street lamp. Base: grey paving. Background: warm pale cream.
+
+256.
+a suburban family house of the 1950s: long, low and wide, one single floor, with pastel yellow walls, a broad low white roof, a big picture window, a small brick chimney, and an attached garage with a white door. In front of the garage a rounded red 1950s car. One round tree. Base: bright green lawn with a grey driveway. Background: strong turquoise.
+
+512.
+a modern villa of white concrete and glass: two long flat white boxes stacked across each other, the upper one sticking far out to one side over the terrace, with big dark blue glass walls and warm light inside. In front a rectangular bright blue swimming pool with two tiny sun loungers. Everything is straight, flat and wide. Base: pale stone. Background: strong coral red.
+
+1024.
+a green smart home: a big wedge-shaped house of light wood and glass, a clear triangle seen from the front. One huge slanting roof runs from high up at the left down to the ground at the right; its upper half is covered with a few large shiny dark blue solar panels, and its lower half is a lush green garden with flowers and small bushes. Beside the house a white wind turbine with three blades that is taller than the house. Base: green meadow. Background: bright lemon yellow.
+
+2048.
+the gleaming prize home of the near future, still on Earth: a tall sky house. One slim white stem like a flower stalk rises from the base and carries, high up, one big round curved white house with shining polished gold bands, a gold domed roof with a gold spire, a row of large round windows with warm golden light, and a round balcony all around. From the balcony long green hanging gardens with pink flowers fall down. A spiral stair winds up around the stem to a small door. Splendid, precious and joyful, white and gold. It is a house, not a flying saucer. Base: green garden with a small golden path. Background: deep royal blue.
+
+4096.
+a home on the planet Mars: one big clear glass dome with a small cosy white house with a door and two green trees inside it, joined by a short white tube to one smaller white round dome, and beside it a tall shiny white and red rocket that stands upright on its fins, much higher than the dome. Base: rusty red Mars sand with small craters and red rocks. Background: dusty dark rose brown.
+
+8192.
+a floating home among the stars, the end of the journey: clearly a cosy family house, no flying saucer. A white two-floor house with a steep blue roof, a chimney, a round-topped golden front door with a small porch, and many windows with warm yellow light, joined to a garden with green trees and flowers under a big clear glass dome. House and garden stand on a small round floating island of white and gold with two gentle blue glowing jets below, and the island hovers freely in space, with nothing below it. Around it a few big chubby clay stars in yellow and one small ringed planet. There is no base on the ground. Background: black night blue.
