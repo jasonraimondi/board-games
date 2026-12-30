@@ -2,7 +2,7 @@ extends RefCounted
 
 const CHALK := Color("f6f1e3")
 const CHALK_DIM := Color("c3cfbd")
-const DARK := Color("26302a")
+const DARK := Color("2e2520")
 const GOOD := Color("9be08c")
 const BAD := Color("ff9c7a")
 ## The height of a digit or capital in Roboto, as a part of the font size.

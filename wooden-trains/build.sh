@@ -49,12 +49,14 @@ case "$mode" in
         run 'Saving passed' --headless --script res://tests/saving.gd
         run 'More passed' --headless --script res://tests/more.gd
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000
+        run 'Wood passed' --headless --script res://tests/wood.gd
         run 'Table passed' --headless --script res://tests/table.gd --quit-after 60000
         ;;
     play) "$godot" --import --headless; exec "$godot" ;;
     pictures)
         "$godot" --headless --import
         run 'Pictures saved' --script res://tests/pictures.gd -- "${2:?Name a folder}"
+        run 'Wood pictures saved' --script res://tests/wood_pictures.gd -- "$2"
         ;;
     apk)
         apk="$PWD/build/wooden-trains-debug.apk"

@@ -21,13 +21,15 @@ const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
 ## A piece in the hand is drawn this much larger, and so is its shadow.
 const LIFTED_SIZE := 1.12
-const FLOOR := Color("7f9a78")
+## What is seen where no floor is drawn.
+const FLOOR := Color("8c5530")
 
 var camera := TableCamera.new()
 var sun := DirectionalLight3D.new()
 ## 0 to 4. Each keeps the savings of the ones before it.
 var setting := 0
-var _painted := Shapes.painted()
+var _painted := Shapes.wood()
+var _lying := Shapes.wood(true)
 var _pale := Shapes.pale()
 var _track := {}
 var _preview := {}
@@ -55,13 +57,17 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_light()
-	_ground = _flat(Shapes.box(Vector3(60, 0.01, 60), FLOOR))
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(60, 60)
+	_ground = _flat(floor_mesh)
+	_ground.material_override = Shapes.floorboards()
+	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ground)
 	add_child(_tray)
 	for kind in Kinds.ALL.keys() + OTHER_SHAPES:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in LINES
-		_track[kind] = _many(mesh, _painted, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
+		_track[kind] = _many(mesh, _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
 		if is_line:
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -74,7 +80,11 @@ func _ready() -> void:
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_marks = _many(Shapes.mark(), plain, 32, STANDING)
 	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_trees = _many(Shapes.tree(), _painted, 40, STANDING)
+	# Made now, because the first train of a color must not cost a frame.
+	for color in Shapes.TRAIN_COLORS.size():
+		for car in Trains.CARS.size():
+			_car_mesh(car, color)
+	_trees = _many(Shapes.tree(), _lying, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
 	# Eight trains in the air, each with its landing place, are the most.
 	_car_blobs = _blobs(Trains.MOST * 2 * Trains.CARS.size(), STANDING)

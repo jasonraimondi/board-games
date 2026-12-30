@@ -4,17 +4,27 @@ extends RefCounted
 
 const Kinds := preload("res://kinds.gd")
 
-const WOOD := Color("dcb074")
-const GROOVE := Color("a5743c")
-const DARK := Color("3b3330")
+const WOOD := Color("d6ab7e")
+const GROOVE := Color("966c43")
+const SEAM := Color("7d5a35")
+const DARK := Color("2b2624")
+const FLOOR_PALE := Color("a96c40")
+const FLOOR_DARK := Color("734426")
 const STEEL := Color("c9c3b8")
 const GOLD := Color("e0a51e")
-const TRAIN_COLORS := [Color("c8322b"), Color("2f6db5"), Color("3f8f5a"), Color("6a4aa0"),
-	Color("e8792b"), Color("e58fb0"), Color("2fb3b0"), Color("55565e")]
+const RED := Color("b8302a")
+const BLUE := Color("2c5f9e")
+const GREEN := Color("4c7a34")
+const CREAM := Color("efe0bf")
+const WALL := Color("dcb283")
+const GLASS := Color("4f7390")
+const TRAIN_COLORS := [Color("bf332d"), Color("2f66b0"), Color("3f9350"), Color("7148a8"),
+	Color("ffc800"), Color("e68fb4"), Color("2fb0ae"), Color("4b4c55")]
 ## Across the track: distance from the middle and height.
-const PROFILE: Array[Vector2] = [Vector2(-0.22, 0), Vector2(-0.22, 0.08), Vector2(-0.205, 0.1), Vector2(-0.175, 0.1), Vector2(-0.17, 0.06),
-	Vector2(-0.13, 0.06), Vector2(-0.125, 0.1), Vector2(0.125, 0.1), Vector2(0.13, 0.06), Vector2(0.17, 0.06), Vector2(0.175, 0.1),
-	Vector2(0.205, 0.1), Vector2(0.22, 0.08), Vector2(0.22, 0)]
+const PROFILE: Array[Vector2] = [Vector2(-0.22, 0), Vector2(-0.22, 0.072), Vector2(-0.214, 0.09), Vector2(-0.2, 0.1),
+	Vector2(-0.178, 0.1), Vector2(-0.17, 0.092), Vector2(-0.17, 0.06), Vector2(-0.13, 0.06), Vector2(-0.13, 0.092), Vector2(-0.122, 0.1),
+	Vector2(0.122, 0.1), Vector2(0.13, 0.092), Vector2(0.13, 0.06), Vector2(0.17, 0.06), Vector2(0.17, 0.092), Vector2(0.178, 0.1),
+	Vector2(0.2, 0.1), Vector2(0.214, 0.09), Vector2(0.22, 0.072), Vector2(0.22, 0)]
 const RAIL_HEIGHT := 0.06
 ## The inner and outer distance of an outline from the middle of the track. It lies just above the track beside it.
 const OUTLINE := Vector2(0.36, 0.46)
@@ -30,6 +40,16 @@ const PAINT_ON_TOP := 0.106
 ## The painted arrow along the way that a switch is set to: half its width, half that of its head, and the length of its head.
 const WAY := Color("2e8b4a")
 const WAY_SIZE := Vector3(0.075, 0.2, 0.34)
+## What the wood shader reads from UV2: paint, and how much of it is worn off.
+const BARE := Vector2(0, 0)
+const PAINT := Vector2(1, 0)
+const WORN := Vector2(1, 1)
+const ROUND := 0.035
+const TURNED_PARTS := 20
+const SMOOTH_ANGLE := 1.0
+const COUPLING_HEIGHT := 0.2
+## Turns the axis of a turned part from up to forward.
+const ALONG := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 ## The middle of a car's height, where a tap on it is judged.
 const CAR_MIDDLE := 0.33
 
@@ -37,6 +57,27 @@ var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
+var _places_on_wood := PackedVector2Array()
+var _coats := PackedVector2Array()
+## The coat of what is added next.
+var _coat := BARE
+
+## The material of all toys. `is_varied` is for pieces that lie still: each gets its own part of the grain.
+static func wood(is_varied := false) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://wood.gdshader")
+	material.set_shader_parameter("grain", preload("res://grain.png"))
+	material.set_shader_parameter("bare", WOOD)
+	material.set_shader_parameter("is_varied", 1.0 if is_varied else 0.0)
+	return material
+
+static func floorboards() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://floor.gdshader")
+	material.set_shader_parameter("grain", preload("res://grain.png"))
+	material.set_shader_parameter("pale", FLOOR_PALE)
+	material.set_shader_parameter("dark", FLOOR_DARK)
+	return material
 
 static func painted() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -58,21 +99,49 @@ static func track(kind: String) -> ArrayMesh:
 	var length: float = Kinds.ALL[kind].length
 	var parts := 1 if kind == "straight" else CURVE_PARTS
 	var spots := range(parts + 1).map(func(i): return Kinds.spot(kind, Vector2i.ZERO, 0, lerpf(JOINT_GAP, length - JOINT_GAP, float(i) / parts)))
+	shape._sweep(spots)
+	shape._peg(spots.back())
+	return shape._finish()
+
+## Track through these spots, with the grain along it and closed ends.
+func _sweep(spots: Array) -> void:
+	var slopes := _slopes(PROFILE)
+	var around := 0.0
 	for side in PROFILE.size() - 1:
 		var left := PROFILE[side]
 		var right := PROFILE[side + 1]
-		var color := GROOVE if minf(left.y, right.y) == RAIL_HEIGHT else WOOD
-		var across := (right - left).normalized()
-		for part in parts:
-			var from: Transform2D = spots[part]
-			var to: Transform2D = spots[part + 1]
-			var out: Vector2 = -(from.y + to.y).normalized() * across.y
-			shape._quad([_on(from, left), _on(to, left), _on(to, right), _on(from, right)], Vector3(out.x, across.x, out.y), color)
-		for end in [[spots[0], -1], [spots[parts], 1]]:
+		var is_groove := is_equal_approx(minf(left.y, right.y), RAIL_HEIGHT)
+		var along := 0.0
+		var first := _vertices.size()
+		for i in spots.size():
+			var spot: Transform2D = spots[i]
+			if i > 0:
+				along += spot.origin.distance_to(spots[i - 1].origin)
+			for edge in 2:
+				var corner: Vector2 = [left, right][edge]
+				var slope: Vector2 = slopes[side][edge]
+				var out := spot.y * slope.x
+				var color := GROOVE if is_groove else WOOD.darkened(0.3) if corner.y == 0 else WOOD
+				_point(_on(spot, corner), Vector3(out.x, slope.y, out.y), color, Vector2(along, around + edge * left.distance_to(right)))
+		around += left.distance_to(right)
+		for i in spots.size() - 1:
+			var at := first + i * 2
+			_four([at, at + 2, at + 3, at + 1])
+		for end in [[spots[0], -1], [spots.back(), 1]]:
 			var facing: Vector2 = end[0].x * end[1]
-			shape._quad([_on(end[0], Vector2(left.x, 0)), _on(end[0], left), _on(end[0], right), _on(end[0], Vector2(right.x, 0))],
-				Vector3(facing.x, 0, facing.y), WOOD)
-	return shape._finish()
+			_quad([_on(end[0], Vector2(left.x, 0)), _on(end[0], left), _on(end[0], right), _on(end[0], Vector2(right.x, 0))],
+				Vector3(facing.x, 0, facing.y), WOOD.darkened(0.1))
+
+## The outline of the peg that holds two pieces together, drawn on top of the piece at this end.
+func _peg(end: Transform2D) -> void:
+	var line: Array[Vector2] = [Vector2(0, -0.03)]
+	for i in 13:
+		line.append(Vector2(-0.092, 0) + Vector2.from_angle(lerpf(-0.64, 0.64 - TAU, i / 12.0)) * 0.05)
+	line.append(Vector2(0, 0.03))
+	for i in line.size() - 1:
+		var aside := (line[i + 1] - line[i]).normalized().orthogonal() * 0.006
+		_quad([line[i] - aside, line[i + 1] - aside, line[i + 1] + aside, line[i] + aside].map(func(corner):
+			return _on(Transform2D(end.x, end.y, end * Vector2(corner.x, 0)), Vector2(corner.y, 0.101))), Vector3.UP, SEAM)
 
 ## A flat frame around a piece of track, wide enough to be seen around a finger.
 static func outline(kind: String) -> ArrayMesh:
@@ -203,40 +272,92 @@ static func _on(spot: Transform2D, corner: Vector2) -> Vector3:
 static func engine(color: Color) -> ArrayMesh:
 	var shape := new()
 	shape._wheels()
-	shape._box(Vector3(0, 0.2, 0), Vector3(0.8, 0.1, 0.26), color.darkened(0.25))
-	shape._lying(Vector3(0.13, 0.36, 0), 0.13, 0.46, color)
-	shape._lying(Vector3(0.38, 0.36, 0), 0.09, 0.05, WOOD)
-	shape._rod(Vector3(0.24, 0.53, 0), 0.055, 0.16, DARK)
-	shape._rod(Vector3(0.05, 0.5, 0), 0.05, 0.08, GOLD)
-	shape._box(Vector3(-0.23, 0.42, 0), Vector3(0.28, 0.34, 0.28), color)
-	shape._box(Vector3(-0.23, 0.43, 0.141), Vector3(0.16, 0.13, 0.005), DARK)
-	shape._box(Vector3(-0.23, 0.43, -0.141), Vector3(0.16, 0.13, 0.005), DARK)
-	shape._box(Vector3(-0.23, 0.61, 0), Vector3(0.36, 0.05, 0.36), color.lightened(0.12))
+	shape._holder(-0.415)
+	shape._coat = WORN
+	shape._box(Vector3(-0.02, 0.2, 0), Vector3(0.76, 0.1, 0.25), color.darkened(0.2))
+	shape._box(Vector3(-0.23, 0.41, 0), Vector3(0.28, 0.36, 0.28), color)
+	shape._box(Vector3(-0.23, 0.61, 0), Vector3(0.38, 0.07, 0.38), color, 0.03)
+	shape._coat = PAINT
+	shape._turned([Vector2(0, 0.35), Vector2(0.09, 0.35), Vector2(0.118, 0.338), Vector2(0.13, 0.31), Vector2(0.13, -0.1)], Transform3D(ALONG, Vector3(0, 0.37, 0)), color)
+	shape._turned([Vector2(0, 0.71), Vector2(0.03, 0.71), Vector2(0.065, 0.7), Vector2(0.07, 0.68), Vector2(0.07, 0.655), Vector2(0.045, 0.63), Vector2(0.045, 0.45)],
+		Transform3D(Basis.IDENTITY, Vector3(0.23, 0, 0)), DARK)
+	shape._turned([Vector2(0, 0.555), Vector2(0.03, 0.548), Vector2(0.05, 0.525), Vector2(0.055, 0.48)], Transform3D(Basis.IDENTITY, Vector3(0.04, 0, 0)), GOLD)
+	for side in [-1, 1]:
+		for x in [-0.285, -0.175]:
+			shape._box(Vector3(x, 0.46, side * 0.141), Vector3(0.085, 0.13, 0.004), DARK, 0)
+	shape._box(Vector3(-0.371, 0.46, 0), Vector3(0.004, 0.13, 0.16), DARK, 0)
+	shape._coat = BARE
+	shape._turned([Vector2(0, 0.41), Vector2(0.045, 0.405), Vector2(0.075, 0.385), Vector2(0.08, 0.35)], Transform3D(ALONG, Vector3(0, 0.37, 0)), WOOD)
 	return shape._finish()
 
 static func wagon(color: Color) -> ArrayMesh:
 	var shape := new()
 	shape._wheels()
-	shape._box(Vector3(0, 0.2, 0), Vector3(0.76, 0.1, 0.26), WOOD)
-	shape._box(Vector3(0, 0.38, 0), Vector3(0.7, 0.26, 0.3), color)
-	shape._box(Vector3(0, 0.525, 0), Vector3(0.64, 0.03, 0.24), color.lightened(0.15))
-	shape._lying(Vector3(0.43, 0.2, 0), 0.035, 0.14, STEEL)
+	shape._holder(-0.395)
+	shape._holder(0.395)
+	shape._turned([Vector2(0.016, 0.47), Vector2(0.016, 0.4)], Transform3D(ALONG, Vector3(0, COUPLING_HEIGHT, 0)), DARK)
+	var ball: Array[Vector2] = []
+	for i in 7:
+		ball.append(Vector2.from_angle(PI / 2 - PI * i / 6) * 0.042)
+	shape._turned(ball, Transform3D(Basis.IDENTITY, Vector3(0.47, COUPLING_HEIGHT, 0)), STEEL)
+	shape._coat = BARE
+	shape._box(Vector3(0, 0.2, 0), Vector3(0.76, 0.08, 0.26), WOOD)
+	shape._coat = WORN
+	shape._box(Vector3(0, 0.38, 0), Vector3(0.72, 0.28, 0.3), color)
+	shape._box(Vector3(0, 0.53, 0), Vector3(0.75, 0.06, 0.34), color)
 	return shape._finish()
 
 static func tree() -> ArrayMesh:
 	var shape := new()
-	shape._rod(Vector3(0, 0.1, 0), 0.06, 0.2, GROOVE)
-	for part in 3:
-		shape._cone(Vector3(0, 0.32 + part * 0.2, 0), 0.25 - part * 0.06, 0.3, Color("3f7d46").lightened(part * 0.08))
+	shape._turned([Vector2(0.07, 0.32), Vector2(0.055, 0.2), Vector2(0.075, 0.12), Vector2(0.11, 0.07), Vector2(0.12, 0.03), Vector2(0.11, 0)],
+		Transform3D.IDENTITY, WOOD.darkened(0.2))
+	shape._coat = PAINT
+	for tier in [[0.3, 0.29, 0.4], [0.56, 0.235, 0.36], [0.8, 0.175, 0.38]]:
+		var low: float = tier[0]
+		var wide: float = tier[1]
+		var high: float = tier[2]
+		var line: Array[Vector2] = []
+		for part in [[0, 1], [0.12, 0.98], [0.24, 0.86], [0.5, 0.55], [0.82, 0.29], [0.96, 0.18], [1, 0.1], [0.94, 0.03], [0.8, 0]]:
+			line.append(Vector2(part[0] * wide, low + part[1] * high))
+		shape._turned(line, Transform3D.IDENTITY, GREEN)
 	return shape._finish()
 
-## Two cells long.
+## Two cells long, with a door and windows at the front and the back.
 static func house() -> ArrayMesh:
 	var shape := new()
-	shape._box(Vector3(0, 0.25, 0), Vector3(1.5, 0.5, 0.6), Color("efe0bf"))
-	shape._box(Vector3(0, 0.56, 0), Vector3(1.6, 0.12, 0.7), Color("b8302a"))
-	shape._box(Vector3(0, 0.68, 0), Vector3(1.6, 0.12, 0.36), Color("b8302a"))
+	var half := Vector3(0.78, 0.66, 0.33)
+	var pitch := deg_to_rad(38)
+	var peak := half.y + half.z * tan(pitch)
+	shape._box(Vector3(0, half.y / 2, 0), Vector3(half.x * 2, half.y, half.z * 2), WALL)
+	for end in [-1, 1]:
+		var corners := [Vector3(end * half.x, half.y - 0.03, -half.z), Vector3(end * half.x, peak, 0), Vector3(end * half.x, half.y - 0.03, half.z)]
+		var first: int = shape._vertices.size()
+		for corner in corners:
+			shape._point(corner, Vector3(end, 0, 0), WALL, _on_wood(corner, Vector3.RIGHT))
+		shape._three(first, first + 1, first + 2)
+		shape._window(Vector3(end * half.x, 0.44, 0), Basis(Vector3.UP, end * PI / 2))
+	var long := half.z / cos(pitch) + 0.09
+	shape._coat = WORN
+	for side in [-1, 1]:
+		var turn := Basis(Vector3.RIGHT, side * pitch)
+		shape._box(Vector3(0, peak + 0.05, 0) + turn * Vector3(0, 0, side * long / 2), Vector3(half.x * 2 + 0.2, 0.07, long), RED, 0.025, turn)
+	shape._box(Vector3(0.42, peak + 0.04, -0.12), Vector3(0.16, 0.3, 0.16), RED.darkened(0.25))
+	for side in [-1, 1]:
+		var facing := Basis(Vector3.UP, 0.0 if side == 1 else PI)
+		for x in [-0.46, 0.46]:
+			shape._window(Vector3(x, 0.37, side * half.z), facing)
+		shape._coat = PAINT
+		shape._box(Vector3(0, 0.17, side * half.z), Vector3(0.24, 0.34, 0.02), BLUE, 0)
+		shape._turned([Vector2(0, 0.01), Vector2(0.12, 0.01), Vector2(0.12, 0)], Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(0, 0.34, side * half.z)), BLUE)
+		shape._box(Vector3(side * 0.07, 0.2, side * (half.z + 0.015)), Vector3(0.03, 0.03, 0.02), GOLD, 0)
 	return shape._finish()
+
+func _window(middle: Vector3, facing: Basis) -> void:
+	_coat = PAINT
+	_box(middle, Vector3(0.26, 0.26, 0.03), CREAM, 0, facing)
+	for x in [-0.055, 0.055]:
+		for y in [-0.055, 0.055]:
+			_box(middle + facing * Vector3(x, y, 0.015), Vector3(0.09, 0.09, 0.006), GLASS, 0, facing)
 
 static func box(size: Vector3, color: Color) -> ArrayMesh:
 	var shape := new()
@@ -244,54 +365,111 @@ static func box(size: Vector3, color: Color) -> ArrayMesh:
 	return shape._finish()
 
 func _wheels() -> void:
+	_coat = PAINT
 	for x in [-0.25, 0.25]:
 		for side in [-1, 1]:
-			_add(_cylinder(0.09, 0.09, 0.036), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(x, RAIL_HEIGHT + 0.09, side * 0.15)), DARK)
-			_add(_cylinder(0.03, 0.03, 0.05), Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(x, RAIL_HEIGHT + 0.09, side * 0.15)), STEEL)
+			var place := Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(x, RAIL_HEIGHT + 0.095, side * 0.15))
+			_turned([Vector2(0.03, 0.014), Vector2(0.06, 0.014), Vector2(0.068, 0.02), Vector2(0.086, 0.017), Vector2(0.095, 0.006), Vector2(0.095, -0.018)], place, DARK, 14)
+			_turned([Vector2(0, 0.032), Vector2(0.022, 0.028), Vector2(0.034, 0.014)], place, STEEL, 10)
 
-func _box(middle: Vector3, size: Vector3, color: Color) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	_add(mesh, Transform3D(Basis.IDENTITY, middle), color)
+## Holds the magnet of a coupling.
+func _holder(x: float) -> void:
+	_coat = PAINT
+	_box(Vector3(x, COUPLING_HEIGHT, 0), Vector3(0.05, 0.08, 0.1), DARK, 0.015)
 
-func _rod(middle: Vector3, radius: float, length: float, color: Color) -> void:
-	_add(_cylinder(radius, radius, length), Transform3D(Basis.IDENTITY, middle), color)
+## A block with rounded edges, on which paint wears off if the coat says so.
+func _box(middle: Vector3, size: Vector3, color: Color, rounding := ROUND, turn := Basis.IDENTITY) -> void:
+	var half := size / 2
+	rounding = minf(rounding, half[half.min_axis_index()] * 0.9)
+	var coat := _coat
+	var found := {}
+	for signs in [Vector3(-1, -1, -1), Vector3(1, -1, -1), Vector3(-1, 1, -1), Vector3(1, 1, -1), Vector3(-1, -1, 1), Vector3(1, -1, 1), Vector3(-1, 1, 1), Vector3(1, 1, 1)]:
+		for toward in [Vector3.RIGHT, Vector3.UP, Vector3.BACK, Vector3(1, 1, 0), Vector3(0, 1, 1), Vector3(1, 0, 1), Vector3.ONE]:
+			if rounding == 0 and toward.length_squared() > 1:
+				continue
+			var normal: Vector3 = (toward * signs).normalized()
+			var place: Vector3 = signs * (half - Vector3.ONE * rounding) + normal * rounding
+			_coat = coat if toward.length_squared() > 1 else Vector2(coat.x, 0)
+			found[[signs, toward]] = _point(middle + turn * place, turn * normal, color, _on_wood(middle + place, normal))
+	_coat = coat
+	for axis in 3:
+		var one := Vector3.ZERO
+		one[axis] = 1
+		var next := Vector3.ZERO
+		next[(axis + 1) % 3] = 1
+		var last := Vector3.ZERO
+		last[(axis + 2) % 3] = 1
+		for side in [-1, 1]:
+			_four([next + last, last - next, -next - last, next - last].map(func(corner): return found[[corner + one * side, one]]))
+			for other in [-1, 1]:
+				if rounding > 0:
+					var edge: Vector3 = next * side + last * other
+					for toward in [next, last]:
+						_four([found[[edge + one, toward]], found[[edge - one, toward]], found[[edge - one, next + last]], found[[edge + one, next + last]]])
+	if rounding > 0:
+		for key in found:
+			if key[1] == Vector3.ONE:
+				var ring := [Vector3.RIGHT, Vector3(1, 1, 0), Vector3.UP, Vector3(0, 1, 1), Vector3.BACK, Vector3(1, 0, 1)]
+				for i in 6:
+					_three(found[key], found[[key[0], ring[i]]], found[[key[0], ring[(i + 1) % 6]]])
 
-func _lying(middle: Vector3, radius: float, length: float, color: Color) -> void:
-	_add(_cylinder(radius, radius, length), Transform3D(Basis(Vector3.BACK, PI / 2), middle), color)
+## Turned on a lathe: the line gives radius and height from the top down, and `place` puts its axis, up, where it belongs.
+func _turned(line: Array[Vector2], place: Transform3D, color: Color, parts := TURNED_PARTS) -> void:
+	var slopes := _slopes(line)
+	for part in line.size() - 1:
+		var first := _vertices.size()
+		for i in parts + 1:
+			var out := Vector2.from_angle(i * TAU / parts)
+			for edge in 2:
+				var corner := line[part + edge]
+				var slope: Vector2 = slopes[part][edge]
+				_point(place * Vector3(out.x * corner.x, corner.y, out.y * corner.x), place.basis * Vector3(out.x * slope.x, slope.y, out.y * slope.x), color,
+					Vector2(corner.y, i * 0.6 / parts) + Vector2(place.origin.x, place.origin.z))
+		for i in parts:
+			var at := first + i * 2
+			_four([at, at + 1, at + 3, at + 2])
 
-func _cone(middle: Vector3, radius: float, length: float, color: Color) -> void:
-	_add(_cylinder(0, radius, length), Transform3D(Basis.IDENTITY, middle), color)
+## The normals at both ends of each part of a line. Parts that meet at a small angle look like one curve, in which the longer part
+## keeps its own direction.
+static func _slopes(line: Array[Vector2]) -> Array:
+	var own := range(line.size() - 1).map(func(i): return -(line[i + 1] - line[i]).orthogonal())
+	var found := []
+	for i in own.size():
+		var ends := []
+		for beside in [i - 1, i + 1]:
+			var normal: Vector2 = own[i] * own[i].length()
+			if beside >= 0 and beside < own.size() and absf(own[i].angle_to(own[beside])) < SMOOTH_ANGLE:
+				normal += own[beside] * own[beside].length()
+			ends.append(normal.normalized())
+		found.append(ends)
+	return found
 
-static func _cylinder(top: float, bottom: float, length: float) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = top
-	mesh.bottom_radius = bottom
-	mesh.height = length
-	mesh.radial_segments = 16
-	mesh.rings = 0
-	return mesh
+## Where a point of a block lies on the wood that it was cut from.
+static func _on_wood(place: Vector3, normal: Vector3) -> Vector2:
+	return Vector2(place.y, place.z) if absf(normal.x) > 0.8 else Vector2(place.x, place.z + place.y * 0.7)
 
-func _add(mesh: PrimitiveMesh, place: Transform3D, color: Color) -> void:
-	var arrays := mesh.get_mesh_arrays()
-	var first := _vertices.size()
-	for i in arrays[Mesh.ARRAY_VERTEX].size():
-		_vertices.append(place * arrays[Mesh.ARRAY_VERTEX][i])
-		_normals.append(place.basis * arrays[Mesh.ARRAY_NORMAL][i])
-		_colors.append(color)
-	for index in arrays[Mesh.ARRAY_INDEX]:
-		_indices.append(first + index)
+func _point(place: Vector3, normal: Vector3, color: Color, on_wood: Vector2) -> int:
+	_vertices.append(place)
+	_normals.append(normal)
+	_colors.append(color)
+	_places_on_wood.append(on_wood)
+	_coats.append(_coat)
+	return _vertices.size() - 1
+
+func _four(at: Array) -> void:
+	_three(at[0], at[1], at[2])
+	_three(at[0], at[2], at[3])
+
+## The front of a triangle is the side on which its corners run clockwise.
+func _three(a: int, b: int, c: int) -> void:
+	var facing := (_vertices[b] - _vertices[a]).cross(_vertices[c] - _vertices[a])
+	if facing.length_squared() < 1e-14:
+		return
+	var is_clockwise := facing.dot(_normals[a] + _normals[b] + _normals[c]) < 0
+	_indices.append_array([a, b, c] if is_clockwise else [a, c, b])
 
 func _quad(corners: Array, normal: Vector3, color: Color) -> void:
-	var first := _vertices.size()
-	for corner in corners:
-		_vertices.append(corner)
-		_normals.append(normal)
-		_colors.append(color)
-	# The front of a triangle is the side on which its corners run clockwise.
-	var is_clockwise: bool = (corners[1] - corners[0]).cross(corners[2] - corners[0]).dot(normal) < 0
-	for i in [0, 1, 2, 0, 2, 3] if is_clockwise else [0, 2, 1, 0, 3, 2]:
-		_indices.append(first + i)
+	_four(corners.map(func(corner): return _point(corner, normal, color, _on_wood(corner, normal))))
 
 func _finish() -> ArrayMesh:
 	var arrays := []
@@ -299,6 +477,8 @@ func _finish() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = _vertices
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
+	arrays[Mesh.ARRAY_TEX_UV] = _places_on_wood
+	arrays[Mesh.ARRAY_TEX_UV2] = _coats
 	arrays[Mesh.ARRAY_INDEX] = _indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

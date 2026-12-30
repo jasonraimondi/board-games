@@ -5,7 +5,7 @@ config/name="Wooden Trains"
 config/icon="res://icon.svg"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
-boot_splash/bg_color=Color(0.36, 0.42, 0.36, 1)
+boot_splash/bg_color=Color(0.55, 0.33, 0.19, 1)
 boot_splash/show_image=false
 
 [audio]
@@ -33,7 +33,7 @@ textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=2048
-environment/defaults/default_clear_color=Color(0.36, 0.42, 0.36, 1)
+environment/defaults/default_clear_color=Color(0.55, 0.33, 0.19, 1)
 
 [importer_defaults]
 texture={
