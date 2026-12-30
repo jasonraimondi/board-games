@@ -12,10 +12,21 @@ const START := 0.35
 const REACH_END := 2.0
 ## Once a line has joined other track, only a finger this near to its end takes it up again, not one that goes on around the loop.
 const REACH_TAKE_BACK := 2.5
-## A finger that lifts this near to an open end closes the gap.
+## A finger that lifts this near to the start of its own line closes the loop. It also joins an open end of other track that lies
+## this near ahead of the line.
 const REACH_CLOSE := 4.0
+## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
+const REACH_JOIN := 2.0
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
+## No more track than this is added to close a gap.
+const CLOSE_LENGTH := 12.0
+## The search for a way gives up after this many tries, so that no frame takes long.
+const CLOSE_EFFORT := 300
+## The game takes the least new track to close a gap. An end counts as this much further for each cell between it and the finger, and
+## each cell of track that is taken back counts a little.
+const FAR_END_COST := 6.0
+const TAKEN_COST := 0.15
 
 ## A train that is dropped this near to track lands on it.
 const REACH_TRACK := 1.25

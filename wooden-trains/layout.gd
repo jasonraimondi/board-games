@@ -10,6 +10,8 @@ static var _poses := _all_poses()
 var pieces := {}
 ## By id, the train that has the piece. It cannot be taken.
 var busy := {}
+## The trains that lost their track. Each has its cells.
+var loose_trains := []
 ## Changes with every piece that comes or goes.
 var version := 0
 var _owners := {}
@@ -70,12 +72,10 @@ func release(piece: Dictionary) -> void:
 		_owners.erase(place)
 	version += 1
 
-## Where a lifted piece fits near this point: with the most joints, then the nearest, then in its own turn. If it fits nowhere, that
-## is its old place.
-func best_place(piece: Dictionary, at: Vector2) -> Dictionary:
-	var best := piece
-	var most := -1
-	var nearest := INF
+## The places where a lifted piece fits near this point, each with its joints and the distance of its middle: around the point, and
+## at every open end within reach of it.
+func places_near(piece: Dictionary, at: Vector2) -> Array:
+	var found := []
 	var own := owner_of(piece.cell)
 	for i in 4:
 		var turn: int = (piece.turn + i) % 4
@@ -83,23 +83,30 @@ func best_place(piece: Dictionary, at: Vector2) -> Dictionary:
 		var corner: Vector2 = at - pose.middle
 		var from := Vector2i((corner - Vector2.ONE * Feel.REACH_PLACE).ceil())
 		var to := Vector2i((corner + Vector2.ONE * Feel.REACH_PLACE).floor())
+		var cells := {}
 		for x in range(from.x, to.x + 1):
 			for y in range(from.y, to.y + 1):
-				var cell := Vector2i(x, y)
-				var distance := corner.distance_to(cell)
-				if distance > Feel.REACH_PLACE or not pose.cells.all(func(part): return owner_of(cell + part) in [0, own]):
-					continue
-				var joints: int = pose.ends.filter(func(end): return next(end + Vector3i(x * 2, y * 2, 0)) != Vector2i.ZERO).size()
-				if joints > most or joints == most and distance < nearest - 0.001:
-					most = joints
-					nearest = distance
-					best = {"kind": piece.kind, "cell": cell, "turn": turn}
-	return best
+				if corner.distance_to(Vector2(x, y)) <= Feel.REACH_PLACE:
+					cells[Vector2i(x, y)] = true
+		for loose in loose_ends():
+			if at.distance_to(Kinds.place_of(loose)) <= Feel.REACH_JOIN:
+				for end in pose.ends:
+					if (end.z + 2) % 4 == loose.z:
+						cells[Vector2i(loose.x - end.x, loose.y - end.y) / 2] = true
+		for cell in cells:
+			if pose.cells.all(func(part): return owner_of(cell + part) in [0, own]):
+				var joints: Array = pose.ends.map(func(end): return end + Vector3i(cell.x * 2, cell.y * 2, 0)).filter(func(end): return next(end) != Vector2i.ZERO)
+				found.append({"place": {"kind": piece.kind, "cell": cell, "turn": turn}, "joints": joints, "distance": corner.distance_to(cell)})
+	return found
 
 func clear() -> void:
 	busy.clear()
 	for id in pieces.keys():
 		take(id)
+
+## Whether a train stands on the piece or has claimed it.
+func is_in_use(id: int) -> bool:
+	return busy.has(id) or loose_trains.any(func(train): return cells_of(id).any(func(cell): return train.cells.has(cell)))
 
 func ends(id: int) -> Array[Vector3i]:
 	return Kinds.ends(pieces[id].kind, pieces[id].cell, pieces[id].turn)

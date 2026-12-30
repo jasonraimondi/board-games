@@ -82,6 +82,20 @@ func _run() -> void:
 	_touch(Vector2(4.6, 0.5), true, 2)
 	_drag(Vector2(12.2, 0.4), 2)
 	await _picture("together", [Vector2(6.5, 5.6), Vector2(12.2, 0.4)])
+	main._press("clear")
+	for line in [[1, 7, 3], [10, 15, 4], [2, 7, 8], [9, 14, 8], [9, 10, 1]]:
+		for x in range(line[0], line[1]):
+			main.hands.layout.put("straight", Vector2i(x, line[2]), 0)
+	_place_train(Vector2(3, 3.5))
+	main.hands.trains.all[0].goes = false
+	_hold(1, Vector2(9.5, 1.5))
+	_drag(Vector2(7.8, 9.3), 1)
+	_touch(Vector2(7.3, 3.5), true, 2)
+	_drag(Vector2(8.8, 4.0), 2)
+	await _picture("snap", [Vector2(7.8, 9.3), Vector2(8.8, 4.0)])
+	_touch(Vector2(7.8, 9.3), false, 1)
+	_touch(Vector2(8.8, 4.0), false, 2)
+	await _picture("snapped")
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
 	print("Pictures saved")

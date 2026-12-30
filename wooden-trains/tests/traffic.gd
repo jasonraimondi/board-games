@@ -90,7 +90,7 @@ func _random_layouts() -> void:
 	var open := 0
 	for i in LAYOUTS:
 		var hands := Hands.new()
-		for stroke in randi_range(1, 5):
+		for stroke in randi_range(2, 5):
 			_draw(hands, _oval() if randf() < 0.6 else _wander())
 		for attempt in 300:
 			if hands.layout.pieces and hands.has_train_in_box():

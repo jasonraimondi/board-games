@@ -21,6 +21,7 @@ func _init() -> void:
 	_bad_files()
 	_crash()
 	_in_hand()
+	_older_file()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -190,15 +191,27 @@ func _in_hand() -> void:
 	hands.up(2, Vector2(4, 0.5))
 	check.same(_seen(_again(hands)).trains.keys(), [1], "and so is one whose place another train has taken")
 
+## Written by the game before it had bends, with trains that ride either way and one that is loose.
+func _older_file() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/table-4c15113.json")
+	var hands := _read(text)
+	var wanted: Dictionary = JSON.parse_string(text)
+	check.same(hands.layout.pieces.keys().map(func(id): return [id, hands.layout.pieces[id].kind, hands.layout.pieces[id].cell, hands.layout.pieces[id].turn]),
+		wanted.pieces.map(func(piece): return [int(piece.id), piece.kind, Vector2i(piece.cell[0], piece.cell[1]), int(piece.turn)]), "a table of an older game has the same pieces")
+	check.same([hands.layout.pieces.size(), hands.trains.all.map(func(train): return [train.color, train.way, train.track[0], snappedf(train.at, 0.001)])],
+		[38, [[0, 1, Vector2i(9, 1), 0.033], [1, -1, Vector2i(16, 1), 0.667], [3, 1, Vector2i(40, -1), 1.321]]], "and the same trains")
+	check.same(hands.trains.loose.map(func(train): return [train.color, train.stands[0].origin.snappedf(0.01), train.cells.size()]), [[2, Vector2(8.5, 3.62), 4]], "also the loose one")
+
 func _random_tables() -> void:
 	seed(29)
 	var wrong := 0
 	var astray := 0
-	var had := {"pieces": 0, "on track": 0, "loose": 0, "backward": 0, "held pieces": 0, "held trains": 0, "negative": 0, "far": 0}
+	var had := {"pieces": 0, "bends": 0, "on track": 0, "loose": 0, "backward": 0, "held pieces": 0, "held trains": 0, "negative": 0, "far": 0}
 	for table in TABLES:
 		var hands := _random_table()
 		var wanted := _seen(hands)
 		had.pieces += hands.layout.pieces.size()
+		had.bends += hands.layout.pieces.values().filter(func(piece): return piece.kind.begins_with("bend")).size()
 		had["on track"] += hands.trains.all.size()
 		had.loose += hands.trains.loose.size()
 		had.backward += hands.trains.all.filter(func(train): return train.way < 0).size()

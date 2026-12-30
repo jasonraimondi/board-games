@@ -38,17 +38,35 @@ func hold(finger: int, at: Vector2) -> void:
 	for stroke in strokes.values():
 		stroke.lose(id)
 	trains.free_piece(id)
-	held[finger] = {"at": at, "from": at, "id": id, "piece": layout.lift(id)}
+	held[finger] = {"at": at, "from": at, "id": id, "piece": layout.lift(id), "known": {}}
 
-## Where the piece that this finger holds would land.
-func landing(finger: int) -> Dictionary:
+## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it.
+func drop_of(finger: int) -> Dictionary:
 	var it: Dictionary = held[finger]
-	return it.piece if it.at.distance_to(it.from) < Feel.START else layout.best_place(it.piece, it.at)
+	if it.at.distance_to(it.from) < Feel.START:
+		return {"place": it.piece, "put": [], "joins": []}
+	return Laying.drop(layout, it.piece, it.at, it.known)
+
+func landing(finger: int) -> Dictionary:
+	return drop_of(finger).place
 
 func _lay(finger: int, place: Dictionary) -> void:
 	layout.release(held[finger].piece)
 	held.erase(finger)
 	layout.put(place.kind, place.cell, place.turn)
+
+## The open ends that a lift of any finger would join, and those that a line has just reached.
+func joins() -> Array:
+	var found := []
+	for stroke in strokes.values():
+		var plan: Dictionary = stroke.plan()
+		if plan:
+			found.append(plan.join)
+		elif stroke.is_drawing and layout.next(stroke.end()) != Vector2i.ZERO:
+			found.append(stroke.end())
+	for finger in held:
+		found.append_array(drop_of(finger).joins)
+	return found
 
 func _begin(finger: int, at: Vector2) -> void:
 	var stroke := Laying.begin(layout, at, strokes.values())
@@ -114,7 +132,10 @@ func up(finger: int, at: Vector2) -> void:
 			train.color = carried[finger].color
 			trains.add(train)
 	elif held.has(finger):
-		_lay(finger, landing(finger))
+		var drop := drop_of(finger)
+		_lay(finger, drop.place)
+		for piece in drop.put:
+			layout.put(piece[0], piece[1], piece[2])
 	elif _taps.has(finger) and _taps[finger][0] in trains.all:
 		_taps[finger][0].goes = not _taps[finger][0].goes
 	cancel(finger)

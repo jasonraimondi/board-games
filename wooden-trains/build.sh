@@ -43,6 +43,7 @@ case "$mode" in
     test)
         "$godot" --headless --import
         run 'Track passed' --headless --script res://tests/track.gd
+        run 'Joining passed' --headless --script res://tests/joining.gd
         run 'Traffic passed' --headless --script res://tests/traffic.gd
         run 'People passed' --headless --script res://tests/people.gd
         run 'Saving passed' --headless --script res://tests/saving.gd

@@ -26,6 +26,7 @@ var _track := {}
 var _preview := {}
 var _outline := {}
 var _held := {}
+var _marks: MultiMeshInstance3D
 var _trees: MultiMeshInstance3D
 var _tree_blobs: MultiMeshInstance3D
 var _car_blobs: MultiMeshInstance3D
@@ -58,6 +59,10 @@ func _ready() -> void:
 		_outline[kind] = _many(Shapes.outline(kind), _pale, 16, STANDING)
 		_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_held[kind] = _many(mesh, _painted, 16, STANDING)
+	var plain := Shapes.painted()
+	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_marks = _many(Shapes.mark(), plain, 32, STANDING)
+	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trees = _many(Shapes.tree(), _painted, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
 	# Eight trains in the air, each with its landing place, are the most.
@@ -172,7 +177,7 @@ func _follow_camera() -> void:
 	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * 2 * out)
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -191,6 +196,7 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_follow_camera()
 	_show_track(hands)
 	_show_held(hands)
+	_show_marks(hands)
 	_car_count = 0
 	for train in hands.trains.all + hands.trains.loose:
 		_show_train(hands.trains.cars(train), train.color, 0.0, _painted)
@@ -216,6 +222,8 @@ func _show_track(hands: Hands) -> void:
 			for id in plan.take:
 				leaving[id] = true
 			coming.append_array(plan.put)
+	for finger in hands.held:
+		coming.append_array(hands.drop_of(finger).put)
 	var now := [hands.layout.get_instance_id(), hands.layout.version, leaving, coming]
 	if now == _shown:
 		return
@@ -245,6 +253,12 @@ func _show_held(hands: Hands) -> void:
 				places.append([kind, place.cell, place.turn])
 		_held[kind].multimesh.visible_instance_count = fingers.size()
 		_fill({kind: _outline[kind]}, places)
+
+func _show_marks(hands: Hands) -> void:
+	var joins := hands.joins().slice(0, _marks.multimesh.instance_count)
+	for i in joins.size():
+		_marks.multimesh.set_instance_transform(i, _pose(Transform2D(0, Kinds.place_of(joins[i])), 0.12))
+	_marks.multimesh.visible_instance_count = joins.size()
 
 func _fill(kinds: Dictionary, pieces: Array) -> void:
 	for kind in kinds:

@@ -47,6 +47,7 @@ func _run() -> void:
 	_window()
 	_two_people()
 	_hold_and_move()
+	_joining()
 	_hold_or_not()
 	_palms()
 	_glide_around()
@@ -455,7 +456,7 @@ func _lying() -> Array:
 	return all
 
 func _outlines() -> Array:
-	return main.view._outline.values().map(func(many): return many.multimesh.visible_instance_count)
+	return main.view._outline.values().map(func(many): return many.multimesh.visible_instance_count).filter(func(count): return count > 0)
 
 func _hold_and_move() -> void:
 	for cell in [[2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [3, 6], [4, 6], [6, 6], [7, 6]]:
@@ -469,7 +470,7 @@ func _hold_and_move() -> void:
 	_wait(350 - 3 * FRAME)
 	check.same(main.hands.held, {}, "a finger that rests a little less than 0.35 seconds lifts nothing")
 	_wait(4 * FRAME)
-	check.same([main.hands.held.size(), _pieces(), _outlines()], [1, drawn.size() - 1, [1, 0]], "a finger that rests lifts the piece below it, and an outline shows its old place")
+	check.same([main.hands.held.size(), _pieces(), _outlines()], [1, drawn.size() - 1, [1]], "a finger that rests lifts the piece below it, and an outline shows its old place")
 	check.same(main.view._held.straight.multimesh.visible_instance_count, 1, "and it is drawn in the hand")
 	_move(finger, _seen(Vector2(5.5, 6.2)))
 	check.same(main.hands.landing(main.hands.held.keys()[0]), {"kind": "straight", "cell": Vector2i(5, 6), "turn": 0}, "it is offered the gap between two lines")
@@ -479,7 +480,7 @@ func _hold_and_move() -> void:
 	_frame([[other, CANCELED, 0, 0]])
 	var wanted := before + [["straight", Vector2i(5, 6), 0]]
 	wanted.erase(["straight", Vector2i(4, 2), 0])
-	check.yes(wanted.all(func(piece): return piece in _lying()) and _lying().size() == drawn.size() + 1 and _outlines() == [0, 0], "and it lands there")
+	check.yes(wanted.all(func(piece): return piece in _lying()) and _lying().size() == drawn.size() + 1 and _outlines() == [], "and it lands there")
 	_clear()
 	for x in range(2, 7):
 		main.hands.layout.put("straight", Vector2i(x, 2), 0)
@@ -498,10 +499,31 @@ func _hold_and_move() -> void:
 	_wait(400)
 	finger = _hold(Vector2(6.5, 2.5))
 	_move(finger, BOX)
-	check.same(_outlines(), [0, 0], "over a box there is no landing place")
+	check.same(_outlines(), [], "over a box there is no landing place")
 	_up(finger, BOX)
 	before.erase(["straight", Vector2i(6, 2), 0])
 	check.same([_lying(), main.hands.layout.is_free(Vector2i(6, 2)), main.hands.held], [before, true, {}], "in a box the piece is put away")
+	_clear()
+
+func _rings() -> int:
+	return main.view._marks.multimesh.visible_instance_count
+
+func _joining() -> void:
+	for line in [[2, 7, 3], [10, 14, 4], [2, 7, 8], [9, 14, 8], [9, 10, 1]]:
+		for x in range(line[0], line[1]):
+			main.hands.layout.put("straight", Vector2i(x, line[2]), 0)
+	var before := _pieces()
+	check.same(_rings(), 0, "no ring without a finger")
+	var finger := _draw([Vector2(7.3, 3.5), Vector2(8.8, 4.0)], false)
+	check.same([_shown_preview(), _rings()], [1, 1], "a line near another end shows the missing piece and a ring")
+	check.same(main.hands.joins(), [Vector3i(20, 9, 2)], "around the end that it will join")
+	var held := _hold(Vector2(9.5, 1.5))
+	_move(held, _seen(Vector2(7.8, 8.9)))
+	check.same([_shown_preview(), _rings()], [2, 3], "a held piece shows both ends of its gap, and the piece that is still missing")
+	_up(held, _seen(Vector2(7.8, 8.9)))
+	_up(finger, _seen(Vector2(8.8, 4.0)))
+	check.same([_rings(), _shown_preview(), main.hands.layout.loose_ends().size(), _pieces()], [0, 0, 4, before + 2], "both lines are joined after the lift")
+	check.same(main.hands.layout.pieces.values().filter(func(piece): return piece.kind == "bend_right").map(func(piece): return piece.cell), [Vector2i(7, 3)], "one with a bend")
 	_clear()
 
 func _hold_or_not() -> void:

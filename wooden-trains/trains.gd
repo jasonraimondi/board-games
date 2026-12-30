@@ -35,6 +35,7 @@ var loose: Array[Train] = []
 
 func _init(on: Layout) -> void:
 	layout = on
+	layout.loose_trains = loose
 
 func clear() -> void:
 	all.clear()

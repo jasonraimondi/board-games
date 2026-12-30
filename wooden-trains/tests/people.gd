@@ -155,7 +155,9 @@ func _near_toys(hands: Hands) -> Vector2:
 	return Vector2(randf_range(0, FIELD.x), randf_range(0, FIELD.y))
 
 func _count(pieces: Array) -> Dictionary:
-	var found := {"straight": 0, "curve": 0}
+	var found := {}
+	for kind in Kinds.ALL:
+		found[kind] = 0
 	for piece in pieces:
 		found[piece.kind] += 1
 	return found
@@ -171,7 +173,7 @@ func _others(hands: Hands, finger: int) -> Array:
 func _four_people() -> void:
 	seed(3)
 	var wrong := {"cells": 0, "pieces": 0, "trains": 0, "others": 0}
-	var seen := {"lifts": 0, "moves": 0, "back": 0, "away": 0, "canceled": 0, "loose": 0, "loose again on track": 0, "trains": 0}
+	var seen := {"lifts": 0, "moves": 0, "back": 0, "away": 0, "canceled": 0, "loose": 0, "loose again on track": 0, "trains": 0, "added": 0}
 	for table in TABLES:
 		var hands := Hands.new()
 		var at := {}
@@ -214,6 +216,10 @@ func _four_people() -> void:
 					before[own.piece.kind] -= 1
 				else:
 					var place: Dictionary = hands.landing(finger) if own else {}
+					var added: Array = hands.drop_of(finger).put if own else []
+					for piece in added:
+						before[piece[0]] += 1
+					seen.added += added.size()
 					hands.up(finger, at[finger])
 					is_same_count = stroke == null
 					if own:

@@ -6,6 +6,9 @@ extends RefCounted
 
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
+## A bend is two arcs that move the track one cell sideways over three cells.
+const BEND_RADIUS := 2.5
+const BEND_LENGTH := 2 * BEND_RADIUS * 0.6435011088
 const ALL := {
 	"straight": {
 		"cells": [Vector2i(0, 0)],
@@ -18,6 +21,18 @@ const ALL := {
 		"ends": [Vector3i(0, 1, 2), Vector3i(3, 4, 1)],
 		"length": CURVE_RADIUS * PI / 2,
 		"middle": Vector2(0.5, 0.5),
+	},
+	"bend_right": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 3, 0)],
+		"length": BEND_LENGTH,
+		"middle": Vector2(1, 0.5),
+	},
+	"bend_left": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, -1), Vector2i(2, -1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, -1, 0)],
+		"length": BEND_LENGTH,
+		"middle": Vector2(1, -0.5),
 	},
 }
 
@@ -60,5 +75,12 @@ static func spot(kind: String, cell: Vector2i, turn: int, along: float) -> Trans
 	if kind == "curve":
 		angle = along / CURVE_RADIUS
 		place = Vector2(-0.5, CURVE_RADIUS) + Vector2(sin(angle), -cos(angle)) * CURVE_RADIUS
+	elif kind != "straight":
+		var side := 1 if kind == "bend_right" else -1
+		var is_past := along > BEND_LENGTH / 2
+		angle = (BEND_LENGTH - along if is_past else along) / BEND_RADIUS
+		var gone := Vector2(sin(angle), 1 - cos(angle)) * BEND_RADIUS
+		place = (Vector2(2.5, 1) - gone if is_past else gone - Vector2(0.5, 0)) * Vector2(1, side)
+		angle *= side
 	var quarter := turn * PI / 2
 	return Transform2D(angle + quarter, place.rotated(quarter) + Vector2(cell) + Vector2(0.5, 0.5))

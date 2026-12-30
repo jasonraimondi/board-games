@@ -25,7 +25,7 @@ func _pieces() -> void:
 	check.same(Kinds.cells("curve", Vector2i(4, 2), 0), [Vector2i(4, 2), Vector2i(5, 2), Vector2i(5, 3)] as Array[Vector2i], "a curve's cells")
 	check.same(Kinds.cells("curve", Vector2i(5, 4), 1), [Vector2i(5, 4), Vector2i(5, 5), Vector2i(4, 5)] as Array[Vector2i], "a turned curve's cells")
 	var wrong := 0
-	for kind in ["straight", "curve"]:
+	for kind in Kinds.ALL:
 		for turn in 4:
 			var cell := Vector2i(7, 5)
 			var ends := Kinds.ends(kind, cell, turn)
@@ -42,8 +42,11 @@ func _pieces() -> void:
 				var after := Kinds.spot(kind, cell, turn, length * (i + 1) / 20.0)
 				if absf(before.origin.distance_to(after.origin) - length / 20) > 0.001:
 					wrong += 1
-				if Vector2i(before.origin.lerp(after.origin, 0.5).floor()) not in Kinds.cells(kind, cell, turn):
-					wrong += 1
+				var middle := before.origin.lerp(after.origin, 0.5)
+				# The side of a curve touches its fourth cell.
+				for side in [0.0] if kind == "curve" else [-0.22, 0.0, 0.22]:
+					if Vector2i((middle + before.x.orthogonal() * side).floor()) not in Kinds.cells(kind, cell, turn):
+						wrong += 1
 	check.same(wrong, 0, "every path runs from end to end, inside its cells, with its stated length")
 	var layout := Layout.new()
 	var id := layout.put("curve", Vector2i(3, 3), 0)

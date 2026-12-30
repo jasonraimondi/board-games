@@ -19,6 +19,8 @@ const RAIL_HEIGHT := 0.06
 ## The inner and outer distance of an outline from the middle of the track. It lies just above the track beside it.
 const OUTLINE := Vector2(0.36, 0.46)
 const OUTLINE_HEIGHT := 0.11
+## A ring around an open end that is about to be joined.
+const MARK := Color("ffd23f")
 const JOINT_GAP := 0.012
 const CURVE_PARTS := 14
 ## The middle of a car's height, where a tap on it is judged.
@@ -47,7 +49,7 @@ static func pale() -> StandardMaterial3D:
 static func track(kind: String) -> ArrayMesh:
 	var shape := new()
 	var length: float = Kinds.ALL[kind].length
-	var parts := CURVE_PARTS if kind == "curve" else 1
+	var parts := 1 if kind == "straight" else CURVE_PARTS
 	var spots := range(parts + 1).map(func(i): return Kinds.spot(kind, Vector2i.ZERO, 0, lerpf(JOINT_GAP, length - JOINT_GAP, float(i) / parts)))
 	for side in PROFILE.size() - 1:
 		var left := PROFILE[side]
@@ -84,6 +86,14 @@ static func outline(kind: String) -> ArrayMesh:
 			var corners := [_on(spots[part], Vector2(band[0], OUTLINE_HEIGHT)), _on(spots[part + 1], Vector2(band[0], OUTLINE_HEIGHT)),
 				_on(spots[part + 1], Vector2(band[1], OUTLINE_HEIGHT)), _on(spots[part], Vector2(band[1], OUTLINE_HEIGHT))]
 			shape._quad(corners, Vector3.UP, Color.WHITE)
+	return shape._finish()
+
+static func mark() -> ArrayMesh:
+	var shape := new()
+	for part in 32:
+		var angles := [part, part + 1].map(func(i): return Vector2.from_angle(i * TAU / 32))
+		var corners := [angles[0] * 0.3, angles[1] * 0.3, angles[1] * 0.46, angles[0] * 0.46]
+		shape._quad(corners.map(func(corner): return Vector3(corner.x, 0, corner.y)), Vector3.UP, MARK)
 	return shape._finish()
 
 static func _on(spot: Transform2D, corner: Vector2) -> Vector3:
