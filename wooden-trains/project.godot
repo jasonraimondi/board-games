@@ -39,3 +39,6 @@ environment/defaults/default_clear_color=Color(0.55, 0.33, 0.19, 1)
 texture={
 "mipmaps/generate": true
 }
+wav={
+"compress/mode": 0
+}

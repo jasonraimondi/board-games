@@ -8,6 +8,7 @@ const Layout := preload("res://layout.gd")
 const Paint := preload("res://paint.gd")
 const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
+const Sound := preload("res://sound.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
 const View := preload("res://view.gd")
@@ -36,6 +37,7 @@ var hands := Hands.new()
 var view: View
 var speed: Speed
 var follow := Follow.new()
+var sound := Sound.new()
 var now := Time.get_ticks_msec
 var trouble := []
 ## The table before it was cleared, until new track lies on it.
@@ -71,6 +73,7 @@ func _ready() -> void:
 	if Board.is_on_device:
 		_start_board()
 	Layout.lean = Vector2(0, tan(TableCamera.TILT))
+	add_child(sound)
 	hands = Saved.read()
 	known = _toys()
 	view = View.new()
@@ -93,7 +96,9 @@ func _offer_menu() -> void:
 	if menu_offered or not Board.session.are_services_ready():
 		return
 	menu_offered = true
-	Board.pause.set_context(MENU)
+	var menu := MENU.duplicate(true)
+	menu.custom_buttons.append(sound.menu_button())
+	Board.pause.set_context(menu)
 
 func _menu_closed(result: BoardPauseResult) -> void:
 	# A train in a hand is kept where it stood, also by the save when Android pauses the app. Dropped touches would box it.
@@ -132,6 +137,7 @@ func _keep_table() -> void:
 
 ## The SDK stops reading touches under Board's menu, so the end of a held touch may never come.
 func _drop_touches() -> void:
+	sound.wake()
 	Board.ui_input.set_enabled(false)
 	Board.ui_input.set_enabled(true)
 	pressed.clear()
@@ -150,6 +156,7 @@ func _drop_fingers() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
+		sound.rest()
 		_save()
 	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		_drop_touches()
@@ -163,7 +170,12 @@ func _input(event: InputEvent) -> void:
 			hands.cancel(event.index)
 			_let_go(event.index)
 		elif event.pressed:
-			if now.call() >= calm_until and not KEPT.grow(8).has_point(event.position):
+			# Board says only when its menu closes, and not even that if someone taps beside it. So the sound rests from a touch on the
+			# settings button until the next touch elsewhere.
+			if KEPT.grow(8).has_point(event.position):
+				sound.rest()
+			elif now.call() >= calm_until:
+				sound.wake()
 				_down(event.index, event.position)
 		else:
 			_up(event.index, event.position)
@@ -392,6 +404,9 @@ func _press(button: String) -> void:
 			hands = Saved.from_text(cleared)
 			cleared = ""
 			view.camera.show_all(hands.layout.cells())
+		"sound":
+			sound.toggle()
+			menu_offered = false
 		"show all":
 			if not hands.is_drawing():
 				_stop_following()
@@ -431,6 +446,7 @@ func _process(delta: float) -> void:
 	active.trains.advance(minf(delta, 0.05))
 	if not speed:
 		_follow(minf(delta, 0.05))
+	sound.follow(active, delta, speed == null)
 	view.present(active, speed == null)
 
 func _draw() -> void:

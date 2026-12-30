@@ -51,9 +51,11 @@ case "$mode" in
         run 'More passed' --headless --script res://tests/more.gd
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000
         run 'Wood passed' --headless --script res://tests/wood.gd
+        run 'Sound passed' --headless --script res://tests/sound.gd
         run 'Table passed' --headless --script res://tests/table.gd --quit-after 60000
         ;;
     play) "$godot" --import --headless; exec "$godot" ;;
+    sounds) run 'Sounds made' --headless --script res://sounds/make.gd ;;
     pictures)
         "$godot" --headless --import
         run 'Pictures saved' --script res://tests/pictures.gd -- "${2:?Name a folder}"
@@ -67,5 +69,5 @@ case "$mode" in
         bash ../scripts/signer.sh apk "$apk" || { mv "$apk" "$apk.wrong-key"; exit 1; }
         shasum -a 256 "$apk"
         ;;
-    *) echo "Usage: build.sh test | play | pictures <folder> | apk" >&2; exit 2 ;;
+    *) echo "Usage: build.sh test | play | sounds | pictures <folder> | apk" >&2; exit 2 ;;
 esac

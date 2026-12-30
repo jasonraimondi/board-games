@@ -78,5 +78,12 @@ const SLIDE_WIDTH := 80.0
 ## Milliseconds after Board's menu closes in which a new touch does nothing.
 const AFTER_MENU := 300
 
+## The same sound begins at most once in this time. It is at its softest, in dB, right after that, and at its full level after a calm.
+const SOUND_GAP := 0.1
+const SOUND_CALM := 0.5
+const SOUND_SOFTEST := -9.0
+## The rolling of the trains swells and fades in this time.
+const ROLL_FADE := 0.3
+
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN_BRIDGE if kind == "bridge" else REACH_JOIN

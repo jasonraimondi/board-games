@@ -1,0 +1,128 @@
+extends Node
+
+## Watches the table and plays what happens on it.
+
+const Feel := preload("res://feel.gd")
+const Hands := preload("res://hands.gd")
+const Trains := preload("res://trains.gd")
+const SOUNDS := {
+	"click": preload("res://sounds/click.wav"),
+	"knock": preload("res://sounds/knock.wav"),
+	"bump": preload("res://sounds/bump.wav"),
+	"whistle": preload("res://sounds/whistle.wav"),
+	"roll": preload("res://sounds/roll.wav"),
+}
+
+static var path := "user://settings.cfg"
+
+var is_on := true
+## Board's menu may lie over the game, or the app is paused.
+var is_resting := false
+var players := {}
+var _clock := 0.0
+## By sound, when it last began.
+var _began := {}
+## The table as it was at the last look.
+var _table: Hands
+var _version := 0
+var _newest := 0
+var _holding := []
+## By train: {goes, waits}.
+var _trains := {}
+var _rolling := 0.0
+
+func _ready() -> void:
+	var settings := ConfigFile.new()
+	settings.load(path)
+	is_on = settings.get_value("sound", "on", true)
+	for sound in SOUNDS:
+		var player := AudioStreamPlayer.new()
+		player.stream = SOUNDS[sound]
+		add_child(player)
+		players[sound] = player
+	players.whistle.max_polyphony = 2
+	var roll: AudioStreamWAV = SOUNDS.roll
+	roll.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	roll.loop_end = roundi(roll.get_length() * roll.mix_rate)
+
+func menu_button() -> Dictionary:
+	return {"id": "sound", "title": "Turn sound off" if is_on else "Turn sound on", "icon": "square"}
+
+func toggle() -> void:
+	is_on = not is_on
+	if not is_on:
+		_hush()
+	var settings := ConfigFile.new()
+	settings.set_value("sound", "on", is_on)
+	settings.save(path)
+
+func rest() -> void:
+	is_resting = true
+	_hush()
+
+func wake() -> void:
+	is_resting = false
+
+func _hush() -> void:
+	_rolling = 0
+	for player in players.values():
+		player.stop()
+
+## Must be called once in every frame, after the trains have moved. A table that it has not seen before makes no sound by being there.
+func follow(hands: Hands, delta: float, is_heard: bool) -> void:
+	_clock += delta
+	var heard := _changes(hands)
+	var is_new := hands != _table
+	_table = hands
+	if not is_on or is_resting or not is_heard:
+		return _roll(0, delta)
+	if not is_new:
+		for sound in heard:
+			_play(sound)
+	_roll(hands.trains.all.filter(func(train): return train.speed > 0).size(), delta)
+
+func _changes(hands: Hands) -> Array:
+	var heard := []
+	if hands != _table or hands.layout.version != _version:
+		_version = hands.layout.version
+		var newest: int = hands.layout.pieces.keys().max() if hands.layout.pieces else 0
+		if newest > _newest:
+			heard.append("click")
+		if newest > _newest or hands != _table:
+			_newest = newest
+	var held := _holding
+	_holding = hands.held.keys() + hands.carried.keys()
+	if held.any(func(finger): return finger not in _holding):
+		heard.append("knock")
+	var before := _trains
+	_trains = {}
+	for train in hands.trains.all:
+		var was: Dictionary = before.get(train, {"goes": false, "waits": false})
+		_trains[train] = {"goes": train.goes, "waits": train.waits > 0}
+		if train.goes and not was.goes:
+			heard.append("whistle")
+		# A train that waits for another one has not hit anything, and waits longer.
+		if train.waits > 0 and not was.waits and train.waits <= Feel.TURN_BACK_AFTER:
+			heard.append("bump")
+	return heard
+
+## Many at once are one sound, and those that follow each other fast are softer.
+func _play(sound: String) -> void:
+	var since: float = _clock - _began.get(sound, -INF)
+	if since < Feel.SOUND_GAP:
+		return
+	_began[sound] = _clock
+	var player: AudioStreamPlayer = players[sound]
+	player.volume_db = remap(clampf(since, Feel.SOUND_GAP, Feel.SOUND_CALM), Feel.SOUND_GAP, Feel.SOUND_CALM, Feel.SOUND_SOFTEST, 0)
+	player.pitch_scale = randf_range(0.96, 1.04)
+	player.play()
+
+func _roll(moving: int, delta: float) -> void:
+	_rolling = move_toward(_rolling, sqrt(float(moving) / Trains.MOST), delta / Feel.ROLL_FADE)
+	var player: AudioStreamPlayer = players.roll
+	if _rolling > 0:
+		player.volume_linear = _rolling
+		if not player.playing:
+			player.play()
+	elif player.playing:
+		player.stop()
