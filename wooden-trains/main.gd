@@ -117,7 +117,7 @@ func _down(finger: int, at: Vector2) -> void:
 		pressed[finger] = button
 	elif speed:
 		return
-	elif BOXES.any(func(box): return box.has_point(at)):
+	elif _is_in_box(at):
 		places[finger] = at
 		hands.carry(finger, view.camera.screen_to_ground(at))
 	else:
@@ -129,6 +129,9 @@ func _down(finger: int, at: Vector2) -> void:
 		elif partner not in pair:
 			hands.cancel(partner)
 			pair = [partner, finger]
+
+func _is_in_box(at: Vector2) -> bool:
+	return BOXES.any(func(box): return box.has_point(at))
 
 ## The finger that landed just before and beside this place, or -1.
 func _same_hand(at: Vector2) -> int:
@@ -193,7 +196,12 @@ func _let_go(finger: int) -> void:
 
 func _up(finger: int, at: Vector2) -> void:
 	if places.has(finger):
-		hands.up(finger, view.camera.screen_to_ground(at))
+		hands.move(finger, view.camera.screen_to_ground(at))
+		# The floor may have track below the box.
+		if hands.carried.has(finger) and _is_in_box(at):
+			hands.cancel(finger)
+		else:
+			hands.up(finger, view.camera.screen_to_ground(at))
 		_let_go(finger)
 	var button: String = pressed.get(finger, "")
 	pressed.erase(finger)

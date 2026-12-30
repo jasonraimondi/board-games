@@ -10,7 +10,7 @@ const Trains := preload("res://trains.gd")
 var layout := Layout.new()
 var trains := Trains.new(layout)
 var strokes := {}
-## By finger, where a train from the box is.
+## By finger, the train that it holds above the table: {at, color}.
 var carried := {}
 var _taps := {}
 
@@ -34,26 +34,44 @@ func is_drawing() -> bool:
 ## The floor has moved below a finger that rests on it, which must not count as drawing.
 func floor_moved(finger: int, at: Vector2) -> void:
 	if carried.has(finger):
-		carried[finger] = at
+		carried[finger].at = at
 	elif strokes.has(finger):
 		strokes.erase(finger)
 		_begin(finger, at)
+	elif _taps.has(finger):
+		_taps[finger][1] = at
 
 func carry(finger: int, at: Vector2) -> void:
 	cancel(finger)
 	if has_train_in_box():
-		carried[finger] = at
+		carried[finger] = {"at": at, "color": next_color()}
 
 func has_train_in_box() -> bool:
-	return trains.all.is_empty() and carried.is_empty()
+	return next_color() >= 0
+
+## The color of the train in the boxes, or -1 if they are empty.
+func next_color() -> int:
+	var in_use := trains.all.map(func(train): return train.color) + carried.values().map(func(held): return held.color)
+	for color in Trains.MOST:
+		if color not in in_use:
+			return color
+	return -1
 
 func move(finger: int, at: Vector2) -> void:
 	if strokes.has(finger):
 		strokes[finger].move(at)
 	elif carried.has(finger):
-		carried[finger] = at
+		carried[finger].at = at
 	elif _taps.has(finger) and at.distance_to(_taps[finger][1]) > Feel.START:
-		_taps.erase(finger)
+		_lift(finger, at)
+
+## Takes the train off the track. From here on it is like one from the box.
+func _lift(finger: int, at: Vector2) -> void:
+	var train: Trains.Train = _taps[finger][0]
+	_taps.erase(finger)
+	if train in trains.all:
+		trains.remove(train)
+		carried[finger] = {"at": at, "color": train.color}
 
 func up(finger: int, at: Vector2) -> void:
 	move(finger, at)
@@ -62,6 +80,7 @@ func up(finger: int, at: Vector2) -> void:
 	elif carried.has(finger):
 		var train := trains.landing(at)
 		if train:
+			train.color = carried[finger].color
 			trains.add(train)
 	elif _taps.has(finger):
 		_taps[finger][0].goes = not _taps[finger][0].goes

@@ -26,6 +26,11 @@ const BRAKE := 4.0
 ## The speed of the bump at the end of the track.
 const CREEP := 0.25
 const TURN_BACK_AFTER := 1.0
+## A train claims the next piece this far before the joint, which must be more than it needs to brake.
+const CLAIM_AHEAD := 0.6
+## It stops this far before a piece that another train has, and goes back after this time.
+const KEEP_OFF := 0.1
+const WAIT_FOR_TRAIN := 2.0
 
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150

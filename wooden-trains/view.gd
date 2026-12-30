@@ -52,7 +52,8 @@ func _ready() -> void:
 		_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trees = _many(Shapes.tree(), _painted, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
-	_car_blobs = _blobs(24, STANDING)
+	# Eight trains in the air, each with its landing place, are the most.
+	_car_blobs = _blobs(Trains.MOST * 2 * Trains.CARS.size(), STANDING)
 	_picture_of_flat_parts()
 	use(0)
 
@@ -181,17 +182,16 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_follow_camera()
 	_show_track(hands)
 	_car_count = 0
-	for i in hands.trains.all.size():
-		_show_train(hands.trains.cars(hands.trains.all[i]), i, 0.0, _painted)
-	for finger in hands.carried:
-		var at: Vector2 = hands.carried[finger]
-		_show_train(_lone_train(at), 0, LIFTED, _painted)
-		var landing := hands.trains.landing(at)
+	for train in hands.trains.all:
+		_show_train(hands.trains.cars(train), train.color, 0.0, _painted)
+	for held in hands.carried.values():
+		_show_train(_lone_train(held.at), held.color, LIFTED, _painted)
+		var landing := hands.trains.landing(held.at)
 		if landing:
-			_show_train(hands.trains.cars(landing), 0, 0.0, _pale)
+			_show_train(hands.trains.cars(landing), held.color, 0.0, _pale)
 	if with_boxes and hands.has_train_in_box():
 		for place in _box_places:
-			_show_train(_lone_train(place), 0, 0.05, _painted, _tray.transform)
+			_show_train(_lone_train(place), hands.next_color(), 0.05, _painted, _tray.transform)
 	_tray.visible = with_boxes
 	for i in range(_car_count, _cars.size()):
 		_cars[i].visible = false
@@ -252,9 +252,9 @@ func _show_train(cars: Array[Transform2D], color: int, height: float, material: 
 		_car_count += 1
 
 func _car_mesh(car: int, color: int) -> ArrayMesh:
-	var key := Vector2i(car, color if car == 0 else 0)
+	var key := Vector2i(car, color)
 	if not _car_meshes.has(key):
-		_car_meshes[key] = Shapes.engine(Shapes.TRAIN_COLORS[color]) if car == 0 else Shapes.wagon(Shapes.WAGONS[car - 1])
+		_car_meshes[key] = Shapes.engine(Shapes.TRAIN_COLORS[color]) if car == 0 else Shapes.wagon(Shapes.TRAIN_COLORS[color].lightened(0.12 * (car - 1)))
 	return _car_meshes[key]
 
 static func _pose(at: Transform2D, height := 0.0) -> Transform3D:

@@ -4,6 +4,7 @@ const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 
+const MOST := 8
 const LENGTH := 2.7
 const CAR := 0.82
 ## The middle of the engine and of each wagon, from the front of the train.
@@ -20,6 +21,7 @@ class Train:
 	var way := 1
 	var speed := 0.0
 	var waits := 0.0
+	var color := 0
 
 var layout: Layout
 var all: Array[Train] = []
@@ -57,14 +59,22 @@ func landing(at: Vector2) -> Train:
 
 func add(train: Train) -> void:
 	all.append(train)
-	_claim()
+	_claim(train)
+
+func remove(train: Train) -> void:
+	all.erase(train)
+	_let_go(train)
 
 func train_at(at: Vector2) -> Train:
+	var nearest := Feel.REACH_TRAIN
+	var found: Train = null
 	for train in all:
 		for car in cars(train):
-			if at.distance_to(car.origin) <= Feel.REACH_TRAIN:
-				return train
-	return null
+			var distance := at.distance_to(car.origin)
+			if distance <= nearest:
+				nearest = distance
+				found = train
+	return found
 
 ## The middle of each car, turned along the train.
 func cars(train: Train) -> Array[Transform2D]:
@@ -77,7 +87,7 @@ func cars(train: Train) -> Array[Transform2D]:
 func advance(delta: float) -> void:
 	for train in all:
 		_drive(train, delta)
-	_claim()
+		_claim(train)
 
 func _drive(train: Train, delta: float) -> void:
 	if train.waits > 0:
@@ -88,7 +98,12 @@ func _drive(train: Train, delta: float) -> void:
 	train.speed = move_toward(train.speed, Feel.CRUISE if train.goes else 0.0, delta * (Feel.SPEED_UP if train.goes else Feel.BRAKE))
 	if train.speed == 0:
 		return
-	var room := _room(train, Feel.CRUISE * Feel.CRUISE / 2 / Feel.BRAKE + Feel.CRUISE * delta)
+	var ahead := layout.next(_joint_ahead(train)).x
+	var room := INF
+	if not ahead:
+		room = _to_joint(train)
+	elif layout.busy.get(ahead, train) != train:
+		room = maxf(0, _to_joint(train) - Feel.KEEP_OFF)
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
 	if train.way > 0:
@@ -97,25 +112,13 @@ func _drive(train: Train, delta: float) -> void:
 		_backward(train, step)
 	if room - step < 0.0001:
 		train.speed = 0
-		train.waits = Feel.TURN_BACK_AFTER
+		train.waits = Feel.WAIT_FOR_TRAIN if ahead else Feel.TURN_BACK_AFTER
 
-## How much joined track lies ahead, up to `enough`.
-func _room(train: Train, enough: float) -> float:
-	var room: float
-	var joint: Vector3i
-	if train.way > 0:
-		room = layout.length(train.track[0].x) - train.at
-		joint = _far(train.track[0])
-	else:
-		room = _covered(train) - LENGTH
-		joint = _near(train.track.back())
-	while room < enough:
-		var entry := layout.next(joint)
-		if entry == Vector2i.ZERO:
-			return maxf(0, room)
-		room += layout.length(entry.x)
-		joint = _far(entry)
-	return enough
+func _to_joint(train: Train) -> float:
+	return maxf(0, layout.length(train.track[0].x) - train.at if train.way > 0 else _covered(train) - LENGTH)
+
+func _joint_ahead(train: Train) -> Vector3i:
+	return _far(train.track[0]) if train.way > 0 else _near(train.track.back())
 
 func _forward(train: Train, step: float) -> void:
 	train.at += step
@@ -165,11 +168,19 @@ func _spot(train: Train, behind: float) -> Vector2:
 	var entry := train.track[i]
 	return layout.spot(entry.x, along if entry.y > 0 else layout.length(entry.x) - along).origin
 
-func _claim() -> void:
-	layout.busy.clear()
-	for train in all:
-		for entry in train.track:
-			layout.busy[entry.x] = true
+## The pieces under the train, and the next one from shortly before the joint.
+func _claim(train: Train) -> void:
+	_let_go(train)
+	for entry in train.track:
+		layout.busy[entry.x] = train
+	var ahead := layout.next(_joint_ahead(train)).x
+	if ahead and train.speed > 0 and _to_joint(train) <= Feel.CLAIM_AHEAD and not layout.busy.has(ahead):
+		layout.busy[ahead] = train
+
+func _let_go(train: Train) -> void:
+	for id in layout.busy.keys():
+		if layout.busy[id] == train:
+			layout.busy.erase(id)
 
 func _pieces_near(at: Vector2) -> Dictionary:
 	var found := {}

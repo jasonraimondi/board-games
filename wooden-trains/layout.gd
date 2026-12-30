@@ -4,7 +4,7 @@ const Kinds := preload("res://kinds.gd")
 
 ## By id: {kind, cell, turn}.
 var pieces := {}
-## The pieces that a train stands on, by id. They cannot be taken.
+## By id, the train that has the piece. It cannot be taken.
 var busy := {}
 ## Changes with every piece that comes or goes.
 var version := 0

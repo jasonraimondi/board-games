@@ -64,8 +64,9 @@ func _lay_table(is_large: bool) -> void:
 		for x in range(3, 13):
 			hands.layout.put("straight", Vector2i(x, 5), 0)
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
-	for corner in LOOPS:
-		var train := hands.trains.landing(Vector2(corner) + Vector2(4, 0.5))
+	for i in LOOPS.size():
+		var train := hands.trains.landing(Vector2(LOOPS[i]) + Vector2(4, 0.5))
+		train.color = i
 		train.goes = true
 		hands.trains.add(train)
 	for finger in LOOPS.size():

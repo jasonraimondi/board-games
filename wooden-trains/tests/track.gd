@@ -16,6 +16,7 @@ func _init() -> void:
 	_rough_ovals()
 	_unfinished_lines()
 	_train_on_a_loop()
+	_nearest_train()
 	_train_at_an_end()
 	_random_tables()
 	check.finish(self, "Track")
@@ -246,11 +247,9 @@ func _train_on_a_loop() -> void:
 	hands.up(1, Vector2(13, 9))
 	check.same([hands.trains.all.size(), hands.has_train_in_box()], [0, true], "a train dropped beside the track goes back into its box")
 	hands.carry(1, Vector2(-1, 3))
-	check.same(hands.has_train_in_box(), false, "the box is empty while the train is carried")
+	check.same([hands.carried[1].color, hands.next_color()], [0, 1], "the box offers the next color while the first train is carried")
 	hands.up(1, Vector2(6, 3.1))
 	var train: Trains.Train = hands.trains.all[0]
-	hands.carry(1, Vector2(-1, 3))
-	check.same(hands.carried.size(), 0, "there is one train")
 	var before := hands.trains.cars(train)
 	hands.trains.advance(1.0)
 	check.same(hands.trains.cars(train), before, "the train stands until a tap")
@@ -292,7 +291,24 @@ func _train_on_a_loop() -> void:
 	hands.down(1, stopped[0].origin)
 	hands.move(1, stopped[0].origin + Vector2(1, 0))
 	hands.up(1, stopped[0].origin)
-	check.same(train.goes, false, "a drag from a train is not a tap")
+	check.same([train.goes, hands.trains.all.size(), hands.trains.all[0].goes, hands.trains.all[0].color], [false, 1, false, 0], "a drag from a train is not a tap: it moves the train along the track")
+	hands.down(1, hands.trains.cars(hands.trains.all[0])[0].origin)
+	hands.move(1, Vector2(30, 30))
+	check.same([hands.trains.all.size(), hands.layout.busy, hands.carried.size()], [0, {}, 1], "a train that is lifted leaves its track free")
+	hands.up(1, Vector2(30, 30))
+	check.same([hands.trains.all.size(), hands.next_color()], [0, 0], "and goes back into the box if it is put down beside the track")
+
+func _nearest_train() -> void:
+	var hands := Hands.new()
+	for y in 2:
+		for x in 6:
+			hands.layout.put("straight", Vector2i(x, y), 0)
+		hands.carry(1, Vector2(3, y + 0.5))
+		hands.up(1, Vector2(3, y + 0.5))
+	var nose := hands.trains.cars(hands.trains.all[1])[0].origin
+	hands.down(1, nose - Vector2(0, 0.45))
+	hands.up(1, nose - Vector2(0, 0.45))
+	check.same(hands.trains.all.map(func(train): return train.goes), [false, true], "a tap between two trains is for the nearer one")
 
 func _train_at_an_end() -> void:
 	var hands := Hands.new()
@@ -324,11 +340,12 @@ func _train_at_an_end() -> void:
 	check.yes(ends.size() >= 4 and ends.slice(1).all(func(frames): return absi(frames - 60) <= 2), "it waits a second at each end, found %s" % [ends])
 	check.yes(absf(most - 9.59) < 0.01 and absf(least - 3.41) < 0.01, "it uses all of the track and no more, found %.3f to %.3f" % [least, most])
 
-## Fingers that draw, go back, lift and tap at random, while the train runs.
+## Fingers that draw, go back, lift, tap and move trains at random, while the trains run.
 func _random_tables() -> void:
 	seed(5)
 	var wrong := 0
 	var rides := 0
+	var most := 0
 	for i in 60:
 		var hands := Hands.new()
 		var at := {}
@@ -346,10 +363,19 @@ func _random_tables() -> void:
 			else:
 				at[finger] = (at[finger] + Vector2.from_angle(randf_range(0, TAU)) * 0.9).clamp(Vector2.ZERO, Vector2(15.9, 10.9))
 				hands.move(finger, at[finger])
-			for train in hands.trains.all:
+			var trains := hands.trains.all.duplicate()
+			var places := trains.map(hands.trains.cars)
+			hands.trains.advance(1 / 30.0)
+			var owners := {}
+			most = maxi(most, trains.size())
+			for i_train in trains.size():
+				var train: Trains.Train = trains[i_train]
 				train.goes = true
-				var before := hands.trains.cars(train)
-				hands.trains.advance(1 / 30.0)
+				for entry in train.track:
+					if owners.has(entry.x) or not hands.layout.pieces.has(entry.x):
+						wrong += 1
+					owners[entry.x] = true
+				var before: Array = places[i_train]
 				var cars := hands.trains.cars(train)
 				rides += 1
 				for car in 3:
@@ -360,5 +386,5 @@ func _random_tables() -> void:
 				cells += Kinds.ALL[hands.layout.pieces[id].kind].cells.size()
 			if cells != hands.layout._owners.size() or hands.layout._ends.size() != hands.layout.pieces.size() * 2:
 				wrong += 1
-	check.yes(rides > 10000, "the train ran in %d of the steps" % rides)
-	check.same(wrong, 0, "no overlap, no jump and no train beside its track")
+	check.yes(rides > 100000 and most == Trains.MOST, "up to %d trains made %d steps" % [most, rides])
+	check.same(wrong, 0, "no overlap, no jump, no piece with two trains and none taken from under one")

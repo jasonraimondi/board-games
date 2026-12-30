@@ -54,6 +54,15 @@ func _run() -> void:
 	await _picture("slid")
 	main.view.camera.look_at_floor(Vector2(10, 3), 156)
 	await _picture("near")
+	main.view.camera.look_at_floor(Vector2(8.5, 5), 48)
+	for place in [Vector2(14, -6.5), Vector2(-8.5, 7), Vector2(25.5, 10), Vector2(10, 11.5), Vector2(8, -0.5)]:
+		_place_train(place)
+	_step(1500)
+	await _picture("many")
+	for place in [Vector2(-0.5, 5), Vector2(0, -3.5)]:
+		_place_train(place)
+	_step(200)
+	await _picture("no-more")
 	main._press("speed")
 	for row in 6:
 		main.speed.choose(row)
@@ -63,6 +72,12 @@ func _run() -> void:
 	await _picture("after-speed")
 	print("Pictures saved")
 	quit()
+
+func _place_train(at: Vector2) -> void:
+	_touch(main.view.camera.screen_to_ground(main.BOXES[0].get_center()), true)
+	_drag(at)
+	_touch(at, false)
+	main.hands.trains.all.back().goes = true
 
 func _step(milliseconds: int) -> void:
 	for i in roundi(milliseconds / 16.0):

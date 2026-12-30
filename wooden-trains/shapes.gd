@@ -9,8 +9,8 @@ const GROOVE := Color("a5743c")
 const DARK := Color("3b3330")
 const STEEL := Color("c9c3b8")
 const GOLD := Color("e0a51e")
-const TRAIN_COLORS := [Color("c8322b"), Color("2f6db5"), Color("3f8f5a"), Color("6a4aa0")]
-const WAGONS := [Color("e0a51e"), Color("2f6db5")]
+const TRAIN_COLORS := [Color("c8322b"), Color("2f6db5"), Color("3f8f5a"), Color("6a4aa0"),
+	Color("e8792b"), Color("e58fb0"), Color("2fb3b0"), Color("55565e")]
 ## Across the track: distance from the middle and height.
 const PROFILE: Array[Vector2] = [Vector2(-0.22, 0), Vector2(-0.22, 0.08), Vector2(-0.205, 0.1), Vector2(-0.175, 0.1), Vector2(-0.17, 0.06),
 	Vector2(-0.13, 0.06), Vector2(-0.125, 0.1), Vector2(0.125, 0.1), Vector2(0.13, 0.06), Vector2(0.17, 0.06), Vector2(0.175, 0.1),

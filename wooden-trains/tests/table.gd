@@ -3,6 +3,7 @@ extends SceneTree
 const Fixture := preload("res://tests/board_fixture.gd")
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
+const Shapes := preload("res://shapes.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
 const BEGAN := 1
@@ -37,6 +38,7 @@ func _run() -> void:
 	_the_camera()
 	_draw_and_ride()
 	_raised_parts()
+	_many_trains()
 	_menu_and_touches()
 	_pieces_and_corners()
 	_window()
@@ -139,9 +141,9 @@ func _draw_and_ride() -> void:
 	check.same(_cars().size(), 6, "a train in each box")
 	var second := _down(BOX)
 	_move(second, _seen(Vector2(6, 3)))
-	check.same(_cars().size(), 6, "the train under the finger and its landing place, and none in the boxes")
+	check.same(_cars().size(), 12, "the train under the finger, its landing place, and another train in each box")
 	_up(second, _seen(Vector2(6, 3)))
-	check.same([main.hands.trains.all.size(), _cars().size()], [1, 3], "a second finger brings the train")
+	check.same([main.hands.trains.all.size(), _cars().size()], [1, 9], "a second finger brings the train")
 	var stands: Vector3 = _cars()[0].position
 	_wait(500)
 	check.same(_cars()[0].position, stands, "it stands until a tap")
@@ -153,7 +155,7 @@ func _draw_and_ride() -> void:
 	while turned < 3 * TAU and frames < 5000:
 		_frame()
 		frames += 1
-		for car in _cars():
+		for car in _cars().slice(0, 3):
 			worst = maxf(worst, _off_the_line(Vector2(car.position.x, car.position.z)))
 		var at := Vector2(_cars()[0].position.x, _cars()[0].position.z)
 		turned += (last - Vector2(6.5, 5)).angle_to(at - Vector2(6.5, 5))
@@ -190,6 +192,81 @@ func _raised_parts() -> void:
 	var before := _pieces()
 	_tap(_seen(Vector2(14.5, 9.5)))
 	check.same([train.goes, _pieces()], [true, before], "a tap on the bare table does nothing")
+
+func _colors() -> Array:
+	return main.hands.trains.all.map(func(train): return train.color)
+
+func _touches(fingers: Array, phase: int, places: Array) -> void:
+	_frame(range(fingers.size()).map(func(i): return [fingers[i], phase, places[i].x, places[i].y]))
+
+func _bring(places: Array, boxes := [BOX, OTHER_BOX]) -> void:
+	var fingers := range(places.size()).map(func(i): return next_id + 1 + i)
+	next_id += places.size()
+	var goals := places.map(func(place): return _seen(place))
+	_touches(fingers, BEGAN, boxes.slice(0, places.size()))
+	_touches(fingers, MOVED, goals)
+	_touches(fingers, ENDED, goals)
+
+func _many_trains() -> void:
+	_clear()
+	check.same([Shapes.TRAIN_COLORS.size(), Shapes.TRAIN_COLORS.all(func(color): return Shapes.TRAIN_COLORS.count(color) == 1)], [main.hands.Trains.MOST, true], "every train has a color of its own")
+	for y in [2.5, 4.5, 6.5, 8.5]:
+		_draw([Vector2(2.5, y), Vector2(14.5, y)])
+	var pieces := _pieces()
+	_bring([Vector2(4.5, 2.5), Vector2(12.5, 2.5)])
+	check.same([_colors(), _cars().size()], [[0, 1], 12], "two fingers bring two trains at once, and both boxes offer the next")
+	_bring([Vector2(4.5, 2.7)])
+	check.same([_colors(), main.hands.next_color()], [[0, 1], 2], "a train that is put down on another goes back into its box")
+	for y in [4.5, 6.5, 8.5]:
+		_bring([Vector2(4.5, y), Vector2(12.5, y)])
+	check.same([_colors(), _cars().size()], [[0, 1, 2, 3, 4, 5, 6, 7], 24], "with eight trains on the track the boxes are empty")
+	_bring([Vector2(8.5, 2.5)])
+	check.same([_colors().size(), main.hands.carried], [8, {}], "there is no ninth")
+	var trains: Array = main.hands.trains.all.duplicate()
+	var place := func(train): return _seen(main.hands.trains.cars(train)[0].origin, Shapes.CAR_MIDDLE)
+	_tap(place.call(trains[4]))
+	var before := trains.map(main.hands.trains.cars)
+	_wait(300)
+	check.same(range(8).filter(func(i): return main.hands.trains.cars(trains[i]) != before[i]), [4], "a tap starts only its own train")
+	_tap(place.call(trains[1]))
+	_tap(place.call(trains[4]))
+	check.same(range(8).filter(func(i): return trains[i].goes), [1], "and stops only its own")
+	var hand := _down(place.call(trains[2]))
+	_wait(Feel.HAND_TIME)
+	_move(hand, _seen(Vector2(8.5, 10.5)))
+	check.same([_colors(), main.hands.next_color()], [[0, 1, 3, 4, 5, 6, 7], -1], "a drag lifts a train off the track, and the boxes stay empty")
+	_move(hand, OTHER_BOX)
+	_up(hand, OTHER_BOX)
+	check.same([_colors().size(), main.hands.next_color(), _cars().size()], [7, 2, 27], "in a box it is off the track, and both boxes offer it")
+	_bring([Vector2(4.5, 4.5)])
+	check.same(_colors(), [0, 1, 3, 4, 5, 6, 7, 2], "it can be brought again")
+	check.same(_pieces(), pieces, "and none of this lays or takes track")
+	var held := range(8).map(func(i): return next_id + 1 + i)
+	next_id += 8
+	var over := range(8).map(func(i): return _seen(Vector2([4.5, 12.5][i % 2], [2.5, 4.5, 6.5, 8.5][i / 2])))
+	_touches(held, CANCELED, over)
+	_clear()
+	for y in [2.5, 4.5, 6.5, 8.5]:
+		_draw([Vector2(2.5, y), Vector2(14.5, y)])
+	_touches(held, BEGAN, range(8).map(func(i): return BOX + Vector2(0, i * 10)))
+	_touches(held, MOVED, over)
+	check.same([_cars().size(), main.view._car_blobs.multimesh.instance_count >= 48], [48, true], "eight trains can be in the air at once, each with its landing place")
+	_touches(held, ENDED, over)
+	check.same(_colors(), [0, 1, 2, 3, 4, 5, 6, 7], "and land in one frame")
+	main.view.camera.look_at_floor(main.view.camera.middle + Vector2(9, -1), TableCamera.CELL)
+	hand = _down(place.call(main.hands.trains.all[7]))
+	_wait(Feel.HAND_TIME)
+	_move(hand, BOX)
+	check.yes(main.hands.trains.landing(main.view.camera.screen_to_ground(BOX)) != null, "track lies below a box")
+	_up(hand, BOX)
+	check.same(_colors().size(), 7, "and a train that is put into that box does not land on it")
+	hand = _down(place.call(main.hands.trains.all[6]))
+	_wait(200)
+	var other_hand := _two_down(Vector2(700, 900), Vector2(900, 900))
+	_touches(other_hand, MOVED, [Vector2(1000, 900), Vector2(1200, 900)])
+	_wait(100)
+	check.same([_colors().size(), main.hands.carried], [7, {}], "a floor that slides below a finger on a train does not lift the train")
+	_touches([hand] + other_hand, CANCELED, [BOX, BOX, BOX])
 
 func _menu_and_touches() -> void:
 	board.pause_result_received.emit("CUSTOM_ACTION", "clear", [])

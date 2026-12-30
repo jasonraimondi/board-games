@@ -158,7 +158,7 @@ func plan() -> Dictionary:
 	for loose in layout.loose_ends():
 		if loose != end() and finger.distance_to(Kinds.place_of(loose)) <= Feel.REACH_CLOSE:
 			goals[Kinds.opposite(loose)] = true
-	var asked := [end(), layout.version, goals.keys(), layout.busy.keys()]
+	var asked := [end(), layout.version, goals.keys(), laid.filter(func(entry): return layout.busy.has(entry[0]))]
 	if asked != _planned_for:
 		_planned_for = asked
 		_plan = _find_plan(goals) if goals else {}
