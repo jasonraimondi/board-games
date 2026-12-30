@@ -30,23 +30,20 @@ func _run() -> void:
 	_touch(LOOP[0], true)
 	for place in LOOP.slice(1):
 		_drag(place)
-	await _picture("drawing", LOOP.back())
+	await _picture("drawing", [LOOP.back()])
 	_drag(Vector2(2.6, 5.3))
-	await _picture("preview", Vector2(2.6, 5.3))
+	await _picture("preview", [Vector2(2.6, 5.3)])
 	_touch(Vector2(2.6, 5.3), false)
 	_touch(main.view.camera.screen_to_ground(main.BOXES[0].get_center()), true)
 	_drag(Vector2(7.5, 3.1))
-	await _picture("carrying", Vector2(7.5, 3.1))
+	await _picture("carrying", [Vector2(7.5, 3.1)])
 	_touch(Vector2(7.5, 3.1), false)
 	main.hands.trains.all[0].goes = true
 	_step(2900)
 	await _picture("running")
 	main.view.camera.look_at_floor(Vector2(8, 5), 48)
 	for loop in [LARGE, INNER]:
-		_touch(loop[0], true)
-		for place in loop.slice(1):
-			_drag(place)
-		_touch(loop.back(), false)
+		_draw_loop(loop)
 	main._press("show all")
 	_step(1500)
 	await _picture("large")
@@ -70,8 +67,28 @@ func _run() -> void:
 		await _picture("speed-%d" % (row + 1))
 	main._press("back")
 	await _picture("after-speed")
+	main._press("clear")
+	_draw_loop(LOOP + [Vector2(2.6, 5.3)])
+	for place in [Vector2(6, 2.5), Vector2(10.7, 7.5)]:
+		_place_train(place)
+	# The end of a curve that sticks out from under the second train.
+	_hold(1, Vector2(12.5, 7.3))
+	_drag(Vector2(6.5, 5.6), 1)
+	_touch(Vector2(4.6, 0.5), true, 2)
+	_drag(Vector2(12.2, 0.4), 2)
+	await _picture("together", [Vector2(6.5, 5.6), Vector2(12.2, 0.4)])
 	print("Pictures saved")
 	quit()
+
+func _draw_loop(points: Array) -> void:
+	_touch(points[0], true)
+	for place in points.slice(1):
+		_drag(place)
+	_touch(points.back(), false)
+
+func _hold(finger: int, at: Vector2) -> void:
+	_touch(at, true, finger)
+	_step(400)
 
 func _place_train(at: Vector2) -> void:
 	_touch(main.view.camera.screen_to_ground(main.BOXES[0].get_center()), true)
@@ -84,9 +101,9 @@ func _step(milliseconds: int) -> void:
 		clock += 16
 		main._process(0.016)
 
-func _picture(title: String, finger := Vector2.INF) -> void:
+func _picture(title: String, fingers := []) -> void:
 	var mark := Node2D.new()
-	if finger != Vector2.INF:
+	for finger in fingers:
 		mark.draw.connect(func(): mark.draw_circle(main.view.camera.ground_to_screen(finger), 30, Color(1, 1, 1, 0.55)))
 	root.add_child(mark)
 	main._process(0.0)
@@ -99,16 +116,18 @@ func _picture(title: String, finger := Vector2.INF) -> void:
 	image.save_png("%s/%s.png" % [folder, title])
 	mark.free()
 
-func _touch(at: Vector2, is_down: bool) -> void:
+func _touch(at: Vector2, is_down: bool, finger := 0) -> void:
 	var event := InputEventScreenTouch.new()
+	event.index = finger
 	event.position = main.view.camera.ground_to_screen(at)
 	event.pressed = is_down
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 	clock += 200
 
-func _drag(at: Vector2) -> void:
+func _drag(at: Vector2, finger := 0) -> void:
 	var event := InputEventScreenDrag.new()
+	event.index = finger
 	event.position = main.view.camera.ground_to_screen(at)
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()

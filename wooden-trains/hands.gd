@@ -12,7 +12,11 @@ var trains := Trains.new(layout)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}.
 var carried := {}
+## By finger, the piece of track that it holds above the table: {at, from, piece}.
+var held := {}
 var _taps := {}
+## By finger, the id of the piece that it went down on.
+var _touched := {}
 
 ## `raised` is the place that the finger points at on the height of a train.
 func down(finger: int, at: Vector2, raised := at) -> void:
@@ -21,7 +25,30 @@ func down(finger: int, at: Vector2, raised := at) -> void:
 	if train:
 		_taps[finger] = [train, at]
 	else:
+		_touched[finger] = layout.owner_of(Vector2i(at.floor()))
 		_begin(finger, at)
+
+## The finger has rested since it went down. If it still is on the same piece, it lifts it.
+func hold(finger: int, at: Vector2) -> void:
+	var id: int = _touched.get(finger, 0)
+	_touched.erase(finger)
+	if not layout.pieces.has(id) or layout.owner_of(Vector2i(at.floor())) != id or strokes.has(finger) and strokes[finger].is_drawing:
+		return
+	strokes.erase(finger)
+	for stroke in strokes.values():
+		stroke.lose(id)
+	trains.free_piece(id)
+	held[finger] = {"at": at, "from": at, "piece": layout.lift(id)}
+
+## Where the piece that this finger holds would land.
+func landing(finger: int) -> Dictionary:
+	var it: Dictionary = held[finger]
+	return it.piece if it.at.distance_to(it.from) < Feel.START else layout.best_place(it.piece, it.at)
+
+func _lay(finger: int, place: Dictionary) -> void:
+	layout.release(held[finger].piece)
+	held.erase(finger)
+	layout.put(place.kind, place.cell, place.turn)
 
 func _begin(finger: int, at: Vector2) -> void:
 	var stroke := Laying.begin(layout, at, strokes.values())
@@ -35,6 +62,8 @@ func is_drawing() -> bool:
 func floor_moved(finger: int, at: Vector2) -> void:
 	if carried.has(finger):
 		carried[finger].at = at
+	elif held.has(finger):
+		held[finger].at = at
 	elif strokes.has(finger):
 		strokes.erase(finger)
 		_begin(finger, at)
@@ -51,7 +80,7 @@ func has_train_in_box() -> bool:
 
 ## The color of the train in the boxes, or -1 if they are empty.
 func next_color() -> int:
-	var in_use := trains.all.map(func(train): return train.color) + carried.values().map(func(held): return held.color)
+	var in_use := (trains.all + trains.loose + carried.values()).map(func(train): return train.color)
 	for color in Trains.MOST:
 		if color not in in_use:
 			return color
@@ -62,6 +91,8 @@ func move(finger: int, at: Vector2) -> void:
 		strokes[finger].move(at)
 	elif carried.has(finger):
 		carried[finger].at = at
+	elif held.has(finger):
+		held[finger].at = at
 	elif _taps.has(finger) and at.distance_to(_taps[finger][1]) > Feel.START:
 		_lift(finger, at)
 
@@ -69,7 +100,7 @@ func move(finger: int, at: Vector2) -> void:
 func _lift(finger: int, at: Vector2) -> void:
 	var train: Trains.Train = _taps[finger][0]
 	_taps.erase(finger)
-	if train in trains.all:
+	if train in trains.all or train in trains.loose:
 		trains.remove(train)
 		carried[finger] = {"at": at, "color": train.color}
 
@@ -82,20 +113,37 @@ func up(finger: int, at: Vector2) -> void:
 		if train:
 			train.color = carried[finger].color
 			trains.add(train)
-	elif _taps.has(finger):
+	elif held.has(finger):
+		_lay(finger, landing(finger))
+	elif _taps.has(finger) and _taps[finger][0] in trains.all:
 		_taps[finger][0].goes = not _taps[finger][0].goes
 	cancel(finger)
 
-## Track that is already laid stays, and a carried train goes back into its box.
+func has_toy(finger: int) -> bool:
+	return carried.has(finger) or held.has(finger)
+
+func put_away(finger: int) -> void:
+	if held.has(finger):
+		layout.release(held[finger].piece)
+		held.erase(finger)
+	cancel(finger)
+
+## Track that is already laid stays, a carried train goes back into its box, and a held piece to its old place.
 func cancel(finger: int) -> void:
+	if held.has(finger):
+		_lay(finger, held[finger].piece)
 	strokes.erase(finger)
 	carried.erase(finger)
 	_taps.erase(finger)
+	_touched.erase(finger)
 
 func drop() -> void:
+	for finger in held.keys():
+		cancel(finger)
 	strokes.clear()
 	carried.clear()
 	_taps.clear()
+	_touched.clear()
 
 func clear() -> void:
 	drop()

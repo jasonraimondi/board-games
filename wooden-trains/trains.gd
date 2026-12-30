@@ -22,15 +22,21 @@ class Train:
 	var speed := 0.0
 	var waits := 0.0
 	var color := 0
+	## Only for a loose train: where its cars stand, and the cells of the track that it stood on.
+	var stands: Array[Transform2D] = []
+	var cells := {}
 
 var layout: Layout
 var all: Array[Train] = []
+## Trains that lost the track below them. They stand still, and no other train may pass through them.
+var loose: Array[Train] = []
 
 func _init(on: Layout) -> void:
 	layout = on
 
 func clear() -> void:
 	all.clear()
+	loose.clear()
 	layout.busy.clear()
 
 ## Where a train that is dropped here would stand, or null.
@@ -53,7 +59,7 @@ func landing(at: Vector2) -> Train:
 	train.at = along
 	_extend_back(train)
 	_forward(train, LENGTH / 2 + maxf(0, LENGTH / 2 - _covered(train)))
-	if _covered(train) < LENGTH - 0.001 or train.track.any(func(entry): return layout.busy.has(entry.x)):
+	if _covered(train) < LENGTH - 0.001 or train.track.any(func(entry): return _is_taken(entry.x)):
 		return null
 	return train
 
@@ -63,12 +69,25 @@ func add(train: Train) -> void:
 
 func remove(train: Train) -> void:
 	all.erase(train)
+	loose.erase(train)
 	_let_go(train)
+
+## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there.
+func free_piece(id: int) -> void:
+	var train: Train = layout.busy.get(id)
+	layout.busy.erase(id)
+	if train and train.track.any(func(entry): return entry.x == id):
+		train.stands = cars(train)
+		for entry in train.track:
+			for cell in layout.cells_of(entry.x):
+				train.cells[cell] = true
+		remove(train)
+		loose.append(train)
 
 func train_at(at: Vector2) -> Train:
 	var nearest := Feel.REACH_TRAIN
 	var found: Train = null
-	for train in all:
+	for train in all + loose:
 		for car in cars(train):
 			var distance := at.distance_to(car.origin)
 			if distance <= nearest:
@@ -78,6 +97,8 @@ func train_at(at: Vector2) -> Train:
 
 ## The middle of each car, turned along the train.
 func cars(train: Train) -> Array[Transform2D]:
+	if train.stands:
+		return train.stands
 	var found: Array[Transform2D] = []
 	for middle in CARS:
 		var chord: Vector2 = _spot(train, middle - AXLE) - _spot(train, middle + AXLE)
@@ -102,7 +123,7 @@ func _drive(train: Train, delta: float) -> void:
 	var room := INF
 	if not ahead:
 		room = _to_joint(train)
-	elif layout.busy.get(ahead, train) != train:
+	elif _is_taken(ahead, train):
 		room = maxf(0, _to_joint(train) - Feel.KEEP_OFF)
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
@@ -174,8 +195,12 @@ func _claim(train: Train) -> void:
 	for entry in train.track:
 		layout.busy[entry.x] = train
 	var ahead := layout.next(_joint_ahead(train)).x
-	if ahead and train.speed > 0 and _to_joint(train) <= Feel.CLAIM_AHEAD and not layout.busy.has(ahead):
+	if ahead and train.speed > 0 and _to_joint(train) <= Feel.CLAIM_AHEAD and not _is_taken(ahead):
 		layout.busy[ahead] = train
+
+## By another train than this one, or by a loose train that stands there.
+func _is_taken(id: int, by: Train = null) -> bool:
+	return layout.busy.get(id, by) != by or loose.any(func(train): return layout.cells_of(id).any(func(cell): return train.cells.has(cell)))
 
 func _let_go(train: Train) -> void:
 	for id in layout.busy.keys():
@@ -190,6 +215,6 @@ func _pieces_near(at: Vector2) -> Dictionary:
 	for x in range(from.x, to.x + 1):
 		for y in range(from.y, to.y + 1):
 			var id := layout.owner_of(Vector2i(x, y))
-			if id:
+			if layout.pieces.has(id):
 				found[id] = true
 	return found

@@ -1,6 +1,10 @@
 extends RefCounted
 
+const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
+
+## By kind and turn, for a piece in the cell (0, 0): {cells, ends, middle}.
+static var _poses := _all_poses()
 
 ## By id: {kind, cell, turn}.
 var pieces := {}
@@ -14,6 +18,13 @@ var _ends := {}
 var _last_id := 0
 var _loose := []
 var _loose_version := -1
+
+static func _all_poses() -> Dictionary:
+	var all := {}
+	for kind in Kinds.ALL:
+		all[kind] = range(4).map(func(turn): return {"cells": Kinds.cells(kind, Vector2i.ZERO, turn),
+			"ends": Kinds.ends(kind, Vector2i.ZERO, turn), "middle": Kinds.middle(kind, turn)})
+	return all
 
 func owner_of(cell: Vector2i) -> int:
 	return _owners.get(cell, 0)
@@ -42,14 +53,48 @@ func put(kind: String, cell: Vector2i, turn: int) -> int:
 func take(id: int) -> bool:
 	if not pieces.has(id) or busy.has(id):
 		return false
+	release(lift(id))
+	return true
+
+## Takes a piece up but keeps its cells for it, so that it can always go back, until release().
+func lift(id: int) -> Dictionary:
 	var piece: Dictionary = pieces[id]
-	for place in Kinds.cells(piece.kind, piece.cell, piece.turn):
-		_owners.erase(place)
-	for end in Kinds.ends(piece.kind, piece.cell, piece.turn):
+	for end in ends(id):
 		_ends.erase(end)
 	pieces.erase(id)
 	version += 1
-	return true
+	return piece
+
+func release(piece: Dictionary) -> void:
+	for place in Kinds.cells(piece.kind, piece.cell, piece.turn):
+		_owners.erase(place)
+	version += 1
+
+## Where a lifted piece fits near this point: with the most joints, then the nearest, then in its own turn. If it fits nowhere, that
+## is its old place.
+func best_place(piece: Dictionary, at: Vector2) -> Dictionary:
+	var best := piece
+	var most := -1
+	var nearest := INF
+	var own := owner_of(piece.cell)
+	for i in 4:
+		var turn: int = (piece.turn + i) % 4
+		var pose: Dictionary = _poses[piece.kind][turn]
+		var corner: Vector2 = at - pose.middle
+		var from := Vector2i((corner - Vector2.ONE * Feel.REACH_PLACE).ceil())
+		var to := Vector2i((corner + Vector2.ONE * Feel.REACH_PLACE).floor())
+		for x in range(from.x, to.x + 1):
+			for y in range(from.y, to.y + 1):
+				var cell := Vector2i(x, y)
+				var distance := corner.distance_to(cell)
+				if distance > Feel.REACH_PLACE or not pose.cells.all(func(part): return owner_of(cell + part) in [0, own]):
+					continue
+				var joints: int = pose.ends.filter(func(end): return next(end + Vector3i(x * 2, y * 2, 0)) != Vector2i.ZERO).size()
+				if joints > most or joints == most and distance < nearest - 0.001:
+					most = joints
+					nearest = distance
+					best = {"kind": piece.kind, "cell": cell, "turn": turn}
+	return best
 
 func clear() -> void:
 	busy.clear()
@@ -58,6 +103,9 @@ func clear() -> void:
 
 func ends(id: int) -> Array[Vector3i]:
 	return Kinds.ends(pieces[id].kind, pieces[id].cell, pieces[id].turn)
+
+func cells_of(id: int) -> Array[Vector2i]:
+	return Kinds.cells(pieces[id].kind, pieces[id].cell, pieces[id].turn)
 
 func length(id: int) -> float:
 	return Kinds.ALL[pieces[id].kind].length

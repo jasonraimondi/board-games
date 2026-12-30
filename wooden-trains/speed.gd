@@ -17,7 +17,7 @@ const GOAL_SLOW := 25.0
 const TREES := 30
 const PANEL := Rect2(470, 130, 980, 820)
 const BACK := Rect2(1800, 872, 112, 88)
-## The loops with a train and a finger.
+## The loops with two trains and a finger.
 const LOOPS := [Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 6), Vector2i(8, 6)]
 ## From the corner of a loop. The stroke of a finger lays 8 cells there and takes them up again.
 const DRAG := [Vector2(1.5, 1.5), Vector2(5.0, 1.5), Vector2(5.6, 2.9), Vector2(6.5, 4.0)]
@@ -64,8 +64,8 @@ func _lay_table(is_large: bool) -> void:
 		for x in range(3, 13):
 			hands.layout.put("straight", Vector2i(x, 5), 0)
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
-	for i in LOOPS.size():
-		var train := hands.trains.landing(Vector2(LOOPS[i]) + Vector2(4, 0.5))
+	for i in LOOPS.size() * 2:
+		var train := hands.trains.landing(Vector2(LOOPS[i % LOOPS.size()]) + Vector2(4, 0.5 if i < LOOPS.size() else 4.5))
 		train.color = i
 		train.goes = true
 		hands.trains.add(train)
@@ -84,7 +84,7 @@ func _lay_loop(corner: Vector2i) -> void:
 		hands.layout.put("curve", corner + piece[0], piece[1])
 	for x in range(2, 6):
 		hands.layout.put("straight", corner + Vector2i(x, 0), 0)
-		hands.layout.put("straight", corner + Vector2i(x, 4), 0)
+		hands.layout.put("straight", corner + Vector2i(x, 4), 2)
 	for x in [0, 7]:
 		hands.layout.put("straight", corner + Vector2i(x, 2), 1)
 	for x in range(1, 6):

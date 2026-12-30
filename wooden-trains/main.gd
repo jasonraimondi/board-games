@@ -34,10 +34,16 @@ var calm_until := 0
 var pressed := {}
 ## By finger, where on the screen it is, for all that went down on the floor or a box.
 var places := {}
-## By finger, when it went down on the floor.
+## By finger, when and where on the screen it went down, for all that went down on the floor or a button: {time, at}.
 var landed := {}
+## The fingers that have stayed where they went down on the floor.
+var resting := {}
 ## The two fingers of the hand that slides and zooms the floor.
 var pair := []
+## The middle and the cell of the camera before that.
+var view_before_pair := []
+## The touches of palms and sleeves, which do nothing until they end.
+var palm := {}
 ## Where the finger that draws alone came to rest, and when.
 var rest_place := Vector2.ZERO
 var rest_since := 0
@@ -89,6 +95,8 @@ func _drop_fingers() -> void:
 	hands.drop()
 	places.clear()
 	landed.clear()
+	resting.clear()
+	palm.clear()
 	pair.clear()
 
 func _notification(what: int) -> void:
@@ -113,31 +121,63 @@ func _input(event: InputEvent) -> void:
 func _down(finger: int, at: Vector2) -> void:
 	_let_go(finger)
 	var button := _button_at(at)
-	if button:
+	if not button and _is_in_box(at):
+		if not speed:
+			places[finger] = at
+			hands.carry(finger, view.camera.screen_to_ground(at))
+		return
+	var others := _palm_with(at)
+	landed[finger] = {"time": now.call(), "at": at}
+	if others:
+		for touch in others + [finger]:
+			_ignore(touch)
+	elif button:
 		pressed[finger] = button
 	elif speed:
 		return
-	elif _is_in_box(at):
-		places[finger] = at
-		hands.carry(finger, view.camera.screen_to_ground(at))
 	else:
-		var partner := _same_hand(at)
+		var partner := _same_hand(finger, at)
 		places[finger] = at
-		landed[finger] = now.call()
 		if partner < 0:
+			resting[finger] = true
 			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE))
 		elif partner not in pair:
 			hands.cancel(partner)
 			pair = [partner, finger]
+			view_before_pair = [view.camera.middle, view.camera.cell]
 
 func _is_in_box(at: Vector2) -> bool:
 	return BOXES.any(func(box): return box.has_point(at))
 
-## The finger that landed just before and beside this place, or -1.
-func _same_hand(at: Vector2) -> int:
-	for finger in landed:
-		if now.call() - landed[finger] < Feel.HAND_TIME and places[finger].distance_to(at) <= Feel.HAND_WIDTH:
-			return finger
+## The touches that are one palm with a new touch at this place, or nothing.
+func _palm_with(at: Vector2) -> Array:
+	var beside := func(touch, time, width): return now.call() - landed[touch].time <= time and landed[touch].at.distance_to(at) <= width
+	var known := palm.keys().filter(beside.bind(Feel.HAND_TIME, Feel.HAND_WIDTH))
+	if known:
+		return known
+	var near := landed.keys().filter(beside.bind(Feel.PALM_TIME, Feel.PALM_WIDTH))
+	for touch in near:
+		var others := near.filter(func(other): return other != touch and landed[other].at.distance_to(landed[touch].at) <= Feel.PALM_WIDTH)
+		if others:
+			return [touch] + others
+	return []
+
+func _ignore(touch: int) -> void:
+	palm[touch] = true
+	pressed.erase(touch)
+	hands.cancel(touch)
+	places.erase(touch)
+	if touch in pair:
+		pair.clear()
+		if not hands.is_drawing():
+			view.camera.look_at_floor(view_before_pair[0], view_before_pair[1])
+			_floor_moved()
+
+## The finger that landed on the floor just before and beside this place, or -1.
+func _same_hand(finger: int, at: Vector2) -> int:
+	for other in landed:
+		if other != finger and places.has(other) and now.call() - landed[other].time < Feel.HAND_TIME and places[other].distance_to(at) <= Feel.HAND_WIDTH:
+			return other
 	return -1
 
 func _move(finger: int, at: Vector2) -> void:
@@ -145,6 +185,8 @@ func _move(finger: int, at: Vector2) -> void:
 		return
 	var before: Vector2 = places[finger]
 	places[finger] = at
+	if resting.has(finger) and at.distance_to(landed[finger].at) > Feel.REST_WIDTH:
+		resting.erase(finger)
 	if finger in pair:
 		var other: Vector2 = places[pair[1] if finger == pair[0] else pair[0]]
 		if not hands.is_drawing():
@@ -155,8 +197,12 @@ func _move(finger: int, at: Vector2) -> void:
 
 ## A finger draws only once it is certain that no second finger of the same hand follows.
 func _point(finger: int) -> void:
-	if not landed.has(finger) or now.call() - landed[finger] >= Feel.HAND_TIME:
-		hands.move(finger, view.camera.screen_to_ground(places[finger]))
+	var at := view.camera.screen_to_ground(places[finger])
+	var age: int = now.call() - landed[finger].time if landed.has(finger) else Feel.HAND_TIME
+	if age >= Feel.HAND_TIME:
+		hands.move(finger, at)
+	if age >= Feel.HOLD_TIME and resting.erase(finger):
+		hands.hold(finger, at)
 
 func _floor_moved() -> void:
 	for finger in places:
@@ -191,6 +237,8 @@ static func _room(at: Vector2, ahead: Vector2) -> float:
 func _let_go(finger: int) -> void:
 	places.erase(finger)
 	landed.erase(finger)
+	resting.erase(finger)
+	palm.erase(finger)
 	if finger in pair:
 		pair.clear()
 
@@ -198,11 +246,11 @@ func _up(finger: int, at: Vector2) -> void:
 	if places.has(finger):
 		hands.move(finger, view.camera.screen_to_ground(at))
 		# The floor may have track below the box.
-		if hands.carried.has(finger) and _is_in_box(at):
-			hands.cancel(finger)
+		if hands.has_toy(finger) and _is_in_box(at):
+			hands.put_away(finger)
 		else:
 			hands.up(finger, view.camera.screen_to_ground(at))
-		_let_go(finger)
+	_let_go(finger)
 	var button: String = pressed.get(finger, "")
 	pressed.erase(finger)
 	if button and button == _button_at(at):

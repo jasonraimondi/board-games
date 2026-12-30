@@ -12,6 +12,8 @@ const STANDING := 2
 const PICTURE := 4
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
+## A piece in the hand is drawn this much larger, and so is its shadow.
+const LIFTED_SIZE := 1.12
 const FLOOR := Color("7f9a78")
 
 var camera := TableCamera.new()
@@ -22,6 +24,8 @@ var _painted := Shapes.painted()
 var _pale := Shapes.pale()
 var _track := {}
 var _preview := {}
+var _outline := {}
+var _held := {}
 var _trees: MultiMeshInstance3D
 var _tree_blobs: MultiMeshInstance3D
 var _car_blobs: MultiMeshInstance3D
@@ -32,6 +36,7 @@ var _ground: MeshInstance3D
 ## The toy boxes, which stay where they are on the screen.
 var _tray := Node3D.new()
 var _box_places: Array[Vector2] = []
+var _boxes: Array[Rect2] = []
 var _shown := []
 var _picture := SubViewport.new()
 var _picture_eye := TableCamera.new()
@@ -50,6 +55,9 @@ func _ready() -> void:
 		_track[kind] = _many(mesh, _painted, 256, FLAT)
 		_preview[kind] = _many(mesh, _pale, 16, STANDING)
 		_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_outline[kind] = _many(Shapes.outline(kind), _pale, 16, STANDING)
+		_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_held[kind] = _many(mesh, _painted, 16, STANDING)
 	_trees = _many(Shapes.tree(), _painted, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
 	# Eight trains in the air, each with its landing place, are the most.
@@ -141,6 +149,7 @@ func _refresh_picture() -> void:
 	_picture.render_target_update_mode = SubViewport.UPDATE_ONCE if setting >= 4 else SubViewport.UPDATE_DISABLED
 
 func add_boxes(on_screen: Array[Rect2]) -> void:
+	_boxes = on_screen
 	for place in on_screen:
 		var middle := camera.screen_to_ground(place.get_center()) - camera.middle
 		var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
@@ -163,7 +172,7 @@ func _follow_camera() -> void:
 	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * 2 * out)
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + [_trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -181,8 +190,9 @@ func set_trees(places: Array) -> void:
 func present(hands: Hands, with_boxes := true) -> void:
 	_follow_camera()
 	_show_track(hands)
+	_show_held(hands)
 	_car_count = 0
-	for train in hands.trains.all:
+	for train in hands.trains.all + hands.trains.loose:
 		_show_train(hands.trains.cars(train), train.color, 0.0, _painted)
 	for held in hands.carried.values():
 		_show_train(_lone_train(held.at), held.color, LIFTED, _painted)
@@ -218,6 +228,23 @@ func _show_track(hands: Hands) -> void:
 	_fill(_track, lying)
 	_fill(_preview, coming)
 	_refresh_picture()
+
+func _show_held(hands: Hands) -> void:
+	for kind in _held:
+		var fingers := hands.held.keys().filter(func(finger): return hands.held[finger].piece.kind == kind)
+		var places := []
+		for i in fingers.size():
+			var at: Vector2 = hands.held[fingers[i]].at
+			var place := hands.landing(fingers[i])
+			var corner := at + (Vector2(0.5, 0.5) - Kinds.middle(kind, place.turn)) * LIFTED_SIZE
+			var pose := _pose(Transform2D(place.turn * PI / 2, corner), LIFTED)
+			pose.basis = pose.basis.scaled(Vector3.ONE * LIFTED_SIZE)
+			_held[kind].multimesh.set_instance_transform(i, pose)
+			# In a box the piece is put away.
+			if not _boxes.any(func(box): return box.has_point(camera.ground_to_screen(at))):
+				places.append([kind, place.cell, place.turn])
+		_held[kind].multimesh.visible_instance_count = fingers.size()
+		_fill({kind: _outline[kind]}, places)
 
 func _fill(kinds: Dictionary, pieces: Array) -> void:
 	for kind in kinds:

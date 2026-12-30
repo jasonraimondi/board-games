@@ -16,6 +16,9 @@ const PROFILE: Array[Vector2] = [Vector2(-0.22, 0), Vector2(-0.22, 0.08), Vector
 	Vector2(-0.13, 0.06), Vector2(-0.125, 0.1), Vector2(0.125, 0.1), Vector2(0.13, 0.06), Vector2(0.17, 0.06), Vector2(0.175, 0.1),
 	Vector2(0.205, 0.1), Vector2(0.22, 0.08), Vector2(0.22, 0)]
 const RAIL_HEIGHT := 0.06
+## The inner and outer distance of an outline from the middle of the track. It lies just above the track beside it.
+const OUTLINE := Vector2(0.36, 0.46)
+const OUTLINE_HEIGHT := 0.11
 const JOINT_GAP := 0.012
 const CURVE_PARTS := 14
 ## The middle of a car's height, where a tap on it is judged.
@@ -60,6 +63,27 @@ static func track(kind: String) -> ArrayMesh:
 			var facing: Vector2 = end[0].x * end[1]
 			shape._quad([_on(end[0], Vector2(left.x, 0)), _on(end[0], left), _on(end[0], right), _on(end[0], Vector2(right.x, 0))],
 				Vector3(facing.x, 0, facing.y), WOOD)
+	return shape._finish()
+
+## A flat frame around a piece of track, wide enough to be seen around a finger.
+static func outline(kind: String) -> ArrayMesh:
+	var shape := new()
+	var length: float = Kinds.ALL[kind].length
+	var inner := OUTLINE.x
+	var outer := OUTLINE.y
+	var thick := outer - inner
+	var parts := CURVE_PARTS + 2
+	var spots := [0.0, thick]
+	for i in range(1, CURVE_PARTS):
+		spots.append(lerpf(thick, length - thick, float(i) / CURVE_PARTS))
+	spots.append_array([length - thick, length])
+	spots = spots.map(func(along): return Kinds.spot(kind, Vector2i.ZERO, 0, along))
+	for part in parts:
+		var bands := [[-outer, outer]] if part in [0, parts - 1] else [[-outer, -inner], [inner, outer]]
+		for band in bands:
+			var corners := [_on(spots[part], Vector2(band[0], OUTLINE_HEIGHT)), _on(spots[part + 1], Vector2(band[0], OUTLINE_HEIGHT)),
+				_on(spots[part + 1], Vector2(band[1], OUTLINE_HEIGHT)), _on(spots[part], Vector2(band[1], OUTLINE_HEIGHT))]
+			shape._quad(corners, Vector3.UP, Color.WHITE)
 	return shape._finish()
 
 static func _on(spot: Transform2D, corner: Vector2) -> Vector3:

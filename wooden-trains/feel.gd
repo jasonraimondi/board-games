@@ -32,9 +32,17 @@ const CLAIM_AHEAD := 0.6
 const KEEP_OFF := 0.1
 const WAIT_FOR_TRAIN := 2.0
 
+## A finger that stays on a piece of track for this many milliseconds, within REST_WIDTH, lifts it.
+const HOLD_TIME := 350
+## A held piece lands with its middle at most this far from the finger.
+const REACH_PLACE := 1.25
+
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150
 const HAND_WIDTH := 400.0
+## Three touches are a palm or a sleeve if they land within this many milliseconds and pixels (69 mm) of each other.
+const PALM_TIME := 80
+const PALM_WIDTH := 250.0
 ## The floor glides if the side of the screen is this many pixels away, at most this many pixels in a second.
 const GLIDE_ZONE := 180.0
 const GLIDE_SPEED := 700.0

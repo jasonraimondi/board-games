@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## The pieces. Places are cells. A joint is Vector3i(x, y, heading): the middle of a cell edge in half cells, and a quarter turn
-## clockwise from east. The two ends of a piece are joints that point out of it.
+## clockwise from east. The two ends of a piece are joints that point out of it. The middle of a piece is seen from the center of its
+## first cell.
 
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
@@ -10,11 +11,13 @@ const ALL := {
 		"cells": [Vector2i(0, 0)],
 		"ends": [Vector3i(0, 1, 2), Vector3i(2, 1, 0)],
 		"length": 1.0,
+		"middle": Vector2.ZERO,
 	},
 	"curve": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
 		"ends": [Vector3i(0, 1, 2), Vector3i(3, 4, 1)],
 		"length": CURVE_RADIUS * PI / 2,
+		"middle": Vector2(0.5, 0.5),
 	},
 }
 
@@ -35,6 +38,10 @@ static func ends(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 		var place := turned(Vector2i(end.x - 1, end.y - 1), turn) + Vector2i.ONE + cell * 2
 		found.append(Vector3i(place.x, place.y, (end.z + turn) % 4))
 	return found
+
+## From the corner of a piece's first cell to the middle of the piece.
+static func middle(kind: String, turn: int) -> Vector2:
+	return ALL[kind].middle.rotated(turn * PI / 2) + Vector2(0.5, 0.5)
 
 static func opposite(joint: Vector3i) -> Vector3i:
 	return Vector3i(joint.x, joint.y, (joint.z + 2) % 4)

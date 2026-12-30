@@ -44,6 +44,7 @@ case "$mode" in
         "$godot" --headless --import
         run 'Track passed' --headless --script res://tests/track.gd
         run 'Traffic passed' --headless --script res://tests/traffic.gd
+        run 'People passed' --headless --script res://tests/people.gd
         run 'Table passed' --headless --script res://tests/table.gd --quit-after 60000
         ;;
     play) "$godot" --import --headless; exec "$godot" ;;

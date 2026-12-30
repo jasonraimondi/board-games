@@ -43,6 +43,9 @@ func _run() -> void:
 	_pieces_and_corners()
 	_window()
 	_two_people()
+	_hold_and_move()
+	_hold_or_not()
+	_palms()
 	_glide_around()
 	_show_all()
 	_speed()
@@ -430,6 +433,145 @@ func _two_people() -> void:
 	_up(hand[1], Vector2(900, 700))
 	_clear()
 
+func _hold(place: Vector2) -> int:
+	var finger := _down(_seen(place))
+	_wait(Feel.HOLD_TIME + 2 * FRAME)
+	return finger
+
+## The table without ids, which change when a piece is moved.
+func _lying() -> Array:
+	var all: Array = main.hands.layout.pieces.values().map(func(piece): return [piece.kind, piece.cell, piece.turn])
+	all.sort()
+	return all
+
+func _outlines() -> Array:
+	return main.view._outline.values().map(func(many): return many.multimesh.visible_instance_count)
+
+func _hold_and_move() -> void:
+	for cell in [[2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [3, 6], [4, 6], [6, 6], [7, 6]]:
+		main.hands.layout.put("straight", Vector2i(cell[0], cell[1]), 0)
+	var before := _lying()
+	var other := _down(_seen(Vector2(10.5, 3.5)))
+	_wait(Feel.HAND_TIME)
+	_move(other, _seen(Vector2(12, 3.5)))
+	var drawn := _lying()
+	var finger := _down(_seen(Vector2(4.5, 2.5)))
+	_wait(350 - 3 * FRAME)
+	check.same(main.hands.held, {}, "a finger that rests a little less than 0.35 seconds lifts nothing")
+	_wait(4 * FRAME)
+	check.same([main.hands.held.size(), _pieces(), _outlines()], [1, drawn.size() - 1, [1, 0]], "a finger that rests lifts the piece below it, and an outline shows its old place")
+	check.same(main.view._held.straight.multimesh.visible_instance_count, 1, "and it is drawn in the hand")
+	_move(finger, _seen(Vector2(5.5, 6.2)))
+	check.same(main.hands.landing(main.hands.held.keys()[0]), {"kind": "straight", "cell": Vector2i(5, 6), "turn": 0}, "it is offered the gap between two lines")
+	_move(other, _seen(Vector2(13, 3.5)))
+	check.yes(main.hands.strokes.size() == 1 and _pieces() == drawn.size(), "another person goes on drawing")
+	_up(finger, _seen(Vector2(5.5, 6.2)))
+	_frame([[other, CANCELED, 0, 0]])
+	var wanted := before + [["straight", Vector2i(5, 6), 0]]
+	wanted.erase(["straight", Vector2i(4, 2), 0])
+	check.yes(wanted.all(func(piece): return piece in _lying()) and _lying().size() == drawn.size() + 1 and _outlines() == [0, 0], "and it lands there")
+	_clear()
+	for x in range(2, 7):
+		main.hands.layout.put("straight", Vector2i(x, 2), 0)
+	for y in range(6, 9):
+		main.hands.layout.put("straight", Vector2i(9, y), 1)
+	before = _lying()
+	finger = _hold(Vector2(6.5, 2.5))
+	_move(finger, _seen(Vector2(9.3, 5.6)))
+	check.same(main.hands.landing(main.hands.held.keys()[0]).turn % 2, 1, "a held piece turns to fit a line across")
+	_frame([[finger, CANCELED, 900, 500]])
+	check.same([_lying(), main.hands.held], [before, {}], "a canceled touch puts the piece back exactly")
+	finger = _hold(Vector2(6.5, 2.5))
+	_move(finger, _seen(Vector2(9.3, 5.6)))
+	board.pause_result_received.emit("RESUME", "", [])
+	check.same([_lying(), main.hands.held, main.places, main.landed, main.resting, main.palm], [before, {}, {}, {}, {}, {}], "and so does the end of Board's menu")
+	_wait(400)
+	finger = _hold(Vector2(6.5, 2.5))
+	_move(finger, BOX)
+	check.same(_outlines(), [0, 0], "over a box there is no landing place")
+	_up(finger, BOX)
+	before.erase(["straight", Vector2i(6, 2), 0])
+	check.same([_lying(), main.hands.layout.is_free(Vector2i(6, 2)), main.hands.held], [before, true, {}], "in a box the piece is put away")
+	_clear()
+
+func _hold_or_not() -> void:
+	for start in [[Vector2(3.5, 9.5), 0], [Vector2(6.5, 2.5), 5]]:
+		_draw([Vector2(2.5, 2.5), Vector2(6.9, 2.5)])
+		var finger := _down(_seen(start[0]))
+		var lifted := 0
+		for step in 60:
+			_move(finger, _seen(start[0]) + Vector2(step, 0))
+			lifted += main.hands.held.size()
+		check.same(lifted, 0, "a slow drag never lifts")
+		_move(finger, _seen(start[0] + Vector2(4, 0)))
+		_up(finger, _seen(start[0] + Vector2(4, 0)))
+		check.yes(_pieces() >= 8, "a slow start from %s still draws, found %d pieces" % [start[0], _pieces()])
+		_clear()
+	_draw([Vector2(2.5, 2.5), Vector2(9.0, 2.5)])
+	_bring([Vector2(5.5, 2.5)])
+	var pieces := _pieces()
+	var train: RefCounted = main.hands.trains.all[0]
+	var nose: Vector2 = _seen(main.hands.trains.cars(train)[0].origin, Shapes.CAR_MIDDLE)
+	var finger := _down(nose)
+	_wait(800)
+	_up(finger, nose)
+	check.same([train.goes, _pieces(), main.hands.trains.loose.size()], [true, pieces, 0], "a long tap on a train only starts it")
+	_clear()
+	_draw([Vector2(2.5, 5.5), Vector2(9.0, 5.5)])
+	var layout := _lying()
+	finger = _down(_seen(Vector2(5.5, 5.5)))
+	var second := _down(_seen(Vector2(6.8, 5.5)))
+	_wait(800)
+	check.same([main.hands.held, _lying()], [{}, layout], "two fingers of one hand that rest on track lift nothing")
+	_up(finger, Vector2(900, 500))
+	_up(second, Vector2(900, 500))
+	_clear()
+
+func _palms() -> void:
+	_draw([Vector2(5.5, 5.5), Vector2(11.0, 5.5)])
+	_bring([Vector2(8.5, 5.5)])
+	var layout := _lying()
+	var before := _view()
+	var train: RefCounted = main.hands.trains.all[0]
+	var nose: Vector2 = _seen(main.hands.trains.cars(train)[0].origin, Shapes.CAR_MIDDLE)
+	var spots := [nose, nose + Vector2(120, 60), nose + Vector2(40, 150)]
+	for gap in [0, 1]:
+		var palm := range(3).map(func(i): return next_id + 1 + i)
+		next_id += 4
+		var slid := false
+		for i in 3:
+			_frame([[palm[i], BEGAN, spots[i].x, spots[i].y]])
+			_wait(gap * FRAME)
+			if i == 1:
+				_touches(palm.slice(0, 2), MOVED, spots.map(func(at): return at + Vector2(0, 30)))
+				slid = _view() != before
+		check.yes(slid and _view() == before, "the floor returns once the third touch shows that it is a palm")
+		var fourth := next_id
+		_wait(5 * FRAME)
+		_frame([[fourth, BEGAN, nose.x - 100, nose.y + 50]])
+		_wait(800)
+		_touches(palm + [fourth], MOVED, (spots + [nose]).map(func(at): return at + Vector2(200, 90)))
+		_wait(100)
+		check.same([main.hands.held, main.hands.strokes, main.hands.carried, _view()], [{}, {}, {}, before], "a palm neither lifts, draws nor slides")
+		_touches(palm + [fourth], ENDED, spots + [nose])
+		check.same([_lying(), train.goes, main.hands.trains.all.size(), main.palm, main.landed, main.places], [layout, false, 1, {}, {}, {}], "and leaves nothing behind")
+	var exits: int = board.quits
+	var on_exit := range(3).map(func(i): return next_id + 1 + i)
+	next_id += 3
+	var places := [EXIT, EXIT + Vector2(-20, -20), EXIT + Vector2(20, 20)]
+	_touches(on_exit, BEGAN, places)
+	_touches(on_exit, ENDED, places)
+	check.same(board.quits, exits, "a palm does not press Exit")
+	var drawer := _draw([Vector2(2.5, 9.5), Vector2(6.5, 9.5)], false)
+	var stroke: RefCounted = main.hands.strokes.values()[0]
+	var hand := range(3).map(func(i): return next_id + 1 + i)
+	next_id += 3
+	for i in 3:
+		_frame([[hand[i], BEGAN, 1100 + i * 60, 200]])
+	check.yes(main.hands.strokes.values() == [stroke] and main.palm.size() == 3, "a palm does not end the stroke of another person")
+	_touches([drawer] + hand, CANCELED, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	_clear()
+
 ## The finger stays on the screen, and rests near one side after the other.
 func _glide_around() -> void:
 	var finger := _down(Vector2(960, 540))
@@ -543,7 +685,7 @@ func _speed() -> void:
 		least = mini(least, cells)
 	check.same(most, 170, "170 cells of track")
 	check.yes(least < 150, "that four fingers lay and take up again, found %d" % least)
-	check.same([main.speed.hands.trains.all.size(), main.speed.hands.strokes.size(), main.view._trees.multimesh.visible_instance_count], [4, 4, 30], "four trains, four drags and 30 trees")
+	check.same([main.speed.hands.trains.all.size(), main.speed.hands.strokes.size(), main.view._trees.multimesh.visible_instance_count], [8, 4, 30], "eight trains, four drags and 30 trees")
 	check.yes(main.speed.hands.trains.all.all(func(train): return train.speed == 2.0), "all trains run")
 	_wait(64000)
 	check.same([main.speed.row, main.view.setting, _view()], [5, 0, [Vector2(16, 12), TableCamera.CELL_FAR]], "a large table comes last, zoomed out, with everything on")
@@ -551,7 +693,7 @@ func _speed() -> void:
 	for i in 400:
 		_frame()
 		most = maxi(most, main.speed.hands.layout.cells().size())
-	check.same([most, main.speed.hands.trains.all.size(), _shown_track()], [600, 4, main.speed.hands.layout.pieces.size()], "600 cells of track, all drawn, and four trains")
+	check.same([most, main.speed.hands.trains.all.size(), _shown_track()], [600, 8, main.speed.hands.layout.pieces.size()], "600 cells of track, all drawn, and eight trains")
 	_wait(12000)
 	check.same(main.speed.results.keys(), [0, 1, 2, 3, 4, 5], "it measures every row by itself")
 	check.yes(main.speed.results.values().all(func(result): return result.median == 16.0 and result.count >= 740), "for twelve seconds each")

@@ -68,6 +68,15 @@ func _take_over(others: Array) -> void:
 		entry = layout.next(Kinds.opposite(start))
 	laid.reverse()
 
+## Someone has lifted this piece out of the line, and the stroke goes on with the part after it.
+func lose(id: int) -> void:
+	for i in laid.size():
+		if laid[i][0] == id:
+			start = laid[i][1]
+			laid = laid.slice(i + 1)
+			goes_on = true
+			return
+
 func end() -> Vector3i:
 	return laid.back()[1] if laid else start
 
