@@ -1,6 +1,6 @@
 To make a picture again, give an image tool the references of its group and three texts: SAME, STYLE and the text of the picture.
 
-Every home is bigger than the one before. Scale the square result until the building, without its base and shadow, fills this share of the picture, then to 400x400: 2: 16 %, 4: 19.5 %, 8: 22 %, 16: 24.5 %, 32: 26.5 %, 64: 28.5 %, 128: 33.5 %, 256: 36 %, 512: 39 %, 1024: 41 %, 2048: 43.3 %, 4096: 45.5 %, 8192: 52 %. The colors of 2, 4, 8, 16, 1024, 2048 and 4096 were reduced to 82 % saturation, to match the others.
+Every home is bigger than the one before. Scale the square result until the building, without its base and shadow, fills this share of the picture, then to 400x400: 2: 16 %, 4: 19.5 %, 8: 22 %, 16: 24.5 %, 32: 26.5 %, 64: 28.5 %, 128: 33.5 %, 256: 36 %, 512: 38 %, 1024: 41 %, 2048: 43.3 %, 4096: 45.5 %, 8192: 52 %. The colors of 2, 4, 8, 16, 512, 1024, 2048 and 4096 were reduced to 82 % saturation, to match the others.
 
 ## 2, 4, 8, 16, 64
 
@@ -29,9 +29,9 @@ a medieval half-timbered house with exactly two floors and a very steep orange-r
 64.
 a Victorian house, turquoise with white trim and purple roofs, wider than it is high: two floors, one round corner turret at the left whose short pointed purple roof is only a little higher than the main roof, two steep purple gables, a wide porch with white columns, a red front door and windows with yellow light. Base: green lawn. Background: strong bright candy pink.
 
-## 32, 128, 256, 512
+## 32, 128, 256
 
-Made from two pictures that are no longer in the set. Use 8 and 64 as references now, with the SAME of the last group.
+Made from two pictures that are no longer in the set. Use 8 and 64 as references now, with the SAME of 2048.
 
 STYLE: a photograph of a handmade miniature toy made of soft modeling clay. Round, chubby, thick shapes, slightly uneven with fine fingerprints, matte surface, bright cheerful colors. Few, big details, because the picture is seen very small.
 VIEW: a three-quarter view, slightly from above, exactly as in the references. One single home stands on its own round flat clay base, which is only a little wider than the home. The home is LARGE in the picture: home and base together reach almost to all four edges, with a small free margin of about 4 percent on each side, complete and never cut off. The building itself, not the garden, is what fills the picture. The camera and the height of the view never change.
@@ -48,12 +48,27 @@ a large brick family home of the 1920s, clearly wider than it is high: dark red 
 256.
 a big family home of about 1960: long and wide with two floors, a pastel yellow upper floor over a lower floor of white brick, big picture windows, broad white roofs that clearly slope, at two different heights, a wide stone chimney, a turquoise front door, and at the right an attached garage for two cars with two white doors. In front of the garage stand two rounded cars, one red and one pale blue. Base: bright green lawn with a wide grey driveway. Background: strong turquoise.
 
+## 512, 1024
+
+References: 256, 2048 and 4096.
+
+SAME: The references show three other homes from the same handmade series. The new toy must look as if the same hands made it from the same box of clay and photographed it on the same table on the same day: keep exactly their matte clay, their thick chunky parts, their amount of detail, their soft light, their soft shadow, the camera and the height of the view. Do not copy their houses, plants or colors. The new home is a modern one, made of few big smooth parts.
+
+STYLE: a photograph of a real handmade model of matte modeling clay, made by hand by a family at the kitchen table. Thick, rounded, slightly uneven, a little crooked parts pressed together, with visible fingerprints, dents and tool marks. Every part is made of plain matte clay: gold is mustard-yellow clay, glass is pale blue clay or milky plastic without reflections, and the light in the windows is flat yellow clay. Chunky parts, with exactly the amount of detail of the references, but nothing finer and nothing more. No metal, no gloss, no shine, no reflections, no glow, no light beams, no sparkles, no thin parts, no ornaments, no garlands, no tiny flowers. It must not look like computer graphics.
+VIEW: a three-quarter view, slightly from above, exactly as in the references. One single home stands on its own round flat clay base, which is only a little wider than the home. The home is LARGE in the picture: home and base together reach almost to all four edges, with a small free margin of about 4 percent on each side, complete and never cut off. The building itself, not the garden, is what fills the picture. The camera and the height of the view never change.
+LIGHT: soft studio light from the upper left, one soft shadow to the right on the ground.
+FRAME: a square picture that is filled to all four edges by one seamless plain studio paper of a single strong color. The bottom right corner of the picture is calm, empty paper.
+NEVER: no text, no letters, no numbers, no signs, no logos, no border, no frame, no watermark, no people, no animals, no table edge.
+
 512.
-a large modern villa of white concrete and glass on three levels: three long flat white boxes stacked across each other like shifted blocks, the upper ones sticking far out over terraces, with big dark blue glass walls, warm light inside, and flat roofs without any slope. In front a rectangular bright blue swimming pool with two tiny sun loungers. Everything is straight, square and wide. Base: pale stone. Background: strong coral red.
+a modern villa of three thick stacked white boxes: three long, low, straight, rectangular floors of smooth white clay with softly rounded corners, lying on each other like building blocks, the middle one pushed to the right and the top one pushed to the left, so that each sticks out over the one below. Every box has a thick white clay rim at its top and its bottom. The front of each box is filled from rim to rim by three wide flat window panes of pale blue clay, set between thick dark blue-grey clay posts, and by one wood-brown clay panel with a few upright pressed lines. The panes are closed flat clay: no room, no lamp, no furniture and no reflection. All walls are white, no wall is yellow. One plain grey clay chimney block at the right on the flat white roof. In front one straight rectangular pool with rounded corners: one single flat piece of bright blue clay with a thick white rim, without waves and without shine. One round green tree at the left and two round green bushes at the right. No rails, no chairs. Base: thick light stone-colored clay slab. Background: plain bright coral red.
 
-## 1024, 2048, 4096, 8192
+1024.
+a very modern big home of the near future, clearly newer than any house of today: smooth white clay walls without any boards, bricks or lines, everything round and flowing like a smooth pebble. Three wide curved terraces lie on each other like big soft steps, the lowest as wide as the picture allows, the upper ones smaller and set back at the left. Each terrace has a thick rounded white edge and on it a thick slab of grass-green clay as green roof. In the smooth walls sit large wide panes with very round corners, flat pale blue clay in thick white frames, without cross bars: two on the lower floor, two on the middle floor, one on the top floor. One plain flat door with round corners in orange clay, without arch, without planks, without columns and without porch roof. On the top roof stand three big tilted dark blue solar panels, thick clay tiles with a few pressed grid lines. At the right on the lower roof stands one chubby white wind wheel with three thick blades. Four big round green bushes on the terraces. Base: green grass with a smooth white curved path. Background: strong lemon yellow.
 
-References: 2, 8, 64 and 512.
+## 2048, 4096, 8192
+
+References: 2, 8, 64 and an earlier 512 that is no longer in the set.
 
 SAME: The references show four other homes from the same handmade series. The new toy must look as if the same hands made it from the same box of clay and photographed it on the same table on the same day: keep exactly their matte clay, their thick chunky parts, their amount of detail, their soft light, their soft shadow, the camera and the height of the view. Do not copy their houses, plants or colors. The new home is bigger than all of them, by the size of its few big parts, not by more details.
 
@@ -62,9 +77,6 @@ VIEW: a three-quarter view, slightly from above, exactly as in the references. O
 LIGHT: soft studio light from the upper left, one soft shadow to the right on the ground.
 FRAME: a square picture that is filled to all four edges by one seamless plain studio paper of a single strong color. The bottom right corner of the picture is calm, empty paper.
 NEVER: no text, no letters, no numbers, no signs, no logos, no border, no frame, no watermark, no people, no animals, no table edge.
-
-1024.
-a big wide green home of the near future, two floors, with rounded corners: walls of tan clay boards with visible grooves, a long lower floor and a shorter upper floor set back at the left. Both flat roofs are green roof terraces of grass-green clay with a thick cream edge, with five big round bushes in all and one small round tree. On the upper roof stand three big tilted dark blue solar panels, each a thick clay tile with a few pressed grid lines. At the right on the lower roof stands one chubby white wind wheel with three thick blades. In front a round-topped brown plank door with a small cream porch roof on two posts and three steps, four windows below and three above, each with a thick cream frame, a cream cross bar and yellow clay panes. Base: green grass with a short path of flat grey stones. Background: strong lemon yellow.
 
 2048.
 a grand white and mustard-gold sky house, the proud prize of the series: one thick round white stem stands on the base and lifts the house clearly into the air, so that the free space under the house is a fifth of the picture. The house is a very big round white house with two floors: a wide lower floor, around it a balcony with a railing of thick round white posts and a thick mustard-yellow hand rail, and a smaller upper floor, on top one large round dome of mustard-yellow clay with pressed rib lines and a small ball, and at the left and at the right one small round tower with a small mustard-yellow dome. A round-topped mustard-yellow plank door in the middle, five round windows below and three above, each with a thick mustard-yellow frame, a cross bar and yellow clay panes. One wide curved white stair sweeps from the door around to the base. Two big hanging clumps of green leaves fall from the balcony, one at the left and one at the right. All gold is matte mustard-yellow clay, not metal. Base: green grass with two round bushes. Background: deep royal blue.
