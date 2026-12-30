@@ -34,19 +34,22 @@ static func to_text(hands: Hands) -> String:
 	for it in hands.held.values():
 		if it.id:
 			pieces[it.id] = it.piece
-	var trains := []
-	trains.append_array(hands.trains.all + hands.trains.loose)
-	trains.append_array(hands.carried.values().filter(func(it): return it.has("train")).map(func(it): return it.train))
 	var taken := {}
-	return JSON.stringify({
+	var trains: Array = hands.trains.all + hands.trains.loose
+	# Where trains can crash, two of them can share a piece.
+	var is_shared := trains.filter(func(train): return not _claim(taken, train, pieces)).size() > 0
+	# The old place of a train in a hand may be gone or taken by now. Then it is back in its box.
+	trains.append_array(hands.carried.values().filter(func(it): return it.has("train") and _claim(taken, it.train, pieces)).map(func(it): return it.train))
+	var table := {
 		"format": FORMAT,
 		"pieces": pieces.keys().map(func(id):
 			var found := {"id": id, "kind": pieces[id].kind, "cell": _pair(pieces[id].cell), "turn": pieces[id].turn}
 			found.merge({"way": pieces[id].way} if pieces[id].has("way") else {})
 			return found),
-		# The old place of a train in a hand may be gone or taken by now. Then it is back in its box.
-		"trains": trains.filter(func(train): return _claim(taken, train, pieces)).map(_describe),
-	}, "", false, true)
+		"trains": trains.map(_describe),
+	}
+	table.merge({"shared": true} if is_shared else {})
+	return JSON.stringify(table, "", false, true)
 
 static func _describe(train: Trains.Train) -> Dictionary:
 	var found := {"color": Trains.COLORS[train.color], "way": train.way}
@@ -92,7 +95,7 @@ static func from_text(text: String) -> Hands:
 		return null
 	var hands := Hands.new()
 	var taken := {}
-	if found.pieces.all(func(piece): return _lay(hands, piece)) and found.trains.all(func(train): return _stand(hands, taken, train)):
+	if found.pieces.all(func(piece): return _lay(hands, piece)) and found.trains.all(func(train): return _stand(hands, taken, train, found.get("shared") is bool and found.shared)):
 		return hands
 	return null
 
@@ -108,7 +111,7 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 		return false
 	return hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0]) > 0
 
-static func _stand(hands: Hands, taken: Dictionary, found: Variant) -> bool:
+static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: bool) -> bool:
 	if found is not Dictionary or found.get("color") not in Trains.COLORS:
 		return false
 	var train := Trains.Train.new()
@@ -118,11 +121,11 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant) -> bool:
 		return false
 	train.way = way[0]
 	if found.has("loose"):
-		if not _read_loose(train, found) or not _claim(taken, train, {}):
+		if not _read_loose(train, found) or not _claim(taken, train, {}) and not may_share:
 			return false
 		hands.trains.loose.append(train)
 		return true
-	if not _read_track(train, found, hands.layout.pieces) or not _claim(taken, train, hands.layout.pieces) or not hands.trains.is_on_track(train):
+	if not _read_track(train, found, hands.layout.pieces) or not _claim(taken, train, hands.layout.pieces) and not may_share or not hands.trains.is_on_track(train):
 		return false
 	hands.trains.add(train)
 	return true

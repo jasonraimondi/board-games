@@ -13,6 +13,8 @@ const CAR := 0.82
 ## The middle of the engine and of each wagon, from the front of the train.
 const CARS := [0.41, 1.35, 2.29]
 const AXLE := 0.25
+## What touches another car.
+const CAR_SIZE := Vector2(CAR, 0.34)
 
 class Train:
 	## The pieces under the train, from the engine back. Each is Vector2i(id, way), as Layout.next gives it.
@@ -30,11 +32,21 @@ class Train:
 	var cells := {}
 	## The cells where it stood on the deck of a bridge.
 	var decks := {}
+	## Only after a crash: the seconds until it lies still, and where its cars were and how high.
+	var tumbles := 0.0
+	var fell_from: Array[Transform2D] = []
+	var fell_heights: Array[Vector2] = []
 
 var layout: Layout
 var all: Array[Train] = []
-## Trains that lost the track below them. They stand still, and no other train may pass through them.
+## Trains that lost the track below them or crashed. They stand still, and no other train may pass through them.
 var loose: Array[Train] = []
+## Trains drive on until they touch, and then fall off the track. Otherwise they wait for each other.
+var crashes := false
+## Changes with every crash.
+var crashes_version := 0
+## Gives the part of the floor that is seen, empty if all of it is, and the places on it that something on the screen covers.
+var seen_floor := func() -> Array: return [Rect2(), []]
 
 func _init(on: Layout) -> void:
 	layout = on
@@ -80,7 +92,8 @@ func add(train: Train) -> void:
 ## Whether the pieces under a train from a file lie in one line and are long enough for it.
 func is_on_track(train: Train) -> bool:
 	for i in range(1, train.track.size()):
-		if layout.next(_near(train.track[i - 1])) != _back(train.track[i]):
+		# Not by the way that a switch is set, because another train on it can have set it since.
+		if layout.far_joint(train.track[i]) != Kinds.opposite(_near(train.track[i - 1])):
 			return false
 	return train.at >= 0 and train.at <= _length(train.track[0]) + 0.001 and _covered(train) >= LENGTH - 0.01
 
@@ -88,13 +101,30 @@ func remove(train: Train) -> void:
 	all.erase(train)
 	loose.erase(train)
 	_let_go(train)
+	if crashes:
+		_claim_anew()
+
+## With crashes, trains can share a piece. Those that do when it ends could never pass each other, so only the first stays on it.
+func let_crash(is_on: bool) -> void:
+	crashes = is_on
+	if crashes:
+		return
+	layout.busy.clear()
+	var in_the_way: Array[Train] = []
+	for train in all:
+		if train.track.any(func(entry): return _is_taken(entry.x, train)):
+			in_the_way.append(train)
+		else:
+			_claim_track(train)
+	_throw_off(in_the_way)
 
 ## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there. A train that
 ## falls from a bridge onto another one goes back into its box.
 func free_piece(id: int) -> void:
-	var train: Train = layout.busy.get(id)
-	layout.busy.erase(id)
-	if train and train.track.any(func(entry): return entry.x == id):
+	for train in all.filter(func(train): return train.track.any(func(entry): return entry.x == id)):
+		if train.track.any(func(entry): return layout.has_loose_train(entry.x)):
+			_throw_off([train])
+			continue
 		train.stands = cars(train)
 		for entry in train.track:
 			for cell in layout.ground_cells_of(entry.x):
@@ -103,6 +133,7 @@ func free_piece(id: int) -> void:
 				train.decks[layout.cells_of(entry.x)[Kinds.FLAT]] = true
 		remove(train)
 		loose.append(train)
+	layout.busy.erase(id)
 	var under := layout.below(id)
 	if under and (layout.has_loose_train(under) or _stands_on(under)):
 		for other in loose.filter(func(other): return other.decks.has(layout.pieces[under].cell)):
@@ -167,9 +198,115 @@ func cars(train: Train) -> Array[Transform2D]:
 	return found
 
 func advance(delta: float) -> void:
+	for train in loose:
+		train.tumbles = maxf(0, train.tumbles - delta)
 	for train in all:
 		_drive(train, delta)
-		_claim(train)
+		if not crashes:
+			_claim(train)
+	if crashes:
+		_throw_off(_touching())
+		_claim_anew()
+
+func _touching() -> Array[Train]:
+	var found: Array[Train] = []
+	var near := all + loose
+	var middles := near.map(func(train): return train.stands[1].origin if train.stands else _spot(train, CARS[1]))
+	for i in all.size():
+		for j in range(i + 1, near.size()):
+			if middles[i].distance_squared_to(middles[j]) < LENGTH * LENGTH and _touch(near[i], near[j]):
+				for train in [near[i], near[j]]:
+					if train not in found:
+						found.append(train)
+	return found
+
+func _touch(train: Train, other: Train) -> bool:
+	var some := cars(train)
+	var others := cars(other)
+	for i in some.size():
+		for j in others.size():
+			if some[i].origin.distance_squared_to(others[j].origin) < CAR_SIZE.length_squared() and Geometry2D.intersect_polygons(_outline(some[i]), _outline(others[j])):
+				# One can be on a bridge and the other below it.
+				if absf(heights(train)[i].x - heights(other)[j].x) < Kinds.BRIDGE_HEIGHT / 2:
+					return true
+	return false
+
+static func _outline(car: Transform2D) -> PackedVector2Array:
+	return car * PackedVector2Array([-CAR_SIZE / 2, CAR_SIZE * Vector2(0.5, -0.5), CAR_SIZE / 2, CAR_SIZE * Vector2(-0.5, 0.5)])
+
+## Off the track or out of the way, onto free floor beside it.
+func _throw_off(trains: Array[Train]) -> void:
+	if trains.is_empty():
+		return
+	crashes_version += 1
+	for train in trains:
+		train.fell_heights = heights(train)
+		train.fell_from = cars(train)
+		train.tumbles = Feel.TUMBLE_TIME
+		remove(train)
+	for train in trains:
+		var middle := train.fell_from[1]
+		var cells := _room_beside(middle.origin, middle.x)
+		var steps: Array[Vector2i] = [cells[0] - cells[1], cells[0] - cells[2], cells[1] - cells[2]]
+		train.stands = []
+		train.cells = {}
+		train.decks = {}
+		train.track.clear()
+		train.goes = false
+		train.speed = 0
+		train.waits = 0
+		for i in cells.size():
+			train.stands.append(Transform2D(Vector2(steps[i]).angle() + randf_range(-1, 1) * Feel.TUMBLE_TURN, Vector2(cells[i]) + Vector2(0.5, 0.5)))
+			train.cells[cells[i]] = true
+		loose.append(train)
+
+## The free cells for the engine and the wagons of a train that falls here, one beside the other. A car fits into a cell whichever way
+## it is turned.
+func _room_beside(from: Vector2, ahead: Vector2) -> Array[Vector2i]:
+	var taken := {}
+	for train in loose:
+		taken.merge(train.cells)
+		taken.merge(train.decks)
+	var seen: Array = seen_floor.call()
+	var found := _nearest_room(from, ahead, taken, seen[1], seen[0])
+	return found if found else _nearest_room(from, ahead, taken, seen[1], Rect2())
+
+func _nearest_room(from: Vector2, ahead: Vector2, taken: Dictionary, covered: Array, seen: Rect2) -> Array[Vector2i]:
+	var known := {}
+	var is_free := func(cell: Vector2i) -> bool:
+		if not known.has(cell):
+			var place := Rect2(cell, Vector2.ONE)
+			known[cell] = not taken.has(cell) and layout.is_free(cell) and not layout.is_bridged(cell) and not layout.raised_at(place.get_center()) \
+				and (not seen.has_area() or seen.encloses(place)) and not covered.any(func(cover): return cover.intersects(place))
+		return known[cell]
+	var found: Array[Vector2i] = []
+	var nearest := INF
+	var reach := float(Feel.REACH_SEEN) if seen.has_area() else INF
+	var ring := 0
+	while ring <= reach and ring - 0.5 < nearest:
+		for cell in _ring(Vector2i(from.floor()), ring):
+			var middle := Vector2(cell) + Vector2(0.5, 0.5)
+			if from.distance_to(middle) < nearest and is_free.call(cell):
+				var beside := _ring(cell, 1).filter(is_free)
+				if beside.size() > 1:
+					nearest = from.distance_to(middle)
+					var front := _take_nearest(beside, middle + ahead)
+					found = [front, cell, _take_nearest(beside, middle - ahead)]
+		ring += 1
+	return found
+
+static func _ring(middle: Vector2i, away: int) -> Array[Vector2i]:
+	if away == 0:
+		return [middle]
+	var found: Array[Vector2i] = []
+	for i in range(-away, away):
+		for step in [Vector2i(i, -away), Vector2i(away, i), Vector2i(-i, away), Vector2i(-away, -i)]:
+			found.append(middle + step)
+	return found
+
+static func _take_nearest(cells: Array[Vector2i], to: Vector2) -> Vector2i:
+	var distances := cells.map(func(cell): return to.distance_to(Vector2(cell) + Vector2(0.5, 0.5)))
+	return cells.pop_at(distances.find(distances.min()))
 
 func _drive(train: Train, delta: float) -> void:
 	if train.waits > 0:
@@ -184,7 +321,7 @@ func _drive(train: Train, delta: float) -> void:
 	var room := INF
 	if not ahead:
 		room = _to_joint(train)
-	elif _is_taken(ahead, train):
+	elif not crashes and _is_taken(ahead, train):
 		room = maxf(0, _to_joint(train) - Feel.KEEP_OFF)
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
@@ -261,8 +398,24 @@ func _along(train: Train, behind: float) -> Array:
 ## The pieces under the train, and the next one from shortly before the joint.
 func _claim(train: Train) -> void:
 	_let_go(train)
+	_claim_track(train)
+	_claim_ahead(train)
+
+## For trains that can share a piece. One that leaves it must not end the claim of the other.
+func _claim_anew() -> void:
+	layout.busy.clear()
+	for train in all:
+		_claim_track(train)
+	for train in all:
+		_claim_ahead(train)
+
+func _claim_track(train: Train) -> void:
 	for entry in train.track:
-		_take(train, entry)
+		# Of two trains on one switch, only one may set it.
+		if not layout.busy.has(entry.x):
+			_take(train, entry)
+
+func _claim_ahead(train: Train) -> void:
 	var ahead := layout.next(_joint_ahead(train))
 	if ahead.x and train.speed > 0 and _to_joint(train) <= Feel.CLAIM_AHEAD and not _is_taken(ahead.x):
 		_take(train, ahead)

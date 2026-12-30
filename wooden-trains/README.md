@@ -10,9 +10,23 @@ The boxes beside the trains hold a switch, a bridge, a tree and a house. Drag on
 
 - **Switch:** the green arrow shows the way that a train will take. A tap changes it. A switch that is joined to nothing turns instead, like every loose piece. A train that comes from a branch sets the switch itself.
 - **Bridge:** another track, and a train on it, can pass below the deck.
-- **Crossing:** draw a straight line across a straight piece. Only one train at a time goes over it.
+- **Crossing:** draw a straight line across a straight piece. Only one train at a time goes over it, unless crashes are on.
 
 `kinds.gd` has the shape of every piece, and `layout.gd` what lies where.
+
+## Trains that meet
+
+At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds.
+
+**Crashes on or off:** touch Board's settings button at the top right, then "Turn crashes on" or "Turn crashes off". Board remembers it in `user://settings.cfg`, with the sound.
+
+With crashes on, no train waits. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it.
+
+A train lands on the nearest free floor: not on track, toys or other trains, and not below a box, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button at the lower left shows it too.
+
+When crashes are turned off while two trains share a piece of track, the first one stays, and the other tumbles off.
+
+The code is in `trains.gd`. A saved table with `"shared": true` has trains that share a piece.
 
 ## Following a train
 
@@ -30,6 +44,7 @@ Every train on the track has a button in its color at the side of the screen. A 
 | A piece or a train is put down or put away | a knock |
 | A tap starts a train | a short wooden whistle |
 | A train hits the end of the track | a bump |
+| Trains crash | a knock |
 | Trains drive | one quiet rolling for the whole table, fuller with more trains, silent when all stand |
 
 Many pieces laid at once are one click, and clicks that follow each other fast are softer. The numbers for that are in `feel.gd`.

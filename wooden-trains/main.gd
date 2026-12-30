@@ -80,7 +80,10 @@ func _ready() -> void:
 	add_child(view)
 	view.add_boxes(BOXES)
 	view.add_toy_boxes(TOY_BOXES, TOYS)
-	view.camera.show_all(hands.layout.cells())
+	view.camera.show_all(_cells())
+	var settings := ConfigFile.new()
+	settings.load(Sound.path)
+	_let_crash(settings.get_value("trains", "crash", false))
 
 func _start_board() -> void:
 	Board.initialize("00000000-0000-0000-0000-000000000000")
@@ -97,7 +100,9 @@ func _offer_menu() -> void:
 		return
 	menu_offered = true
 	var menu := MENU.duplicate(true)
-	menu.custom_buttons.append(sound.menu_button())
+	# The speed test stays last. In play nobody would miss it if Board had no room for four.
+	menu.custom_buttons.insert(1, sound.menu_button())
+	menu.custom_buttons.insert(1, {"id": "crashes", "title": "Turn crashes off" if hands.trains.crashes else "Turn crashes on", "icon": "square"})
 	Board.pause.set_context(menu)
 
 func _menu_closed(result: BoardPauseResult) -> void:
@@ -118,6 +123,27 @@ func _save() -> void:
 	if known:
 		save_at = -1
 		Saved.write(hands)
+
+## Must follow whenever there is a new table.
+func _let_crash(is_on: bool) -> void:
+	hands.trains.seen_floor = _seen_floor
+	hands.trains.let_crash(is_on)
+
+## As Trains.seen_floor wants it.
+func _seen_floor() -> Array:
+	var top := 2 * Shapes.CAR_MIDDLE
+	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
+		var from := view.camera.screen_to_ground(rect.position, from_height)
+		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
+	var covers: Array = BOXES + TOY_BOXES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE))
+	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), covers.map(func(cover): return on_floor.call(cover))]
+
+## All that has something on it, also a loose train far from the track.
+func _cells() -> Array:
+	var found := hands.layout.cells()
+	for train in hands.trains.loose:
+		found.append_array(train.cells.keys())
+	return found
 
 func _toys() -> Array:
 	return [hands.layout.version, hands.trains.all + hands.trains.loose, hands.carried.keys()]
@@ -402,16 +428,25 @@ func _press(button: String) -> void:
 			view.camera.show_all([])
 		"take back":
 			_drop_fingers()
+			var crashes := hands.trains.crashes
 			hands = Saved.from_text(cleared)
 			cleared = ""
-			view.camera.show_all(hands.layout.cells())
+			view.camera.show_all(_cells())
+			_let_crash(crashes)
 		"sound":
 			sound.toggle()
+			menu_offered = false
+		"crashes":
+			_let_crash(not hands.trains.crashes)
+			var settings := ConfigFile.new()
+			settings.load(Sound.path)
+			settings.set_value("trains", "crash", hands.trains.crashes)
+			settings.save(Sound.path)
 			menu_offered = false
 		"show all":
 			if not hands.is_drawing():
 				_stop_following()
-				view.camera.show_all(hands.layout.cells())
+				view.camera.show_all(_cells())
 				_floor_moved()
 		"speed":
 			if not speed:

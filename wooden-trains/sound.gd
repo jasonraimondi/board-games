@@ -27,6 +27,7 @@ var _table: Hands
 var _version := 0
 var _newest := 0
 var _taps := 0
+var _crashes := 0
 var _holding := []
 ## By train: {goes, waits}.
 var _trains := {}
@@ -54,6 +55,7 @@ func toggle() -> void:
 	if not is_on:
 		_hush()
 	var settings := ConfigFile.new()
+	settings.load(path)
 	settings.set_value("sound", "on", is_on)
 	settings.save(path)
 
@@ -94,6 +96,9 @@ func _changes(hands: Hands) -> Array:
 		if hands.layout.taps_version != _taps:
 			_taps = hands.layout.taps_version
 			heard.append("click")
+	if hands.trains.crashes_version != _crashes:
+		_crashes = hands.trains.crashes_version
+		heard.append("knock")
 	var held := _holding
 	_holding = hands.held.keys() + hands.carried.keys()
 	if held.any(func(finger): return finger not in _holding):

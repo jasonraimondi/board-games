@@ -2,6 +2,7 @@ extends Node3D
 
 ## Draws the table from the state of the game. It decides nothing.
 
+const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
 const Shapes := preload("res://shapes.gd")
@@ -240,6 +241,9 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_show_marks(hands)
 	_car_count = 0
 	for train in hands.trains.all + hands.trains.loose:
+		if train.tumbles > 0:
+			_show_tumble(train)
+			continue
 		_show_train(hands.trains.cars(train), train.color, 0.0, _painted, Transform3D.IDENTITY, hands.trains.heights(train))
 	for held in hands.carried.values():
 		_show_train(_lone_train(held.at), held.color, LIFTED, _painted)
@@ -253,6 +257,21 @@ func present(hands: Hands, with_boxes := true) -> void:
 	for i in range(_car_count, _cars.size()):
 		_cars[i].visible = false
 	_car_blobs.multimesh.visible_instance_count = _car_count
+
+## A jump with a roll, and a small one after it.
+func _show_tumble(train: Trains.Train) -> void:
+	var part := 1 - train.tumbles / Feel.TUMBLE_TIME
+	var first := minf(1, part / 0.7)
+	var second := maxf(0, (part - 0.7) / 0.3)
+	var cars: Array[Transform2D] = []
+	var heights: Array[Vector2] = []
+	for i in train.stands.size():
+		var from := train.fell_from[i]
+		var to := train.stands[i]
+		cars.append(Transform2D(lerp_angle(from.get_rotation(), to.get_rotation(), first), from.origin.lerp(to.origin, first)))
+		heights.append(train.fell_heights[i] * (1 - first))
+	var hop := Feel.TUMBLE_HOP * (4 * first * (1 - first) + 0.6 * second * (1 - second))
+	_show_train(cars, train.color, hop, _painted, Transform3D.IDENTITY, heights, TAU * first)
 
 func _show_track(hands: Hands) -> void:
 	var leaving := {}
@@ -338,7 +357,7 @@ static func _lone_train(middle: Vector2) -> Array[Transform2D]:
 	return cars
 
 func _show_train(cars: Array[Transform2D], color: int, height: float, material: Material, on := Transform3D.IDENTITY,
-		heights: Array[Vector2] = []) -> void:
+		heights: Array[Vector2] = [], roll := 0.0) -> void:
 	for i in cars.size():
 		if _car_count == _cars.size():
 			var made := MeshInstance3D.new()
@@ -353,7 +372,7 @@ func _show_train(cars: Array[Transform2D], color: int, height: float, material: 
 		var below := heights[i] if heights else Vector2.ZERO
 		var up := (below.x + below.y) / 2
 		var pose := _pose(cars[i], height + up)
-		pose.basis *= Basis(Vector3.BACK, atan2(below.x - below.y, 2 * Trains.AXLE))
+		pose.basis *= Basis(Vector3.BACK, atan2(below.x - below.y, 2 * Trains.AXLE)) * Basis(Vector3.RIGHT, roll)
 		node.transform = on * pose
 		_car_blobs.multimesh.set_instance_transform(_car_count, on * _blob_pose(cars[i], Vector2(1.15, 0.7), 0.11 + up))
 		_car_count += 1

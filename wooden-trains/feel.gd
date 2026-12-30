@@ -55,6 +55,12 @@ const CLAIM_AHEAD := 0.6
 ## It stops this far before a piece that another train has, and goes back after this time.
 const KEEP_OFF := 0.1
 const WAIT_FOR_TRAIN := 2.0
+## A train that falls off the track in a crash rolls over once and jumps this high, and each car ends up to this far askew.
+const TUMBLE_TIME := 0.6
+const TUMBLE_HOP := 0.8
+const TUMBLE_TURN := 0.35
+## It lands within this many cells if there is room that people see, and otherwise wherever there is room.
+const REACH_SEEN := 12
 
 ## A finger that stays on a piece of track for this many milliseconds, within REST_WIDTH, lifts it.
 const HOLD_TIME := 350

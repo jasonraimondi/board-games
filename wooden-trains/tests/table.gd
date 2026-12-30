@@ -129,8 +129,9 @@ func _menu_waits_for_the_services() -> void:
 	_wait(50)
 	check.same(board.contexts, [{"gameName": "Wooden Trains", "offerSaveOption": false, "customButtons": [
 		{"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
-		{"id": "speed", "title": "Speed test", "icon": "square"},
-		{"id": "sound", "title": "Turn sound off", "icon": "square"}]}], "Board's settings button has a menu, once")
+		{"id": "crashes", "title": "Turn crashes on", "icon": "square"},
+		{"id": "sound", "title": "Turn sound off", "icon": "square"},
+		{"id": "speed", "title": "Speed test", "icon": "square"}]}], "Board's settings button has a menu, once")
 
 func _the_camera() -> void:
 	var camera: TableCamera = main.view.camera
