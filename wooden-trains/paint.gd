@@ -1,0 +1,36 @@
+extends RefCounted
+
+const CHALK := Color("f6f1e3")
+const CHALK_DIM := Color("c3cfbd")
+const DARK := Color("26302a")
+const GOOD := Color("9be08c")
+const BAD := Color("ff9c7a")
+## The height of a digit or capital in Roboto, as a part of the font size.
+const CAPITAL := 0.711
+
+static var _fonts := {}
+
+static func font(weight: int) -> Font:
+	if not _fonts.has(weight):
+		var made := FontVariation.new()
+		made.base_font = load("res://font/Roboto.ttf")
+		made.variation_opentype = {"weight": weight}
+		_fonts[weight] = made
+	return _fonts[weight]
+
+static func box(item: CanvasItem, rect: Rect2, color: Color, radius := 16) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(radius)
+	item.draw_style_box(style, rect)
+
+## `middle` is the middle of the capitals' height. `align` says which side of the text is at its x.
+static func text(item: CanvasItem, middle: Vector2, message: String, size: int, weight: int, color: Color,
+		align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+	var width := font(weight).get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var before := width / 2 if align == HORIZONTAL_ALIGNMENT_CENTER else width if align == HORIZONTAL_ALIGNMENT_RIGHT else 0.0
+	item.draw_string(font(weight), Vector2(middle.x - before, middle.y + size * CAPITAL / 2).round(), message, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+static func button(item: CanvasItem, rect: Rect2, label: String, is_held: bool) -> void:
+	box(item, rect.grow(-4) if is_held else rect, DARK.lightened(0.15) if is_held else DARK)
+	text(item, rect.get_center(), label, 32, 700, CHALK)
