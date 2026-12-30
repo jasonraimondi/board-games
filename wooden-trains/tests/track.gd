@@ -1,0 +1,305 @@
+extends SceneTree
+
+const Kinds := preload("res://kinds.gd")
+const Layout := preload("res://layout.gd")
+const Laying := preload("res://laying.gd")
+const Trains := preload("res://trains.gd")
+const Hands := preload("res://hands.gd")
+
+var check := preload("res://tests/check.gd").new()
+
+func _init() -> void:
+	_pieces()
+	_smallest_loop()
+	_drawing()
+	_closing_rule()
+	_rough_ovals()
+	_train_on_a_loop()
+	_train_at_an_end()
+	_random_tables()
+	check.finish(self, "Track")
+
+func _pieces() -> void:
+	check.same(Kinds.cells("curve", Vector2i(4, 2), 0), [Vector2i(4, 2), Vector2i(5, 2), Vector2i(5, 3)] as Array[Vector2i], "a curve's cells")
+	check.same(Kinds.cells("curve", Vector2i(5, 4), 1), [Vector2i(5, 4), Vector2i(5, 5), Vector2i(4, 5)] as Array[Vector2i], "a turned curve's cells")
+	var wrong := 0
+	for kind in ["straight", "curve"]:
+		for turn in 4:
+			var cell := Vector2i(7, 5)
+			var ends := Kinds.ends(kind, cell, turn)
+			var length: float = Kinds.ALL[kind].length
+			for side in 2:
+				var spot := Kinds.spot(kind, cell, turn, length * side)
+				var out := Vector2.RIGHT.rotated(ends[side].z * PI / 2) * (1 if side else -1)
+				if spot.origin.distance_to(Vector2(ends[side].x, ends[side].y) / 2) > 0.0001 or spot.x.distance_to(out) > 0.0001:
+					wrong += 1
+				if Kinds.cell_ahead(Kinds.opposite(ends[side])) not in Kinds.cells(kind, cell, turn):
+					wrong += 1
+			for i in 20:
+				var before := Kinds.spot(kind, cell, turn, length * i / 20.0)
+				var after := Kinds.spot(kind, cell, turn, length * (i + 1) / 20.0)
+				if absf(before.origin.distance_to(after.origin) - length / 20) > 0.001:
+					wrong += 1
+				if Vector2i(before.origin.lerp(after.origin, 0.5).floor()) not in Kinds.cells(kind, cell, turn):
+					wrong += 1
+	check.same(wrong, 0, "every path runs from end to end, inside its cells, with its stated length")
+	var layout := Layout.new()
+	check.same([layout.put("straight", Vector2i(16, 0), 0), layout.put("curve", Vector2i(15, 0), 0)], [0, 0], "nothing outside the field")
+	var id := layout.put("curve", Vector2i(3, 3), 0)
+	check.same([id > 0, layout.put("straight", Vector2i(4, 4), 0), layout.put("straight", Vector2i(3, 4), 0) > 0], [true, 0, true], "one owner for each cell")
+	layout.busy[id] = true
+	check.same([layout.take(id), layout.owner_of(Vector2i(4, 4))], [false, id], "a piece under a train stays")
+	layout.busy.clear()
+	check.same([layout.take(id), layout.is_free(Vector2i(4, 4))], [true, true], "a piece can be taken")
+
+## The example in the plan.
+func _smallest_loop() -> void:
+	var layout := Layout.new()
+	for piece in [[Vector2i(4, 2), 0], [Vector2i(5, 4), 1], [Vector2i(3, 5), 2], [Vector2i(2, 3), 3]]:
+		layout.put("curve", piece[0], piece[1])
+	check.same([layout.pieces.size(), _loop(layout).size(), layout.open_ends().size()], [4, 4, 0], "four curves close")
+	var from := layout.put("straight", Vector2i(10, 5), 0)
+	check.same([layout.open_ends().size(), layout.next(layout.ends(from)[1])], [2, Vector2i.ZERO], "a lone straight has two open ends")
+
+## The ids from the first piece on, if they lead back to it, and otherwise nothing.
+func _loop(layout: Layout) -> Array:
+	var first: int = layout.pieces.keys()[0]
+	var entry := Vector2i(first, 1)
+	var ids := []
+	while entry.x and entry.x not in ids:
+		ids.append(entry.x)
+		entry = layout.next(layout.ends(entry.x)[1 if entry.y > 0 else 0])
+	return ids if entry == Vector2i(first, 1) else []
+
+func _kinds(layout: Layout) -> Array:
+	return layout.pieces.values().map(func(piece): return [piece.kind, piece.cell, piece.turn])
+
+func _draw(hands: Hands, finger: int, points: Array) -> void:
+	hands.down(finger, points[0])
+	for point in points.slice(1):
+		hands.move(finger, point)
+
+func _drawing() -> void:
+	var hands := Hands.new()
+	_draw(hands, 1, [Vector2(2.5, 2.5), Vector2(2.8, 2.5)])
+	check.same(hands.layout.pieces.size(), 0, "nothing before the finger has gone 0.35 cell")
+	hands.move(1, Vector2(5.4, 2.6))
+	check.same(_kinds(hands.layout), [["straight", Vector2i(2, 2), 0], ["straight", Vector2i(3, 2), 0], ["straight", Vector2i(4, 2), 0]], "straights follow the finger")
+	hands.move(1, Vector2(6.5, 4.0))
+	check.same(_kinds(hands.layout).back(), ["curve", Vector2i(6, 2), 0], "a curve follows a turn")
+	hands.move(1, Vector2(5.2, 2.6))
+	hands.move(1, Vector2(3.1, 2.5))
+	check.same(_kinds(hands.layout), [["straight", Vector2i(2, 2), 0]], "a finger that goes back takes its pieces up")
+	hands.move(1, Vector2(4.1, 2.5))
+	check.same(hands.strokes[1].plan(), {}, "a short straight does not offer a loop")
+	hands.up(1, Vector2(4.1, 2.5))
+	check.same(hands.layout.pieces.size(), 2, "nor lays one")
+	_draw(hands, 2, [Vector2(4.6, 2.9), Vector2(7.0, 2.5)])
+	check.same([_kinds(hands.layout).slice(2), hands.strokes[2].goes_on], [[["straight", Vector2i(4, 2), 0], ["straight", Vector2i(5, 2), 0], ["straight", Vector2i(6, 2), 0]], true], "a drag near an open end goes on from it")
+	hands.cancel(2)
+	check.same([hands.layout.pieces.size(), hands.strokes.size()], [5, 0], "a canceled touch leaves its track")
+	_draw(hands, 3, [Vector2(5.5, 2.5), Vector2(5.5, 6.5)])
+	check.same(hands.layout.pieces.size(), 5, "a drag from the middle of a track lays nothing")
+	_draw(hands, 4, [Vector2(5.5, 6.5), Vector2(5.5, 0.5)])
+	check.same(hands.layout.pieces.size(), 9, "track stops in front of other track")
+	hands.clear()
+	check.same([hands.layout.pieces.size(), hands.layout.open_ends().size()], [0, 0], "the table is empty")
+	_draw(hands, 1, [Vector2(3.5, 5.5), Vector2(8.0, 5.5)])
+	_draw(hands, 2, [Vector2(6.5, 2.5), Vector2(6.5, 8.0)])
+	check.same([hands.strokes[1].laid.size(), hands.layout.owner_of(Vector2i(6, 5))], [5, hands.strokes[1].laid[3][0]], "the first finger to claim a cell keeps it")
+
+func _closing_rule() -> void:
+	var hands := Hands.new()
+	var path := [Vector2(4.5, 2.5), Vector2(9.0, 2.5), Vector2(10.5, 4.0), Vector2(10.5, 6.0), Vector2(9.0, 7.5), Vector2(4.0, 7.5), Vector2(2.5, 6.0), Vector2(2.5, 4.9)]
+	_draw(hands, 1, path)
+	var drawn := hands.layout.pieces.size()
+	var plan: Dictionary = hands.strokes[1].plan().duplicate()
+	check.same([plan.get("take"), plan.get("put", []).size() > 0], [[], true], "the missing pieces show before the lift")
+	check.same(hands.layout.pieces.size(), drawn, "and are not laid yet")
+	hands.up(1, path.back())
+	check.same([_loop(hands.layout).size(), hands.layout.open_ends().size()], [hands.layout.pieces.size(), 0], "a lift near the start closes the loop")
+	check.same(hands.layout.pieces.size(), drawn + plan.get("put", []).size(), "with the pieces that were shown")
+	hands.clear()
+	_draw(hands, 1, path.slice(0, -1))
+	hands.up(1, Vector2(2.5, 6.0))
+	check.same(hands.layout.open_ends().size(), 2, "a lift more than three cells from the start closes nothing")
+	hands.clear()
+	_draw(hands, 1, [Vector2(1.5, 5.5), Vector2(5.0, 5.5)])
+	hands.up(1, Vector2(5.0, 5.5))
+	_draw(hands, 2, [Vector2(12.5, 5.5), Vector2(7.0, 5.5)])
+	hands.up(2, Vector2(7.0, 5.5))
+	check.same([hands.layout.pieces.size(), hands.layout.open_ends().size()], [12, 2], "a lift near another track joins it")
+
+func _rough_ovals() -> void:
+	seed(1)
+	var closed := 0
+	var broken := 0
+	var longest := 0
+	for i in 1000:
+		var hands := Hands.new()
+		var half := Vector2(randf_range(1.8, 7), randf_range(1.8, 4.75))
+		var middle := Vector2(randf_range(half.x + 0.25, 15.75 - half.x), randf_range(half.y + 0.25, 10.75 - half.y))
+		var begin := randf_range(0, TAU)
+		var side: int = [1, -1].pick_random()
+		var stop := randf_range(0.92, 1.0)
+		var waves := range(6).map(func(_wave): return randfn(0, 0.6))
+		var points := []
+		for step in 241:
+			var angle := step / 240.0 * stop * TAU
+			var rough := Vector2.ZERO
+			for wave in 3:
+				rough += Vector2(waves[wave], waves[wave + 3]) * sin((wave + 1) * angle)
+			points.append(middle + half * Vector2.from_angle(begin + side * angle) + rough * 0.3)
+		_draw(hands, 1, points)
+		if not hands.strokes.has(1) or hands.layout.pieces.is_empty():
+			continue
+		var began := Time.get_ticks_usec()
+		hands.strokes[1].plan()
+		longest = maxi(longest, Time.get_ticks_usec() - began)
+		hands.up(1, points.back())
+		var loop := _loop(hands.layout)
+		if loop.size() == hands.layout.pieces.size():
+			closed += 1
+		var cells := 0
+		for id in hands.layout.pieces:
+			cells += Kinds.cells(hands.layout.pieces[id].kind, hands.layout.pieces[id].cell, hands.layout.pieces[id].turn).size()
+		if cells != hands.layout._owners.size():
+			broken += 1
+	print("%d of 1000 rough ovals closed; the longest search took %.1f ms" % [closed, longest / 1000.0])
+	check.yes(closed >= 950, "at least 950 of 1000 rough ovals close, found %d" % closed)
+	check.same(broken, 0, "no cell has two owners")
+
+## The distance from the middle line of a track of 8 by 5 cells with corners of 1.5 cells, around (6.5, 5).
+static func _off_the_line(at: Vector2) -> float:
+	var out := (at - Vector2(6.5, 5)).abs() - Vector2(2.5, 1.0)
+	return absf(out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0) - 1.5)
+
+func _ring() -> Hands:
+	var hands := Hands.new()
+	_draw(hands, 1, [Vector2(4.5, 2.5), Vector2(9.0, 2.5), Vector2(10.5, 4.0), Vector2(10.5, 6.0), Vector2(9.0, 7.5), Vector2(4.0, 7.5), Vector2(2.5, 6.0), Vector2(2.5, 4.9)])
+	hands.up(1, Vector2(2.5, 4.9))
+	return hands
+
+func _train_on_a_loop() -> void:
+	var hands := _ring()
+	check.same(hands.layout.pieces.values().filter(func(piece): return piece.kind == "curve").size(), 4, "the ring for the train has four curves")
+	hands.carry(1, Vector2(-1, 3))
+	hands.up(1, Vector2(13, 9))
+	check.same([hands.trains.all.size(), hands.has_train_in_box()], [0, true], "a train dropped beside the track goes back into its box")
+	hands.carry(1, Vector2(-1, 3))
+	check.same(hands.has_train_in_box(), false, "the box is empty while the train is carried")
+	hands.up(1, Vector2(6, 3.1))
+	var train: Trains.Train = hands.trains.all[0]
+	hands.carry(1, Vector2(-1, 3))
+	check.same(hands.carried.size(), 0, "there is one train")
+	var before := hands.trains.cars(train)
+	hands.trains.advance(1.0)
+	check.same(hands.trains.cars(train), before, "the train stands until a tap")
+	hands.down(1, before[0].origin)
+	hands.up(1, before[0].origin + Vector2(0.1, 0))
+	check.yes(train.goes, "a tap starts it")
+	var length := 4 * (1.5 * PI / 2) + 2 * (5 + 2)
+	var worst := 0.0
+	var jump := 0.0
+	var turned := 0.0
+	var spacing := 0.0
+	var laps_at := 0.0
+	var time := 0.0
+	var last := before
+	var side := 1 if before[0].x.x > 0 else -1
+	while turned < 3 * TAU and time < 60:
+		hands.trains.advance(1 / 60.0)
+		time += 1 / 60.0
+		var cars := hands.trains.cars(train)
+		for car in 3:
+			worst = maxf(worst, _off_the_line(cars[car].origin))
+			jump = maxf(jump, cars[car].origin.distance_to(last[car].origin))
+		spacing = maxf(spacing, absf(cars[0].origin.distance_to(cars[1].origin) - 0.94))
+		turned += (last[0].origin - Vector2(6.5, 5)).angle_to(cars[0].origin - Vector2(6.5, 5)) * side
+		last = cars
+		laps_at = time
+	check.yes(turned >= 3 * TAU, "three laps")
+	print("Three laps in %.1f s, at most %.5f cell off the middle of the track" % [laps_at, worst])
+	check.yes(worst < 0.01, "every car stays within 0.01 cell of the middle of the track, found %.4f" % worst)
+	check.yes(jump < 2.0 / 60 + 0.001, "no car jumps, found %.4f" % jump)
+	check.yes(spacing < 0.03, "the cars keep their distance, found %.4f" % spacing)
+	check.yes(absf(laps_at - (3 * length / 2 + 1.0 / 3)) < 0.3, "at two cells a second, found %.2f s" % laps_at)
+	hands.down(1, last[1].origin)
+	hands.up(1, last[1].origin)
+	hands.trains.advance(1.0)
+	var stopped := hands.trains.cars(train)
+	hands.trains.advance(1.0)
+	check.same([train.goes, train.speed, hands.trains.cars(train) == stopped], [false, 0.0, true], "a second tap stops it")
+	hands.down(1, stopped[0].origin)
+	hands.move(1, stopped[0].origin + Vector2(1, 0))
+	hands.up(1, stopped[0].origin)
+	check.same(train.goes, false, "a drag from a train is not a tap")
+
+func _train_at_an_end() -> void:
+	var hands := Hands.new()
+	_draw(hands, 1, [Vector2(3.5, 5.5), Vector2(4.9, 5.5)])
+	hands.cancel(1)
+	check.same(hands.trains.landing(Vector2(4, 5.5)), null, "two cells of track are too short for a train")
+	_draw(hands, 1, [Vector2(4.9, 5.5), Vector2(9.9, 5.5)])
+	hands.cancel(1)
+	hands.carry(1, Vector2(-1, 3))
+	hands.up(1, Vector2(9.8, 6.0))
+	var train: Trains.Train = hands.trains.all[0]
+	check.yes(hands.trains.cars(train).all(func(car): return car.origin.x > 3 and car.origin.x < 10), "a train dropped at the end fits on the track")
+	train.goes = true
+	var ends := []
+	var still := 0
+	var most := -INF
+	var least := INF
+	for i in 1200:
+		var before := hands.trains.cars(train)
+		hands.trains.advance(1 / 60.0)
+		var cars := hands.trains.cars(train)
+		most = maxf(most, cars.map(func(car): return car.origin.x).max())
+		least = minf(least, cars.map(func(car): return car.origin.x).min())
+		if cars == before:
+			still += 1
+		elif still:
+			ends.append(still)
+			still = 0
+	check.yes(ends.size() >= 4 and ends.slice(1).all(func(frames): return absi(frames - 60) <= 2), "it waits a second at each end, found %s" % [ends])
+	check.yes(absf(most - 9.59) < 0.01 and absf(least - 3.41) < 0.01, "it uses all of the track and no more, found %.3f to %.3f" % [least, most])
+
+## Fingers that draw, go back, lift and tap at random, while the train runs.
+func _random_tables() -> void:
+	seed(5)
+	var wrong := 0
+	var rides := 0
+	for i in 60:
+		var hands := Hands.new()
+		var at := {}
+		for step in 1500:
+			var finger := randi_range(1, 4)
+			if not at.has(finger):
+				at[finger] = Vector2(randf_range(0, 16), randf_range(0, 11))
+				if hands.has_train_in_box() and randf() < 0.3:
+					hands.carry(finger, at[finger])
+				else:
+					hands.down(finger, at[finger])
+			elif randf() < 0.04:
+				hands.up(finger, at[finger])
+				at.erase(finger)
+			else:
+				at[finger] = (at[finger] + Vector2.from_angle(randf_range(0, TAU)) * 0.9).clamp(Vector2.ZERO, Vector2(15.9, 10.9))
+				hands.move(finger, at[finger])
+			for train in hands.trains.all:
+				train.goes = true
+				var before := hands.trains.cars(train)
+				hands.trains.advance(1 / 30.0)
+				var cars := hands.trains.cars(train)
+				rides += 1
+				for car in 3:
+					if before[car].origin.distance_to(cars[car].origin) > 0.07 or hands.layout.owner_of(Vector2i(cars[car].origin.floor())) == 0:
+						wrong += 1
+			var cells := 0
+			for id in hands.layout.pieces:
+				cells += Kinds.ALL[hands.layout.pieces[id].kind].cells.size()
+			if cells != hands.layout._owners.size() or hands.layout._ends.size() != hands.layout.pieces.size() * 2:
+				wrong += 1
+	check.yes(rides > 10000, "the train ran in %d of the steps" % rides)
+	check.same(wrong, 0, "no overlap, no jump and no train beside its track")
