@@ -30,6 +30,8 @@ To add one: save `<game>/<YYYY-MM-DD>-<nn>-<what>.webp` at the size of the sourc
 | 2026-12-29 | [<img src="twin-isle/2026-12-29-08-last-round.webp" width="320" alt="last round">](twin-isle/2026-12-29-08-last-round.webp) | In the last round the table names everyone who still has to place. | [`8151be5`](https://github.com/jasonraimondi/board-games/commit/8151be5) |
 | 2026-12-29 | [<img src="twin-isle/2026-12-29-09-piece-colors.webp" width="320" alt="piece colors">](twin-isle/2026-12-29-09-piece-colors.webp) | Each player gets the color and name of their Arcade Piece. | [`4f8abff`](https://github.com/jasonraimondi/board-games/commit/4f8abff), [`834df0b`](https://github.com/jasonraimondi/board-games/commit/834df0b) |
 | 2026-12-29 | [<img src="twin-isle/2026-12-29-10-pieces-stay.webp" width="320" alt="pieces stay">](twin-isle/2026-12-29-10-pieces-stay.webp) | A Piece stays on its picked tile and shows the order, as the kings do in Kingdomino. The discs stand for real Pieces. | [`b0a5525`](https://github.com/jasonraimondi/board-games/commit/b0a5525) |
+| 2026-12-29 | [<img src="twin-isle/2026-12-29-11-painted-tiles.webp" width="320" alt="painted tiles">](twin-isle/2026-12-29-11-painted-tiles.webp) | The landscapes and the lighthouse are painted in the manner of Van Gogh, and squares of one landscape join. | [`700892b`](https://github.com/jasonraimondi/board-games/commit/700892b) |
+| 2026-12-29 | [<img src="twin-isle/2026-12-29-12-painted-end.webp" width="320" alt="painted end">](twin-isle/2026-12-29-12-painted-end.webp) | Four finished islands at the end of a game. | [`700892b`](https://github.com/jasonraimondi/board-games/commit/700892b) |
 
 ## 2048
 
