@@ -52,6 +52,7 @@ case "$mode" in
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000
         run 'Wood passed' --headless --script res://tests/wood.gd
         run 'Sound passed' --headless --script res://tests/sound.gd
+        run 'Joined passed' --headless --script res://tests/joined.gd --quit-after 60000
         run 'Table passed' --headless --script res://tests/table.gd --quit-after 60000
         ;;
     play) "$godot" --import --headless; exec "$godot" ;;

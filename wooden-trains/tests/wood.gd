@@ -12,11 +12,14 @@ var check := preload("res://tests/check.gd").new()
 func _init() -> void:
 	var toys := {"engine": Shapes.engine(Color.RED), "wagon": Shapes.wagon(Color.RED), "tree": Shapes.tree(), "house": Shapes.house(),
 		"straight": Shapes.track("straight"), "curve": Shapes.track("curve"), "bend_left": Shapes.track("bend_left")}
+	for piece in ["switch_right", "switch_left 1", "crossing", "bridge"]:
+		toys[piece] = Shapes.piece(piece)
 	for toy in toys:
 		_check_mesh(toys[toy], toy)
 	_check_place(toys.tree, Vector2(0.5, 0.5), "a tree")
 	_check_place(toys.house, Vector2(1, 0.5), "a house")
-	_check_groove(toys.straight)
+	for piece in ["straight", "switch_right", "crossing"]:
+		_check_groove(toys[piece], piece)
 	_check_colors()
 	check.finish(self, "Wood")
 
@@ -39,14 +42,14 @@ func _check_place(mesh: ArrayMesh, half: Vector2, title: String) -> void:
 	check.yes(absf(bounds.position.y) < 0.001, "%s stands on the floor" % title)
 	check.yes(bounds.position.x >= -half.x and bounds.end.x <= half.x and bounds.position.z >= -half.y and bounds.end.z <= half.y, "%s stays in its cells" % title)
 
-func _check_groove(mesh: ArrayMesh) -> void:
+func _check_groove(mesh: ArrayMesh, title: String) -> void:
 	var arrays := mesh.surface_get_arrays(0)
 	var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	for wanted in [["the grooves", Shapes.RAIL_HEIGHT, Shapes.GROOVE], ["the top", 0.1, Shapes.WOOD]]:
 		var found := range(places.size()).filter(func(i): return absf(places[i].y - wanted[1]) < 0.0001 and normals[i].y > 0.99)
-		check.yes(found.size() >= 8 and found.all(func(i): return _distance(colors[i], wanted[2]) < 0.01), "%s of the track have their own color" % wanted[0])
+		check.yes(found.size() >= 8 and found.all(func(i): return _distance(colors[i], wanted[2]) < 0.01), "%s of the %s have their own color" % [wanted[0], title])
 
 func _check_colors() -> void:
 	var others := {"the floor": Shapes.FLOOR_PALE.lerp(Shapes.FLOOR_DARK, 0.4), "the track": Shapes.WOOD}

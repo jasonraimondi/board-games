@@ -96,6 +96,8 @@ func _light() -> void:
 	sun.light_color = Color("fff1dc")
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.shadow_opacity = 0.75
+	# A camera that does not see the layer of a light draws without it.
+	sun.layers = FLAT | STANDING
 	add_child(sun)
 	var around := WorldEnvironment.new()
 	around.environment = Environment.new()
@@ -275,7 +277,9 @@ func _show_track(hands: Hands) -> void:
 			if across == 0 or leaving.has(across):
 				lying.append([_shape_of(piece), piece.cell, piece.turn])
 			elif id < across:
-				lying.append(["crossing", piece.cell, 0])
+				# Turned so that both of its pegs are where those of the two straights are.
+				var turns := [piece.turn, hands.layout.pieces[across].turn]
+				lying.append(["crossing", piece.cell, turns[0] if (turns[0] + 1) % 4 == turns[1] else turns[1]])
 	_fill(_track, lying)
 	_fill(_preview, coming)
 	_refresh_picture()

@@ -26,6 +26,7 @@ var _began := {}
 var _table: Hands
 var _version := 0
 var _newest := 0
+var _taps := 0
 var _holding := []
 ## By train: {goes, waits}.
 var _trains := {}
@@ -90,6 +91,9 @@ func _changes(hands: Hands) -> Array:
 			heard.append("click")
 		if newest > _newest or hands != _table:
 			_newest = newest
+		if hands.layout.taps_version != _taps:
+			_taps = hands.layout.taps_version
+			heard.append("click")
 	var held := _holding
 	_holding = hands.held.keys() + hands.carried.keys()
 	if held.any(func(finger): return finger not in _holding):

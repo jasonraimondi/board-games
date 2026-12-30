@@ -4,11 +4,29 @@ A wooden train set for the whole family, on Board. Draw track with a finger, tak
 
 It is a Godot game in GDScript alone, for fingers only.
 
+## Pieces
+
+The boxes beside the trains hold a switch, a bridge, a tree and a house. Drag one onto the table; to put it away, hold it until it lifts and drag it back.
+
+- **Switch:** the green arrow shows the way that a train will take. A tap changes it. A switch that is joined to nothing turns instead, like every loose piece. A train that comes from a branch sets the switch itself.
+- **Bridge:** another track, and a train on it, can pass below the deck.
+- **Crossing:** draw a straight line across a straight piece. Only one train at a time goes over it.
+
+`kinds.gd` has the shape of every piece, and `layout.gd` what lies where.
+
+## Following a train
+
+Every train on the track has a button in its color at the side of the screen. A tap on it keeps that train in the middle, and a pinch zooms. It ends with a second tap, when two fingers slide the floor, when someone draws, and when the train loses its track. The code is in `follow.gd`.
+
+## The wooden look
+
+`shapes.gd` makes all meshes in code, and `wood.gdshader` and `floor.gdshader` draw them with the one grain picture `grain.png`, which `make_grain.gd` makes. The train that a saved table calls `orange` is yellow.
+
 ## Sound
 
 | What happens | Sound |
 |---|---|
-| A piece of track is laid, or the game adds pieces to join two ends | a soft wooden click |
+| A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away | a knock |
 | A tap starts a train | a short wooden whistle |
 | A train hits the end of the track | a bump |
@@ -21,6 +39,10 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 **Under Board's menu** the sound rests. Board tells a game when the menu closes, but not when it opens. So the sound stops when a finger touches the settings button, and comes back when the menu closes or at the next touch on the table. The speed test is silent too.
 
 `sound.gd` watches the table and decides what is heard; nothing else in the game calls for a sound. The files in `sounds/` are made by `sounds/make.gd`. To change one, change its numbers there and run `bash build.sh sounds`.
+
+## Speed test
+
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, four fingers that draw, switches, crossings, bridges, trees and houses. The last row follows a train, so that the whole floor moves in every frame.
 
 ## Build on this Mac
 

@@ -34,9 +34,11 @@ const MARK := Color("ffd23f")
 const JOINT_GAP := 0.012
 const CURVE_PARTS := 14
 const BRIDGE_PARTS := 40
-## On track with two paths, grooves and paint lie on top of the wood, because a groove cannot be cut through the other path.
+## Where two tracks share wood, the wood of one fills the grooves of the other, so there the grooves are painted on top.
 const GROOVE_ON_TOP := 0.103
 const PAINT_ON_TOP := 0.106
+## The second of two such tracks lies this much lower, or both would flicker.
+const BELOW_OTHER := 0.002
 ## The painted arrow along the way that a switch is set to: half its width, half that of its head, and the length of its head.
 const WAY := Color("2e8b4a")
 const WAY_SIZE := Vector3(0.075, 0.2, 0.34)
@@ -78,6 +80,10 @@ static func floorboards() -> ShaderMaterial:
 	material.set_shader_parameter("pale", FLOOR_PALE)
 	material.set_shader_parameter("dark", FLOOR_DARK)
 	return material
+
+## How a color looks on top of a toy, where the sun makes it brighter.
+static func in_light(color: Color) -> Color:
+	return Color(color.srgb_to_linear() * 1.5, 1).clamp().linear_to_srgb()
 
 static func painted() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -133,7 +139,7 @@ func _sweep(spots: Array) -> void:
 				Vector3(facing.x, 0, facing.y), WOOD.darkened(0.1))
 
 ## The outline of the peg that holds two pieces together, drawn on top of the piece at this end.
-func _peg(end: Transform2D) -> void:
+func _peg(end: Transform2D, height := 0.101) -> void:
 	var line: Array[Vector2] = [Vector2(0, -0.03)]
 	for i in 13:
 		line.append(Vector2(-0.092, 0) + Vector2.from_angle(lerpf(-0.64, 0.64 - TAU, i / 12.0)) * 0.05)
@@ -141,7 +147,7 @@ func _peg(end: Transform2D) -> void:
 	for i in line.size() - 1:
 		var aside := (line[i + 1] - line[i]).normalized().orthogonal() * 0.006
 		_quad([line[i] - aside, line[i + 1] - aside, line[i + 1] + aside, line[i] + aside].map(func(corner):
-			return _on(Transform2D(end.x, end.y, end * Vector2(corner.x, 0)), Vector2(corner.y, 0.101))), Vector3.UP, SEAM)
+			return _on(Transform2D(end.x, end.y, end * Vector2(corner.x, 0)), Vector2(corner.y, height))), Vector3.UP, SEAM)
 
 ## A flat frame around a piece of track, wide enough to be seen around a finger.
 static func outline(kind: String) -> ArrayMesh:
@@ -176,7 +182,8 @@ static func piece(name: String) -> ArrayMesh:
 			return bridge()
 		"crossing":
 			var shape := new()
-			shape._joined_track([0, 1].map(func(turn): return [JOINT_GAP, 1 - JOINT_GAP].map(func(along): return Kinds.spot("straight", Vector2i.ZERO, turn, along))))
+			var ways := [0, 1].map(func(turn): return [JOINT_GAP, 1 - JOINT_GAP].map(func(along): return Kinds.spot("straight", Vector2i.ZERO, turn, along)))
+			shape._sweep_both(ways[0], ways[1])
 			return shape._finish()
 		"switch_right", "switch_left":
 			return _switch(kind, 1 if name.ends_with(" 1") else 0)
@@ -184,64 +191,81 @@ static func piece(name: String) -> ArrayMesh:
 
 static func _switch(kind: String, way: int) -> ArrayMesh:
 	var shape := new()
-	shape._joined_track([0, 1].map(func(path): return _spots(kind, path, JOINT_GAP, Kinds.paths[kind][path][3] - JOINT_GAP)))
-	var tip: float = Kinds.paths[kind][way][3] - 0.08
+	shape._sweep_both(_spots(kind, 0, JOINT_GAP, Kinds.paths[kind][0][3] - JOINT_GAP), _spots(kind, 1, JOINT_GAP, Kinds.paths[kind][1][3] - JOINT_GAP))
+	shape._coat = PAINT
+	var tip: float = Kinds.paths[kind][way][3] - 0.2
 	var line := _spots(kind, way, 0.12, tip - WAY_SIZE.z)
-	shape._strip(line, -WAY_SIZE.x, WAY_SIZE.x, PAINT_ON_TOP, WAY)
-	var point := _on(Kinds.spot(kind, Vector2i.ZERO, 0, tip, way), Vector2(0, PAINT_ON_TOP))
-	shape._quad([_on(line.back(), Vector2(-WAY_SIZE.y, PAINT_ON_TOP)), point, _on(line.back(), Vector2(WAY_SIZE.y, PAINT_ON_TOP)), _on(line.back(), Vector2(0, PAINT_ON_TOP))], Vector3.UP, WAY)
+	shape._level(_band(line, -WAY_SIZE.x, WAY_SIZE.x), PAINT_ON_TOP, WAY)
+	var head := _band([line.back()], -WAY_SIZE.y, WAY_SIZE.y)
+	head.append(Kinds.spot(kind, Vector2i.ZERO, 0, tip, way).origin)
+	shape._level(head, PAINT_ON_TOP, WAY)
 	return shape._finish()
 
 static func _spots(kind: String, path: int, from: float, to: float) -> Array:
-	return range(CURVE_PARTS + 1).map(func(i): return Kinds.spot(kind, Vector2i.ZERO, 0, lerpf(from, to, float(i) / CURVE_PARTS), path))
+	var parts := 1 if Kinds.paths[kind][path][2] == "straight" else CURVE_PARTS
+	return range(parts + 1).map(func(i): return Kinds.spot(kind, Vector2i.ZERO, 0, lerpf(from, to, float(i) / parts), path))
 
-## Tracks that share wood. Each is a list of places along its path.
-func _joined_track(ways: Array) -> void:
-	for spots in ways:
-		_strip(spots, -0.205, 0.205, 0.1, WOOD)
-		for side in [-1, 1]:
-			for i in spots.size() - 1:
-				var out: Vector2 = (spots[i].y + spots[i + 1].y).normalized() * side
-				for band in [[Vector2(0.22, 0), Vector2(0.22, 0.08), 0.0], [Vector2(0.22, 0.08), Vector2(0.205, 0.1), 1.0]]:
-					var low: Vector2 = band[0] * Vector2(side, 1)
-					var high: Vector2 = band[1] * Vector2(side, 1)
-					_quad([_on(spots[i], low), _on(spots[i + 1], low), _on(spots[i + 1], high), _on(spots[i], high)], Vector3(out.x, band[2], out.y).normalized(), WOOD)
-		for end in [[spots[0], -1], [spots.back(), 1]]:
-			var facing: Vector2 = end[0].x * end[1]
-			_quad([Vector2(-0.22, 0), Vector2(-0.205, 0.1), Vector2(0.205, 0.1), Vector2(0.22, 0)].map(func(corner): return _on(end[0], corner)), Vector3(facing.x, 0, facing.y), WOOD)
-	for spots in ways:
-		for middle in [-0.15, 0.15]:
-			_strip(spots, middle - 0.02, middle + 0.02, GROOVE_ON_TOP, GROOVE)
+## Two tracks cut from one block of wood, whose grain runs along x.
+func _sweep_both(one: Array, other: Array) -> void:
+	_sweep(one)
+	var first := _vertices.size()
+	_sweep(other)
+	for i in range(first, _vertices.size()):
+		_vertices[i].y -= BELOW_OTHER
+	for i in _vertices.size():
+		_places_on_wood[i] = _on_wood(_vertices[i], _normals[i])
+	var half: float = PROFILE.back().x
+	for shared in Geometry2D.intersect_polygons(_band(one, -half, half), _band(other, -half, half)):
+		for spots in [one, other]:
+			for groove in [-0.15, 0.15]:
+				for area in Geometry2D.intersect_polygons(_band(spots, groove - 0.02, groove + 0.02), shared):
+					_level(area, GROOVE_ON_TOP, GROOVE)
+	for spots in [one, other]:
+		_peg(spots.back())
 
-## A flat band along a path, between two distances from its middle.
-func _strip(spots: Array, left: float, right: float, height: float, color: Color) -> void:
-	for i in spots.size() - 1:
-		_quad([_on(spots[i], Vector2(left, height)), _on(spots[i + 1], Vector2(left, height)), _on(spots[i + 1], Vector2(right, height)), _on(spots[i], Vector2(right, height))], Vector3.UP, color)
+## The area along a path between two distances from its middle.
+static func _band(spots: Array, left: float, right: float) -> PackedVector2Array:
+	var back := spots.duplicate()
+	back.reverse()
+	return PackedVector2Array(spots.map(func(spot): return spot * Vector2(0, left)) + back.map(func(spot): return spot * Vector2(0, right)))
+
+func _level(area: PackedVector2Array, height: float, color: Color) -> void:
+	var first := _vertices.size()
+	for place in area:
+		var corner := Vector3(place.x - 0.5, height, place.y - 0.5)
+		_point(corner, Vector3.UP, color, _on_wood(corner, Vector3.UP))
+	var corners := Geometry2D.triangulate_polygon(area)
+	for i in range(0, corners.size(), 3):
+		_three(first + corners[i], first + corners[i + 1], first + corners[i + 2])
 
 ## Track that climbs on two solid ramps to a deck, which a train can pass below.
 static func bridge() -> ArrayMesh:
 	var shape := new()
-	var places := range(BRIDGE_PARTS + 1).map(func(i):
-		var along := clampf(Kinds.BRIDGE_LENGTH * i / BRIDGE_PARTS, JOINT_GAP, Kinds.BRIDGE_LENGTH - JOINT_GAP)
-		return Vector3(along - 0.5, Kinds.height("bridge", along), 0))
-	for part in BRIDGE_PARTS:
-		var one: Vector3 = places[part]
-		var other: Vector3 = places[part + 1]
-		var up := Vector3(one.y - other.y, other.x - one.x, 0).normalized()
-		for side in PROFILE.size() - 1:
-			var left := Vector3(0, PROFILE[side].y, PROFILE[side].x)
-			var right := Vector3(0, PROFILE[side + 1].y, PROFILE[side + 1].x)
-			var across := (right - left).normalized()
-			var color := GROOVE if minf(left.y, right.y) == RAIL_HEIGHT else WOOD
-			shape._quad([one + left, other + left, other + right, one + right], (up * across.z + Vector3.FORWARD * across.y).normalized(), color)
-		var middle := (one.x + other.x) / 2 + 0.5
-		if middle < Kinds.RAMP or middle > Kinds.BRIDGE_LENGTH - Kinds.RAMP:
-			for side in [-0.22, 0.22]:
-				shape._quad([Vector3(one.x, one.y, side), Vector3(other.x, other.y, side), Vector3(other.x, 0, side), Vector3(one.x, 0, side)], Vector3(0, 0, signf(side)), WOOD.darkened(0.12))
+	var spots := range(BRIDGE_PARTS + 1).map(func(i):
+		return Kinds.spot("bridge", Vector2i.ZERO, 0, clampf(Kinds.BRIDGE_LENGTH * i / BRIDGE_PARTS, JOINT_GAP, Kinds.BRIDGE_LENGTH - JOINT_GAP)))
+	shape._sweep(spots)
+	shape._peg(spots.back(), PAINT_ON_TOP)
+	shape._climb()
+	var half: float = PROFILE.back().x
+	for i in BRIDGE_PARTS:
+		var from: float = spots[i].origin.x
+		var to: float = spots[i + 1].origin.x
+		if to <= Kinds.RAMP or from >= Kinds.BRIDGE_LENGTH - Kinds.RAMP:
+			for side in [-half, half]:
+				shape._quad([Vector3(from - 0.5, Kinds.height("bridge", from), side), Vector3(to - 0.5, Kinds.height("bridge", to), side),
+					Vector3(to - 0.5, 0, side), Vector3(from - 0.5, 0, side)], Vector3(0, 0, signf(side)), WOOD)
 	for wall in [[Kinds.RAMP, Vector3.RIGHT], [Kinds.BRIDGE_LENGTH - Kinds.RAMP, Vector3.LEFT]]:
 		var x: float = wall[0] - 0.5
-		shape._quad([Vector3(x, 0, -0.22), Vector3(x, Kinds.BRIDGE_HEIGHT, -0.22), Vector3(x, Kinds.BRIDGE_HEIGHT, 0.22), Vector3(x, 0, 0.22)], wall[1], WOOD.darkened(0.25))
+		shape._quad([Vector3(x, 0, -half), Vector3(x, Kinds.BRIDGE_HEIGHT, -half), Vector3(x, Kinds.BRIDGE_HEIGHT, half), Vector3(x, 0, half)], wall[1], WOOD.darkened(0.25))
 	return shape._finish()
+
+## Bends level track up to the heights of a bridge.
+func _climb() -> void:
+	for i in _vertices.size():
+		var along := _vertices[i].x + 0.5
+		var slope := (Kinds.height("bridge", along + 0.01) - Kinds.height("bridge", along - 0.01)) / 0.02
+		_vertices[i].y += Kinds.height("bridge", along)
+		_normals[i] = Vector3(_normals[i].x - _normals[i].y * slope, _normals[i].y, _normals[i].z).normalized()
 
 ## A flat frame around the cells of a piece.
 static func frame(kind: String) -> ArrayMesh:

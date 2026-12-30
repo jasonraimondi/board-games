@@ -344,9 +344,10 @@ func _glide(delta: float) -> void:
 	if speed > 0:
 		view.camera.pull(at, at - ahead * speed * delta)
 
-## The pixels from a point to the side of the screen in this direction.
+## The pixels from a point to the side of the screen in this direction. At the left and the right the toy boxes hide the floor, so
+## there it counts from the middle of a box.
 static func _room(at: Vector2, ahead: Vector2) -> float:
-	return (TableCamera.SCREEN / 2 - (at - TableCamera.SCREEN / 2) * ahead).dot(ahead.abs())
+	return (TableCamera.SCREEN / 2 - Vector2(TOY_BOXES[0].get_center().x, 0) - (at - TableCamera.SCREEN / 2) * ahead).dot(ahead.abs())
 
 func _let_go(finger: int) -> void:
 	places.erase(finger)

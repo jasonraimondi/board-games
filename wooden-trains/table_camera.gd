@@ -12,7 +12,7 @@ const CELL_NEAR := 156.0
 const START := Vector2(8, 5.5)
 const AWAY := 9.0
 ## The part of the screen between the toy boxes, in which a whole layout is shown.
-const CLEAR := Vector2(1640, 1000)
+const CLEAR := Vector2(1400, 1000)
 
 ## The place on the floor in the middle of the screen.
 var middle := START

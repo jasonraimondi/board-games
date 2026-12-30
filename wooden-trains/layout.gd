@@ -19,6 +19,8 @@ var loose_trains := []
 var version := 0
 ## Changes when a train sets a switch.
 var ways_version := 0
+## Changes when a tap sets a switch or turns a piece.
+var taps_version := 0
 ## By layer of a cell, as Kinds.layers gives it.
 var _owners := {}
 ## From a joint that points out of a piece to Vector2i(id, number of the end).
@@ -149,6 +151,7 @@ func is_joined(id: int) -> bool:
 func change_way(id: int) -> void:
 	pieces[id].way = 1 - pieces[id].way
 	version += 1
+	taps_version += 1
 
 ## A train that comes from a branch sets the switch.
 func set_way(entry: Vector2i) -> void:
@@ -170,6 +173,7 @@ func turn(id: int) -> void:
 			if fits(piece.kind, cell, turn, id):
 				release(lift(id))
 				put(piece.kind, cell, turn, id, piece.get("way", 0))
+				taps_version += 1
 				return
 
 ## The places where a piece in a hand fits near this point, each with its joints, the distance of its middle, and where its middle

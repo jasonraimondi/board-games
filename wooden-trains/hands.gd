@@ -111,6 +111,7 @@ func is_drawing() -> bool:
 
 ## The floor has moved below a finger that rests on it, which must not count as drawing.
 func floor_moved(finger: int, at: Vector2) -> void:
+	_touched_at[finger] = at
 	if carried.has(finger):
 		carried[finger].at = at
 	elif held.has(finger):

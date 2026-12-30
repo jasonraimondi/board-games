@@ -65,7 +65,7 @@ func _run() -> void:
 	_step(200)
 	await _picture("no-more")
 	main._press("speed")
-	for row in 6:
+	for row in main.Speed.ROWS.size():
 		main.speed.choose(row)
 		_step(3000)
 		await _picture("speed-%d" % (row + 1))
@@ -98,6 +98,7 @@ func _run() -> void:
 	await _picture("snapped")
 	main._press("clear")
 	await _all_pieces()
+	await _full_table()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
 	print("Pictures saved")
@@ -131,6 +132,10 @@ func _all_pieces() -> void:
 	await _picture("above-and-below")
 	main.view.camera.look_at_floor(Vector2(9.5, 3), 156)
 	await _picture("bridge-near")
+	main._press("follow 0")
+	_step(1500)
+	await _picture("following-on-a-bridge")
+	main._press("follow 0")
 	main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
 	main.hands.trains.clear()
 	_touch(Vector2(9.5, 1.8), true, 1)
@@ -140,6 +145,22 @@ func _all_pieces() -> void:
 	_touch(main.view.camera.screen_to_ground(slot), true, 2)
 	_drag(Vector2(6.8, 5.2), 2)
 	await _picture("in-the-hand", [Vector2(9.5, 4.2), Vector2(6.8, 5.2)])
+
+## The table of the speed test in the game itself, with trees between the tracks.
+func _full_table() -> void:
+	var full: Node2D = main.Speed.new(main.view)
+	full._lay_table(false)
+	main.hands = full.hands
+	full.free()
+	main.hands.drop()
+	for place in [[2, 1], [4, 1], [6, 2], [9, 1], [12, 1], [14, 2], [1, 7], [5, 7], [7, 8], [10, 7], [13, 7], [14, 9], [0, 5], [15, 5], [1, -1], [11, -1], [1, 11], [13, 11]]:
+		main.hands.layout.put("tree", Vector2i(place[0], place[1]), 0)
+	main._press("show all")
+	_step(3000)
+	await _picture("full")
+	main._press("follow 4")
+	_step(6000)
+	await _picture("full-following")
 
 func _draw_loop(points: Array) -> void:
 	_touch(points[0], true)

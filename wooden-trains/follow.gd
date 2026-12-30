@@ -82,16 +82,18 @@ func draw(item: CanvasItem, trains: Trains, held: Array) -> void:
 	var all := buttons(trains)
 	for on_track in trains.all:
 		var button := "follow %d" % on_track.color
-		var color: Color = Shapes.TRAIN_COLORS[on_track.color]
+		var color := Shapes.in_light(Shapes.TRAIN_COLORS[on_track.color])
+		var is_pale := color.srgb_to_linear().get_luminance() > 0.5
+		var ink := Paint.DARK if is_pale else Paint.CHALK
 		var rect: Rect2 = all[button].grow(-4 if button in held else 0)
 		Paint.box(item, rect, Paint.DARK)
 		if on_track == train:
-			Paint.box(item, rect.grow(-5), Paint.CHALK, 12)
+			Paint.box(item, rect.grow(-5), ink, 12)
 			_draw_engine(item, rect.get_center(), color)
-			_draw_corners(item, rect.grow(-13))
+			_draw_corners(item, rect.grow(-13), Paint.CHALK if is_pale else Paint.DARK)
 		else:
 			Paint.box(item, rect.grow(-5), color, 12)
-			_draw_engine(item, rect.get_center(), Paint.CHALK)
+			_draw_engine(item, rect.get_center(), ink)
 
 static func _draw_engine(item: CanvasItem, middle: Vector2, color: Color) -> void:
 	for part in [Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)]:
@@ -99,7 +101,7 @@ static func _draw_engine(item: CanvasItem, middle: Vector2, color: Color) -> voi
 	for wheel in [-16, 2, 19]:
 		item.draw_circle(middle + Vector2(wheel, 15), 8, color, true, -1, true)
 
-static func _draw_corners(item: CanvasItem, frame: Rect2) -> void:
+static func _draw_corners(item: CanvasItem, frame: Rect2, color: Color) -> void:
 	for side in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		var corner: Vector2 = frame.get_center() + side * frame.size / 2
-		item.draw_polyline([corner - side * Vector2(15, 0), corner, corner - side * Vector2(0, 15)], Paint.DARK, 5, true)
+		item.draw_polyline([corner - side * Vector2(15, 0), corner, corner - side * Vector2(0, 15)], color, 5, true)

@@ -1,25 +1,29 @@
 extends Node2D
 
-## Measures how fast Board draws a full table, once for each setting of the view.
+## Measures how fast Board draws a full table, once for each setting of the view, and while the floor moves.
 
+const Follow := preload("res://follow.gd")
 const Hands := preload("res://hands.gd")
+const Kinds := preload("res://kinds.gd")
 const Paint := preload("res://paint.gd")
 const TableCamera := preload("res://table_camera.gd")
 const View := preload("res://view.gd")
-## The large layout comes last, drawn as in the first row.
-const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out"]
+## The last two are drawn as the first.
+const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train"]
 const LARGE := 5
+const FOLLOWING := 6
 const FIELD := Vector2i(16, 11)
 const SETTLE := 1.5
 const MEASURE := 12.0
 const GOAL_MEDIAN := 17.0
 const GOAL_SLOW := 25.0
 const TREES := 30
-const PANEL := Rect2(470, 130, 980, 820)
+const PANEL := Rect2(470, 80, 980, 920)
 const BACK := Rect2(1800, 872, 112, 88)
-## The loops with two trains and a finger.
-const LOOPS := [Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 6), Vector2i(8, 6)]
-## From the corner of a loop. The stroke of a finger lays 8 cells there and takes them up again.
+## The halves of rings with two trains and a finger.
+const HALVES := [Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 6), Vector2i(8, 6)]
+const HOUSES := [Vector2i(3, -1), Vector2i(8, -1), Vector2i(5, 11), Vector2i(10, 11)]
+## From the corner of a half. The stroke of a finger lays 8 cells there and takes them up again.
 const DRAG := [Vector2(1.5, 1.5), Vector2(5.0, 1.5), Vector2(5.6, 2.9), Vector2(6.5, 4.0)]
 const DRAG_LENGTH := 6.44
 const DRAG_TIME := 2.4
@@ -38,6 +42,7 @@ var _elapsed := 0.0
 var _counted_at := 0.0
 var _clock := 0.0
 var _view_before := []
+var _follow := Follow.new()
 
 func _init(on: View) -> void:
 	view = on
@@ -51,25 +56,25 @@ func _ready() -> void:
 func _lay_table(is_large: bool) -> void:
 	hands = Hands.new()
 	if is_large:
-		for x in range(0, 32, 8):
-			for y in range(0, 24, 6):
-				_lay_loop(Vector2i(x, y))
-		for x in range(3, 17):
-			for y in [5, 11, 17, 23]:
-				hands.layout.put("straight", Vector2i(x, y), 0)
+		for y in range(0, 24, 6):
+			_lay_ring(Vector2i(0, y))
+			_lay_ring(Vector2i(16, y))
+			_lay_row(y + 5, range(3, 13) + range(19, 25))
 		view.camera.look_at_floor(Vector2(16, 12), TableCamera.CELL_FAR)
 	else:
-		for corner in LOOPS:
-			_lay_loop(corner)
-		for x in range(3, 13):
-			hands.layout.put("straight", Vector2i(x, 5), 0)
+		_lay_ring(Vector2i(0, 0))
+		_lay_ring(Vector2i(0, 6))
+		_lay_row(5, range(3, 13))
+		for cell in HOUSES:
+			hands.layout.put("house", cell, 0)
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
-	for i in LOOPS.size() * 2:
-		var train := hands.trains.landing(Vector2(LOOPS[i % LOOPS.size()]) + Vector2(4, 0.5 if i < LOOPS.size() else 4.5))
+	# So far apart that none has to wait for a bridge.
+	for i in HALVES.size() * 2:
+		var train := hands.trains.landing(Vector2(HALVES[i % HALVES.size()]) + (Vector2(4 + i % 2, 0.5) if i < HALVES.size() else Vector2(3 + i % 2, 4.5)))
 		train.color = i
 		train.goes = true
 		hands.trains.add(train)
-	for finger in LOOPS.size():
+	for finger in HALVES.size():
 		hands.down(finger, _drag_place(finger, 0))
 	_clock = 0
 	_drag(DRAG_TIME)
@@ -79,26 +84,38 @@ func _exit_tree() -> void:
 	view.use(0)
 	view.camera.look_at_floor(_view_before[0], _view_before[1])
 
-func _lay_loop(corner: Vector2i) -> void:
-	for piece in [[Vector2i(6, 0), 0], [Vector2i(7, 3), 1], [Vector2i(1, 4), 2], [Vector2i(0, 1), 3]]:
-		hands.layout.put("curve", corner + piece[0], piece[1])
-	for x in range(2, 6):
+## A ring for two times two trains, with two switches, two bridges above a line that leads through its middle, and rows of track inside.
+func _lay_ring(corner: Vector2i) -> void:
+	for piece in [["curve", 14, 0, 0], ["curve", 15, 3, 1], ["curve", 1, 4, 2], ["curve", 0, 1, 3],
+			["bridge", 6, 0, 0], ["bridge", 10, 4, 2], ["switch_left", 12, 0, 0], ["switch_left", 3, 4, 2],
+			["straight", 0, 2, 1], ["straight", 15, 2, 1]]:
+		hands.layout.put(piece[0], corner + Vector2i(piece[1], piece[2]), piece[3])
+	for x in [2, 3, 4, 5, 11]:
 		hands.layout.put("straight", corner + Vector2i(x, 0), 0)
+	for x in [4, 5, 11, 12, 13]:
 		hands.layout.put("straight", corner + Vector2i(x, 4), 2)
-	for x in [0, 7]:
-		hands.layout.put("straight", corner + Vector2i(x, 2), 1)
-	for x in range(1, 6):
-		for y in [2, 3]:
-			hands.layout.put("straight", corner + Vector2i(x, y), 0)
+	for y in 5:
+		hands.layout.put("straight", corner + Vector2i(8, y), 1)
+	for half in 2:
+		hands.layout.put("switch_right", corner + Vector2i(half * 8 + 1, 2), 0, hands.layout.pieces.size() + 1, half)
+		for place in [Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(1, 3), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)]:
+			hands.layout.put("straight", corner + Vector2i(half * 8, 0) + place, 0)
+
+## A row between two rings, which other track crosses.
+func _lay_row(y: int, places: Array) -> void:
+	for x in places:
+		hands.layout.put("straight", Vector2i(x, y), 0)
+		if x % 2 == 0:
+			hands.layout.put("straight", Vector2i(x, y), 1)
 
 static func _drag_place(finger: int, part: float) -> Vector2:
 	var left := part * DRAG_LENGTH
 	for i in DRAG.size() - 1:
 		var length: float = DRAG[i].distance_to(DRAG[i + 1])
 		if left <= length:
-			return Vector2(LOOPS[finger]) + DRAG[i].move_toward(DRAG[i + 1], left)
+			return Vector2(HALVES[finger]) + DRAG[i].move_toward(DRAG[i + 1], left)
 		left -= length
-	return Vector2(LOOPS[finger]) + DRAG.back()
+	return Vector2(HALVES[finger]) + DRAG.back()
 
 ## Corners of four cells that no track touches, spread over the table.
 func _places_for_trees() -> Array:
@@ -111,21 +128,23 @@ func _places_for_trees() -> Array:
 
 func _distance_to_track(at: Vector2) -> float:
 	var nearest := INF
-	for id in hands.layout.pieces:
+	for id in hands.layout.pieces.keys().filter(func(id): return Kinds.paths[hands.layout.pieces[id].kind]):
 		for i in 11:
 			nearest = minf(nearest, at.distance_to(hands.layout.spot(id, hands.layout.length(id) * i / 10.0).origin))
 	return nearest
 
 func _drag(delta: float) -> void:
 	_clock += delta
-	for finger in LOOPS.size():
+	for finger in HALVES.size():
 		hands.move(finger, _drag_place(finger, pingpong(_clock / DRAG_TIME, 1.0)))
 
 func _measure(new_row: int) -> void:
-	if (new_row == LARGE) != (row == LARGE):
+	if new_row != row and maxi(new_row, row) >= LARGE:
 		_lay_table(new_row == LARGE)
+		if new_row == FOLLOWING:
+			_follow.start(hands.trains.all[0], hands.trains, view.camera)
 	row = new_row
-	view.use(0 if row == LARGE else row)
+	view.use(0 if row >= LARGE else row)
 	results.erase(row)
 	restart()
 
@@ -145,6 +164,8 @@ func is_done() -> bool:
 
 func advance(delta: float) -> void:
 	_drag(delta)
+	if row == FOLLOWING:
+		_follow.advance(hands.trains, view.camera, delta)
 	if is_done():
 		return
 	_elapsed += delta
