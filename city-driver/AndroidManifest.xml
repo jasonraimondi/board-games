@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- build.sh puts the engine's Java package in place of ENGINE. -->
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    package="fun.boardtable.citydriver"
+    android:versionCode="1"
+    android:versionName="1">
+
+    <uses-sdk
+        android:minSdkVersion="29"
+        android:targetSdkVersion="33" />
+
+    <application
+        android:name=".BoardApp"
+        android:label="City Driver"
+        android:icon="@drawable/ic_launcher"
+        android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="ENGINE.LauncherActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:screenOrientation="sensorLandscape"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- A process of its own, because BoardApp ends it after each game. -->
+        <activity
+            android:name="ENGINE.MainActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
+            android:process=":game" />
+    </application>
+</manifest>
