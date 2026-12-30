@@ -1,12 +1,14 @@
 import { isRefused, piecesOf, type App, type Settling } from './app.ts'
+import { homeOf, type Paint } from './art.ts'
 import type { Change } from './changes.ts'
 import { nameOf, trayGuide, turnGuide, type Target, type TrayGuide, type TurnGuide } from './guide.ts'
-import { bounds, cellOf, cellsOf, createIsland, isLegal, keyOf, score } from './island.ts'
+import { bounds, cellsOf, createIsland, isLegal, keyOf, score } from './island.ts'
 import {
   cellToTable, contains, controls, draftSlots, firstSquareCenter, homes, isTurned, rowArea, seatAreas, seats, sides, slotUnder, squareSize,
   type Column, type Point, type Rect, type Side,
 } from './layout.ts'
 import { result, tileToPlace } from './match.ts'
+import { groundMarkup, starsMarkup, type Land } from './land.ts'
 import * as motion from './motion.ts'
 import { aimMs, ownerOf, pieceOf, type Aim } from './pieces.ts'
 import { dragOf, isTileHeld, moveOf } from './plan.ts'
@@ -15,39 +17,21 @@ import {
 } from './screens.ts'
 import { canStart } from './setup.ts'
 import { claimColumn, claimedTiles, doneButton, sideOf } from './table.ts'
-import type { Cell, Island, Match, Placement, Player, Seat, Slot, Square, Tile } from './types.ts'
+import type { Island, Match, Placement, Player, Seat, Slot, Tile } from './types.ts'
 
-const seatPaints = ['coral', 'amber', 'indigo', 'plum'] as const
+const seatPaints = ['coral', 'amber', 'indigo', 'plum'] as const satisfies readonly Paint[]
 
 export type Scene = Pick<App, 'setup' | 'match' | 'plan' | 'isAgain' | 'asking' | 'isMuted' | 'settling' | 'pieces' | 'strays' | 'colors' | 'glyphColors'>
-
-const outerStars = [{ x: 22, y: 23 }, { x: 22, y: 77 }] as const
-const cornerStars = [{ x: 20, y: 21 }, { x: 80, y: 21 }, { x: 20, y: 79 }] as const
-
-const draftStars = [{ x: 18, y: 17 }, { x: 18, y: 50 }, { x: 18, y: 83 }] as const
-
-/** A draft tile's pawn covers the inner edge of both squares, so three stars shrink to fit one column at the outer edge. */
-function starsMarkup(stars: Square['stars'], isDraft: boolean) {
-  const spots = stars < 3 ? outerStars : isDraft ? draftStars : cornerStars
-  const size = stars === 3 && isDraft ? 0.8 : 1
-  return spots.slice(0, stars).map(({ x, y }) => `<use href="#star" transform="translate(${x} ${y}) scale(${size})"/>`).join('')
-}
-
-function squareMarkup({ terrain, stars }: Square, { x, y }: Point, size: number, draftSide?: 'left' | 'right') {
-  const scale = size / 100
-  const transform = draftSide === 'right'
-    ? `translate(${x + size} ${y}) scale(${-scale} ${scale})`
-    : `translate(${x} ${y}) scale(${scale})`
-  return `<g transform="${transform}"><use href="#${terrain}" width="100" height="100"/><rect class="seam" width="100" height="100"/>${starsMarkup(stars, draftSide !== undefined)}</g>`
-}
 
 const describe = ({ squares }: Tile) =>
   squares.map(({ terrain, stars }) => stars ? `${terrain} ${stars} star` : terrain).join(' and ')
 
-const cornerOf = ({ x, y }: Cell, size: number): Point => ({ x: x * size, y: y * size })
+const landOf = (tile: Tile, placement: Placement): Land => {
+  const [first, second] = cellsOf(placement)
+  return new Map([[keyOf(first), tile.squares[0]], [keyOf(second), tile.squares[1]]])
+}
 
-const tileMarkup = (tile: Tile, placement: Placement, size: number) =>
-  cellsOf(placement).map((cell, index) => squareMarkup(tile.squares[index === 0 ? 0 : 1], cornerOf(cell, size), size)).join('')
+const lying: Placement = { at: { x: 0, y: 0 }, turn: 0 }
 
 function outlineOf(placement: Placement, size: number) {
   const [first, second] = cellsOf(placement)
@@ -60,21 +44,22 @@ function outlineOf(placement: Placement, size: number) {
 
 const wellTile = (tile: Tile) =>
   `<svg class="tile" viewBox="0 0 144 72" role="img" aria-label="${describe(tile)}">${
-    tileMarkup(tile, { at: { x: 0, y: 0 }, turn: 0 }, 72)}</svg>`
+    groundMarkup(landOf(tile, lying), 72)}${starsMarkup(landOf(tile, lying), 72)}</svg>`
 
-const draftTile = ({ squares: [first, second] }: Tile) =>
+const draftTile = (tile: Tile) =>
   `<svg class="tile" viewBox="0 0 176 88" aria-hidden="true">${
-    squareMarkup(first, { x: 0, y: 0 }, 88, 'left')}${squareMarkup(second, { x: 88, y: 0 }, 88, 'right')}</svg>`
+    groundMarkup(landOf(tile, lying), 88)}${starsMarkup(landOf(tile, lying), 88, { isDraft: true })}</svg>`
 
 function previewMarkup(tile: Tile, placement: Placement, size: number, fits: boolean) {
   const outline = outlineOf(placement, size)
   const marks = fits
     ? `<rect class="edge" ${outline}/>`
     : `<rect class="hatching" ${outline}/><rect class="edge" ${outline}/>`
-  return `<g class="preview" data-legal="${fits}">${tileMarkup(tile, placement, size)}${marks}</g>`
+  const land = landOf(tile, placement)
+  return `<g class="preview" data-legal="${fits}">${groundMarkup(land, size)}${marks}${starsMarkup(land, size)}</g>`
 }
 
-function chartMarkup(island: Island, preview: string) {
+function chartMarkup(island: Island, paint: Paint, preview: string) {
   const size = squareSize(island.size)
   const { minX, maxX, minY, maxY } = bounds(island)
   const west = maxX - island.size + 1
@@ -85,12 +70,9 @@ function chartMarkup(island: Island, preview: string) {
     ...Array.from({ length: columns + 1 }, (_, i) => `M${(west + i) * size} ${north * size}v${rows * size}`),
     ...Array.from({ length: rows + 1 }, (_, i) => `M${west * size} ${(north + i) * size}h${columns * size}`),
   ].join('')
-  const land = [...island.squares].map(([key, square]) => {
-    return `<g data-cell="${key}">${squareMarkup(square, cornerOf(cellOf(key), size), size)}</g>`
-  }).join('')
   return `<rect class="shallows" x="${west * size}" y="${north * size}" width="${columns * size}" height="${rows * size}"/>
-    <path class="grid" d="${lines}"/>${land}
-    <use href="#harbor" width="${size}" height="${size}"/>
+    <path class="grid" d="${lines}"/>${groundMarkup(island.squares, size)}${starsMarkup(island.squares, size)}
+    <image href="${homeOf(paint)}" x="3" y="3" width="${size - 6}" height="${size - 6}"/><rect class="home" width="${size}" height="${size}"/>
     <rect class="shade" x="-1008" y="-1008" width="2016" height="2016"/>${preview}`
 }
 
@@ -313,10 +295,11 @@ export function createView(root: HTMLElement) {
   }
 
   let slotsOf: Seat | undefined
+  let paints: readonly Paint[] = seatPaints
   let painted = ''
   /** Changes the seats only when a color changes, because it restyles the whole table. */
   function paintSeats({ setup, colors }: Scene) {
-    const paints = seats.map(seat => setup.pickWith === 'fingers' ? seatPaints[seat] : colors.get(seat) ?? 'neutral')
+    paints = seats.map(seat => setup.pickWith === 'fingers' ? seatPaints[seat] : colors.get(seat) ?? 'neutral')
     if (painted === paints.join()) return
     painted = paints.join()
     root.classList.toggle('by-piece', setup.pickWith === 'pieces')
@@ -397,7 +380,7 @@ export function createView(root: HTMLElement) {
       button.classList.toggle('seated', isSeated)
       button.setAttribute('aria-pressed', String(isSeated))
       fill(button, setup.pickWith === 'pieces' ? pieceCorner(scene, seat, isSeated) : cornerMarkup(scene, seat, isSeated))
-      fill(chart, isSeated ? chartMarkup(island, '') : '')
+      fill(chart, isSeated ? chartMarkup(island, paints[seat]!, '') : '')
       chart.style.transform = slidePosition(island)
     }
     for (const title of titles) fill(title, titleMarkup(setup))
@@ -439,7 +422,7 @@ export function createView(root: HTMLElement) {
       window.classList.toggle('busy', drag !== undefined || placement !== undefined)
       window.classList.toggle('lit', turn !== undefined && guide.target === 'island')
       if (isTileHeld(plan, seat)) motion.holdStill(chart)
-      fill(chart, chartMarkup(island, preview))
+      fill(chart, chartMarkup(island, paints[seat]!, preview))
       chart.style.transform = slidePosition(island)
       fill(tray, turn ? trayMarkup({
         player, tile, later, wanted: isPickingNow ? wanted : undefined,
@@ -453,7 +436,7 @@ export function createView(root: HTMLElement) {
       const { tile: floatingTile } = floating[seat]!
       const lifted: Placement = { at: { x: 0, y: 0 }, turn: drag.turn }
       const center = firstSquareCenter({ ...drag, size: island.size })
-      fill(floatingTile, `${tileMarkup(tile, lifted, size)}<rect class="edge" ${outlineOf(lifted, size)}/>`)
+      fill(floatingTile, `${groundMarkup(landOf(tile, lifted), size)}<rect class="edge" ${outlineOf(lifted, size)}/>${starsMarkup(landOf(tile, lifted), size)}`)
       floatingTile.style.display = ''
       floatingTile.style.width = floatingTile.style.height = `${size}px`
       floatingTile.style.transform =
@@ -560,8 +543,7 @@ export function createView(root: HTMLElement) {
     const size = squareSize(island.size)
     const middle = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }
     for (const cell of [first, second]) {
-      const square = chart.querySelector<SVGGElement>(`[data-cell="${keyOf(cell)}"]`)
-      if (square) motion.settle(square, { x: (middle.x + 0.5) * size, y: (middle.y + 0.5) * size })
+      for (const square of chart.querySelectorAll<SVGGElement>(`[data-cell="${keyOf(cell)}"]`)) motion.settle(square, { x: (middle.x + 0.5) * size, y: (middle.y + 0.5) * size })
     }
     if (slidFrom !== chart.style.transform) motion.slide(chart, slidFrom, chart.style.transform)
     if (points === 0) return

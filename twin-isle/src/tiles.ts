@@ -1,4 +1,5 @@
-import type { Square, Terrain, Tile } from './types.ts'
+import { pictureCounts } from './art.ts'
+import type { PaintedSquare, Square, Terrain, Tile } from './types.ts'
 
 const square = (terrain: Terrain, stars: Square['stars'] = 0): Square => ({ terrain, stars })
 const dunes = square('dunes')
@@ -8,7 +9,7 @@ const meadow = square('meadow')
 const mangrove = square('mangrove')
 const volcano = square('volcano')
 
-const pairs: readonly Tile['squares'][] = [
+const pairs: readonly (readonly [Square, Square])[] = [
   [dunes, dunes],
   [dunes, dunes],
   [palms, palms],
@@ -59,4 +60,13 @@ const pairs: readonly Tile['squares'][] = [
   [dunes, square('volcano', 3)],
 ]
 
-export const tiles: readonly Tile[] = pairs.map((squares, index) => ({ number: index + 1, squares }))
+const painted = new Map<Terrain, number>()
+
+/** The paintings of a terrain take turns through the list above. */
+function paint(square: Square): PaintedSquare {
+  const count = painted.get(square.terrain) ?? 0
+  painted.set(square.terrain, count + 1)
+  return { ...square, picture: count % pictureCounts[square.terrain] }
+}
+
+export const tiles: readonly Tile[] = pairs.map(([first, second], index) => ({ number: index + 1, squares: [paint(first), paint(second)] }))

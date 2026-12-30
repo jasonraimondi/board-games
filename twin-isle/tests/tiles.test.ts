@@ -25,6 +25,13 @@ test('each terrain has its printed number of squares and stars', () => {
 })
 
 test('stars sit on the right half of the tile', () => {
-  assert.deepEqual(tiles[22]?.squares, [{ terrain: 'dunes', stars: 1 }, { terrain: 'volcano', stars: 0 }])
-  assert.deepEqual(tiles[47]?.squares, [{ terrain: 'dunes', stars: 0 }, { terrain: 'volcano', stars: 3 }])
+  const starsOn = (index: number) => tiles[index]?.squares.map(({ terrain, stars }) => ({ terrain, stars }))
+  assert.deepEqual(starsOn(22), [{ terrain: 'dunes', stars: 1 }, { terrain: 'volcano', stars: 0 }])
+  assert.deepEqual(starsOn(47), [{ terrain: 'dunes', stars: 0 }, { terrain: 'volcano', stars: 3 }])
+})
+
+test('each tile always has the same paintings', () => {
+  const picturesOf = (number: number) => tiles[number - 1]?.squares.map(({ picture }) => picture)
+  assert.deepEqual([1, 2, 3, 12, 23, 40, 45, 46, 47, 48].map(picturesOf),
+    [[0, 1], [2, 3], [0, 1], [0, 1], [5, 0], [1, 0], [2, 3], [0, 3], [1, 0], [4, 1]])
 })

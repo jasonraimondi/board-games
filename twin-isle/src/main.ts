@@ -1,6 +1,7 @@
 import './style.css'
 import { Board } from '@board.fun/web-sdk'
 import { cancelAll, createApp, nextAlarm } from './app.ts'
+import { loadArt } from './art.ts'
 import type { Change } from './changes.ts'
 import { fromBoard, fromPointer, piecesOn, type Contact } from './contacts.ts'
 import { fixtures } from './fixtures.ts'
@@ -79,8 +80,13 @@ if (Board.isOnDevice) {
     dropTouches()
     sound.wake()
   })
-  Board.input.subscribe(contacts => handle(fromBoard(contacts), piecesOn(contacts)))
-} else {
+}
+
+function listen() {
+  if (Board.isOnDevice) {
+    Board.input.subscribe(contacts => handle(fromBoard(contacts), piecesOn(contacts)))
+    return
+  }
   function onPointer(event: PointerEvent) {
     if (event.type === 'pointerdown') root.setPointerCapture(event.pointerId)
     const contact = fromPointer(event, root.getBoundingClientRect())
@@ -94,4 +100,11 @@ window.addEventListener('pointerup', () => { if (!paused) sound.wake() })
 root.addEventListener('contextmenu', event => event.preventDefault())
 window.addEventListener('resize', fitTable)
 fitTable()
-show([])
+
+// The table stays dark until its pictures are in memory, so no square is ever empty. The settings button works from the start.
+root.hidden = true
+void loadArt().then(() => {
+  root.hidden = false
+  listen()
+  show([])
+})

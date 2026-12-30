@@ -30,6 +30,7 @@ test("the game starts with a menu for Board's settings button", async () => {
     requestAnimationFrame() {},
     matchMedia: () => page,
     AudioContext: page,
+    Image: page,
   })
   await import('../src/main.ts')
   assert.deepEqual(contexts, [{ gameName: 'Twin Isle', offerSaveOption: false }])

@@ -32,6 +32,10 @@ function island(text: string, size: Island['size'] = 5): Island {
   return { size, squares }
 }
 
+/** The land without the choice of paintings, which has its own test. */
+const landOf = ({ size, squares }: Island) =>
+  ({ size, squares: new Map([...squares].map(([key, { terrain, stars }]) => [key, { terrain, stars }])) })
+
 function tile(number: number): Tile {
   const found = tiles[number - 1]
   assert.ok(found, `no tile ${number}`)
@@ -115,7 +119,7 @@ test('a turn places on the acting player and claims in the next column, leaving 
   const before = twoRounds()
   const after = act(before, { kind: 'turn', placement: put(0, 1, 1), claim: 2 })
   assert.deepEqual(after.players.map(({ island: { squares }, discards }) => [squares.size, discards]), [[2, 0], [0, 0], [0, 0], [0, 0]])
-  assert.deepEqual(after.players[0]?.island, island('S\nD0\nD0'))
+  assert.deepEqual(landOf(after.players[0]!.island), island('S\nD0\nD0'))
   assert.deepEqual(claimsIn(after.next), [undefined, undefined, 0, undefined])
   assert.equal(before.players[0]?.island.squares.size, 0)
   assertUnclaimed(before, 4)
@@ -274,7 +278,7 @@ function assertFinished(match: Match, discards: number[], islands: Island[]) {
   assert.deepEqual(match.phase, { kind: 'over' })
   assert.deepEqual(match.deck, [])
   assert.deepEqual(match.players.map(player => player.discards), discards)
-  assert.deepEqual(match.players.map(player => player.island), islands)
+  assert.deepEqual(match.players.map(player => landOf(player.island)), islands)
 }
 
 test('two players on 5×5 islands play 6 columns', () => {

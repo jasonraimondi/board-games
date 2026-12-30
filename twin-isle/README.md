@@ -41,6 +41,14 @@ Amber's ring stands further from the corner than the others, over the edge of th
 
 Placing tiles is always done with a finger. `src/pieces.ts` holds the times and distances.
 
+## Art
+
+Each terrain has four to eight paintings in `public/art/`, and each square of a tile has one of them. `src/tiles.ts` gives them out in the order of the printed list, so a tile always looks the same. In `src/land.ts`, squares of one terrain that touch are joined: a strip of plain ground melts over their seam, and a line runs only where the terrain changes.
+
+The lighthouse has one picture for each player color. A color that changes in `src/style.css` must change in `art/cut.mjs` too. The stars are drawn by the game, in `index.html`.
+
+`art/prompts.txt` has the text for each painting and the name of the image tool. `node art/cut.mjs <folder>` makes all files again from the four originals. The game stays dark until all pictures are in memory.
+
 ## Browser
 
 Use Node 24 or newer. Run `npm ci`, then `npm run dev` and open the local URL Vite prints. `npm test` checks the rules, the touch handling, the layout and the words for each step. Add `?fixture=four` to the URL to open a fixed position from `src/fixtures.ts`. `npm run build` produces a static site in `dist/` with relative asset URLs.
