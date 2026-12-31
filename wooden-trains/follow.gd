@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Has a button for every train on the track, and a menu for the one that is selected. Keeps one train in the middle of the screen.
+## Has a button for every train on the track, and a menu for the one that is selected. Keeps the engine of one train in the middle of the screen.
 
 const Feel := preload("res://feel.gd")
 const Paint := preload("res://paint.gd")
@@ -35,7 +35,7 @@ const WAGONS := Rect2(1057, 932, 138, 120)
 
 ## The train that the menu is for, or null. It can be selected without being followed.
 var selected: Trains.Train
-## The train in the middle of the screen, or null.
+## The train whose engine is in the middle of the screen, or null.
 var train: Trains.Train
 ## Only the eyes lie over the table. Ends with the following.
 var hides := false
@@ -43,7 +43,7 @@ var hides := false
 var _cell := 0.0
 ## The zoom of the camera when following ended.
 var _left_at := 0.0
-## How far the view was from the train and from the chosen zoom at the start, and the seconds since then.
+## How far the view was from the engine and from the chosen zoom at the start, and the seconds since then.
 var _apart := Vector2.ZERO
 var _ratio := 1.0
 var _time := 0.0
@@ -92,8 +92,7 @@ func advance(trains: Trains, camera: TableCamera, delta: float) -> void:
 	camera.look_at_floor(_place(trains) + _apart * left, _cell * pow(_ratio, left))
 
 func _place(trains: Trains) -> Vector2:
-	var cars := trains.cars(train)
-	return cars[cars.size() / 2].origin
+	return trains.cars(train)[0].origin
 
 ## Zooms if the hand pinches, and returns whether it slides the floor instead. A hand that pinches does so until it lifts, however
 ## far it wanders. `is_certain` says that no third finger will show that it is a palm.

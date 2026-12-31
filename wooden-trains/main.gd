@@ -437,11 +437,6 @@ func _press_follow(color: int) -> void:
 	if not _is_floor_in_use():
 		follow.start(train, hands.trains, view.camera)
 
-## With another number of wagons, the middle of a train is elsewhere, and the camera must not jump there.
-func _look_at_new_middle() -> void:
-	if follow.train:
-		follow.start(follow.train, hands.trains, view.camera)
-
 func _follow(delta: float) -> void:
 	if follow.selected and follow.selected not in hands.trains.all:
 		_deselect()
@@ -592,10 +587,8 @@ func _press(button: String) -> void:
 			hands.trains.reverse(follow.selected)
 		"fewer":
 			hands.trains.take_wagon(follow.selected)
-			_look_at_new_middle()
 		"more":
 			hands.trains.add_wagon(follow.selected)
-			_look_at_new_middle()
 		"deselect":
 			_deselect()
 		"eye 0", "eye 1":

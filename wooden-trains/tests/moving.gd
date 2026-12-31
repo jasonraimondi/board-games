@@ -304,7 +304,7 @@ func _followed_on_the_deck() -> void:
 		follow.advance(hands.trains, camera, STEP)
 		jump = maxf(jump, camera.middle.distance_to(before))
 		before = camera.middle
-	check.yes(_way(hands) == 1 and jump < Feel.CRUISE * STEP * 1.05 and camera.middle.distance_to(hands.trains.cars(train)[1].origin) < 0.001 and absf(camera.middle.x - MIDDLE.x) < 0.001, "the screen follows a train onto the deck and off to the side without a jump, found %.3f" % jump)
+	check.yes(_way(hands) == 1 and jump < Feel.CRUISE * STEP * 1.05 and camera.middle.distance_to(hands.trains.cars(train)[0].origin) < 0.001 and absf(camera.middle.x - MIDDLE.x) < 0.001, "the screen follows a train onto the deck and off to the side without a jump, found %.3f" % jump)
 	camera.free()
 
 func _hold(hands: Hands, at: Vector2) -> void:

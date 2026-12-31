@@ -34,7 +34,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://following-test.json"
-	for test in [_buttons, _start_and_stop, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons, _menu, _menu_buttons, _selection, _eyes, _hidden_controls, _in_hands_when_hidden, _controls_come_back]:
+	for test in [_buttons, _start_and_stop, _long_train, _long_train_on_turntable, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons, _menu, _menu_buttons, _selection, _eyes, _hidden_controls, _in_hands_when_hidden, _controls_come_back]:
 		_open()
 		test.call()
 		main.free()
@@ -105,7 +105,7 @@ func _train(color: int) -> RefCounted:
 	return main.hands.trains.all.filter(func(train): return train.color == color)[0]
 
 func _train_place(color: int, height := 0.0) -> Vector2:
-	return _seen(main.hands.trains.cars(_train(color))[1].origin, height)
+	return _seen(main.hands.trains.cars(_train(color))[0].origin, height)
 
 func _is_in_middle(color: int) -> bool:
 	return _train_place(color).distance_to(MIDDLE) < 0.5
@@ -165,7 +165,7 @@ func _start_and_stop() -> void:
 		_frame()
 		worst = maxf(worst, _train_place(0).distance_to(MIDDLE))
 		seen[_train(0).track[0].x] = true
-	check.yes(worst < 0.5, "the train stays in the middle, at most %.2f pixels away" % worst)
+	check.yes(worst < 0.5, "the engine stays in the middle, at most %.2f pixels away" % worst)
 	check.yes(seen.size() == main.hands.layout.pieces.size() - 6, "all around the ring")
 	_tap(BLUE)
 	_wait(1000)
@@ -178,6 +178,65 @@ func _start_and_stop() -> void:
 	var cell := camera.cell
 	_follow_red()
 	check.yes(absf(camera.cell - cell) < 0.01, "to stop and start again does not come closer each time")
+
+## Goes on for some frames, in which the engine must stay in the middle and the floor must move evenly. Returns the cells that it moved.
+func _ride(frames: int, fastest: float, what: String) -> float:
+	var last: Vector2 = main.view.camera.middle
+	var last_step := Vector2.INF
+	var apart := 0.0
+	var longest := 0.0
+	var jerk := 0.0
+	var way := 0.0
+	for i in frames:
+		_frame()
+		var step: Vector2 = main.view.camera.middle - last
+		last = main.view.camera.middle
+		apart = maxf(apart, _train_place(0).distance_to(MIDDLE))
+		longest = maxf(longest, step.length())
+		if last_step != Vector2.INF:
+			jerk = maxf(jerk, step.distance_to(last_step))
+		last_step = step
+		way += step.length()
+	var second := FRAME / 1000.0
+	check.yes(apart < 0.5, "%s: the engine stays in the middle, at most %.2f pixels away" % [what, apart])
+	check.yes(longest < fastest * second * 1.02, "%s: the floor never jumps, at most %.4f cells in a frame" % [what, longest])
+	check.yes(jerk < 0.005, "%s: and moves evenly, its step changes by at most %.4f cells" % [what, jerk])
+	return way
+
+func _long_train() -> void:
+	var red := _train(0)
+	_follow_red()
+	for wagons in range(3, Trains.MOST_WAGONS + 1):
+		main._press("more")
+		_ride(20, Feel.SPEEDS[2], "with %d wagons" % wagons)
+		check.same(red.wagons, wagons, "a wagon more")
+	red.set_step(3)
+	_ride(100, Feel.SPEEDS[3], "faster")
+	check.yes(_ride(700, Feel.SPEEDS[3], "15 wagons around the ring") > 30, "it goes around")
+	main._press("eye 0")
+	main._press("turn")
+	_ride(200, Feel.SPEEDS[3], "15 wagons that brake and turn, without the controls")
+	check.same([red.way, red.goes], [-1, true], "the engine pushes")
+	_ride(700, Feel.SPEEDS[3], "15 wagons ahead, around the ring")
+	main._press("eye 0")
+	for wagons in range(Trains.MOST_WAGONS - 1, -1, -1):
+		main._press("fewer")
+		_ride(20, Feel.SPEEDS[3], "with %d wagons, pushed" % wagons)
+		check.same(red.wagons, wagons, "a wagon less")
+
+func _long_train_on_turntable() -> void:
+	var layout: RefCounted = main.hands.layout
+	for at in [Vector2i(20, 6), Vector2i(21, 6), Vector2i(26, 6), Vector2i(27, 6)]:
+		layout.put("straight", at, 0)
+	var table: int = layout.put("turntable", Vector2i(23, 5), 0)
+	var train: RefCounted = main.hands.trains.landing(Vector2(24.5, 6.5))
+	main.hands.trains.remove(_train(0))
+	main.hands.trains.add(train)
+	check.same([train.color, train.track[0].x], [0, table], "a train stands on the turntable")
+	_follow_red()
+	layout.wishes[table] = true
+	var way := _ride(200, 3.0, "on a turntable that turns")
+	check.yes(way > 1, "the floor goes along with the engine, %.2f cells" % way)
 
 func _pinch() -> void:
 	var camera: TableCamera = main.view.camera

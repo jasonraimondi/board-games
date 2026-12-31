@@ -396,8 +396,8 @@ func _followed() -> void:
 	var furthest := 0.0
 	for i in 600:
 		main._process(STEP)
-		var middle: Vector3 = Vector3(main.hands.trains.cars(train)[1].origin.x, 0, main.hands.trains.cars(train)[1].origin.y)
+		var middle: Vector3 = Vector3(main.hands.trains.cars(train)[0].origin.x, 0, main.hands.trains.cars(train)[0].origin.y)
 		furthest = maxf(furthest, main.view.camera.unproject_position(middle).distance_to(Vector2(960, 540)))
-	check.yes(main.follow.train == train and furthest < 1, "the screen keeps a train in the middle through tight turns, found %.1f pixels" % furthest)
+	check.yes(main.follow.train == train and furthest < 1, "the screen keeps the engine in the middle through tight turns, found %.1f pixels" % furthest)
 	main.free()
 	DirAccess.remove_absolute(Saved.path)

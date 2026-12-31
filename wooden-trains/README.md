@@ -140,7 +140,7 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 ## Following a train, and its menu
 
-Every train on the track has a button in its color at the side of the screen. A tap on it selects the train: the screen keeps it in the middle, a pinch zooms, and its menu is at the bottom.
+Every train on the track has a button in its color at the side of the screen. A tap on it selects the train: the screen keeps its engine in the middle, however long the train is and also when the engine pushes, a pinch zooms, and its menu is at the bottom.
 
 | In the menu | What it does |
 |---|---|

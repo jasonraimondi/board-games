@@ -122,7 +122,7 @@ func _follow_around() -> void:
 			ids[entry.x] = true
 		var up: Vector2 = main.hands.trains.heights(train)[1]
 		highest = maxf(highest, up.x)
-		var middle: Vector2 = main.hands.trains.cars(train)[1].origin
+		var middle: Vector2 = main.hands.trains.cars(train)[0].origin
 		furthest = maxf(furthest, main.view.camera.unproject_position(Vector3(middle.x, up.x, middle.y)).distance_to(Vector2(960, 540)))
 	check.same(ids.size(), main.hands.layout.pieces.size(), "a followed train goes around, over the bridge and through the switch")
 	check.same([is_equal_approx(highest, Kinds.BRIDGE_HEIGHT), main.follow.train], [true, train], "up to the deck, and is still followed")

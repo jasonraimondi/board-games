@@ -745,7 +745,7 @@ func _speed() -> void:
 	var before := _view()
 	_wait(3000)
 	check.same([main.speed.row, main.view.setting, _view() != before], [6, 0, true], "the last row moves the floor")
-	check.yes(_view()[0].distance_to(main.speed.hands.trains.cars(train)[1].origin) < 0.1, "with a train")
+	check.yes(_view()[0].distance_to(main.speed.hands.trains.cars(train)[0].origin) < 0.1, "with a train")
 	_wait(12000)
 	check.same(main.speed.results.keys(), [0, 1, 2, 3, 4, 5, 6], "it measures every row by itself")
 	check.yes(main.speed.results.values().all(func(result): return result.median == 16.0 and result.count >= 740), "for twelve seconds each")
