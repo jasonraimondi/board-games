@@ -1,56 +1,44 @@
-# Phone join by QR code
+# Phones
 
-How Texas Hold'em lets phones join by QR code, and what Hex Isle needs to change to reuse it. Based on reading the code at `58c47bf`; nothing was run on Board. File paths are relative to [`texas-holdem/`](../../texas-holdem/) unless they start with another folder.
+Board is the server. The Kotlin plugin inside the APK runs Ktor on Board's private address, port 8767. There is no cloud service and no phone app. The pattern comes from [Texas Hold'em](../../texas-holdem/), and so do its limits: plain HTTP on trusted home Wi-Fi, a private build, no distribution ([ADR 0001 there](../../texas-holdem/docs/adr/0001-serve-phones-from-board.md)).
 
-## How it works
+## Joining
 
-Board is the server. There is no cloud service, phone app or WebSocket. A Kotlin plugin inside the Godot APK runs Ktor CIO on Board's private IPv4 address, port 8766, and ZXing draws the QR code.
+1. The QR code holds `http://<address>:8767/<code>/`. The code has 8 letters and digits that do not look alike, so the link can be typed. It stays the same after a restart.
+2. The page asks which place the player has, and sends `sit:<place>`. The answer carries a random token in a cookie, HttpOnly and SameSite=Strict.
+3. Every half second the page posts to `play` and gets the text for its own place. Every answer to a tap is that text too.
 
-1. **Host.** On start, `family.gd:73` passes the phone page's HTML to `openFamily` (`SymbolPlugin.kt:145`). The plugin finds the one site-local IPv4 address and starts `FamilyServer`. It fails if there is not exactly one such address.
-2. **QR.** The code holds `http://<board-ip>:8766/family/<code>/`, where `<code>` is 24 random bytes (`Table.kt:8`). It is one code per table, not per seat. `familyQr()` returns 512×512 grayscale bytes that Godot turns into a texture (`family.gd:89`).
-3. **Join.** The page loads and POSTs `join`. `Seats.identify` (`Seats.kt:31`) gives the lowest free seat of six and a random token, returned as an HttpOnly, SameSite=Strict cookie scoped to the table URL. A full table gives 409.
-4. **Reconnect.** Same browser, same cookie, same seat. An unknown cookie gets 403, a removed one 410 (and may rejoin as a new player).
-5. **Sync.** The phone POSTs `status` 400 ms after each answer (`family.html:425`) and gets JSON for its seat only. Board polls the plugin in-process every 200 ms (`family.gd:_refresh`). A seat with no contact for 4 s counts as away but stays reserved.
-6. **Secrets.** Hole cards are not in the status JSON. Only a `peek` POST returns them, while the player holds the button.
-7. **Actions.** The phone POSTs `act` with a short text command and the revision it saw. The server adds the seat number from the cookie, so a phone cannot act for another seat. An old revision gets 409, an illegal move 422. A repeat of the last accepted command and revision succeeds without acting twice (`FamilyTable.kt:176`), so the phone can safely resend for 6 s.
-8. **Close.** A new table code and empty state; old links get 404. State is only in memory, so a restart loses the table.
+**The same phone again.** The cookie finds the place, also after a restart of the app.
 
-Request guards (`SymbolServer.kt:12`): exact Host, matching Origin on POST, no-store, no framing. Bodies are read up to 256 bytes. All table access is under one lock.
+**Another phone, or another address of Board.** Then the cookie is not there. A place with a player is given to a new phone only after two taps on **Let in** at that place on the table, where everybody sees it. The old token stops working. A request lapses 5 seconds after its phone went away. In the same way a player with open cards gets a phone in the middle of a game.
 
-## What carries over
+**A phone that is gone for good.** After 5 seconds without contact, the menu offers **Show my cards here** at that place.
 
-| Piece | For Hex Isle |
-|---|---|
-| `Seats.kt` | Nearly as is. The seat limit of six is hard-coded and must be 4 |
-| `FamilyServer.kt` | The routing, cookies and QR carry over. The constructor and `close` are tied to `FamilyTable` and `Holdem` |
-| `localRequests`, `nonce` | As is |
-| `SymbolPlugin.kt` | Only address lookup, open, QR, board, action and shutdown. Leave out the key probes and the version-code gate, which once shipped a build that could not host |
-| `family.html` | `post`, `sync`, resend, naming, removed/closed/full states. The poker panels are not reusable |
-| `family.gd` | Polling, QR texture and join panel as patterns |
-| `prepare.sh`, `build.sh`, `table.gradle` | Copy and trim. Needs its own package ID, plugin name and signing key handling |
+**No network, or a port in use.** The start screen says so, the table can be played, and the server tries again every 3 seconds.
 
-Keep the plain-HTTP limits of [Hold'em's ADR 0001](../../texas-holdem/docs/adr/0001-serve-phones-from-board.md): trusted home Wi-Fi, private build, no distribution.
+## Commands
 
-## What must change
+A phone and the table send the same words, such as `path:<step>:<edge>`, `back:<seven>:0,2,0,1,0` or `yes:<offer>`.
 
-- **Simultaneous actions.** This is the main gap. Hold'em has one global revision and mostly one actor. Every change bumps it, including a join. In Hex Isle several players discard at once on a 7, and several may answer one trade offer. With a global revision, the first discard would make the others fail with 409. Give each discard request and trade offer its own ID, and check that ID instead. Hold'em's Show request already works this way: `Holdem.kt:199` checks the hand and request ID, not the revision.
-- **Hidden state.** The phone needs a variable resource hand, action cards and hidden points. Board and other phones may get only counts. Resource hands are looked at constantly, so show them by default with a hide control, rather than hold to peek.
-- **Game length.** 60 to 90 minutes in memory only is a risk: a crash or restart loses the game. Save state on Board after each accepted action, tokens included, and keep the table code. The address may still change after a restart, and then the cookie no longer matches the new host.
-- **Command size.** Trades and discards fit in 256 bytes if they are compact counts, such as `offer:1,0,0,2,0:0,1,0,0,0`.
-- **Late joins.** Lock seats when setup starts, as game night does with 423.
+- Every step of the turn has a number, and so has every offer, every answer and every 7. A command names the one it was made for. So several players can put cards back or answer at the same time, and of two taps for one step the first counts. The other gets 409.
+- Every tap on a phone has a random name. The server remembers the last eight of a place, so a phone may send a tap again when no answer came.
+- What the rules do not allow gets 422. On the table a refused tap says only "not possible now", never why.
 
-## Engine
+## Who sees what
 
-The phone server is native Android code in a Godot plugin. The Web SDK docs in `scrap-salvo/node_modules/@board.fun/web-sdk` describe no way to listen for connections, and a web page cannot open a listening socket. So reusing this needs Godot, like Hold'em, not the Web SDK used by the other three games. A web build would need a separate relay computer or service.
+| | Table | Other phones | Own phone |
+|---|---|---|---|
+| Number of cards | yes | yes | yes |
+| Which cards | only an open hand | no | yes |
+| Where to build | where the island has room, paid for or not | no | what the hand can pay |
+| Stolen card | only between two open hands | no | thief and victim |
+| Offer of the player in turn | if a player has open cards | yes | yes |
+| Another offer | if one of the two has open cards | no | its author and the player in turn |
 
-## Recommendation
+`Table.boardView` and `Table.phoneView` write these texts, and nothing else leaves the plugin. `tests/SecretTest.kt` plays whole games. At every step it changes everything a viewer may not know, and fails if that viewer's text changes.
 
-Build `hex-isle/` in Godot, with game rules in plain Kotlin tested on the JVM. Copy the connection files and adapt them; do not extract a shared package yet. An earlier decision was to keep phone pairing separate from poker rules, and to revisit a shared package with the next concrete game. Two games will show what is really common, and the simultaneous-action change will move that boundary.
+What everybody at a real table can work out stays possible, such as what a harvest gave or that somebody who said yes has the cards.
 
-First slice: two browsers scan, take seats, and each sees a different resource hand while Board shows only counts. Then two simultaneous discards, both accepted. That proves the risky part before any board drawing.
+## The page
 
-## Open
-
-- Board placement: tap on Board only, or also from the phone? Suggested: build on Board, and keep hands, discards, trades and action cards on phones.
-- Is saving a game across restarts needed in the first version?
-- v13 phone actions had not been checked on real phones or Board as of 2026-12-27. Seats, rejoin and peek have passed there.
+One file without outside sources. A page on plain HTTP cannot ask the phone to stay awake, so it plays a tiny black, silent video that is part of the file. This has not been tried on a real iPhone or Android phone.

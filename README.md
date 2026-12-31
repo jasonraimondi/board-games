@@ -6,7 +6,7 @@ Games for [Board](https://board.fun). Each folder is a separate app with its own
 |---|---|---|
 | 2048 | [`2048/`](2048/) | The number puzzle for one player, steered by swipes |
 | City Driver | [`city-driver/`](city-driver/) | The Board part of a driving game for one player. The engine and the game file are not included |
-| Hex Isle | [`hex-isle/`](hex-isle/) | An island settlement game for three or four people. A first table prototype with open cards; phones come later |
+| Hex Isle | [`hex-isle/`](hex-isle/) | An island settlement game for three or four people. Hands stay secret on phones, or lie open on the table |
 | Pixelorama | [`pixelorama/`](pixelorama/) | A pixel art editor by Orama Interactive, made ready for Board. A script fetches the editor itself |
 | Pokémon TCG | [`pokemon-tcg/`](pokemon-tcg/) | The 1999 card game for two, with private hands on phones. Private home use only. In progress |
 | Reef Pairs | [`reef-pairs/`](reef-pairs/) | A matching game for one or two players |
