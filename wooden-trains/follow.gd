@@ -181,7 +181,7 @@ static func _draw_lever(item: CanvasItem, step: int, pace: int) -> void:
 	item.draw_circle(knob, 20, Paint.DARK, true, -1, true)
 	item.draw_circle(knob, 15, Paint.PICKED, true, -1, true)
 
-## The engine and a place for every wagon that it can pull, filled if one is there.
+## The engine and a place for every wagon that it can pull, filled if one is there. They are in rows of five, so that people can count them.
 static func _draw_wagons(item: CanvasItem, wagons: int, color: Color) -> void:
 	Paint.box(item, WAGONS, Paint.DARK)
 	var ink := Paint.CHALK if color.srgb_to_linear().get_luminance() < 0.05 else color
@@ -189,7 +189,7 @@ static func _draw_wagons(item: CanvasItem, wagons: int, color: Color) -> void:
 	_draw_engine(item, Vector2.ZERO, ink)
 	item.draw_set_transform(Vector2.ZERO)
 	for i in Trains.MOST_WAGONS:
-		var place := Rect2(WAGONS.position + Vector2(71 - i * 15, 46), Vector2(12, 28))
+		var place := Rect2(WAGONS.position + Vector2(71 - i % 5 * 15, 13 + i / 5 * 34), Vector2(12, 26))
 		item.draw_rect(place, ink if i < wagons else Color(Paint.CHALK, 0.3), i < wagons, -1.0 if i < wagons else 2.0)
 
 ## The train between two arrows. The dark one is at the end that goes ahead.

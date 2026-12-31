@@ -12,8 +12,8 @@ const COLORS := ["red", "blue", "green", "purple", "orange", "pink", "turquoise"
 const STEPS := ["stop", "slow", "normal", "fast"]
 const CAR := 0.82
 ## The middle of the engine and of each wagon, from the front of the train.
-const CARS := [0.41, 1.35, 2.29, 3.23, 4.17, 5.11]
-const MOST_WAGONS := 5
+const CARS := [0.41, 1.35, 2.29, 3.23, 4.17, 5.11, 6.05, 6.99, 7.93, 8.87, 9.81, 10.75, 11.69, 12.63, 13.57, 14.51]
+const MOST_WAGONS := 15
 const AXLE := 0.25
 ## What touches another car.
 const CAR_SIZE := Vector2(CAR, 0.34)
@@ -244,6 +244,7 @@ func train_at(at: Vector2) -> Train:
 func heights(train: Train) -> Array[Vector2]:
 	var found: Array[Vector2] = []
 	var is_flat := train.decks.is_empty() and not train.track.any(func(entry): return layout.pieces.has(entry.x) and Kinds.DECKS.has(layout.pieces[entry.x].kind))
+	var axles := [] if is_flat or train.stands else _axles(train)
 	for i in train.wagons + 1:
 		if is_flat:
 			found.append(Vector2.ZERO)
@@ -251,11 +252,10 @@ func heights(train: Train) -> Array[Vector2]:
 			var axle := train.stands[i].x * AXLE
 			found.append(Vector2(_height_at(train, train.stands[i].origin + axle), _height_at(train, train.stands[i].origin - axle)))
 		else:
-			found.append(Vector2(_height(train, CARS[i] - AXLE), _height(train, CARS[i] + AXLE)))
+			found.append(Vector2(_height(axles[i * 2]), _height(axles[i * 2 + 1])))
 	return found
 
-func _height(train: Train, behind: float) -> float:
-	var on := _along(train, behind)
+func _height(on: Array) -> float:
 	return Kinds.height(layout.pieces[on[0].x].kind, on[1])
 
 ## Below a loose train, which stands on a bridge again if someone has put it back.
@@ -272,9 +272,10 @@ func cars(train: Train) -> Array[Transform2D]:
 	if train.stands:
 		return train.stands
 	var found: Array[Transform2D] = []
-	for middle in CARS.slice(0, train.wagons + 1):
-		var front := _spot(train, middle - AXLE)
-		var back := _spot(train, middle + AXLE)
+	var axles := _axles(train)
+	for i in train.wagons + 1:
+		var front := _spot(axles[i * 2])
+		var back := _spot(axles[i * 2 + 1])
 		found.append(Transform2D((front - back).angle(), (front + back) / 2))
 	var id := train.track[0].x
 	if layout.moves.has(id):
@@ -342,20 +343,30 @@ func _touching() -> Array[Train]:
 	var found: Array[Train] = []
 	var near := all + loose
 	var places := near.map(cars)
+	var around := places.map(_around)
 	for i in all.size():
 		for j in range(i + 1, near.size()):
-			var reach := near[i].length() + near[j].length()
-			# The cars of a loose train can lie far apart.
-			if near[j].stands or places[i][0].origin.distance_squared_to(places[j][0].origin) < reach * reach:
-				if _touch(near[i], places[i], near[j], places[j]):
+			var shared: Rect2 = around[i].intersection(around[j])
+			if shared.has_area():
+				var some: Array = range(places[i].size()).filter(func(car): return shared.has_point(places[i][car].origin))
+				var others: Array = range(places[j].size()).filter(func(car): return shared.has_point(places[j][car].origin))
+				if _touch(near[i], places[i], some, near[j], places[j], others):
 					for train in [near[i], near[j]]:
 						if train not in found:
 							found.append(train)
 	return found
 
-func _touch(train: Train, some: Array[Transform2D], other: Train, others: Array[Transform2D]) -> bool:
-	for i in some.size():
-		for j in others.size():
+## A box around all cars, so large that a car of another train that touches one of them has its middle in it.
+static func _around(cars: Array[Transform2D]) -> Rect2:
+	var found := Rect2(cars[0].origin, Vector2.ZERO)
+	for car in cars:
+		found = found.expand(car.origin)
+	return found.grow(CAR_SIZE.length())
+
+## `some_cars` and `other_cars` are the numbers of the cars that may touch.
+func _touch(train: Train, some: Array[Transform2D], some_cars: Array, other: Train, others: Array[Transform2D], other_cars: Array) -> bool:
+	for i in some_cars:
+		for j in other_cars:
 			if some[i].origin.distance_squared_to(others[j].origin) < CAR_SIZE.length_squared() and Geometry2D.intersect_polygons(_outline(some[i]), _outline(others[j])):
 				# One can be on a bridge and the other below it.
 				if absf(heights(train)[i].x - heights(other)[j].x) < Kinds.BRIDGE_HEIGHT / 2:
@@ -592,19 +603,23 @@ static func _back(entry: Vector2i) -> Vector2i:
 func _near(entry: Vector2i) -> Vector3i:
 	return layout.far_joint(_back(entry))
 
-func _spot(train: Train, behind: float) -> Vector2:
-	var on := _along(train, behind)
+## Where an axle stands, as _axles() gives it.
+func _spot(on: Array) -> Vector2:
 	return layout.spot(on[0].x, on[1], absi(on[0].y) - 1).origin
 
-## The piece at this distance behind the front of the train, as its entry in the track, and the distance from the first end of the path.
-func _along(train: Train, behind: float) -> Array:
-	var along := train.at - behind
+## By axle, from the front of the train: the piece below it, as its entry in the track, and the distance from the first end of the path.
+func _axles(train: Train) -> Array:
+	var found := []
 	var i := 0
-	while along < 0 and i + 1 < train.track.size():
-		i += 1
-		along += _length(train.track[i])
-	var entry := train.track[i]
-	return [entry, along if entry.y > 0 else _length(entry) - along]
+	var reach := train.at
+	for car in train.wagons + 1:
+		for behind in [CARS[car] - AXLE, CARS[car] + AXLE]:
+			while reach < behind and i + 1 < train.track.size():
+				i += 1
+				reach += _length(train.track[i])
+			var entry := train.track[i]
+			found.append([entry, reach - behind if entry.y > 0 else _length(entry) - reach + behind])
+	return found
 
 ## The pieces under the train, and those ahead that it could not brake for.
 func _claim(train: Train) -> void:

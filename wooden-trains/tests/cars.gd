@@ -109,7 +109,7 @@ func _ring(hands: Hands, from: Vector2i, to: Vector2i) -> void:
 
 func _trains() -> void:
 	for pace in [1, 2, 3]:
-		for wagons in [0, 2, 5]:
+		for wagons in [0, 2, 5, 15]:
 			var hands := Hands.new()
 			_ring(hands, Vector2i(0, 0), Vector2i(12, 8))
 			_roads([[[6, -3], [6, 11]], [[3, -3], [9, -3], [9, 11], [3, 11], [3, -3]]], hands)

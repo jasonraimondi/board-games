@@ -595,8 +595,9 @@ func _show_train(cars: Array[Transform2D], color: int, height: float, material: 
 		_car_blobs.multimesh.set_instance_transform(_car_count, on * _blob_pose(cars[i], Vector2(1.15, 0.7), 0.11 + up))
 		_car_count += 1
 
+## An engine, and wagons that are lighter by turns.
 func _car_mesh(car: int, color: int) -> ArrayMesh:
-	var key := Vector2i(car, color)
+	var key := Vector2i(0 if car == 0 else 2 - car % 2, color)
 	if not _car_meshes.has(key):
 		_car_meshes[key] = Shapes.engine(Shapes.TRAIN_COLORS[color]) if car == 0 else Shapes.wagon(Shapes.TRAIN_COLORS[color].lightened(0.12 * ((car - 1) % 2)))
 	return _car_meshes[key]

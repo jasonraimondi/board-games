@@ -95,14 +95,16 @@ Every train on the track has a button in its color at the side of the screen. A 
 |---|---|
 | The train between two arrows | Sends the train the other way. The green arrow is at the end that goes ahead. A train that drives brakes first, and one that stands stays there and starts in the new direction. Nothing turns around: the engine pushes the wagons. |
 | Lever | Four steps: stop, slow, normal and fast. The knob and the color show the step. A tap on a step sets it at once, and a finger can slide along. |
-| Minus and plus | Take the last wagon off, or hang one more on the end, none to five. The picture between them shows how many there are. Plus is pale while there is no free track behind the train for one more. |
+| Minus and plus | Take the last wagon off, or hang one more on the end, none to 15. The picture between them shows how many there are, in rows of five. Plus is pale while there is no free track behind the train for one more. |
 | Horn | Blows a steam whistle, once short and once long |
 | Bell | Rings four times |
 | Cross | Deselects the train and closes the menu |
 
 **Speed.** Slow is 1 cell in a second, normal 2 and fast 3.5 (`SPEEDS` in `feel.gd`). Each train keeps its step when the menu closes, when someone lifts it and puts it back, and after a restart. A tap on a train and the lever do the same: a tap that stops it moves the lever to stop, where a ring marks the old step, and the next tap sends it off at that step. A train that is parked stays where it is and does not turn round by itself. After a restart all trains are parked, as before.
 
-**Wagons.** A new train from the box has two. A train keeps its wagons in a hand, but it needs enough track to land: 5.5 cells with five wagons. In the box it becomes a new one again.
+**Wagons.** A new train from the box has two. A train keeps its wagons in a hand, but it needs enough track to land: 5.5 cells with five wagons, 15 with 15. In the box it becomes a new one again, also if it is dropped where it has no room.
+
+A very long train goes round a ring that is at least 15.3 cells long. Turntables and drawbridges in its way move only once its last wagon is off them, so in a ring that is not much longer than the train they never do. At slow, it takes 15 seconds to go over a level crossing, so some of the cars that wait there turn round.
 
 The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap on the horn cuts off the horn that still sounds and begins it again, for all trains, and so does the bell. So many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
 
