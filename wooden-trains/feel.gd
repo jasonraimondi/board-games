@@ -75,18 +75,21 @@ const REACH_ONTO := 0.9
 const REACH_BESIDE_CURVE := 2.1
 
 ## Animals and people walk this fast, in steps of this length, and turn by this angle in a second.
-const WALK := 0.4
-const WALK_STEP := 0.2
-const WALK_TURN := 2.5
+const WALK := 0.8
+const WALK_STEP := 0.3
+const WALK_TURN := 5.0
 ## One walk leads at least this far, and at most this far from home.
 const WALK_LEAST := 0.6
 const WALK_HOME := 1.8
 ## Two that are further apart than this do not cross each other's way.
 const WALK_FAR := 9.0
 ## They rest between two walks for a time between these, and never more than this part of them, and one, walk at a time.
-const WALK_SHARE := 0.25
-const REST_LEAST := 3.0
-const REST_MOST := 25.0
+const WALK_SHARE := 0.5
+const REST_LEAST := 1.0
+const REST_MOST := 6.0
+## One that was just put down sets off after a time between these, however many walk. One with no way to go turns by itself.
+const REST_NEW_LEAST := 0.2
+const REST_NEW_MOST := 0.6
 ## They stop where a finger is this near, and for this time after it.
 const SHY := 1.3
 const SHY_TIME := 2.0

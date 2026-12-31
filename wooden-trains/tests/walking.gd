@@ -50,7 +50,7 @@ func _run() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
-	for test in [_grab, _beside, _two_fingers, _draw_through, _drop_onto, _erase, _seen_walking, _save, _old_table]:
+	for test in [_let_go, _grab, _beside, _two_fingers, _draw_through, _drop_onto, _erase, _seen_walking, _save, _old_table]:
 		test.call()
 		main._press("clear")
 	DirAccess.remove_absolute(Saved.path)
@@ -89,9 +89,9 @@ func _alone() -> void:
 			walks += int(is_walking and not was_walking)
 			was_walking = is_walking
 			last = it.at
-		check.yes(walks >= 15 and furthest > 1 and furthest <= 1.801, "in ten minutes a %s goes for %d walks, at most %.2f cells from home" % [kind, walks, furthest])
-		check.yes(fastest <= 0.401, "slowly, found %.3f cells in a second" % fastest)
-		check.yes(walked < 6000, "and rests most of the time, found %d of 18000 frames" % walked)
+		check.yes(walks >= 70 and furthest > 1 and furthest <= 1.801, "in ten minutes a %s goes for %d walks, at most %.2f cells from home" % [kind, walks, furthest])
+		check.yes(fastest <= 0.801, "no faster than a child can catch, found %.3f cells in a second" % fastest)
+		check.yes(walked > 4500 and walked < 11000, "and walks and rests by turns, found %d of 18000 frames" % walked)
 		check.same(hands.layout.version, version, "a walk is no change of the table that anything else has to look at")
 
 func _calm() -> void:
@@ -103,10 +103,12 @@ func _calm() -> void:
 	for i in 30 * 600:
 		hands.walkers.advance(STEP)
 		var walking := hands.layout.walkers.values().filter(func(it): return it.at != it.goal).size()
-		most = maxi(most, walking)
+		# At first all of them have just been put down.
+		if i > 30 * 10:
+			most = maxi(most, walking)
 		sum += walking
 	print("Of 20, %.1f walk at a time, and at most %d" % [sum / 18000.0, most])
-	check.yes(sum / 18000.0 > 1 and sum / 18000.0 < 6 and most <= 6, "of 20 animals most rest at any time")
+	check.yes(sum / 18000.0 > 5 and sum / 18000.0 < 11 and most <= 11, "of 20 animals several walk at any time, and about half rest")
 
 ## Every cell with something on it, from the pieces alone.
 func _taken(hands: Hands) -> Dictionary:
@@ -262,14 +264,48 @@ func _down(at: Vector2) -> int:
 func _seen(place: Vector2, height := 0.0) -> Vector2:
 	return main.view.camera.unproject_position(Vector3(place.x, height, place.y))
 
-## One that is on its way to the right, a second after it began.
+## One that is on its way to the right, half a second after it began.
 func _walking(kind := "cow", x := 7, y := 5) -> Layout.Walker:
 	var it := _put(main.hands, kind, x, y)
 	it.goal = it.at + Vector2(1.6, 0)
 	it.rest = 0
-	_wait(1000)
+	_wait(500)
 	check.yes(it.at.x > x + 0.8 and it.at.x < x + 1.0, "a %s is on its way, found %s" % [kind, it.at])
 	return it
+
+func _let_go() -> void:
+	var layout: Layout = main.hands.layout
+	for i in 12:
+		_put(main.hands, KINDS[i % 9], i % 6 * 2 + 2, 1 + i / 6 * 2)
+	_wait(3000)
+	for kind in KINDS:
+		var finger := _down(Fixture.slot(main.boxes, kind))
+		for way in [Vector2(8.5, 8), Vector2(8.5, 8.5)]:
+			_touch(MOVED, finger, _seen(way))
+		_touch(ENDED, finger, _seen(Vector2(8.5, 8.5)))
+		var it: Layout.Walker = layout.walkers.values().back()
+		var stood := [it.at, it.heading]
+		_wait(1000)
+		check.yes(it.heading != stood[1] or it.at != stood[0], "a %s from the box turns or sets off within a second, also while others walk" % kind)
+		it.at = Vector2(8.5, 8.5)
+		it.goal = it.at
+		finger = _down(_seen(it.at, 0.2))
+		_wait(Feel.HOLD_TIME + 2 * FRAME)
+		check.same(main.hands.held.size(), 1, "one that is lifted again")
+		_touch(MOVED, finger, _seen(Vector2(10.5, 8.5)))
+		_touch(ENDED, finger, _seen(Vector2(10.5, 8.5)))
+		it = layout.walkers.values().back()
+		stood = [it.at, it.heading]
+		_wait(1000)
+		check.yes(it.heading != stood[1] or it.at != stood[0], "does so too")
+		layout.take(layout.walkers.keys().back())
+	for x in range(7, 10):
+		for y in range(7, 10):
+			if Vector2i(x, y) != Vector2i(8, 8):
+				layout.put("tree", Vector2i(x, y), 0)
+	var cow := _put(main.hands, "cow", 8, 8)
+	_wait(1000)
+	check.yes(cow.heading != 0 and cow.at.distance_to(Vector2(8.5, 8.5)) < 0.05, "a cow with no way to go turns")
 
 func _grab() -> void:
 	for kind in KINDS:

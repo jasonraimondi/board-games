@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Animals and people walk around near the place where they were put, one after the other and with long rests.
+## Animals and people walk around near the place where they were put, and rest in between.
 
 const Feel := preload("res://feel.gd")
 const Layout := preload("res://layout.gd")
@@ -9,6 +9,8 @@ const Trains := preload("res://trains.gd")
 const TRIES := 6
 ## In cells. Further away nobody would find them again.
 const JUMP_FAR := 30
+## One that only turns goes this far, in cells, which nobody sees.
+const TURN_STEP := 0.01
 
 var layout: Layout
 ## What lay on the table at the last look: {version, loose trains}. Only a change of it can get in the way of an animal.
@@ -27,7 +29,8 @@ func advance(delta: float, pointers := []) -> void:
 	if now != _known:
 		_known = now.duplicate(true)
 		_make_room(pointers)
-	var may_choose := _walking <= layout.walkers.size() * Feel.WALK_SHARE
+	var is_calm := _walking <= layout.walkers.size() * Feel.WALK_SHARE
+	var may_choose := true
 	_walking = 0
 	for id in layout.walkers:
 		var it: Layout.Walker = layout.walkers[id]
@@ -40,12 +43,12 @@ func advance(delta: float, pointers := []) -> void:
 		elif it.at != it.goal:
 			_walking += 1
 			_walk(it, delta)
-		elif may_choose:
+		elif may_choose and (is_calm or it.is_new):
 			# At most one in a frame, since this is the only slow step.
 			may_choose = false
 			_choose(id, it)
 			_walking += int(it.at != it.goal)
-		else:
+		elif not it.is_new:
 			it.rest = randf_range(0, Feel.REST_LEAST)
 
 static func _is_shy(at: Vector2, pointers: Array) -> bool:
@@ -70,6 +73,7 @@ func _walk(it: Layout.Walker, delta: float) -> void:
 		_stop(it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
 
 func _choose(id: int, it: Layout.Walker) -> void:
+	it.is_new = false
 	for i in TRIES:
 		var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
 		var way := home + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, Feel.WALK_HOME) - it.at
@@ -78,6 +82,10 @@ func _choose(id: int, it: Layout.Walker) -> void:
 		if it.at.distance_to(goal) >= Feel.WALK_LEAST and _is_way_open(id, it.at, goal):
 			it.goal = goal
 			return
+	var turned := it.at + Vector2.from_angle(it.heading + randf_range(1, TAU - 1)) * TURN_STEP
+	if _is_way_open(id, it.at, turned):
+		it.goal = turned
+		return
 	it.rest = randf_range(Feel.REST_LEAST, Feel.REST_MOST)
 
 func _is_way_open(id: int, from: Vector2, to: Vector2) -> bool:
@@ -113,4 +121,4 @@ func _jump_aside(id: int, it: Layout.Walker, pointers: Array) -> void:
 	it.jumps = Feel.JUMP_TIME
 	it.crowds = false
 	layout.pieces[id].cell = Vector2i(found.floor())
-	_stop(it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
+	_stop(it, it.rest if it.is_new else randf_range(Feel.REST_LEAST, Feel.REST_MOST))

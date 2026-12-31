@@ -12,6 +12,8 @@ class Walker:
 	var goal := Vector2.ZERO
 	## The seconds until it may walk again.
 	var rest := randf_range(Feel.REST_LEAST, Feel.REST_MOST)
+	## Whether it was just put down and has not moved since.
+	var is_new := false
 	## How far it has gone on this walk.
 	var gone := 0.0
 	## Whether it was put down too near to another one.
@@ -192,6 +194,8 @@ func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
 		pieces[id].way = way
 	if kind in Scenery.WALKERS:
 		stand(id, Vector2(cell) + Kinds.middle(kind, turn), turn * PI / 2)
+		walkers[id].is_new = true
+		walkers[id].rest = randf_range(Feel.REST_NEW_LEAST, Feel.REST_NEW_MOST)
 		return id
 	for layer in Kinds.layers(kind, cell, turn):
 		_owners[layer] = id
