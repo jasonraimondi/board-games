@@ -110,6 +110,7 @@ Pokémon TCG and City Driver have no pictures here, because their screens show c
 | 2026-12-31 | [<img src="wooden-trains/2026-12-31-19-heart.webp" width="320" alt="heart">](wooden-trains/2026-12-31-19-heart.webp) | She runs to each person near her, and a heart pops up over her. | [`3ebf99f`](https://github.com/jasonraimondi/board-games/commit/3ebf99f) |
 | 2026-12-31 | [<img src="wooden-trains/2026-12-31-20-animals-walk-away.webp" width="320" alt="animals walk away">](wooden-trains/2026-12-31-20-animals-walk-away.webp) | Three seconds after a woof, the animals near her have walked away. | [`3ebf99f`](https://github.com/jasonraimondi/board-games/commit/3ebf99f) |
 | 2026-12-31 | [<img src="wooden-trains/2026-12-31-21-trains-pass-at-a-loop.webp" width="320" alt="trains pass at a loop">](wooden-trains/2026-12-31-21-trains-pass-at-a-loop.webp) | Two trains pass each other between two switches that alternate, beside a lake with boats and ducks. The shepherd visits people there. | [`c83a59c`](https://github.com/jasonraimondi/board-games/commit/c83a59c) |
+| 2026-12-31 | [<img src="wooden-trains/2026-12-31-22-trash-bins.webp" width="320" alt="trash bins">](wooden-trains/2026-12-31-22-trash-bins.webp) | While somebody holds a toy, a trash bin stands at the lower left and the lower right. The left one is yellow because a finger holds a cow above it, and lifting would throw it away. | [`56a3572`](https://github.com/jasonraimondi/board-games/commit/56a3572) |
 
 ## Hex Isle
 
