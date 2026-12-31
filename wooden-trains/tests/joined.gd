@@ -51,10 +51,10 @@ func _frame(contacts := []) -> void:
 		board.report(contacts)
 	main._process(FRAME / 1000.0)
 	for sound in SHORT:
-		var player: AudioStreamPlayer = main.sound.players[sound]
-		if player.playing:
+		# A short sound can be over before a busy computer comes to ask its player.
+		if main.sound._began.get(sound, -INF) == main.sound._clock:
 			heard.append(sound)
-			player.stop()
+			main.sound.players[sound].stop()
 
 func _wait(milliseconds: int) -> void:
 	for i in ceili(float(milliseconds) / FRAME):
