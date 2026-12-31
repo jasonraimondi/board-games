@@ -3,9 +3,11 @@ extends RefCounted
 ## The pieces. Places are cells. A joint is Vector3i(x, y, heading): the middle of a cell edge in half cells, and a quarter turn
 ## clockwise from east. The ends of a piece are joints that point out of it. The middle of a piece is seen from the center of its
 ## first cell.
-## A path leads from one end to another. A switch has two, both from its first end, the stem. Trees and houses have no ends.
+## A path leads from one end to another. A switch has several, all from its first end, the stem. A cross has two that share no end.
+## Trees and houses have no ends.
 ## Every cell has three layers, Vector3i(x, y, layer): the ground along x, the ground along y, and the deck of a bridge. A straight
-## takes only the layer along its track, so that another can cross it, or lie below a bridge that crosses it.
+## takes only the layer along its track, so that another can cross it, or lie below a bridge that crosses it. Two straights that cross
+## are two pieces, which come and go one by one. A cross is one.
 
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
@@ -26,6 +28,10 @@ const TRACK_HEIGHT := 0.1
 ## Where a finger hits a raised piece: this far to the side of a bridge's track, and on trees and houses half of this size.
 const BRIDGE_SIDE := 0.35
 const TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8)}
+## What a finger draws. All other pieces come from a box.
+const LINES := ["straight", "curve", "bend_right", "bend_left"]
+## These look the same after so many quarter turns.
+const SAME_AFTER := {"cross": 1, "bridge": 2}
 const MIRRORED := {"switch_right": "switch_left", "switch_left": "switch_right"}
 const ALL := {
 	"straight": {
@@ -64,6 +70,12 @@ const ALL := {
 		"paths": [[0, 1, "straight", 2.0], [0, 2, "curve_left", CURVE_LENGTH]],
 		"middle": Vector2(0.5, -0.5),
 	},
+	"cross": {
+		"cells": [Vector2i(0, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(2, 1, 0), Vector3i(1, 0, 3), Vector3i(1, 2, 1)],
+		"paths": [[0, 1, "straight", 1.0], [2, 3, "across", 1.0]],
+		"middle": Vector2.ZERO,
+	},
 	"bridge": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)],
 		"ends": [Vector3i(0, 1, 2), Vector3i(10, 1, 0)],
@@ -84,12 +96,29 @@ const ALL := {
 
 ## By kind, its paths: [first end, second end, shape, length].
 static var paths := _all_paths()
+## By kind, for each end the way that a train takes there, as Layout.next gives it, or 0 at the stem of a switch.
+static var entries := _all_entries()
 
 static func _all_paths() -> Dictionary:
 	var all := {}
 	for kind in ALL:
 		all[kind] = ALL[kind].get("paths", [[0, 1, kind, ALL[kind].length]] if ALL[kind].has("length") else [])
 	return all
+
+static func _all_entries() -> Dictionary:
+	var all := {}
+	for kind in ALL:
+		all[kind] = range(ALL[kind].ends.size()).map(func(end):
+			var ways := []
+			for i in paths[kind].size():
+				if end in paths[kind][i].slice(0, 2):
+					ways.append(i + 1 if paths[kind][i][0] == end else -i - 1)
+			return ways[0] if ways.size() == 1 else 0)
+	return all
+
+## How many ways a switch can be set to, and 1 for other pieces.
+static func ways(kind: String) -> int:
+	return paths[kind].size() if 0 in entries[kind] else 1
 
 static func turned(place: Vector2i, turn: int) -> Vector2i:
 	for i in turn:
@@ -146,6 +175,9 @@ static func spot(kind: String, cell: Vector2i, turn: int, along: float, path := 
 		angle = (BEND_LENGTH - along if is_past else along) / BEND_RADIUS
 		var gone := Vector2(sin(angle), 1 - cos(angle)) * BEND_RADIUS
 		place = Vector2(2.5, 1) - gone if is_past else gone - Vector2(0.5, 0)
+	elif shape == "across":
+		angle = PI / 2
+		place = Vector2(0, along - 0.5)
 	var quarter := turn * PI / 2
 	return Transform2D(angle * side + quarter, (place * Vector2(1, side)).rotated(quarter) + Vector2(cell) + Vector2(0.5, 0.5))
 

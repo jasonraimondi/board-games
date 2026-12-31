@@ -11,13 +11,11 @@ const Trains := preload("res://trains.gd")
 const FLAT := 1
 const STANDING := 2
 const PICTURE := 4
-## What the game itself can lay, and so shows pale.
-const LINES := ["straight", "curve", "bend_right", "bend_left"]
 const RAISED := ["bridge", "tree", "house"]
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to their branch.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1"]
 ## How large a piece is in a toy box. A bridge is pressed together, so that its shape can still be seen.
-const TOY_SIZES := {"switch_right": Vector3.ONE * 0.44, "bridge": Vector3(0.185, 0.5, 0.5), "tree": Vector3.ONE, "house": Vector3.ONE * 0.55}
+const TOY_SIZES := {"cross": Vector3.ONE * 0.8, "switch_right": Vector3.ONE * 0.44, "bridge": Vector3(0.185, 0.5, 0.5), "tree": Vector3.ONE, "house": Vector3.ONE * 0.55}
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
 ## A piece in the hand is drawn this much larger, and so is its shadow.
@@ -67,9 +65,9 @@ func _ready() -> void:
 	add_child(_tray)
 	for kind in Kinds.ALL.keys() + OTHER_SHAPES:
 		var mesh := Shapes.piece(kind)
-		var is_line: bool = kind in LINES
+		var is_line: bool = kind in Kinds.LINES
 		_track[kind] = _many(mesh, _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
-		if is_line:
+		if kind != "crossing" and Kinds.paths[kind.get_slice(" ", 0)]:
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind in Kinds.ALL:

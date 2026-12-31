@@ -108,7 +108,7 @@ func put(kind: String, cell: Vector2i, turn: int, id := _last_id + 1, way := 0) 
 	_last_id = maxi(_last_id, id)
 	version += 1
 	pieces[id] = {"kind": kind, "cell": cell, "turn": turn}
-	if Kinds.paths[kind].size() > 1:
+	if Kinds.ways(kind) > 1:
 		pieces[id].way = way
 	for layer in Kinds.layers(kind, cell, turn):
 		_owners[layer] = id
@@ -215,8 +215,8 @@ func turn(id: int) -> void:
 func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO) -> Array:
 	var found := []
 	for kind in [piece.kind, Kinds.MIRRORED[piece.kind]] if Kinds.MIRRORED.has(piece.kind) else [piece.kind]:
-		# A bridge looks the same after half a turn, which would only move it along below the finger.
-		for i in 2 if kind == "bridge" else 4:
+		# More turns would only move a bridge along below the finger.
+		for i: int in Kinds.SAME_AFTER.get(kind, 4):
 			var turn: int = (piece.turn + i) % 4
 			var pose: Dictionary = _poses[kind][turn]
 			var middle := at + grip.rotated(i * PI / 2)
@@ -301,7 +301,8 @@ func next(joint: Vector3i) -> Vector2i:
 	var found: Vector2i = _ends.get(Kinds.opposite(joint), Vector2i.ZERO)
 	if found.x == 0:
 		return found
-	return Vector2i(found.x, -found.y if found.y > 0 else pieces[found.x].get("way", 0) + 1)
+	var way: int = Kinds.entries[pieces[found.x].kind][found.y]
+	return Vector2i(found.x, way if way else pieces[found.x].way + 1)
 
 ## The joint through which a train leaves this piece on this way.
 func far_joint(entry: Vector2i) -> Vector3i:

@@ -12,7 +12,7 @@ var check := preload("res://tests/check.gd").new()
 func _init() -> void:
 	var toys := {"engine": Shapes.engine(Color.RED), "wagon": Shapes.wagon(Color.RED), "tree": Shapes.tree(), "house": Shapes.house(),
 		"straight": Shapes.track("straight"), "curve": Shapes.track("curve"), "bend_left": Shapes.track("bend_left")}
-	for piece in ["switch_right", "switch_left 1", "crossing", "bridge"]:
+	for piece in ["switch_right", "switch_left 1", "crossing", "cross", "bridge"]:
 		toys[piece] = Shapes.piece(piece)
 	for toy in toys:
 		_check_mesh(toys[toy], toy)

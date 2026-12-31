@@ -17,7 +17,7 @@ const KEPT := Rect2(1824, 16, 80, 80)
 const BOXES: Array[Rect2] = [Rect2(8, 400, 112, 280), Rect2(1800, 400, 112, 280)]
 ## Beside the boxes of the trains. Each holds the pieces below, from top to bottom.
 const TOY_BOXES: Array[Rect2] = [Rect2(128, 300, 112, 480), Rect2(1680, 300, 112, 480)]
-const TOYS := ["switch_right", "bridge", "tree", "house"]
+const TOYS := ["cross", "switch_right", "bridge", "tree", "house"]
 const EXIT := Rect2(1800, 976, 112, 88)
 const SHOW_ALL := Rect2(8, 976, 112, 88)
 const TAKE_BACK := Rect2(8, 872, 112, 88)

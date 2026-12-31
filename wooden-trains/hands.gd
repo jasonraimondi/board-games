@@ -57,7 +57,7 @@ func hold(finger: int, at: Vector2) -> void:
 func bring(finger: int, kind: String, at: Vector2) -> void:
 	cancel(finger)
 	var piece := {"kind": kind, "cell": Vector2i.ZERO, "turn": 0}
-	if Kinds.paths[kind].size() > 1:
+	if Kinds.ways(kind) > 1:
 		piece.way = 0
 	held[finger] = {"at": at, "from": Vector2.INF, "id": 0, "piece": piece, "grip": Vector2.ZERO, "aside": Vector2.ZERO, "known": {}}
 

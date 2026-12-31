@@ -183,15 +183,17 @@ static func piece(name: String) -> ArrayMesh:
 		"crossing":
 			var shape := new()
 			var ways := [0, 1].map(func(turn): return [JOINT_GAP, 1 - JOINT_GAP].map(func(along): return Kinds.spot("straight", Vector2i.ZERO, turn, along)))
-			shape._sweep_both(ways[0], ways[1])
+			shape._sweep_all(ways)
 			return shape._finish()
+		"cross":
+			return cross()
 		"switch_right", "switch_left":
 			return _switch(kind, 1 if name.ends_with(" 1") else 0)
 	return track(kind)
 
 static func _switch(kind: String, way: int) -> ArrayMesh:
 	var shape := new()
-	shape._sweep_both(_spots(kind, 0, JOINT_GAP, Kinds.paths[kind][0][3] - JOINT_GAP), _spots(kind, 1, JOINT_GAP, Kinds.paths[kind][1][3] - JOINT_GAP))
+	shape._sweep_all(_all_spots(kind))
 	shape._coat = PAINT
 	var tip: float = Kinds.paths[kind][way][3] - 0.2
 	var line := _spots(kind, way, 0.12, tip - WAY_SIZE.z)
@@ -201,26 +203,32 @@ static func _switch(kind: String, way: int) -> ArrayMesh:
 	shape._level(head, PAINT_ON_TOP, WAY)
 	return shape._finish()
 
+## Along each path of a piece, with the gap at both ends.
+static func _all_spots(kind: String) -> Array:
+	return range(Kinds.paths[kind].size()).map(func(path): return _spots(kind, path, JOINT_GAP, Kinds.paths[kind][path][3] - JOINT_GAP))
+
 static func _spots(kind: String, path: int, from: float, to: float) -> Array:
-	var parts := 1 if Kinds.paths[kind][path][2] == "straight" else CURVE_PARTS
+	var parts := 1 if Kinds.paths[kind][path][2] in ["straight", "across"] else CURVE_PARTS
 	return range(parts + 1).map(func(i): return Kinds.spot(kind, Vector2i.ZERO, 0, lerpf(from, to, float(i) / parts), path))
 
-## Two tracks cut from one block of wood, whose grain runs along x.
-func _sweep_both(one: Array, other: Array) -> void:
-	_sweep(one)
-	var first := _vertices.size()
-	_sweep(other)
-	for i in range(first, _vertices.size()):
-		_vertices[i].y -= BELOW_OTHER
+## Tracks cut from one block of wood, whose grain runs along x.
+func _sweep_all(tracks: Array) -> void:
+	for i in tracks.size():
+		var first := _vertices.size()
+		_sweep(tracks[i])
+		for vertex in range(first, _vertices.size()):
+			_vertices[vertex].y -= BELOW_OTHER * i
 	for i in _vertices.size():
 		_places_on_wood[i] = _on_wood(_vertices[i], _normals[i])
 	var half: float = PROFILE.back().x
-	for shared in Geometry2D.intersect_polygons(_band(one, -half, half), _band(other, -half, half)):
-		for spots in [one, other]:
-			for groove in [-0.15, 0.15]:
-				for area in Geometry2D.intersect_polygons(_band(spots, groove - 0.02, groove + 0.02), shared):
-					_level(area, GROOVE_ON_TOP, GROOVE)
-	for spots in [one, other]:
+	for i in tracks.size():
+		for j in i:
+			for shared in Geometry2D.intersect_polygons(_band(tracks[j], -half, half), _band(tracks[i], -half, half)):
+				for spots in [tracks[j], tracks[i]]:
+					for groove in [-0.15, 0.15]:
+						for area in Geometry2D.intersect_polygons(_band(spots, groove - 0.02, groove + 0.02), shared):
+							_level(area, GROOVE_ON_TOP, GROOVE)
+	for spots in tracks:
 		_peg(spots.back())
 
 ## The area along a path between two distances from its middle.
@@ -237,6 +245,16 @@ func _level(area: PackedVector2Array, height: float, color: Color) -> void:
 	var corners := Geometry2D.triangulate_polygon(area)
 	for i in range(0, corners.size(), 3):
 		_three(first + corners[i], first + corners[i + 1], first + corners[i + 2])
+
+## Painted blocks fill its corners, so that it is seen to be one piece, unlike two straights that cross.
+static func cross() -> ArrayMesh:
+	var shape := new()
+	shape._sweep_all(_all_spots("cross"))
+	shape._coat = WORN
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			shape._box(Vector3(x * 0.345, 0.04, z * 0.345), Vector3(0.25, 0.08, 0.25), RED, 0.02)
+	return shape._finish()
 
 ## Track that climbs on two solid ramps to a deck, which a train can pass below.
 static func bridge() -> ArrayMesh:

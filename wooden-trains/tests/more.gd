@@ -17,7 +17,7 @@ const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
-const TOYS := ["switch_right", "bridge", "tree", "house"]
+const TOYS := ["cross", "switch_right", "bridge", "tree", "house"]
 
 var check := preload("res://tests/check.gd").new()
 
@@ -371,7 +371,7 @@ func _snapping() -> void:
 	drop = hands.drop_of(1)
 	check.yes(drop.put.size() > 0 and drop.joins.size() == 2, "and those behind a bridge, found %s" % drop)
 	check.yes(drop.put.all(func(piece): return piece[0] in ["straight", "curve", "bend_right", "bend_left"]), "with plain track alone")
-	for kind in ["switch_right", "switch_left", "bridge"]:
+	for kind in ["cross", "switch_right", "switch_left", "bridge"]:
 		for turn in 4:
 			for end in Kinds.ends(kind, Vector2i.ZERO, turn):
 				hands = Hands.new()
@@ -604,8 +604,8 @@ func _random_table() -> Hands:
 		if not id or hands.layout.pieces[id].kind != "straight":
 			continue
 		var piece: Dictionary = hands.layout.pieces[id].duplicate()
-		var kind: String = ["switch_right", "switch_left", "bridge", "bridge"].pick_random()
-		var row := range(5 if kind == "bridge" else 2).map(func(step): return hands.layout.owner(Vector3i(piece.cell.x, piece.cell.y, piece.turn % 2) + Vector3i(Kinds.STEPS[piece.turn].x, Kinds.STEPS[piece.turn].y, 0) * step))
+		var kind: String = ["switch_right", "switch_left", "cross", "bridge", "bridge"].pick_random()
+		var row := range(5 if kind == "bridge" else 1 if kind == "cross" else 2).map(func(step): return hands.layout.owner(Vector3i(piece.cell.x, piece.cell.y, piece.turn % 2) + Vector3i(Kinds.STEPS[piece.turn].x, Kinds.STEPS[piece.turn].y, 0) * step))
 		if not row.all(func(other): return hands.layout.pieces.has(other) and hands.layout.pieces[other].kind == "straight"):
 			continue
 		for other in row:

@@ -93,7 +93,7 @@ func _boxes() -> void:
 	var others: Array = main.BOXES + [main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.KEPT] + FOLLOW
 	for box in main.TOY_BOXES:
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(box) and not others.any(func(other): return box.intersects(other)), "%s covers no button and no other box" % box)
-	check.yes(main.TOY_BOXES[0].size.y / main.TOYS.size() >= 120, "each piece has a place of 33 mm")
+	check.yes(main.TOY_BOXES[0].size.y / main.TOYS.size() >= 96, "each piece has a place of 26 mm")
 
 func _bring_each() -> void:
 	for side in 2:
@@ -126,8 +126,10 @@ func _four_at_once() -> void:
 		_frame(range(4).map(func(i): return [fingers[i], step[0], step[1][i].x, step[1][i].y]))
 	var kinds := _lying().map(func(piece): return piece.kind)
 	kinds.sort()
-	check.same(kinds, ["bridge", "house", "switch_right", "tree"], "four people bring four pieces at once")
-	var before: int = _lying().filter(func(piece): return piece.kind == "house")[0].turn
+	check.same(kinds, ["bridge", "cross", "switch_right", "tree"], "four people bring four pieces at once")
+	_clear()
+	_bring("house", Vector2(11, 8.5))
+	var before: int = _lying()[0].turn
 	var house: Dictionary = _lying().filter(func(piece): return piece.kind == "house")[0]
 	_tap(_seen(Vector2(house.cell) + Kinds.middle("house", 0), 0.6))
 	check.same([before, _lying().filter(func(piece): return piece.kind == "house")[0].turn], [0, 1], "a tap on the roof turns the house")

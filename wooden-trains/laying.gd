@@ -88,15 +88,15 @@ static func begin(on: Layout, at: Vector2, others := [], is_bare := on.is_free(V
 		stroke._take_over(others)
 	return stroke if stroke.goes_on or is_bare else null
 
-## The line up to here becomes part of this stroke, as if the finger that drew it had never lifted. Nobody draws a switch or a bridge,
-## so the line begins after them.
+## The line up to here becomes part of this stroke, as if the finger that drew it had never lifted. It begins after the last piece
+## that nobody draws.
 func _take_over(others: Array) -> void:
 	var held := {}
 	for other in others:
 		for entry in other.laid:
 			held[entry[0]] = true
 	var entry := layout.next(Kinds.opposite(start))
-	while entry != Vector2i.ZERO and not held.has(entry.x) and layout.pieces[entry.x].kind not in ["bridge", "switch_right", "switch_left"]:
+	while entry != Vector2i.ZERO and not held.has(entry.x) and layout.pieces[entry.x].kind in Kinds.LINES:
 		laid.append([entry.x, start])
 		start = Kinds.opposite(layout.ends(entry.x)[1 if entry.y > 0 else 0])
 		entry = layout.next(Kinds.opposite(start))
@@ -174,6 +174,8 @@ func move(to: Vector2) -> void:
 func _follow() -> void:
 	if not is_drawing and from.distance_to(finger) < Feel.START:
 		return
+	if not is_drawing and goes_on and laid.is_empty():
+		_choose_side()
 	is_drawing = true
 	if laid.is_empty() and not goes_on:
 		var travel := finger - from
@@ -182,8 +184,31 @@ func _follow() -> void:
 		var heading := (0 if travel.x > 0 else 2) if absf(travel.x) > absf(travel.y) else (1 if travel.y > 0 else 3)
 		var middle := Vector2i(from.floor()) * 2 + Vector2i.ONE - Kinds.STEPS[heading]
 		start = Vector3i(middle.x, middle.y, heading)
-	while _lay() or _take_back() or _turn_out():
+	while _lay() or _take_back() or _turn_out() or _pass_through():
 		pass
+
+## A finger that came down on a cross or a switch says only by its first movement which of the open ends it means.
+func _choose_side() -> void:
+	var toy := layout.next(Kinds.opposite(start)).x
+	for end in layout.ends(toy) if toy else []:
+		if end in layout.loose_ends() and _distance_ahead(end) < _distance_ahead(start):
+			start = end
+
+func _distance_ahead(end: Vector3i) -> float:
+	return finger.distance_to(Kinds.place_of(end) + Vector2(Kinds.STEPS[end.z]) / 2)
+
+## A line that has come to a cross goes on behind it once the finger is there.
+func _pass_through() -> bool:
+	var entry := layout.next(end())
+	if entry == Vector2i.ZERO or layout.pieces[entry.x].kind != "cross":
+		return false
+	var far := layout.far_joint(entry)
+	if layout.next(far) != Vector2i.ZERO or (finger - Kinds.place_of(far)).dot(Kinds.STEPS[far.z]) < Feel.START:
+		return false
+	start = far
+	laid.clear()
+	goes_on = true
+	return true
 
 func _lay() -> bool:
 	return _lay_from(end(), finger.distance_to(Kinds.place_of(end())) - Feel.NEARER)

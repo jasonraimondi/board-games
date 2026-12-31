@@ -107,7 +107,7 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 	if not cell or not numbers or numbers[0] < 1 or numbers[1] not in range(4) or hands.layout.pieces.has(numbers[0]):
 		return false
 	var way := _whole([found.get("way", 0)], 1)
-	if way not in [[0], [1]] or way[0] and Kinds.paths[found.kind].size() < 2:
+	if not way or way[0] not in range(Kinds.ways(found.kind)):
 		return false
 	return hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0]) > 0
 

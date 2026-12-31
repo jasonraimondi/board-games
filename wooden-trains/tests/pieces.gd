@@ -14,6 +14,9 @@ func _init() -> void:
 	_onto_a_curve()
 	_not_there()
 	_beside_others()
+	_cross()
+	_cross_in_use()
+	_cross_beside_curves()
 	_random_drops()
 	check.finish(self, "Pieces")
 
@@ -132,6 +135,86 @@ func _beside_others() -> void:
 	hands.move(1, Vector2(1.5, 0.5))
 	hands.up(1, Vector2(1.5, 0.5))
 	check.same([_find(hands, "switch_right") > 0, hands.layout.owner_of(Vector2i(10, 0))], [true, 0], "who draws on and takes back, but only up to the switch")
+
+func _cross() -> void:
+	var hands := _ring()
+	check.same(_drop(hands, "cross", Vector2(5.4, 0.7)).take.size(), 1, "a cross takes the place of one straight")
+	var id := _find(hands, "cross")
+	var open := hands.layout.loose_ends().duplicate()
+	open.sort()
+	check.same(open, [Vector3i(11, 0, 3), Vector3i(11, 2, 1)], "its two other sides are open")
+	check.same(_ride(hands, _train(hands, Vector2(5, 7.5))).turns, 0, "trains still go around over it")
+	hands.trains.clear()
+	hands.down(1, Vector2(5.5, 0.5))
+	hands.move(1, Vector2(5.5, 3.5))
+	hands.up(1, Vector2(5.5, 3.5))
+	check.same(hands.layout.next(Vector3i(11, 2, 1)) != Vector2i.ZERO, true, "a finger that comes down on it and goes down draws from its lower side")
+	hands.down(1, Vector2(5.5, 0.5))
+	hands.move(1, Vector2(5.5, -3.5))
+	hands.up(1, Vector2(5.5, -3.5))
+	check.same(hands.layout.next(Vector3i(11, 0, 3)) != Vector2i.ZERO, true, "and one that goes up from the other")
+	var train := _train(hands, Vector2(5.5, 2.4))
+	train.way = 1 if hands.trains.cars(train)[0].x.y < 0 else -1
+	for i in 120:
+		hands.trains.advance(STEP)
+	check.yes(hands.trains.cars(train)[1].origin.y < 0 and absf(hands.trains.cars(train)[1].origin.x - 5.5) < 0.01, "a train goes straight through it")
+	hands.trains.clear()
+	hands.down(1, Vector2(5.9, 0.9))
+	hands.hold(1, Vector2(5.9, 0.9))
+	check.same([hands.held[1].id, hands.layout.is_free(Vector2i(5, 0))], [id, false], "a finger lifts it as one piece")
+	hands.cancel(1)
+	hands = _ring()
+	_drop(hands, "cross", Vector2(5.5, 0.5))
+	hands.down(1, Vector2(5.5, -4.5))
+	hands.move(1, Vector2(5.5, 4.5))
+	hands.up(1, Vector2(5.5, 4.5))
+	check.same([hands.layout.owner_of(Vector2i(5, -1)) > 0, hands.layout.owner_of(Vector2i(5, 1)) > 0, hands.layout.loose_ends().size()], [true, true, 2], "a line that is drawn over a cross goes through it")
+	hands = _ring()
+	_line(hands, Vector2i(5, -3), Vector2i(5, 3))
+	var before := hands.layout.loose_ends().size()
+	check.same([_drop(hands, "cross", Vector2(5.5, 0.5)).take.size(), hands.layout.loose_ends().size()], [2, before], "on two straights that cross it takes the place of both")
+
+func _cross_in_use() -> void:
+	var hands := Hands.new()
+	_line(hands, Vector2i(0, 8), Vector2i(16, 8))
+	_line(hands, Vector2i(8, 0), Vector2i(8, 16))
+	_drop(hands, "cross", Vector2(8.5, 8.5))
+	var id := _find(hands, "cross")
+	_train(hands, Vector2(3, 8.5))
+	_train(hands, Vector2(8.5, 3))
+	var both := 0
+	var crossed := {}
+	for i in 7200:
+		hands.trains.advance(STEP)
+		var inside := hands.trains.all.filter(func(train): return train.track.any(func(entry): return entry.x == id))
+		both += int(inside.size() > 1)
+		for train in inside:
+			crossed[train.color] = true
+	check.same([both, crossed.size()], [0, 2], "two trains use a cross one after the other")
+	hands = Hands.new()
+	_line(hands, Vector2i(0, 8), Vector2i(16, 8))
+	_line(hands, Vector2i(8, 0), Vector2i(8, 16))
+	_drop(hands, "cross", Vector2(8.5, 8.5))
+	hands.trains.let_crash(true)
+	for at in [Vector2(5, 8.5), Vector2(8.5, 5)]:
+		var train := _train(hands, at)
+		train.way = 1 if hands.trains.cars(train)[0].x.x + hands.trains.cars(train)[0].x.y > 0 else -1
+	for i in 240:
+		hands.trains.advance(STEP)
+	check.same([hands.trains.all.size(), hands.trains.loose.size()], [0, 2], "with crashes on they crash there")
+
+## No other track can go through a curve or a bend, so a cross goes to the next straight.
+func _cross_beside_curves() -> void:
+	for turn in 4:
+		for case in [["curve", 0.5], ["bend_right", 0.5], ["bend_left", 0.5]]:
+			var hands := Hands.new()
+			hands.layout.put(case[0], Vector2i.ZERO, turn)
+			var ends := hands.layout.ends(1)
+			for end in ends:
+				_line(hands, Kinds.cell_ahead(end), Kinds.cell_ahead(end) + Kinds.STEPS[end.z] * 4)
+			var at := hands.layout.spot(1, hands.layout.length(1) * case[1]).origin
+			var drop := _drop(hands, "cross", at)
+			check.same([drop.take.size(), hands.layout.pieces[1].kind, ends.has(drop.joins[0]) or ends.has(Kinds.opposite(drop.joins[0])) or ends.has(Kinds.opposite(drop.joins[1]))], [1, case[0], true], "a cross on a %s goes to the straight beside it" % case[0])
 
 ## On tables that grow by random drops, none may loosen a joint of a piece that stays, or change one that it did not announce.
 func _random_drops() -> void:

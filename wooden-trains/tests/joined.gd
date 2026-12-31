@@ -165,7 +165,7 @@ func _sounds() -> void:
 	for kind in main.TOYS:
 		x += 200
 		check.same(_hear(_drag.bind(_slot(kind), Vector2(x, 300))), ["click", "knock"], "a %s from the box sounds like other pieces" % kind)
-	check.same(layout.pieces.size(), 4, "and lies on the table")
+	check.same(layout.pieces.size(), main.TOYS.size(), "and lies on the table")
 	check.same(_hear(_drag.bind(_slot("house"), _slot("tree"))), ["knock"], "one that is put back knocks")
 	main.hands.clear()
 	var id: int = layout.put("switch_right", Vector2i(6, 5), 0)
