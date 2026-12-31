@@ -127,7 +127,12 @@ func _tile(tile: int) -> void:
 		_outline(middle, SIZE - 9, Color.WHITE, 9)
 	draw_circle(middle, TOKEN, Paint.GOLD if is_rolled else Paint.CHALK, true, -1, true)
 	var color := Color("c01f2e") if number in [6, 8] else Paint.INK
-	_both_ways(middle, 24, str(number), 46, color)
+	# Upside down, a 6 looks like a 9.
+	var is_lined := number in [6, 9]
+	_both_ways(middle, 28 if is_lined else 24, str(number), 46, color)
+	if is_lined:
+		for side in [-1, 1]:
+			draw_line(middle + Vector2(-15, side * 8), middle + Vector2(15, side * 8), color, 4)
 	var pips := 6 - absi(7 - number)
 	for pip in pips:
 		draw_circle(middle + Vector2((pip - (pips - 1) / 2.0) * 9, 0), 3.5, color, true, -1, true)
