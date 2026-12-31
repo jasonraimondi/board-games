@@ -42,9 +42,10 @@ const GROOVE_ON_TOP := 0.103
 const PAINT_ON_TOP := 0.106
 ## The second of two such tracks lies this much lower, or both would flicker.
 const BELOW_OTHER := 0.002
-## The painted arrow along the way that a switch is set to: half its width, half that of its head, and the length of its head.
+## The painted line along the whole way that a switch is set to: half its width, and how far from both ends it stops.
 const WAY := Color("2e8b4a")
-const WAY_SIZE := Vector3(0.075, 0.2, 0.34)
+const WAY_WIDTH := 0.085
+const WAY_GAP := 0.08
 ## What the wood shader reads from UV2: paint, and how much of it is worn off.
 const BARE := Vector2(0, 0)
 const PAINT := Vector2(1, 0)
@@ -216,12 +217,7 @@ static func _switch(kind: String, way: int) -> ArrayMesh:
 	var shape := new()
 	shape._sweep_all(_all_spots(kind))
 	shape._coat = PAINT
-	var tip: float = Kinds.paths[kind][way][3] - 0.2
-	var line := _spots(kind, way, 0.12, tip - WAY_SIZE.z)
-	shape._level(_band(line, -WAY_SIZE.x, WAY_SIZE.x), PAINT_ON_TOP, WAY)
-	var head := _band([line.back()], -WAY_SIZE.y, WAY_SIZE.y)
-	head.append(Kinds.spot(kind, Vector2i.ZERO, 0, tip, way).origin)
-	shape._level(head, PAINT_ON_TOP, WAY)
+	shape._level(_band(_spots(kind, way, WAY_GAP, Kinds.paths[kind][way][3] - WAY_GAP), -WAY_WIDTH, WAY_WIDTH), PAINT_ON_TOP, WAY)
 	return shape._finish()
 
 ## Along each path of a piece, with the gap at both ends.

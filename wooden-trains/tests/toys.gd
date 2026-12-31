@@ -223,18 +223,28 @@ func _ways_are_seen() -> void:
 	layout.set_way(Vector2i(layout.owner_of(Vector2i(5, 5)), -1))
 	_frame()
 	check.same(_count(main.view._track, "switch_right"), 1, "also if a train has set it")
-	for kind in ["switch_right", "switch_left"]:
-		check.yes(_green(kind) != _green(kind + " 1"), "the arrows of a %s differ" % kind)
+	for kind in ["switch_right", "switch_left", "switch_y", "switch_three"]:
+		for way in Kinds.ways(kind):
+			var line := _green(kind + (" %d" % way if way else ""))
+			var length: float = Kinds.paths[kind][way][3]
+			var worst := 0.0
+			for corner in line:
+				var nearest := INF
+				for i in 101:
+					nearest = minf(nearest, corner.distance_to(Kinds.spot(kind, Vector2i.ZERO, 0, length * i / 100, way).origin))
+				worst = maxf(worst, absf(nearest - 0.085))
+			check.yes(line.size() >= 4 and worst < 0.01, "the line of a %s follows way %d and is equally wide everywhere, without a head, found %.3f" % [kind, way, worst])
+			for end in [0.0, length]:
+				var place := Kinds.spot(kind, Vector2i.ZERO, 0, end, way).origin
+				check.yes(line.any(func(corner): return corner.distance_to(place) < 0.2), "from one end of the way to the other")
 	_clear()
 
-## The end of the painted arrow.
-func _green(shape: String) -> Vector3:
+## The corners of the painted line, as places on the floor.
+func _green(shape: String) -> Array:
 	var arrays := Shapes.piece(shape).surface_get_arrays(0)
-	var found := Vector3.ZERO
-	for i in arrays[Mesh.ARRAY_VERTEX].size():
-		if arrays[Mesh.ARRAY_COLOR][i].is_equal_approx(Shapes.WAY) and arrays[Mesh.ARRAY_VERTEX][i].length() > found.length():
-			found = arrays[Mesh.ARRAY_VERTEX][i]
-	return found
+	return range(arrays[Mesh.ARRAY_VERTEX].size()).filter(func(i): return arrays[Mesh.ARRAY_COLOR][i].is_equal_approx(Shapes.WAY)).map(func(i):
+		var corner: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+		return Vector2(corner.x + 0.5, corner.z + 0.5))
 
 func _crossing_is_seen() -> void:
 	var layout: RefCounted = main.hands.layout
