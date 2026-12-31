@@ -23,6 +23,8 @@ var mills := Mills.new(layout)
 var motion := Motion.new(layout, trains)
 var woofs := Woofs.new(layout)
 var strokes := {}
+## By box of the trains, the engine that it offers.
+var offered := [0, 0]
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
 ## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from the box.
@@ -180,15 +182,24 @@ func floor_moved(finger: int, at: Vector2) -> void:
 	elif _taps.has(finger):
 		_taps[finger][1] = at
 
-func carry(finger: int, at: Vector2) -> void:
+func carry(finger: int, at: Vector2, box := 0) -> void:
 	cancel(finger)
 	if has_train_in_box():
-		carried[finger] = {"at": at, "color": next_color()}
+		carried[finger] = {"at": at, "color": next_color(), "new": train_in_box(box)}
+
+## A new train as the box at this side shows it.
+func train_in_box(box: int) -> Trains.Train:
+	var train := Trains.Train.new()
+	train.engine = offered[box]
+	return train
+
+func offer_next(box: int) -> void:
+	offered[box] = (offered[box] + 1) % Trains.Stock.ENGINES
 
 ## Where the train that this finger holds would stand, or null.
 func train_landing(finger: int) -> Trains.Train:
 	var it: Dictionary = carried[finger]
-	return trains.landing(it.at, it.train) if it.has("train") else trains.landing(it.at)
+	return trains.landing(it.at, it.get("train", it.get("new")))
 
 func has_train_in_box() -> bool:
 	return next_color() >= 0

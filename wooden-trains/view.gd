@@ -14,6 +14,7 @@ const Motion := preload("res://motion.gd")
 const Paint := preload("res://paint.gd")
 const Shapes := preload("res://shapes.gd")
 const Sizes := preload("res://sizes.gd")
+const Stock := preload("res://stock.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const FLAT := 1
@@ -152,8 +153,9 @@ func _ready() -> void:
 	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Made now, because the first train of a color must not cost a frame.
 	for color in Shapes.TRAIN_COLORS.size():
-		for car in Trains.CARS.size():
-			_car_mesh(car, color)
+		for kind in Stock.NAMES.size():
+			for shade in Stock.shades(kind):
+				_car_meshes[Vector3i(kind, color, shade)] = Stock.mesh(kind, Shapes.TRAIN_COLORS[color], shade)
 	for key in _car_meshes:
 		_rolling[key] = _many(_car_meshes[key], _alive, 16, STANDING, true)
 	_trees = _many(Shapes.tree(), _lying, 40, STANDING)
@@ -402,7 +404,7 @@ func present(hands: Hands, with_boxes := true) -> void:
 		var cars := hands.trains.cars(train)
 		var heights := hands.trains.heights(train)
 		for i in cars.size():
-			var key := _car_key(i, train.color)
+			var key := _car_key(train, i, train.color)
 			poses.get_or_add(key, []).append(_place_car(cars[i], 0.0, heights[i]))
 			angles.get_or_add(key, []).append(_wheel_angle(train.gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
 	_set_poses(_rolling, poses)
@@ -410,13 +412,14 @@ func present(hands: Hands, with_boxes := true) -> void:
 		_set_extras(_rolling[key], angles[key])
 	for finger in hands.carried:
 		var held: Dictionary = hands.carried[finger]
-		_show_train(_lone_train(held.at, held.get("train", Trains.Train.new())), held.color, LIFTED, _painted)
+		var in_hand: Trains.Train = held.get("train", held.get("new"))
+		_show_train(_lone_train(held.at, in_hand), in_hand, held.color, LIFTED, _painted)
 		var landing := hands.train_landing(finger)
 		if landing:
-			_show_train(hands.trains.cars(landing), held.color, 0.0, _pale, Transform3D.IDENTITY, hands.trains.heights(landing))
+			_show_train(hands.trains.cars(landing), landing, held.color, 0.0, _pale, Transform3D.IDENTITY, hands.trains.heights(landing))
 	if with_boxes and hands.has_train_in_box():
-		for place in _box_places:
-			_show_train(_lone_train(place), hands.next_color(), 0.05, _painted, _tray.transform)
+		for box in _box_places.size():
+			_show_train(_lone_train(_box_places[box]), hands.train_in_box(box), hands.next_color(), 0.05, _painted, _tray.transform)
 	for i in range(_car_count, _cars.size()):
 		_cars[i].visible = false
 	_car_blobs.multimesh.visible_instance_count = _cars_shown.size()
@@ -434,7 +437,7 @@ func _show_tumble(train: Trains.Train) -> void:
 		cars.append(Transform2D(lerp_angle(from.get_rotation(), to.get_rotation(), first), from.origin.lerp(to.origin, first)))
 		heights.append(train.fell_heights[i] * (1 - first))
 	var hop := Feel.TUMBLE_HOP * (4 * first * (1 - first) + 0.6 * second * (1 - second))
-	_show_train(cars, train.color, hop, _painted, Transform3D.IDENTITY, heights, TAU * first)
+	_show_train(cars, train, train.color, hop, _painted, Transform3D.IDENTITY, heights, TAU * first)
 
 func _show_track(hands: Hands) -> void:
 	var leaving := {}
@@ -677,7 +680,7 @@ static func _lone_train(middle: Vector2, train := Trains.Train.new()) -> Array[T
 		cars.append(Transform2D(PI / 2, middle + Vector2(0, train.length() / 2 - place)))
 	return cars
 
-func _show_train(cars: Array[Transform2D], color: int, height: float, material: Material, on := Transform3D.IDENTITY,
+func _show_train(cars: Array[Transform2D], train: Trains.Train, color: int, height: float, material: Material, on := Transform3D.IDENTITY,
 		heights: Array[Vector2] = [], roll := 0.0) -> void:
 	for i in cars.size():
 		if _car_count == _cars.size():
@@ -687,7 +690,7 @@ func _show_train(cars: Array[Transform2D], color: int, height: float, material: 
 			_cars.append(made)
 		var node := _cars[_car_count]
 		node.visible = true
-		node.mesh = _car_mesh(i, color)
+		node.mesh = _car_meshes[_car_key(train, i, color)]
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if material == _pale or on != Transform3D.IDENTITY else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		node.transform = _place_car(cars[i], height, heights[i] if heights else Vector2.ZERO, on, roll)
@@ -702,15 +705,10 @@ func _place_car(at: Transform2D, height: float, below: Vector2, on := Transform3
 	_cars_shown.append(on * pose)
 	return _cars_shown.back()
 
-static func _car_key(car: int, color: int) -> Vector2i:
-	return Vector2i(0 if car == 0 else 2 - car % 2, color)
-
-## An engine, and wagons that are lighter by turns.
-func _car_mesh(car: int, color: int) -> ArrayMesh:
-	var key := _car_key(car, color)
-	if not _car_meshes.has(key):
-		_car_meshes[key] = Shapes.engine(Shapes.TRAIN_COLORS[color]) if car == 0 else Shapes.wagon(Shapes.TRAIN_COLORS[color].lightened(0.12 * ((car - 1) % 2)))
-	return _car_meshes[key]
+## Wagons of a kind with two shades are lighter by turns.
+static func _car_key(train: Trains.Train, car: int, color: int) -> Vector3i:
+	var kind := train.kind(car)
+	return Vector3i(kind, color, (car - 1) % Stock.shades(kind) if car else 0)
 
 static func _pose(at: Transform2D, height := 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -at.get_rotation()), Vector3(at.origin.x, height, at.origin.y))

@@ -42,6 +42,8 @@ const NO_TOUCH := ["Board cannot read touches.", "The game closes in 15 seconds.
 
 var hands := Hands.new()
 var boxes := Boxes.new()
+## By finger, where it came down in a box of trains.
+var box_taps := {}
 var eraser := Eraser.new()
 var view: View
 var speed: Speed
@@ -211,6 +213,7 @@ func _drop_fingers() -> void:
 	boxes.drop()
 	eraser.drop()
 	places.clear()
+	box_taps.clear()
 	landed.clear()
 	resting.clear()
 	sliders.clear()
@@ -298,7 +301,10 @@ func _take_toy(finger: int, at: Vector2) -> void:
 		return
 	boxes.down(finger, at)
 	if not boxes.has(finger):
-		hands.carry(finger, view.camera.screen_to_ground(at))
+		var box := int(at.x > TableCamera.SCREEN.x / 2)
+		hands.carry(finger, view.camera.screen_to_ground(at), box)
+		if BOXES[box].has_point(at):
+			box_taps[finger] = at
 
 ## Returns whether the finger is still busy in a toy box.
 func _slide_toys(finger: int, at: Vector2) -> bool:
@@ -494,6 +500,7 @@ static func _room(at: Vector2, ahead: Vector2) -> float:
 
 func _let_go(finger: int) -> void:
 	places.erase(finger)
+	box_taps.erase(finger)
 	boxes.let_go(finger)
 	eraser.let_go(finger)
 	landed.erase(finger)
@@ -524,6 +531,8 @@ func _up(finger: int, at: Vector2) -> void:
 		# The floor may have track below the box.
 		if hands.has_toy(finger) and _is_in_box(at):
 			hands.put_away(finger)
+			if box_taps.has(finger) and at.distance_to(box_taps[finger]) <= Feel.REST_WIDTH:
+				hands.offer_next(int(at.x > TableCamera.SCREEN.x / 2))
 		else:
 			hands.up(finger, view.camera.screen_to_ground(at))
 	_let_go(finger)
@@ -706,6 +715,9 @@ func _draw() -> void:
 		follow.draw(self, hands.trains, pressed.values())
 		for place in Boxes.TRACKS if boxes.is_track_picked else Boxes.ROADS if boxes.is_road_picked else []:
 			Paint.frame(self, place.grow(4), Paint.PICKED)
+		if hands.has_train_in_box():
+			for box in BOXES:
+				Paint.next_sign(self, Vector2(box.get_center().x, box.end.y - 24))
 		if _needs_first_step():
 			_draw_first_step()
 		if _can_take_back():

@@ -7,6 +7,7 @@ const Kinds := preload("res://kinds.gd")
 const Lanes := preload("res://lanes.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
+const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
 const FORMAT := 1
 ## Joints are half cells in 32 bits, so no cell may lie further out.
@@ -67,6 +68,8 @@ static func _describe(train: Trains.Train) -> Dictionary:
 	var usual := Trains.Train.new()
 	found.merge({"pace": Trains.STEPS[train.pace]} if train.pace != usual.pace else {})
 	found.merge({"wagons": train.wagons} if train.wagons != usual.wagons else {})
+	found.merge({"engine": Stock.NAMES[train.engine]} if train.engine != usual.engine else {})
+	found.merge({"kinds": train.kinds.map(func(kind): return Stock.NAMES[kind])} if train.kinds else {})
 	if train.stands:
 		found.loose = train.stands.map(func(car): return [car.origin.x, car.origin.y, rad_to_deg(car.get_rotation())])
 		found.cells = train.cells.keys().map(_pair)
@@ -177,6 +180,16 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 		return false
 	train.pace = pace
 	train.wagons = wagons[0]
+	var engine := Stock.NAMES.find(found.get("engine", Stock.NAMES[train.engine]))
+	var kinds: Variant = found.get("kinds", [])
+	if engine not in range(Stock.ENGINES) or kinds is not Array or kinds.size() > train.wagons:
+		return false
+	train.engine = engine
+	for name in kinds:
+		var kind := Stock.NAMES.find(name)
+		if kind < Stock.ENGINES:
+			return false
+		train.kinds.append(kind)
 	if found.has("loose"):
 		if not _read_loose(train, found) or not _claim(taken, train, {}) and not may_share:
 			return false

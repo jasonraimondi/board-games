@@ -33,6 +33,14 @@ const EYES: Array[Rect2] = [Rect2(256, 788, 88, 88), Rect2(1576, 204, 88, 88)]
 ## Between the buttons for fewer and more wagons, a picture of the train as it is.
 const WAGONS := Rect2(1057, 932, 138, 120)
 
+## By engine as numbered in Stock, the blocks and the wheels of its picture.
+const PICTURES := [
+	[[Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)], [-16, 2, 19]],
+	[[Rect2(-31, -19, 44, 31), Rect2(12, -4, 20, 16), Rect2(-24, -24, 12, 6), Rect2(-7, -24, 12, 6)], [-20, 20]],
+	[[Rect2(-24, -23, 30, 6), Rect2(-21, -18, 6, 14), Rect2(-3, -18, 6, 14), Rect2(-24, -6, 44, 18), Rect2(9, -26, 9, 22)], [-13, 10]],
+	[[Rect2(-38, -17, 20, 5), Rect2(-36, -13, 5, 12), Rect2(-24, -13, 5, 12), Rect2(-36, -3, 72, 13), Rect2(-6, -9, 10, 8), Rect2(20, -19, 8, 18), Rect2(17, -22, 14, 5)], [-27, -9, 9, 27]],
+]
+
 ## The train that the menu is for, or null. It can be selected without being followed.
 var selected: Trains.Train
 ## The train whose engine is in the middle of the screen, or null.
@@ -132,12 +140,12 @@ func draw(item: CanvasItem, trains: Trains, held: Array) -> void:
 		Paint.box(item, rect, Paint.DARK)
 		if on_track == selected:
 			Paint.box(item, rect.grow(-5), ink, 12)
-			_draw_engine(item, rect.get_center(), color)
+			_draw_engine(item, rect.get_center(), color, on_track.engine)
 			if on_track == train:
 				_draw_corners(item, rect.grow(-13), Paint.CHALK if ink == Paint.DARK else Paint.DARK)
 		else:
 			Paint.box(item, rect.grow(-5), color, 12)
-			_draw_engine(item, rect.get_center(), ink)
+			_draw_engine(item, rect.get_center(), ink, on_track.engine)
 	if selected:
 		_draw_menu(item, held, shown(trains))
 
@@ -146,7 +154,7 @@ func _draw_menu(item: CanvasItem, held: Array, now: Dictionary) -> void:
 	Paint.box(item, MENU, Paint.DARK, 24)
 	Paint.box(item, MENU.grow(-5), color, 20)
 	_draw_lever(item, now.step, now.pace)
-	_draw_wagons(item, now.wagons, color)
+	_draw_wagons(item, now.wagons, color, selected.engine)
 	for button: String in MENU_BUTTONS:
 		if button.begins_with("pace "):
 			continue
@@ -157,7 +165,7 @@ func _draw_menu(item: CanvasItem, held: Array, now: Dictionary) -> void:
 		var middle := rect.get_center()
 		match button:
 			"turn":
-				_draw_direction(item, middle, now.heads)
+				_draw_direction(item, middle, now.heads, selected.engine)
 			"fewer", "more":
 				var ink := Color(Paint.DARK, 1.0 if works else 0.3)
 				item.draw_rect(Rect2(middle - Vector2(34, 8), Vector2(68, 16)), ink)
@@ -195,20 +203,20 @@ static func _draw_lever(item: CanvasItem, step: int, pace: int) -> void:
 	item.draw_circle(knob, 15, Paint.PICKED, true, -1, true)
 
 ## The engine and a place for every wagon that it can pull, filled if one is there. They are in rows of five, so that people can count them.
-static func _draw_wagons(item: CanvasItem, wagons: int, color: Color) -> void:
+static func _draw_wagons(item: CanvasItem, wagons: int, color: Color, engine: int) -> void:
 	Paint.box(item, WAGONS, Paint.DARK)
 	var ink := Paint.CHALK if color.srgb_to_linear().get_luminance() < 0.05 else color
 	item.draw_set_transform(WAGONS.position + Vector2(109, 60), 0, Vector2(0.8, 0.8))
-	_draw_engine(item, Vector2.ZERO, ink)
+	_draw_engine(item, Vector2.ZERO, ink, engine)
 	item.draw_set_transform(Vector2.ZERO)
 	for i in Trains.MOST_WAGONS:
 		var place := Rect2(WAGONS.position + Vector2(71 - i % 5 * 15, 13 + i / 5 * 34), Vector2(12, 26))
 		item.draw_rect(place, ink if i < wagons else Color(Paint.CHALK, 0.3), i < wagons, -1.0 if i < wagons else 2.0)
 
 ## The train between two arrows. The dark one is at the end that goes ahead.
-static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int) -> void:
+static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int, engine: int) -> void:
 	item.draw_set_transform(middle)
-	_draw_engine(item, Vector2(31, 0), Paint.DARK)
+	_draw_engine(item, Vector2(31, 0), Paint.DARK, engine)
 	item.draw_rect(Rect2(-54, -10, 50, 22), Paint.DARK)
 	item.draw_rect(Rect2(-6, 4, 12, 5), Paint.DARK)
 	for wheel in [-43, -15]:
@@ -245,10 +253,10 @@ static func _draw_bell(item: CanvasItem, middle: Vector2) -> void:
 	for side in [0.0, PI]:
 		item.draw_arc(middle, 50, side - 0.5, side + 0.5, 16, ink, 6, true)
 
-static func _draw_engine(item: CanvasItem, middle: Vector2, color: Color) -> void:
-	for part in [Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)]:
+static func _draw_engine(item: CanvasItem, middle: Vector2, color: Color, engine: int) -> void:
+	for part in PICTURES[engine][0]:
 		item.draw_rect(Rect2(middle + part.position, part.size), color)
-	for wheel in [-16, 2, 19]:
+	for wheel in PICTURES[engine][1]:
 		item.draw_circle(middle + Vector2(wheel, 15), 8, color, true, -1, true)
 
 static func _draw_corners(item: CanvasItem, frame: Rect2, color: Color) -> void:

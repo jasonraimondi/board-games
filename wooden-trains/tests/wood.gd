@@ -3,6 +3,7 @@ extends SceneTree
 ## The meshes and colors of the toys. How they look is for tests/wood_pictures.gd.
 
 const Shapes := preload("res://shapes.gd")
+const Stock := preload("res://stock.gd")
 
 ## A difference in OKLab. 0.02 can just be seen side by side.
 const CLEAR := 0.1
@@ -14,6 +15,8 @@ func _init() -> void:
 		"straight": Shapes.track("straight"), "curve": Shapes.track("curve"), "bend_left": Shapes.track("bend_left")}
 	for piece in ["switch_right", "switch_left 1", "switch_y 1", "switch_three 2", "crossing", "cross", "end_stop", "tunnel", "road", "station", "bridge", "long_bridge", "turntable", "turntable 1", "drawbridge", "drawbridge 1"]:
 		toys[piece] = Shapes.piece(piece)
+	for kind in Stock.NAMES.size():
+		toys[Stock.NAMES[kind]] = Stock.mesh(kind, Color.BLUE)
 	for toy in toys:
 		_check_mesh(toys[toy], toy)
 	_check_place(toys.tree, Vector2(0.5, 0.5), "a tree")

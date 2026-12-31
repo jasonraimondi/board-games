@@ -4,6 +4,7 @@ const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 const Shapes := preload("res://shapes.gd")
+const Stock := preload("res://stock.gd")
 
 const MOST := 8
 ## By number of the color, its name in a file.
@@ -36,6 +37,10 @@ class Train:
 	var waits := 0.0
 	var color := 0
 	var wagons := 2
+	## As numbered in Stock.
+	var engine := Stock.STEAM
+	## The kinds of the first wagons, if they are not the usual ones behind this engine.
+	var kinds: Array[int] = []
 	## The step of the lever at which it goes, or went before it stopped.
 	var pace := 2
 	## Only for a loose train: where its cars stand, and the cells of the track that it stood on.
@@ -49,6 +54,12 @@ class Train:
 	var gone := 0.0
 	var fell_from: Array[Transform2D] = []
 	var fell_heights: Array[Vector2] = []
+
+	## The kind of its engine, which is car 0, or of a wagon.
+	func kind(car: int) -> int:
+		if car == 0:
+			return engine
+		return kinds[car - 1] if car <= kinds.size() else Stock.usual(engine, car - 1)
 
 	## The way that it goes, or will go once it has braked.
 	func heads() -> int:
@@ -86,7 +97,7 @@ func clear() -> void:
 	loose.clear()
 	layout.busy.clear()
 
-## Where a train that is dropped here would stand, or null. It has the wagons and the pace of the other one.
+## Where a train that is dropped here would stand, or null. It has the engine, the wagons and the pace of the other one.
 func landing(at: Vector2, like := Train.new()) -> Train:
 	var nearest := Feel.REACH_TRACK
 	var best := Vector2i.ZERO
@@ -110,6 +121,8 @@ func landing(at: Vector2, like := Train.new()) -> Train:
 	var train := Train.new()
 	train.wagons = like.wagons
 	train.pace = like.pace
+	train.engine = like.engine
+	train.kinds = like.kinds.duplicate()
 	train.track = [best]
 	# In the middle of a turntable, a train stands completely on the deck.
 	train.at = layout.length(best.x) / 2 if layout.pieces[best.x].kind == "turntable" else along
@@ -180,6 +193,7 @@ func add_wagon(train: Train) -> void:
 func take_wagon(train: Train) -> void:
 	if train.wagons:
 		train.wagons -= 1
+		train.kinds = train.kinds.slice(0, train.wagons)
 		_leave_behind(train)
 
 func _turn_if_still(train: Train) -> void:
