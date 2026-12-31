@@ -1,8 +1,22 @@
 # Wooden Trains
 
-A wooden train set for the whole family, on Board. Draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
+A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
 It is a Godot game in GDScript alone, for fingers only.
+
+## The track piece
+
+A straight piece lies in a box of its own above each toy box. A tap on either one picks it, and the next tap puts it away. Board cannot tell whose finger it is, so the pick is for the whole table, and both boxes turn yellow. After a start no track is picked. An empty table says in large words what to do first.
+
+| A finger that | with the track piece | without it, as at the start |
+|---|---|---|
+| drags on bare floor | draws track | slides the floor, if no other finger is on the floor or in a box |
+| drags something loose: a train, an animal, a person, scenery, or a piece that is joined to nothing | moves a train at once, and the rest after a hold | moves it at once |
+| drags joined track | draws on from an end of the line | does nothing |
+| rests on joined track | lifts the piece | lifts the piece |
+| taps | starts a train, sets a switch, turns a loose piece | the same |
+
+Two fingers slide and zoom the floor in both cases. A line that someone draws goes on when another person puts the piece away. The boxes are in `boxes.gd`, and what a finger does is in `main.gd` and `hands.gd`.
 
 ## Pieces
 
@@ -23,7 +37,7 @@ The boxes beside the trains hold all pieces that a finger does not draw. The two
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
-**Animals and people walk by themselves**, slowly, at most 1.8 cells from where they were put, and rest most of the time. At most about a quarter of them walk at once. They go only over free floor, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
 `kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. One that should walk also needs its reach in `Scenery.WALKERS`.
 
@@ -41,11 +55,20 @@ When crashes are turned off while two trains share a piece of track, the first o
 
 The code is in `trains.gd`. A saved table with `"shared": true` has trains that share a piece.
 
-## Following a train
+## Following a train, and its menu
 
-Every train on the track has a button in its color at the side of the screen. A tap on it keeps that train in the middle, and a pinch zooms. It ends with a second tap, when two fingers slide the floor, when someone draws or erases, and when the train loses its track. The code is in `follow.gd`.
+Every train on the track has a button in its color at the side of the screen. A tap on it selects the train: the screen keeps it in the middle, a pinch zooms, and its menu is at the bottom.
 
-**Horn:** while a train is followed, a button with a horn in its color is beside its button. It hoots twice, softly, at once when a finger comes down on it. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. Fast taps give a toot each: a new one cuts off the last, so many taps never get louder. With the sound turned off in Board's menu it is silent. The pitches are in `feel.gd`.
+| In the menu | What it does |
+|---|---|
+| The train between two arrows | Sends the train the other way. The green arrow is at the end that goes ahead. A train that drives brakes first, and one that stands stays there and starts in the new direction. Nothing turns around: the engine pushes the wagons. |
+| Horn | Hoots twice, softly |
+| Bell | Rings twice |
+| Cross | Deselects the train and closes the menu |
+
+The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap cuts off the last, so many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
+
+**The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
 ## The wooden look
 
@@ -58,7 +81,8 @@ Every train on the track has a button in its color at the side of the screen. A 
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away, or a piece is erased | a knock |
 | A tap starts a train | a short wooden whistle |
-| A finger comes down on the horn button | two soft hoots on a wooden pipe, lower than the whistle and louder |
+| A finger comes down on the horn | two soft hoots on a wooden pipe, lower than the whistle and louder |
+| A finger comes down on the bell | a small brass bell, twice, much higher than the horn |
 | A train hits the end of the track | a bump |
 | Trains crash | a knock |
 | Trains drive | one quiet rolling for the whole table, fuller with more trains, silent when all stand |
@@ -69,7 +93,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 **Under Board's menu** the sound rests. Board tells a game when the menu closes, but not when it opens. So the sound stops when a finger touches the settings button, and comes back when the menu closes or at the next touch on the table. The speed test is silent too.
 
-`sound.gd` watches the table and decides what is heard; only the button of the horn calls for a sound itself. The files in `sounds/` are made by `sounds/make.gd`. To change one, change its numbers there and run `bash build.sh sounds`.
+`sound.gd` watches the table and decides what is heard; only the buttons of the horn and the bell call for a sound themselves. The files in `sounds/` are made by `sounds/make.gd`. To change one, change its numbers there and run `bash build.sh sounds`.
 
 ## Speed test
 
