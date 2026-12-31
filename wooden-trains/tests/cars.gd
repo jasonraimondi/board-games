@@ -33,6 +33,11 @@ func _init() -> void:
 	_erase()
 	_road_below()
 	_file()
+	_trains()
+	_two_tracks()
+	_car_on_track()
+	_parked_train()
+	_everything()
 	check.finish(self, "Cars")
 
 func _roads(lines: Array, hands := Hands.new()) -> Hands:
@@ -60,6 +65,172 @@ func _touching(hands: Hands) -> int:
 			if places[i].origin.distance_to(places[j].origin) < 0.62 and Geometry2D.intersect_polygons(outline(places[i], Lanes.CAR), outline(places[j], Lanes.CAR)):
 				found += 1
 	return found
+
+## How many cars touch a train, and how many stand where one would touch them although nobody holds them.
+func _on_track(hands: Hands) -> Vector2i:
+	var found := Vector2i.ZERO
+	for car in hands.layout.cars.values():
+		var at: Transform2D = car.place()
+		var cell := Vector2i(at.origin.floor())
+		for train in hands.trains.all + hands.trains.loose:
+			for part in hands.trains.cars(train):
+				if part.origin.distance_to(at.origin) < 0.8 and Geometry2D.intersect_polygons(outline(at, Lanes.CAR), outline(part, Trains.CAR_SIZE)) and not hands.layout.is_bridged(cell):
+					found.x += 1
+		for near in Layout.ring(cell, 0) + Layout.ring(cell, 1):
+			var track := hands.layout.track_across(near)
+			if car.speed == 0 and track and Geometry2D.intersect_polygons(outline(at, Lanes.CAR), outline(hands.layout.spot(track, 0.5), Vector2(1, Trains.CAR_SIZE.y))):
+				found.y += 1
+	return found
+
+## A train on the ring of track, with this step of its lever and so many wagons.
+func _train(hands: Hands, at: Vector2, pace: int, wagons: int, color := 0) -> Trains.Train:
+	var like := Trains.Train.new()
+	like.pace = pace
+	like.wagons = wagons
+	var train := hands.trains.landing(at, like)
+	train.color = color
+	train.goes = true
+	hands.trains.add(train)
+	return train
+
+func _ring(hands: Hands, from: Vector2i, to: Vector2i) -> void:
+	for corner in [["curve", to.x - 1, from.y, 0], ["curve", to.x, to.y - 1, 1], ["curve", from.x + 1, to.y, 2], ["curve", from.x, from.y + 1, 3]]:
+		hands.layout.put(corner[0], Vector2i(corner[1], corner[2]), corner[3])
+	for x in range(from.x + 2, to.x - 1):
+		for y in [from.y, to.y]:
+			hands.layout.put("straight", Vector2i(x, y), 0)
+	for y in range(from.y + 2, to.y - 1):
+		for x in [from.x, to.x]:
+			hands.layout.put("straight", Vector2i(x, y), 1)
+
+func _trains() -> void:
+	for pace in [1, 2, 3]:
+		for wagons in [0, 2, 5]:
+			var hands := Hands.new()
+			_ring(hands, Vector2i(0, 0), Vector2i(12, 8))
+			_roads([[[6, -3], [6, 11]], [[3, -3], [9, -3], [9, 11], [3, 11], [3, -3]]], hands)
+			_fill(hands, 8)
+			var train := _train(hands, Vector2(6, 0.5), pace, wagons)
+			var wrong := [Vector2i.ZERO, 0, 0]
+			var over := {}
+			var seen := _watch(hands, 180, func():
+				wrong[0] += _on_track(hands)
+				wrong[1] += int(train.waits > 0)
+				for car in hands.layout.cars.values():
+					if hands.layout.track_across(car.cell):
+						over[[car, car.cell]] = true)
+			check.same([wrong[0], wrong[1], seen.touches], [Vector2i.ZERO, 0, 0], "no car touches a train at step %d with %d wagons, stops on the track, or makes the train wait" % [pace, wagons])
+			check.yes(over.size() >= 8 and seen.longest < 60, "and cars still cross: %d of them, longest rest %.1f s" % [over.size(), seen.longest])
+
+## Two trains against each other on tracks side by side, with a junction right behind them.
+func _two_tracks() -> void:
+	var hands := Hands.new()
+	_ring(hands, Vector2i(0, 0), Vector2i(14, 9))
+	_ring(hands, Vector2i(1, 1), Vector2i(13, 8))
+	_roads([[[7, -2], [7, 6]], [[4, 2], [10, 2]], [[4, 2], [4, 6], [10, 6], [10, 2]]], hands)
+	check.yes(hands.layout.track_across(Vector2i(7, 0)) > 0 and hands.layout.track_across(Vector2i(7, 1)) > 0 and hands.layout.arms(Vector2i(7, 2)) == 15, "a road crosses two tracks right into a junction")
+	_fill(hands, 8)
+	_train(hands, Vector2(4, 0.5), 3, 5)
+	_train(hands, Vector2(10, 1.5), 2, 5, 1).way = -1
+	var wrong := [Vector2i.ZERO, 0]
+	var over := {}
+	var seen := _watch(hands, 600, func():
+		wrong[0] += _on_track(hands)
+		wrong[1] += hands.trains.all.filter(func(train): return train.waits > 0).size()
+		for car in hands.layout.cars.values():
+			if car.cell == Vector2i(7, 0):
+				over[car] = true)
+	print("Two tracks: %s, %d cars crossed" % [seen, over.size()])
+	check.same([wrong, seen.touches], [[Vector2i.ZERO, 0], 0], "nor on two tracks")
+	check.yes(over.size() >= 1 and seen.longest < 60, "which some cross")
+
+func _car_on_track() -> void:
+	var hands := Hands.new()
+	_ring(hands, Vector2i(0, 0), Vector2i(12, 8))
+	_roads([[[6, -3], [6, 4]]], hands)
+	var car := _car(hands, 6, -2, 1)
+	for frame in 300:
+		_advance(hands)
+		if hands.layout.track_across(car.cell) and car.at > 0.4:
+			break
+	check.same(car.cell, Vector2i(6, 0), "a car is in the middle of a crossing")
+	var at := car.place().origin
+	hands.down(0, at, at, false)
+	var train := _train(hands, Vector2(2.6, 0.5), 3, 2)
+	var most := Vector2i.ZERO
+	for frame in 90:
+		_advance(hands)
+		most = most.max(Vector2i(_on_track(hands).x, 0))
+	check.same([most.x, train.speed, train.is_at_gate], [0, 0.0, true], "while a finger holds it there, a fast train stops before it")
+	hands.move(0, at + Vector2(1, 1))
+	var cars := hands.trains.cars(train)
+	for frame in 30:
+		_advance(hands)
+	check.same([hands.has_toy(0), train.speed > 0 and hands.trains.cars(train)[0].origin.distance_to(cars[0].origin) > 0.5], [true, true], "and drives on once the car is picked up")
+	hands.up(0, Vector2(6.3, 0.5))
+	var dropped := hands.layout.pieces.values().filter(func(piece): return piece.kind == "car")
+	check.yes(dropped.size() == 1 and dropped[0].cell != Vector2i(6, 0), "a car that is dropped on a crossing goes beside it")
+	var new_track := _roads([[[2, 3], [9, 3]]])
+	for y in 3:
+		new_track.layout.put("straight", Vector2i(5, y), 1)
+	for y in range(-6, 0):
+		new_track.layout.put("straight", Vector2i(5, y), 1)
+	var other := _train(new_track, Vector2(5.5, 1.4), 3, 2)
+	car = _car(new_track, 5, 3, 0)
+	new_track.layout.put("straight", Vector2i(5, 3), 1)
+	new_track.layout.put("straight", Vector2i(5, 4), 1)
+	most = Vector2i.ZERO
+	for frame in 90:
+		_advance(new_track)
+		most = most.max(_on_track(new_track))
+	check.same([most.x, car.cell.x != 5, other.speed > 0 or other.track[0].x != 0], [0, true, true], "a train waits for a car below which someone lays track, and the car drives off it")
+
+func _parked_train() -> void:
+	var hands := Hands.new()
+	_ring(hands, Vector2i(0, 0), Vector2i(12, 8))
+	_roads([[[6, -3], [6, 4]]], hands)
+	_train(hands, Vector2(6, 0.5), 2, 2).goes = false
+	_car(hands, 6, 3, 3)
+	_car(hands, 6, 2, 3)
+	var seen := _watch(hands, 120, func(): check.yes(_on_track(hands).x == 0, "") if _on_track(hands).x else null)
+	check.yes(seen.longest < 20 and seen.driven > 20, "before a train that is parked on the crossing, cars turn round")
+
+## Random track and roads, eight trains and twelve cars, with and without crashes.
+func _everything() -> void:
+	var sum := {"touches": 0, "with train": 0, "stopped on track": 0, "longest": 0.0, "over": 0}
+	for i in 16:
+		var hands := Hands.new()
+		_ring(hands, Vector2i(0, 0), Vector2i(16, 10))
+		_ring(hands, Vector2i(3, 3), Vector2i(12, 7))
+		for line in 6:
+			var from := Vector2i(randi_range(-2, 18), randi_range(-2, 12))
+			Roads.draw(hands, [from, Vector2i(randi_range(-2, 18), from.y), Vector2i(randi_range(-2, 18), randi_range(-2, 12))])
+		if i % 2:
+			hands.trains.let_crash(true)
+		for color in 8:
+			var like := Trains.Train.new()
+			like.pace = randi_range(1, 3)
+			like.wagons = randi_range(0, 5)
+			var train := hands.trains.landing(Vector2(randf_range(0, 16), [0.5, 10.5, 3.5, 7.5].pick_random()), like)
+			if train:
+				train.color = color
+				train.goes = true
+				hands.trains.add(train)
+		_fill(hands, 12)
+		var on_it := {}
+		var seen := _watch(hands, 180, func():
+			var wrong := _on_track(hands)
+			sum["with train"] += wrong.x
+			sum["stopped on track"] += wrong.y
+			for car in hands.layout.cars.values():
+				var is_over: bool = hands.layout.track_across(car.cell) > 0
+				sum.over += int(is_over and not on_it.get(car, false))
+				on_it[car] = is_over)
+		sum.touches += seen.touches
+		sum.longest = maxf(sum.longest, seen.longest)
+	print("16 tables with trains for three minutes: %s" % sum)
+	check.same([sum.touches, sum["with train"], sum["stopped on track"]], [0, 0, 0], "among eight trains no car touches anything or stops on track")
+	check.yes(sum.over > 200 and sum.longest < 60, "and they go on")
 
 ## Lets everything run, and returns {touches, longest} with the longest time that one car stood still.
 func _watch(hands: Hands, seconds: float, each := func(): pass) -> Dictionary:

@@ -29,6 +29,9 @@ var _zones := {}
 ## By lane, the car that comes out of a zone there.
 var _coming := {}
 var _known := -1
+## As Trains.arrivals gives it, once a car has asked in this frame.
+var _arrivals := {}
+var _has_asked := false
 
 func _init(on: Layout, with: Trains) -> void:
 	layout = on
@@ -36,8 +39,10 @@ func _init(on: Layout, with: Trains) -> void:
 
 ## Must be called once in every frame, after the trains have moved. `held` has the ids of the cars that stand still below a finger.
 func advance(delta: float, held := []) -> void:
+	layout.crossed.clear()
 	if layout.cars.is_empty():
 		return
+	_has_asked = false
 	if _known != layout.version:
 		_check_roads()
 		_known = layout.version
@@ -48,6 +53,7 @@ func advance(delta: float, held := []) -> void:
 			car.speed = 0
 		else:
 			_drive(car, delta)
+		_keep_trains_off(car)
 
 ## After a change of the roads, cars may have to find a lane again.
 func _check_roads() -> void:
@@ -123,6 +129,14 @@ func _reserve(car: Layout.Car) -> void:
 	if car.route:
 		_coming[_key(car.route.back()[0], car.route.back()[1])] = car
 
+func _keep_trains_off(car: Layout.Car) -> void:
+	var cells := car.route.map(func(step): return step[0]) + [car.cell]
+	if car.at < GONE:
+		cells.append(car.behind)
+	for cell in cells:
+		if layout.track_across(cell):
+			layout.crossed[cell] = true
+
 func _is_taken(cell: Vector2i, by: Layout.Car) -> bool:
 	return _zones.get(cell, []).any(func(car): return car != by)
 
@@ -142,7 +156,7 @@ func _drive(car: Layout.Car, delta: float) -> void:
 			_turn_round(car)
 		elif ahead.is_blocked:
 			car.waits += delta
-			if car.waits > car.patience:
+			if car.waits > (Feel.PATIENCE_ON_TRACK if layout.track_across(car.cell) else car.patience):
 				_turn_round(car)
 		return
 	car.waits = 0
@@ -252,8 +266,12 @@ func _find_way(car: Layout.Car, cell: Vector2i, to: int, distance: float, seen: 
 	return []
 
 ## Whether no train comes before a car has gone this far.
-func _is_crossing_free(cell: Vector2i, _distance: float) -> bool:
-	return not layout.is_in_use(layout.track_across(cell))
+func _is_crossing_free(cell: Vector2i, distance: float) -> bool:
+	if not _has_asked:
+		_has_asked = true
+		_arrivals = trains.arrivals()
+	var track := layout.track_across(cell)
+	return not layout.is_in_use(track) and _arrivals.get(track, INF) >= minf(distance / Feel.CAR_SPEED + Feel.CAR_AHEAD, Feel.TRAIN_IN_SIGHT)
 
 ## Whether a car that leaves a zone here can go so far that nothing of it stays there.
 func _has_room_behind(cell: Vector2i, from: int, by: Layout.Car) -> bool:

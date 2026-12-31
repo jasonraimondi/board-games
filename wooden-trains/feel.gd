@@ -120,6 +120,11 @@ const CAR_GAP := 0.16
 const CAR_LOOKS := 0.15
 const CAR_PATIENCE_LEAST := 8.0
 const CAR_PATIENCE_MOST := 12.0
+## A car goes over track only if it is gone this long before the next train, and looks for trains that come within that time.
+const CAR_AHEAD := 0.8
+const TRAIN_IN_SIGHT := 8.0
+## On track, where only new track below it can make it stop, it soon turns round if it cannot go on.
+const PATIENCE_ON_TRACK := 1.0
 ## Another car stands beside roads that have more than this many for each cell. With one for each, cars block each other for good.
 const CARS_PER_CELL := 0.6
 ## A finger on a road takes a car that is this near.

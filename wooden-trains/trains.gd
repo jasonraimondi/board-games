@@ -460,6 +460,29 @@ func _drive(train: Train, delta: float) -> void:
 			train.waits = Feel.WAIT_AT_GATE if train.is_at_gate else Feel.WAIT_FOR_TRAIN if way.end.x else Feel.TURN_BACK_AFTER
 		_turn_if_still(train)
 
+## By id, the seconds until a train comes to each piece, for all that one reaches soon if nothing stops it.
+func arrivals() -> Dictionary:
+	var found := {}
+	for train in all:
+		if not train.goes or train.turns or layout.moves.has(train.track[0].x):
+			continue
+		var joint := _joint_ahead(train)
+		# It has waited long enough for the cars before it.
+		if train.waits > 0:
+			if train.is_at_gate:
+				found[layout.next(joint).x] = 0.0
+			continue
+		var speed := maxf(train.speed, Feel.SPEEDS[train.pace])
+		var room := _to_joint(train)
+		while room < speed * Feel.TRAIN_IN_SIGHT:
+			var entry := layout.next(joint)
+			if not entry.x:
+				break
+			found[entry.x] = minf(found.get(entry.x, INF), room / speed)
+			room += _length(entry)
+			joint = layout.far_joint(entry)
+	return found
+
 ## The free way ahead, as far as the train needs it to brake: the pieces on it, the length of it, or INF if it goes on beyond that, the
 ## piece that ends it, if any, and the joint before that one.
 func _look_ahead(train: Train) -> Dictionary:

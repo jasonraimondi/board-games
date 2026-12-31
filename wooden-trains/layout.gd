@@ -67,6 +67,8 @@ var loose_trains := []
 var walkers := {}
 ## By id, the Car of each toy car on a road.
 var cars := {}
+## The cells of level crossings where a car is, or which it can no longer leave to a train.
+var crossed := {}
 ## Changes with every piece that comes or goes.
 var version := 0
 ## Changes when a train sets a switch.
@@ -277,6 +279,8 @@ func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
 		release(pieces[parked], parked)
 	for layer in Kinds.layers(kind, cell, turn):
 		_owners[layer] = id
+	if track_across(cell) and cars.values().any(func(car): return car.cell == cell or car.behind == cell):
+		crossed[cell] = true
 	if parked:
 		_start_car(parked, cell, _lane_to(cell, pieces[parked].turn))
 	var ends := Kinds.ends(kind, cell, turn)
@@ -582,10 +586,11 @@ func start_move(id: int) -> void:
 func left_to_move(id: int) -> float:
 	return smoothstep(0, 1, moves[id] / Feel.MOVE_TIMES[pieces[id].kind]) if moves.has(id) else 0.0
 
-## Whether no train can go this way now, although the piece is joined: across the deck of a turntable, or over an open drawbridge.
+## Whether no train can go this way now, although the piece is joined: across the deck of a turntable, over an open drawbridge, or
+## where a car is on the track.
 func is_closed(entry: Vector2i) -> bool:
 	if not entry.x or pieces[entry.x].kind not in Kinds.MOVING:
-		return false
+		return entry.x > 0 and crossed.has(pieces[entry.x].cell) and track_across(pieces[entry.x].cell) == entry.x
 	var open_way := absi(entry.y) - 1 if pieces[entry.x].kind == "turntable" else 0
 	return moves.has(entry.x) or pieces[entry.x].way != open_way
 
