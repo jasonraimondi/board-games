@@ -40,8 +40,8 @@ var eraser := Eraser.new()
 var view: View
 var speed: Speed
 var follow := Follow.new()
-## Where the menu shows that the selected train goes, as Train.heads() gives it.
-var shown_heads := 0
+## What the menu of the selected train shows, as Follow.shown() gives it.
+var shown_menu := {}
 var sound := Sound.new()
 var now := Time.get_ticks_msec
 var trouble := []
@@ -153,7 +153,8 @@ func _cells() -> Array:
 	return found
 
 func _toys() -> Array:
-	return [hands.layout.version, hands.trains.all + hands.trains.loose, hands.carried.keys()]
+	var trains := hands.trains.all + hands.trains.loose
+	return [hands.layout.version, trains, trains.map(func(train): return [train.pace, train.wagons]), hands.carried.keys()]
 
 func _keep_table() -> void:
 	var toys := _toys()
@@ -235,6 +236,8 @@ func _down(finger: int, at: Vector2) -> void:
 		# The others act when the finger lifts.
 		if button in ["horn", "bell"]:
 			sound.play_signal(button, follow.selected.color)
+		elif button.begins_with("pace "):
+			_pull_lever(button)
 		elif button.begins_with("track "):
 			boxes.is_track_picked = not boxes.is_track_picked
 	elif speed:
@@ -252,6 +255,9 @@ func _down(finger: int, at: Vector2) -> void:
 			sliders.erase(partner)
 			pair = [partner, finger]
 			view_before_pair = [view.camera.middle, view.camera.cell]
+
+func _pull_lever(button: String) -> void:
+	follow.selected.set_step(int(button.trim_prefix("pace ")))
 
 func _is_in_box(at: Vector2) -> bool:
 	return (BOXES + TOY_BOXES + Boxes.TRACKS + Eraser.PLACES).any(func(box): return box.has_point(at))
@@ -306,6 +312,11 @@ func _same_hand(finger: int, at: Vector2) -> int:
 	return -1
 
 func _move(finger: int, at: Vector2) -> void:
+	if pressed.get(finger, "").begins_with("pace "):
+		var button := _button_at(at)
+		if button.begins_with("pace ") and button != pressed[finger]:
+			pressed[finger] = button
+			_pull_lever(button)
 	if not places.has(finger):
 		return
 	var before: Vector2 = places[finger]
@@ -398,12 +409,17 @@ func _press_follow(color: int) -> void:
 	if not _is_floor_in_use():
 		follow.start(train, hands.trains, view.camera)
 
+## With another number of wagons, the middle of a train is elsewhere, and the camera must not jump there.
+func _look_at_new_middle() -> void:
+	if follow.train:
+		follow.start(follow.train, hands.trains, view.camera)
+
 func _follow(delta: float) -> void:
 	if follow.selected and follow.selected not in hands.trains.all:
 		_deselect()
-	var heads := follow.selected.heads() if follow.selected else 0
-	if heads != shown_heads:
-		shown_heads = heads
+	var shown := follow.shown(hands.trains)
+	if shown != shown_menu:
+		shown_menu = shown
 		queue_redraw()
 	if not follow.train:
 		return
@@ -535,6 +551,12 @@ func _press(button: String) -> void:
 			_leave_speed()
 		"turn":
 			hands.trains.reverse(follow.selected)
+		"fewer":
+			hands.trains.take_wagon(follow.selected)
+			_look_at_new_middle()
+		"more":
+			hands.trains.add_wagon(follow.selected)
+			_look_at_new_middle()
 		"deselect":
 			_deselect()
 		_:

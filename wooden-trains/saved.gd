@@ -58,6 +58,10 @@ static func to_text(hands: Hands) -> String:
 
 static func _describe(train: Trains.Train) -> Dictionary:
 	var found := {"color": Trains.COLORS[train.color], "way": train.heads()}
+	# As in a file from before trains had a lever and more or fewer wagons.
+	var usual := Trains.Train.new()
+	found.merge({"pace": Trains.STEPS[train.pace]} if train.pace != usual.pace else {})
+	found.merge({"wagons": train.wagons} if train.wagons != usual.wagons else {})
 	if train.stands:
 		found.loose = train.stands.map(func(car): return [car.origin.x, car.origin.y, rad_to_deg(car.get_rotation())])
 		found.cells = train.cells.keys().map(_pair)
@@ -137,6 +141,12 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 	if way not in [[1], [-1]] or (hands.trains.all + hands.trains.loose).any(func(other): return other.color == train.color):
 		return false
 	train.way = way[0]
+	var pace := Trains.STEPS.find(found.get("pace", Trains.STEPS[train.pace]))
+	var wagons := _whole([found.get("wagons", train.wagons)], 1)
+	if pace < 1 or not wagons or wagons[0] not in range(Trains.MOST_WAGONS + 1):
+		return false
+	train.pace = pace
+	train.wagons = wagons[0]
 	if found.has("loose"):
 		if not _read_loose(train, found) or not _claim(taken, train, {}) and not may_share:
 			return false
@@ -151,7 +161,7 @@ static func _read_loose(train: Trains.Train, found: Dictionary) -> bool:
 	var cars: Variant = found.loose
 	var cells: Variant = found.get("cells")
 	var decks: Variant = found.get("decks", [])
-	if cars is not Array or cars.size() != Trains.CARS.size() or not cars.all(func(car): return _are_numbers(car, 3)):
+	if cars is not Array or cars.size() != train.wagons + 1 or not cars.all(func(car): return _are_numbers(car, 3)):
 		return false
 	if [cells, decks].any(func(list): return list is not Array or not list.all(func(cell): return _whole(cell, 2) != [])):
 		return false

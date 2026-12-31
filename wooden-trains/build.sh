@@ -46,6 +46,7 @@ case "$mode" in
         run 'Joining passed' --headless --script res://tests/joining.gd
         run 'Traffic passed' --headless --script res://tests/traffic.gd
         run 'Reversing passed' --headless --script res://tests/reversing.gd
+        run 'Speeds passed' --headless --script res://tests/speeds.gd --quit-after 60000
         run 'People passed' --headless --script res://tests/people.gd
         run 'Following passed' --headless --script res://tests/following.gd --quit-after 60000
         run 'Saving passed' --headless --script res://tests/saving.gd
@@ -72,6 +73,7 @@ case "$mode" in
         run 'Wood pictures saved' --script res://tests/wood_pictures.gd -- "$2"
         run 'Moving pictures saved' --script res://tests/moving_pictures.gd -- "$2"
         run 'Turn pictures saved' --script res://tests/turn_pictures.gd -- "$2"
+        run 'Speed pictures saved' --script res://tests/speed_pictures.gd -- "$2"
         run 'Scenery pictures saved' --script res://tests/scenery_pictures.gd -- "$2"
         ;;
     apk)

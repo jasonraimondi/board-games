@@ -349,9 +349,10 @@ func present(hands: Hands, with_boxes := true) -> void:
 			_show_tumble(train)
 			continue
 		_show_train(hands.trains.cars(train), train.color, 0.0, _painted, Transform3D.IDENTITY, hands.trains.heights(train))
-	for held in hands.carried.values():
-		_show_train(_lone_train(held.at), held.color, LIFTED, _painted)
-		var landing := hands.trains.landing(held.at)
+	for finger in hands.carried:
+		var held: Dictionary = hands.carried[finger]
+		_show_train(_lone_train(held.at, held.get("train", Trains.Train.new())), held.color, LIFTED, _painted)
+		var landing := hands.train_landing(finger)
 		if landing:
 			_show_train(hands.trains.cars(landing), held.color, 0.0, _pale, Transform3D.IDENTITY, hands.trains.heights(landing))
 	if with_boxes and hands.has_train_in_box():
@@ -510,10 +511,10 @@ func _set_poses(shapes: Dictionary, poses: Dictionary) -> void:
 static func _origin(shape: String, turn: int) -> Vector2:
 	return Kinds.middle(shape, turn) if Kinds.ALL.has(shape) and Kinds.ALL[shape].ends.is_empty() else Vector2(0.5, 0.5)
 
-static func _lone_train(middle: Vector2) -> Array[Transform2D]:
+static func _lone_train(middle: Vector2, train := Trains.Train.new()) -> Array[Transform2D]:
 	var cars: Array[Transform2D] = []
-	for place in Trains.CARS:
-		cars.append(Transform2D(PI / 2, middle + Vector2(0, Trains.LENGTH / 2 - place)))
+	for place in Trains.CARS.slice(0, train.wagons + 1):
+		cars.append(Transform2D(PI / 2, middle + Vector2(0, train.length() / 2 - place)))
 	return cars
 
 func _show_train(cars: Array[Transform2D], color: int, height: float, material: Material, on := Transform3D.IDENTITY,
@@ -540,7 +541,7 @@ func _show_train(cars: Array[Transform2D], color: int, height: float, material: 
 func _car_mesh(car: int, color: int) -> ArrayMesh:
 	var key := Vector2i(car, color)
 	if not _car_meshes.has(key):
-		_car_meshes[key] = Shapes.engine(Shapes.TRAIN_COLORS[color]) if car == 0 else Shapes.wagon(Shapes.TRAIN_COLORS[color].lightened(0.12 * (car - 1)))
+		_car_meshes[key] = Shapes.engine(Shapes.TRAIN_COLORS[color]) if car == 0 else Shapes.wagon(Shapes.TRAIN_COLORS[color].lightened(0.12 * ((car - 1) % 2)))
 	return _car_meshes[key]
 
 static func _pose(at: Transform2D, height := 0.0) -> Transform3D:

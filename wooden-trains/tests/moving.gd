@@ -201,7 +201,7 @@ func _closed_deck() -> void:
 	for i in roundi((Feel.WAIT_AT_GATE - 0.1) / STEP):
 		hands.trains.advance(STEP)
 		front = maxf(front, _engine(hands, train).x + 0.41)
-	check.yes(front > 5.85 and front < 5.95 and train.way == 1, "a train waits before a deck that lies across, found %.2f" % front)
+	check.yes(front > 5.8 and front < 5.95 and train.way == 1, "a train waits before a deck that lies across, found %.2f" % front)
 	_run(hands, 1)
 	check.same([train.way, _way(hands)], [-1, 1], "and then goes back")
 	hands = _star()

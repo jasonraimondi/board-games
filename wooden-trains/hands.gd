@@ -155,6 +155,11 @@ func carry(finger: int, at: Vector2) -> void:
 	if has_train_in_box():
 		carried[finger] = {"at": at, "color": next_color()}
 
+## Where the train that this finger holds would stand, or null.
+func train_landing(finger: int) -> Trains.Train:
+	var it: Dictionary = carried[finger]
+	return trains.landing(it.at, it.train) if it.has("train") else trains.landing(it.at)
+
 func has_train_in_box() -> bool:
 	return next_color() >= 0
 
@@ -198,7 +203,7 @@ func up(finger: int, at: Vector2) -> void:
 	elif strokes.has(finger):
 		strokes[finger].close()
 	elif carried.has(finger):
-		var train := trains.landing(at)
+		var train := train_landing(finger)
 		if train:
 			train.color = carried[finger].color
 			trains.add(train)

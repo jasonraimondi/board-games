@@ -267,7 +267,7 @@ func _draw_track() -> void:
 	_stays_still("and the floor stays where the line is")
 
 func _rest() -> void:
-	for y in [120, 960]:
+	for y in [120, 890]:
 		_follow_red()
 		var pieces := _lying()
 		var at := Vector2(500, y)
@@ -403,12 +403,12 @@ func _menu_buttons() -> void:
 		_up(finger, buttons[sound].get_center())
 		check.same([player.playing, _follows(), _train(0).goes, _train(0).way, _lying()], [false, 0, true, 1, pieces], "and not again when it lifts, and changes nothing else")
 	_tap(buttons.turn.get_center())
-	check.same([_train(0).heads(), main.shown_heads, _follows()], [-1, -1, 0], "a tap on the arrows sends the train back and shows it, and the screen follows it")
+	check.same([_train(0).heads(), main.shown_menu.heads, _follows()], [-1, -1, 0], "a tap on the arrows sends the train back and shows it, and the screen follows it")
 	_wait(1000)
 	check.same([_train(0).way, _train(0).goes, _is_in_middle(0)], [-1, true, true], "with the wagons ahead")
 	_tap(BLUE)
 	_wait(300)
-	check.same([main.shown_heads, _train(1).goes], [1, false], "for the blue train it shows forward")
+	check.same([main.shown_menu.heads, _train(1).goes], [1, false], "for the blue train it shows forward")
 	_tap(buttons.turn.get_center())
 	check.same([_train(1).way, _train(1).goes, _train(0).way], [-1, false, -1], "which stands, turns, and still stands")
 	_train(1).goes = true
@@ -418,7 +418,7 @@ func _menu_buttons() -> void:
 		if _train(1).way != was:
 			break
 	_frame()
-	check.same([_train(1).way, main.shown_heads], [1, 1], "a train that turns by itself at the end of its track turns in the menu too")
+	check.same([_train(1).way, main.shown_menu.heads], [1, 1], "a train that turns by itself at the end of its track turns in the menu too")
 	_tap(buttons.deselect.get_center())
 	check.same([_selected(), _follows(), main._button_at(buttons.deselect.get_center())], [-1, -1, ""], "the cross closes the menu")
 	_stays_still("and ends the following")

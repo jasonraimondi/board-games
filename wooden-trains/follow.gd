@@ -12,15 +12,23 @@ const SIZE := Vector2(112, 88)
 const PLACES: Array[Vector2] = [Vector2(8, 304), Vector2(8, 208), Vector2(8, 112), Vector2(8, 16),
 	Vector2(1800, 304), Vector2(1800, 208), Vector2(1800, 688), Vector2(1800, 784)]
 ## The menu of the selected train, in the middle below the table, and its buttons.
-const MENU := Rect2(546, 916, 828, 152)
+const MENU := Rect2(163, 916, 1594, 152)
 ## The part of the screen in which a whole layout is shown above the menu.
 const CLEAR := Rect2(260, 40, 1400, 866)
 const MENU_BUTTONS := {
-	"turn": Rect2(562, 932, 300, 120),
-	"horn": Rect2(878, 932, 160, 120),
-	"bell": Rect2(1054, 932, 160, 120),
-	"deselect": Rect2(1230, 932, 128, 120),
+	"turn": Rect2(179, 932, 260, 120),
+	"pace 0": Rect2(455, 932, 116, 120),
+	"pace 1": Rect2(571, 932, 116, 120),
+	"pace 2": Rect2(687, 932, 116, 120),
+	"pace 3": Rect2(803, 932, 116, 120),
+	"fewer": Rect2(935, 932, 116, 120),
+	"more": Rect2(1201, 932, 116, 120),
+	"horn": Rect2(1333, 932, 130, 120),
+	"bell": Rect2(1479, 932, 130, 120),
+	"deselect": Rect2(1625, 932, 116, 120),
 }
+## Between the buttons for fewer and more wagons, a picture of the train as it is.
+const WAGONS := Rect2(1057, 932, 138, 120)
 
 ## The train that the menu is for, or null. It can be selected without being followed.
 var selected: Trains.Train
@@ -50,6 +58,12 @@ static func buttons(trains: Trains) -> Dictionary:
 func menu() -> Dictionary:
 	return MENU_BUTTONS.merged({"menu": MENU}) if selected else {}
 
+## What the menu shows of the selected train.
+func shown(trains: Trains) -> Dictionary:
+	if not selected:
+		return {}
+	return {"heads": selected.heads(), "step": selected.step(), "pace": selected.pace, "wagons": selected.wagons, "has room": trains.has_room_for_wagon(selected)}
+
 func start(new_train: Trains.Train, trains: Trains, camera: TableCamera) -> void:
 	if not train and not is_equal_approx(camera.cell, _left_at):
 		_cell = minf(camera.cell * Feel.FOLLOW_CLOSER, TableCamera.CELL_NEAR)
@@ -69,7 +83,8 @@ func advance(trains: Trains, camera: TableCamera, delta: float) -> void:
 	camera.look_at_floor(_place(trains) + _apart * left, _cell * pow(_ratio, left))
 
 func _place(trains: Trains) -> Vector2:
-	return trains.cars(train)[1].origin
+	var cars := trains.cars(train)
+	return cars[cars.size() / 2].origin
 
 ## Zooms if the hand pinches, and returns whether it slides the floor instead. A hand that pinches does so until it lifts, however
 ## far it wanders. `is_certain` says that no third finger will show that it is a palm.
@@ -111,18 +126,31 @@ func draw(item: CanvasItem, trains: Trains, held: Array) -> void:
 			Paint.box(item, rect.grow(-5), color, 12)
 			_draw_engine(item, rect.get_center(), ink)
 	if selected:
-		_draw_menu(item, held)
+		_draw_menu(item, held, shown(trains))
 
-func _draw_menu(item: CanvasItem, held: Array) -> void:
+func _draw_menu(item: CanvasItem, held: Array, now: Dictionary) -> void:
+	var color := Shapes.in_light(Shapes.TRAIN_COLORS[selected.color])
 	Paint.box(item, MENU, Paint.DARK, 24)
-	Paint.box(item, MENU.grow(-5), Shapes.in_light(Shapes.TRAIN_COLORS[selected.color]), 20)
-	for button in MENU_BUTTONS:
-		var rect: Rect2 = MENU_BUTTONS[button].grow(-5 if button in held else 0)
-		Paint.box(item, rect, Paint.CHALK_DIM if button in held else Paint.CHALK)
+	Paint.box(item, MENU.grow(-5), color, 20)
+	_draw_lever(item, now.step, now.pace)
+	_draw_wagons(item, now.wagons, color)
+	for button: String in MENU_BUTTONS:
+		if button.begins_with("pace "):
+			continue
+		var works: bool = now.wagons > 0 if button == "fewer" else now["has room"] if button == "more" else true
+		var is_held := works and button in held
+		var rect: Rect2 = MENU_BUTTONS[button].grow(-5 if is_held else 0)
+		Paint.box(item, rect, Paint.CHALK_DIM if is_held else Color(Paint.CHALK, 1.0 if works else 0.35))
 		var middle := rect.get_center()
 		match button:
 			"turn":
-				_draw_direction(item, middle, selected.heads())
+				_draw_direction(item, middle, now.heads)
+			"fewer", "more":
+				var ink := Color(Paint.DARK, 1.0 if works else 0.3)
+				item.draw_rect(Rect2(middle - Vector2(34, 8), Vector2(68, 16)), ink)
+				if button == "more":
+					item.draw_rect(Rect2(middle - Vector2(8, 34), Vector2(16, 26)), ink)
+					item.draw_rect(Rect2(middle + Vector2(-8, 8), Vector2(16, 26)), ink)
 			"horn":
 				_draw_horn(item, middle)
 			"bell":
@@ -131,9 +159,42 @@ func _draw_menu(item: CanvasItem, held: Array) -> void:
 				for side in [-1, 1]:
 					item.draw_line(middle - Vector2(26, 26 * side), middle + Vector2(26, 26 * side), Paint.DARK, 13, true)
 
+## Four steps with a knob at the one that is on. For a train that stands, a ring marks the step at which a tap on it sends it off.
+static func _draw_lever(item: CanvasItem, step: int, pace: int) -> void:
+	var steps := range(4).map(func(i): return MENU_BUTTONS["pace %d" % i])
+	Paint.box(item, steps[0].merge(steps[3]), Paint.CHALK)
+	Paint.box(item, steps[step], Paint.GO if step else Paint.HALT)
+	var down := Vector2(0, 36)
+	item.draw_line(steps[0].get_center() + down, steps[3].get_center() + down, Paint.DARK, 10, true)
+	for i in 4:
+		var middle: Vector2 = steps[i].get_center()
+		var ink := Paint.CHALK if i == step else Paint.DARK
+		item.draw_circle(middle + down, 9, Paint.DARK, true, -1, true)
+		if i == 0:
+			item.draw_rect(Rect2(middle - Vector2(21, 39), Vector2(42, 42)), ink)
+		for part in i:
+			var left := middle + Vector2((part - i / 2.0) * 30, -18)
+			item.draw_colored_polygon([left + Vector2(0, -24), left + Vector2(30, 0), left + Vector2(0, 24)], ink)
+	if step == 0:
+		item.draw_arc(steps[pace].get_center() + down, 14, 0, TAU, 32, Paint.DARK, 5, true)
+	var knob: Vector2 = steps[step].get_center() + down
+	item.draw_circle(knob, 20, Paint.DARK, true, -1, true)
+	item.draw_circle(knob, 15, Paint.PICKED, true, -1, true)
+
+## The engine and a place for every wagon that it can pull, filled if one is there.
+static func _draw_wagons(item: CanvasItem, wagons: int, color: Color) -> void:
+	Paint.box(item, WAGONS, Paint.DARK)
+	var ink := Paint.CHALK if color.srgb_to_linear().get_luminance() < 0.05 else color
+	item.draw_set_transform(WAGONS.position + Vector2(109, 60), 0, Vector2(0.8, 0.8))
+	_draw_engine(item, Vector2.ZERO, ink)
+	item.draw_set_transform(Vector2.ZERO)
+	for i in Trains.MOST_WAGONS:
+		var place := Rect2(WAGONS.position + Vector2(71 - i * 15, 46), Vector2(12, 28))
+		item.draw_rect(place, ink if i < wagons else Color(Paint.CHALK, 0.3), i < wagons, -1.0 if i < wagons else 2.0)
+
 ## The train between two arrows. The dark one is at the end that goes ahead.
 static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int) -> void:
-	item.draw_set_transform(middle, 0, Vector2(1.15, 1.15))
+	item.draw_set_transform(middle)
 	_draw_engine(item, Vector2(31, 0), Paint.DARK)
 	item.draw_rect(Rect2(-54, -10, 50, 22), Paint.DARK)
 	item.draw_rect(Rect2(-6, 4, 12, 5), Paint.DARK)
@@ -141,7 +202,7 @@ static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int) -> vo
 		item.draw_circle(Vector2(wheel, 15), 8, Paint.DARK, true, -1, true)
 	item.draw_set_transform(middle)
 	for side in [-1, 1]:
-		var arrow := PackedVector2Array([Vector2(side * 134, 0), Vector2(side * 88, -40), Vector2(side * 88, 40)])
+		var arrow := PackedVector2Array([Vector2(side * 118, 0), Vector2(side * 74, -40), Vector2(side * 74, 40)])
 		item.draw_colored_polygon(arrow, Paint.GO if side == heads else Paint.CHALK_DARK)
 	item.draw_set_transform(Vector2.ZERO)
 

@@ -47,15 +47,16 @@ const CROSSING_COST := 3.0
 const REACH_TRACK := 1.25
 const REACH_TRAIN := 0.6
 const CRUISE := 2.0
+## By step of the lever in the menu of a train: stop, slow, normal and fast.
+const SPEEDS := [0.0, 1.0, CRUISE, 3.5]
 const SPEED_UP := 3.0
 const BRAKE := 4.0
 ## The speed of the bump at the end of the track.
 const CREEP := 0.25
 const TURN_BACK_AFTER := 1.0
-## A train claims the next piece this far before the joint, which must be more than it needs to brake.
-const CLAIM_AHEAD := 0.6
-## It stops this far before a piece that another train has, and goes back after this time.
-const KEEP_OFF := 0.1
+## A train stops this far before a piece that another train has, and goes back after this time. With less, the corners of two cars
+## touch where two tight curves meet.
+const KEEP_OFF := 0.17
 const WAIT_FOR_TRAIN := 2.0
 ## It waits longer for a turntable or a drawbridge, so that someone has time to tap it.
 const WAIT_AT_GATE := 5.0
@@ -65,6 +66,8 @@ const MOVE_TIMES := {"turntable": 1.5, "drawbridge": 1.6}
 const TUMBLE_TIME := 0.6
 const TUMBLE_HOP := 0.8
 const TUMBLE_TURN := 0.35
+## For each cell in a second above CRUISE, a crash throws the cars this many cells further from the track.
+const THROW := 1.2
 ## It lands within this many cells if there is room that people see, and otherwise wherever there is room.
 const REACH_SEEN := 12
 
@@ -143,6 +146,8 @@ const SOUND_SOFTEST := -9.0
 const HORN_PITCHES := [-5, -3, -1, 0, 2, 4, 6, 7]
 ## The rolling of the trains swells and fades in this time.
 const ROLL_FADE := 0.3
+## By step of the lever, the pitch of the rolling. With trains at different steps, it is the mean.
+const ROLL_PITCHES := [1.0, 0.8, 1.0, 1.3]
 
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)

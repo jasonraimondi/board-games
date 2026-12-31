@@ -7,6 +7,7 @@ const DARK := Color("2e2520")
 const GOOD := Color("9be08c")
 const PICKED := Color("ffd23f")
 const GO := Color("2f8f3a")
+const HALT := Color("c23b2e")
 const BAD := Color("ff9c7a")
 ## The height of a digit or capital in Roboto, as a part of the font size.
 const CAPITAL := 0.711

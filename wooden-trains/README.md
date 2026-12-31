@@ -43,7 +43,7 @@ The boxes beside the trains hold all pieces that a finger does not draw. The fou
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
-**A train on the turntable** turns with the deck when it stands on it completely. The deck is 3 cells long and a train 2.7, so nobody has to stop it by hand at the right moment:
+**A train on the turntable** turns with the deck when it stands on it completely. The deck is 3 cells long and a train with two wagons 2.7, so nobody has to stop it by hand at the right moment:
 
 | When someone taps the turntable | What happens |
 |---|---|
@@ -51,8 +51,9 @@ Only one train at a time goes over a cross or a crossing, unless crashes are on.
 | A train is driving off it | The deck turns once the train is gone |
 | A train stands on it only in part | The train goes to the middle first, turns with the deck, and stands there |
 | A train that fell off its track lies on it | Nothing |
+| A train with three wagons or more is on it, which is longer than the deck | It drives across without stopping, and the deck turns once it is gone. If it is parked there, nothing happens. |
 
-A train that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
+A train of up to two wagons that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
 
 **Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
@@ -60,13 +61,15 @@ A train that is dropped on the turntable stands in the middle. Where the deck do
 
 ## Trains that meet
 
-At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds.
+At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, it does not go back, but follows. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
+
+A train never drives into itself. One that is too long for its loop stops before its own end, also with crashes on, and goes back like before another train.
 
 **Crashes on or off:** touch Board's settings button at the top right, then "Turn crashes on" or "Turn crashes off". Board remembers it in `user://settings.cfg`, with the sound.
 
 With crashes on, no train waits for another. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
 
-A train lands on the nearest free floor: not on track, toys or other trains, and not below a box, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button at the lower left shows it too.
+Each car lands on the nearest free floor, and with a fast train in the crash up to two cells further away: not on track, toys or other trains, and not below a box, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button at the lower left shows it too.
 
 When crashes are turned off while two trains share a piece of track, the first one stays, and the other tumbles off.
 
@@ -79,9 +82,15 @@ Every train on the track has a button in its color at the side of the screen. A 
 | In the menu | What it does |
 |---|---|
 | The train between two arrows | Sends the train the other way. The green arrow is at the end that goes ahead. A train that drives brakes first, and one that stands stays there and starts in the new direction. Nothing turns around: the engine pushes the wagons. |
+| Lever | Four steps: stop, slow, normal and fast. The knob and the color show the step. A tap on a step sets it at once, and a finger can slide along. |
+| Minus and plus | Take the last wagon off, or hang one more on the end, none to five. The picture between them shows how many there are. Plus is pale while there is no free track behind the train for one more. |
 | Horn | Blows a steam whistle, once short and once long |
 | Bell | Rings four times |
 | Cross | Deselects the train and closes the menu |
+
+**Speed.** Slow is 1 cell in a second, normal 2 and fast 3.5 (`SPEEDS` in `feel.gd`). Each train keeps its step when the menu closes, when someone lifts it and puts it back, and after a restart. A tap on a train and the lever do the same: a tap that stops it moves the lever to stop, where a ring marks the old step, and the next tap sends it off at that step. A train that is parked stays where it is and does not turn round by itself. After a restart all trains are parked, as before.
+
+**Wagons.** A new train from the box has two. A train keeps its wagons in a hand, but it needs enough track to land: 5.5 cells with five wagons. In the box it becomes a new one again.
 
 The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap on the horn cuts off the horn that still sounds and begins it again, for all trains, and so does the bell. So many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
 
@@ -97,12 +106,13 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 |---|---|
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away, or a piece is erased | a knock |
-| A tap starts a train | a short wooden whistle |
+| A wagon is hung on, or taken off | a click, or a knock |
+| A tap or the lever starts a train | a short wooden whistle |
 | A finger comes down on the horn | a steam whistle with three tones at once, a short blow and a long one, 2.2 seconds |
 | A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
 | A train hits the end of the track | a bump |
 | Trains crash | a knock |
-| Trains drive | one quiet rolling for the whole table, fuller with more trains, silent when all stand |
+| Trains drive | one quiet rolling for the whole table, fuller with more trains, higher with fast ones and lower with slow ones, silent when all stand |
 
 Many pieces laid at once are one click, and clicks that follow each other fast are softer. The numbers for that are in `feel.gd`.
 

@@ -32,7 +32,7 @@ var _taps := 0
 var _crashes := 0
 var _erases := 0
 var _holding := []
-## By train: {goes, waits}.
+## By train: {goes, waits, wagons}.
 var _trains := {}
 var _rolling := 0.0
 
@@ -84,11 +84,11 @@ func follow(hands: Hands, delta: float, is_heard: bool) -> void:
 	var is_new := hands != _table
 	_table = hands
 	if not is_on or is_resting or not is_heard:
-		return _roll(0, delta)
+		return _roll([], delta)
 	if not is_new:
 		for sound in heard:
 			_play(sound)
-	_roll(hands.trains.all.filter(func(train): return train.speed > 0).size(), delta)
+	_roll(hands.trains.all.filter(func(train): return train.speed > 0), delta)
 
 func _changes(hands: Hands) -> Array:
 	var heard := []
@@ -115,8 +115,10 @@ func _changes(hands: Hands) -> Array:
 	var before := _trains
 	_trains = {}
 	for train in hands.trains.all:
-		var was: Dictionary = before.get(train, {"goes": false, "waits": false})
-		_trains[train] = {"goes": train.goes, "waits": train.waits > 0}
+		var was: Dictionary = before.get(train, {"goes": false, "waits": false, "wagons": train.wagons})
+		_trains[train] = {"goes": train.goes, "waits": train.waits > 0, "wagons": train.wagons}
+		if train.wagons != was.wagons:
+			heard.append("click" if train.wagons > was.wagons else "knock")
 		if train.goes and not was.goes:
 			heard.append("whistle")
 		# A train that waits for another one has not hit anything, and waits longer.
@@ -142,9 +144,12 @@ func _play(sound: String) -> void:
 	player.pitch_scale = randf_range(0.96, 1.04)
 	player.play()
 
-func _roll(moving: int, delta: float) -> void:
-	_rolling = move_toward(_rolling, sqrt(float(moving) / Trains.MOST), delta / Feel.ROLL_FADE)
+func _roll(moving: Array, delta: float) -> void:
+	_rolling = move_toward(_rolling, sqrt(float(moving.size()) / Trains.MOST), delta / Feel.ROLL_FADE)
 	var player: AudioStreamPlayer = players.roll
+	if moving:
+		var pitch: float = moving.map(func(train): return Feel.ROLL_PITCHES[train.pace]).reduce(func(sum, it): return sum + it) / moving.size()
+		player.pitch_scale = move_toward(player.pitch_scale, pitch, delta / Feel.ROLL_FADE)
 	if _rolling > 0:
 		player.volume_linear = _rolling
 		if not player.playing:
