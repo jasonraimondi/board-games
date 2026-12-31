@@ -1,16 +1,26 @@
 # Rune & Rook
 
-Wizard chess and checkers for two players on one screen. The statues walk to their squares and smash whatever they capture. Switch games with the Chess and Checkers buttons.
+Wizard chess and checkers for two players on one screen. The statues walk to their squares and smash whatever they capture.
 
-## Browser
+[![Chess in the middle of a game: dark and light stone statues on a green and sand board. A light bishop is chosen, and glowing dots mark the squares it can go to.](../docs/screenshots/rune-rook/2026-12-31-01-chess.webp)](../docs/screenshots/rune-rook/2026-12-31-01-chess.webp)
 
-Use Node 24 or newer. Run `npm ci`, then `npm run dev` and open the local URL Vite prints. Click or tap a statue, then a glowing square. `npm test` checks the rules of both games. `npm run build` produces a static site in `dist/` with relative asset URLs.
+<p>
+  <a href="../docs/screenshots/rune-rook/2026-12-31-02-checkers.webp"><img src="../docs/screenshots/rune-rook/2026-12-31-02-checkers.webp" width="49%" alt="Checkers on the same board, with round stones that carry a rune. It is the turn of the dark side."></a>
+</p>
+
+[Date and version of these pictures](../docs/screenshots/README.md#rune--rook)
+
+**How to play:** tap a statue, then a glowing square. Switch games with the Chess and Checkers buttons.
 
 ## Rules
 
 Chess has castling, en passant, promotion, check, checkmate and stalemate. The game also ends in a draw on the third repeat of a position, after fifty moves each without a capture or pawn move, or when neither side has enough pieces left.
 
 Checkers follows the American rules. Obsidian, the dark side, moves first. Captures are mandatory, a stone must finish its chain of jumps, and being crowned ends the turn. A side with no moves loses. Forty moves each without a capture or an advance is a draw.
+
+## Browser
+
+Use Node 24 or newer. Run `npm ci`, then `npm run dev` and open the local URL Vite prints. Click or tap a statue, then a glowing square. `npm test` checks the rules of both games. `npm run build` produces a static site in `dist/` with relative asset URLs.
 
 ## Board
 
