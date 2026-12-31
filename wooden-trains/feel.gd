@@ -61,6 +61,14 @@ const TURN_BACK_AFTER := 1.0
 ## touch where two tight curves meet.
 const KEEP_OFF := 0.17
 const WAIT_FOR_TRAIN := 2.0
+## At a switch that alternates, a train that waits for another one looks again after this time whether it can go on. If the switch is
+## free but trains keep coming from beyond it, it goes back after the longer one.
+const SWITCH_LOOKS := 0.2
+const SWITCH_PATIENCE := 20.0
+## It waits there for a train that comes toward it only if that one can be there within this time.
+const SWITCH_SEES := 15.0
+## It follows another train into a dead end only if that is at least this many cells long and has room for both.
+const NEAR_END := 12.0
 ## It waits longer for a turntable or a drawbridge, so that someone has time to tap it.
 const WAIT_AT_GATE := 5.0
 ## A quarter turn of a turntable, and a drawbridge from closed to open.

@@ -75,6 +75,7 @@ The boxes beside the trains hold all pieces that a finger does not draw. The fou
   - It moves once for each train, however long, and never below one. If a second train is on it before the first is off, as can happen with crashes on, it moves after the second.
   - A train that comes out of a branch still sets the switch to that branch, and once it is gone the switch goes on from there. So one train that goes back and forth visits one branch after the other.
   - A train that turns back on the switch leaves it as it is.
+  - Trains that meet there pass each other if there is room: see [Trains that meet](#trains-that-meet). For that, the switch can go to another way than the one that it shows, before the train is on it. It goes on from that way as usual. With two ways, the next train gets the first one again.
   - A tap on the switch sets it by hand as before, and it goes on from there.
   - The button lies on the nearest free cell that is not the home of an animal or a person, and only if there is none within three cells, on a road or a toy. One that walks can pass below it. With track all around, a switch has no button. Only a tap is for the button: a finger that goes on from there draws or slides the floor. It is saved with the table.
 - **Cross:** one piece with four ends and red corners. Drop it onto a straight, and draw a new track out of its open sides, or draw a line over it. On a curve or a bend, where no other track can go through, it goes to the nearest straight.
@@ -150,6 +151,17 @@ The parts move in the vertex shader `wood.gdshader`, so the game does no work fo
 ## Trains that meet
 
 At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, it does not go back, but follows. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
+
+**At a switch that alternates** (yellow button), with crashes off, a train goes on forward if it can:
+
+- If another train is just leaving the switch, it waits until that one is gone, and then goes on. A train behind it waits too.
+- If another train is in the way that the switch shows, and another way is free, the switch goes to the free way and the train drives in there. So two trains pass each other at a passing loop with such a switch at both ends. One that wants to come out of a branch waits in it while another comes toward it and can be there within 15 seconds (`SWITCH_SEES` in `feel.gd`).
+- A way is free if the whole train fits in behind the switch, before the next switch that alternates or a train that stands there, and if no train comes toward it from there. A train that is longer than the loop needs free track beyond it too. A dead end that is too short is not free, nor is a short one from which another train will soon come back. If no way is quite free, one with a train far away in it is better than none.
+- If trains wait for each other in a circle, one of them goes back, and the others go on. It is the one that has not gone back for the longest time, so each has its turn, and at first one with free track behind it.
+- If the only trains in the way are parked or lie beside the track, it drives as before: up to them, and then back after two seconds.
+- If more and more trains come toward it, it goes back after about 20 seconds (`SWITCH_PATIENCE`).
+
+Everywhere else, and at switches that do not alternate, two trains that meet both go back.
 
 A train never drives into itself. One that is too long for its loop stops before its own end, also with crashes on, and goes back like before another train.
 

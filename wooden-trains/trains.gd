@@ -19,6 +19,10 @@ const AXLE := 0.25
 ## What touches another car.
 const CAR_SIZE := Vector2(CAR, 0.34)
 
+## What a train finds in a way beyond a switch that alternates: no room for all of it, a train that comes toward it but is still far
+## away, room until it must wait behind one that stands, or none of these.
+enum { BLOCKED, MEETS, HAS_ROOM, CLEAR }
+
 class Train:
 	## The pieces under the train, from the engine back. Each is Vector2i(id, way), as Layout.next gives it.
 	var track: Array[Vector2i] = []
@@ -35,6 +39,14 @@ class Train:
 	var is_at_gate := false
 	var speed := 0.0
 	var waits := 0.0
+	## While it waits: the train in its way, if any, and whether it waits for that one at a switch that alternates.
+	var held_by: Train = null
+	var is_at_switch := false
+	## How long it has waited there, and when it last went back for another train, as a number that grows with each time.
+	var waited := 0.0
+	var gave_way := 0
+	## By id of a piece that it has claimed ahead, the way in which it will go over it.
+	var ahead := {}
 	var color := 0
 	var wagons := 2
 	## As numbered in Stock.
@@ -85,6 +97,7 @@ var loose: Array[Train] = []
 var crashes := false
 ## Changes with every crash.
 var crashes_version := 0
+var _times_given := 0
 ## Gives the part of the floor that is seen, empty if all of it is, and the places on it that something on the screen covers.
 var seen_floor := func() -> Array: return [Rect2(), []]
 
@@ -93,6 +106,7 @@ func _init(on: Layout) -> void:
 	layout.loose_trains = loose
 
 func clear() -> void:
+	all.map(_forget_wait)
 	all.clear()
 	loose.clear()
 	layout.busy.clear()
@@ -154,6 +168,8 @@ func remove(train: Train) -> void:
 	loose.erase(train)
 	train.way = train.heads()
 	train.turns = false
+	train.ahead.clear()
+	_forget_wait(train)
 	_let_go(train)
 	if crashes:
 		_claim_anew()
@@ -210,6 +226,12 @@ func _turn_if_still(train: Train) -> void:
 		train.way = -train.way
 		train.turns = false
 		train.waits = 0
+		_forget_wait(train)
+
+func _forget_wait(train: Train) -> void:
+	train.held_by = null
+	train.is_at_switch = false
+	train.waited = 0
 
 ## With crashes, trains can share a piece. Those that do when it ends could never pass each other, so only the first stays on it.
 func let_crash(is_on: bool) -> void:
@@ -473,9 +495,17 @@ func _drive(train: Train, delta: float) -> void:
 	if train.waits > 0 and (not train.goes or train.is_at_gate and not layout.is_closed(layout.next(_joint_ahead(train)))):
 		train.waits = 0
 	if train.waits > 0:
+		var looks := floori(train.waits / Feel.SWITCH_LOOKS)
 		train.waits -= delta
-		if train.waits <= 0:
+		train.waited += delta
+		if train.is_at_switch and floori(train.waits / Feel.SWITCH_LOOKS) != looks and _room(train, _look_ahead(train)) > 0.001:
+			train.waits = 0
+		elif train.waits <= 0 and _goes_back(train):
 			train.way = -train.way
+			if train.held_by:
+				_times_given += 1
+				train.gave_way = _times_given
+			_forget_wait(train)
 		return
 	var to_middle := _to_middle_of_table(train)
 	var drives := (train.goes or to_middle < INF) and not train.turns
@@ -486,11 +516,10 @@ func _drive(train: Train, delta: float) -> void:
 		return
 	var way := _look_ahead(train)
 	train.is_at_gate = layout.is_closed(way.end)
-	var keeps_off: bool = way.end.x > 0
-	if way.room < INF and not way.end.x:
-		# On a curve, a corner of a car that stands behind the end can reach over it.
-		keeps_off = loose.any(func(other): return other.cells.has(Kinds.cell_ahead(way.joint)))
-	var room := minf(maxf(0, way.room - (Feel.KEEP_OFF if keeps_off else 0.0)), to_middle)
+	# The front can come onto a switch in this step, before the train claims it.
+	if not crashes and way.pieces and not _is_under(train, way.pieces[0].x):
+		layout.set_way(way.pieces[0])
+	var room := minf(_room(train, way), to_middle)
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
 	train.gone += step * train.way
@@ -498,11 +527,59 @@ func _drive(train: Train, delta: float) -> void:
 		_forward(train, step)
 	else:
 		_backward(train, step)
+	if step > 0:
+		_forget_wait(train)
 	if room - step < 0.0001:
 		train.speed = 0
 		if to_middle == INF and not _is_left_free(way.end.x):
 			train.waits = Feel.WAIT_AT_GATE if train.is_at_gate else Feel.WAIT_FOR_TRAIN if way.end.x else Feel.TURN_BACK_AFTER
+			train.held_by = way.by if way.by or not way.end.x else _taker(way.end.x, train)
+			train.is_at_switch = not crashes and train.held_by != null and _is_at_switch(train, way.end.x)
 		_turn_if_still(train)
+
+## How far a train can go on this way, as _look_ahead() gives it, before it must stop.
+func _room(train: Train, way: Dictionary) -> float:
+	var keeps_off: bool = way.end.x > 0
+	if way.room < INF and not way.end.x:
+		# On a curve, a corner of a car that stands behind the end can reach over it.
+		keeps_off = loose.any(func(other): return other.cells.has(Kinds.cell_ahead(way.joint)))
+	return maxf(0, way.room - (Feel.KEEP_OFF if keeps_off else 0.0))
+
+## Whether a train that found this piece taken stands before a switch that alternates, or on one, or behind a train that waits at one.
+func _is_at_switch(train: Train, end: int) -> bool:
+	return _alternates(end) or train.track.any(func(entry): return _alternates(entry.x)) \
+		or train.held_by.is_at_switch and _tail(train.held_by).x == end
+
+func _alternates(id: int) -> bool:
+	return layout.pieces[id].get("alternates", false)
+
+## Whether a train that has waited long enough gives way. At a switch that alternates, it waits until the other one is gone. Only if
+## trains there wait for each other in a circle, one of them goes back: the one that has not done so for the longest time. If trains
+## keep coming, it does not wait for ever before a switch that is free.
+func _goes_back(train: Train) -> bool:
+	if not train.is_at_switch or not train.held_by.goes:
+		return true
+	if train.waited > Feel.SWITCH_PATIENCE and not _taker(layout.next(_joint_ahead(train)).x, train):
+		return true
+	var circle: Array[Train] = [train]
+	var next := train.held_by
+	while next and next.goes and next.speed == 0 and next not in circle:
+		circle.append(next)
+		next = next.held_by
+	return next == train and circle.all(func(other): return other == train or _gives_way_before(train, other))
+
+## Of two that never did, the one that waits at no switch goes back, as everywhere, or the one with free track behind it.
+func _gives_way_before(train: Train, other: Train) -> bool:
+	if train.gave_way != other.gave_way:
+		return train.gave_way < other.gave_way
+	if train.is_at_switch != other.is_at_switch:
+		return other.is_at_switch
+	var is_free := _is_free_behind(train)
+	return is_free if is_free != _is_free_behind(other) else all.find(train) < all.find(other)
+
+func _is_free_behind(train: Train) -> bool:
+	var behind := layout.next(_near(train.track.back()) if train.way > 0 else layout.far_joint(train.track[0]))
+	return behind.x > 0 and not layout.is_closed(behind) and not _is_taken(behind.x, train)
 
 ## By id, the seconds until a train comes to each piece, for all that one reaches soon if nothing stops it.
 func arrivals() -> Dictionary:
@@ -528,7 +605,7 @@ func arrivals() -> Dictionary:
 	return found
 
 ## The free way ahead, as far as the train needs it to brake: the pieces on it, the length of it, or INF if it goes on beyond that, the
-## piece that ends it, if any, and the joint before that one.
+## piece that ends it, if any, the joint before that one, and the train for which it waits before a switch that is free.
 func _look_ahead(train: Train) -> Dictionary:
 	var pieces: Array[Vector2i] = []
 	var under := train.track.duplicate()
@@ -542,12 +619,83 @@ func _look_ahead(train: Train) -> Dictionary:
 	while room <= speed * speed / (2 * Feel.BRAKE) + Feel.KEEP_OFF:
 		var entry := layout.next(joint)
 		if not entry.x or layout.is_closed(entry) or not crashes and _is_taken(entry.x, train) or _meets_itself(train, entry, under):
-			return {"pieces": pieces, "room": room, "end": entry, "joint": joint}
+			return {"pieces": pieces, "room": room, "end": entry, "joint": joint, "by": null}
+		if not crashes and _alternates(entry.x) and not train.ahead.has(entry.x) and not _is_under(train, entry.x):
+			var over := _way_over(train, entry)
+			if over.by:
+				return {"pieces": pieces, "room": room, "end": entry, "joint": joint, "by": over.by}
+			entry = over.entry
 		pieces.append(entry)
 		under.push_front(entry)
 		room += _length(entry)
 		joint = layout.far_joint(entry)
-	return {"pieces": pieces, "room": INF, "end": Vector2i.ZERO, "joint": joint}
+	return {"pieces": pieces, "room": INF, "end": Vector2i.ZERO, "joint": joint, "by": null}
+
+## The way that a train takes over a free switch that alternates, or in `by` the train for which it waits before it. From the stem it
+## takes the way that is shown, unless a train is in it and another way is better.
+func _way_over(train: Train, shown: Vector2i) -> Dictionary:
+	var best := shown
+	var most := BLOCKED
+	var waits_for: Train = null
+	for i in Kinds.ways(layout.pieces[shown.x].kind) if shown == Vector2i(shown.x, layout.pieces[shown.x].way + 1) else 1:
+		var entry := Vector2i(shown.x, (shown.y - 1 + i) % Kinds.ways(layout.pieces[shown.x].kind) + 1) if i else shown
+		var found := _beyond(train, entry)
+		# Where no train is, it goes as shown, also into a branch that is too short for it.
+		var is_free: int = CLEAR if i == 0 and found.is_short else found.is_free
+		if is_free > most:
+			most = is_free
+			best = entry
+		if found.by and found.by.goes and (not waits_for or found.by.speed > waits_for.speed):
+			waits_for = found.by
+	return {"entry": best, "by": waits_for if most == BLOCKED else null}
+
+## Whether a train that drives over this switch gets off it completely, by what lies beyond, up to the next switch that alternates
+## before which it can stand. BLOCKED also if a train comes from there, because the two would meet with no switch between them.
+func _beyond(train: Train, over: Vector2i) -> Dictionary:
+	var needs := train.length() + Feel.KEEP_OFF
+	var is_free := CLEAR
+	var before: Train = null
+	var room := 0.0
+	var seen := {}
+	var joint := layout.far_joint(over)
+	while true:
+		var entry := layout.next(joint)
+		if not entry.x or layout.pieces[entry.x].kind in Kinds.MOVING and layout.is_closed(entry):
+			# One that drives ahead into a dead end nearby soon comes back.
+			if before and room < maxf(Feel.NEAR_END, needs + before.length()):
+				return {"is_free": BLOCKED, "is_short": false, "by": before}
+			break
+		if entry.x == over.x or seen.has(entry):
+			break
+		seen[entry] = true
+		var other := _taker(entry.x, train)
+		if other or layout.has_loose_train(entry.x):
+			var goes := _way_on(other, entry.x) if other and other.goes else Vector2i.ZERO
+			if goes and layout.far_joint(goes) == layout.far_joint(_back(entry)):
+				var is_near := room < maxf(needs, Feel.SPEEDS[other.pace] * Feel.SWITCH_SEES)
+				return {"is_free": BLOCKED if is_near else MEETS, "is_short": false, "by": other}
+			if goes and layout.far_joint(goes) == layout.far_joint(entry):
+				before = other
+			if not other or not other.goes or other.speed == 0:
+				if room < needs:
+					return {"is_free": BLOCKED, "is_short": false, "by": other}
+				is_free = HAS_ROOM
+		if room >= needs and _alternates(entry.x):
+			break
+		room += _length(entry)
+		joint = layout.far_joint(entry)
+	var is_short := room < needs
+	return {"is_free": BLOCKED if is_short else is_free, "is_short": is_short, "by": null}
+
+## The way in which a train goes over a piece that it is on or has claimed ahead, or nothing.
+func _way_on(train: Train, id: int) -> Vector2i:
+	for entry in train.track:
+		if entry.x == id:
+			return entry if train.heads() > 0 else _back(entry)
+	return train.ahead.get(id, Vector2i.ZERO)
+
+func _is_under(train: Train, id: int) -> bool:
+	return train.track.any(func(entry): return entry.x == id)
 
 ## Whether a train that comes onto this piece finds its own other end there. `under` has the pieces behind it, the nearest first.
 func _meets_itself(train: Train, entry: Vector2i, under: Array[Vector2i]) -> bool:
@@ -565,7 +713,7 @@ func _meets_itself(train: Train, entry: Vector2i, under: Array[Vector2i]) -> boo
 ## Whether a train is just driving off this piece, so that one behind it needs no other way.
 func _is_left_free(id: int) -> bool:
 	var other: Train = layout.busy.get(id)
-	return other != null and other.speed > 0 and (other.track.back() if other.way > 0 else other.track[0]).x == id
+	return other != null and other.speed > 0 and _tail(other).x == id
 
 ## How far a train still goes until it stands in the middle of a turntable that someone tapped, or INF if it is not on its way there
 ## or is longer than the deck.
@@ -579,6 +727,10 @@ func _to_middle_of_table(train: Train) -> float:
 ## The piece below the end that goes ahead.
 func _head(train: Train) -> Vector2i:
 	return train.track[0] if train.way > 0 else train.track.back()
+
+## The piece below its other end.
+func _tail(train: Train) -> Vector2i:
+	return train.track.back() if train.way > 0 else train.track[0]
 
 func _to_joint(train: Train) -> float:
 	return maxf(0, _length(train.track[0]) - train.at if train.way > 0 else _covered(train) - train.length())
@@ -686,10 +838,14 @@ func _claim_track(train: Train) -> void:
 
 func _claim_ahead(train: Train) -> void:
 	if train.speed == 0:
+		train.ahead.clear()
 		return
-	for entry in _look_ahead(train).pieces:
+	var pieces: Array[Vector2i] = _look_ahead(train).pieces
+	train.ahead.clear()
+	for entry in pieces:
 		if _is_taken(entry.x, train):
 			return
+		train.ahead[entry.x] = entry
 		# Not a switch that its own end is still on.
 		if not layout.busy.has(entry.x):
 			_take(train, entry)
@@ -701,6 +857,13 @@ func _take(train: Train, entry: Vector2i) -> void:
 ## By another train than this one, also one that crosses here, or by a loose train that stands there.
 func _is_taken(id: int, by: Train = null) -> bool:
 	return layout.busy.get(id, by) != by or layout.busy.get(layout.across(id), by) != by or layout.has_loose_train(id)
+
+## The other train that has this piece, or the one that crosses it here.
+func _taker(id: int, by: Train) -> Train:
+	for place in [id, layout.across(id)]:
+		if layout.busy.has(place) and layout.busy[place] != by:
+			return layout.busy[place]
+	return null
 
 func _let_go(train: Train) -> void:
 	for id in layout.busy.keys():
