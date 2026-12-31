@@ -19,8 +19,8 @@ const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
 const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
-## Roads have tests of their own.
-static var KINDS := Kinds.ALL.keys().filter(func(kind): return kind != "street")
+## Roads and water have tests of their own.
+static var KINDS := Kinds.ALL.keys().filter(func(kind): return kind not in ["street", "water"])
 static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
 
 var check := preload("res://tests/check.gd").new()

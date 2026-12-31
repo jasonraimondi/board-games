@@ -7,13 +7,15 @@ const Feel := preload("res://feel.gd")
 const PLACES: Array[Rect2] = [Rect2(128, 228, 112, 552), Rect2(1680, 228, 112, 552)]
 ## Above them, the track piece that people pick to draw track. Board cannot tell whose finger it is, so the pick is for all.
 const TRACKS: Array[Rect2] = [Rect2(128, 116, 112, 104), Rect2(1680, 116, 112, 104)]
-## The same for the piece of road, right above that. Only one of the two is picked at a time.
+## The same for the piece of road, right above that. Only one of them is picked at a time.
 const ROADS: Array[Rect2] = [Rect2(128, 4, 112, 104), Rect2(1680, 4, 112, 104)]
+## And for water, beside the track piece.
+const WATERS: Array[Rect2] = [Rect2(8, 100, 112, 104), Rect2(1800, 100, 112, 104)]
 ## The first toy of a group is also the picture on its tab.
 const GROUPS := [
 	["tight_curve", "short_left", "short_right", "wide_curve", "switch_left", "switch_right", "switch_y", "switch_three", "cross"],
 	["bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "station", "road", "end_stop"],
-	["tree", "house", "barn", "windmill", "pond", "fence", "round_tree", "bush", "car"],
+	["tree", "house", "barn", "windmill", "pond", "fence", "round_tree", "bush", "car", "boat"],
 	["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer", "conductor", "girl"],
 ]
 const TAB_HEIGHT := 72.0
@@ -26,6 +28,7 @@ var shown := [0, 0]
 var slid := [0.0, 0.0]
 var is_track_picked := false
 var is_road_picked := false
+var is_water_picked := false
 ## By finger in a list: {box, kind, from, at, slides}.
 var _touches := {}
 
@@ -43,11 +46,16 @@ static func buttons() -> Dictionary:
 			found["tab %d %d" % [box, group]] = tab(box, group)
 		found["track %d" % box] = TRACKS[box]
 		found["road %d" % box] = ROADS[box]
+		found["water %d" % box] = WATERS[box]
 	return found
 
 func pick(button: String) -> void:
 	is_track_picked = button.begins_with("track ") and not is_track_picked
 	is_road_picked = button.begins_with("road ") and not is_road_picked
+	is_water_picked = button.begins_with("water ") and not is_water_picked
+
+func is_any_picked() -> bool:
+	return is_track_picked or is_road_picked or is_water_picked
 
 ## Tabs are small. One that is shown already gives the next, so that a finger that misses still changes the list.
 func press(button: String) -> void:

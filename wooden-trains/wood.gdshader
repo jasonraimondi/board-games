@@ -38,6 +38,7 @@ const int HAND = 14;
 const int LAMP = 15;
 const int ALARM = 16;
 const int OTHER_ALARM = 17;
+const int SEA = 18;
 
 vec3 turned(vec3 from, vec3 axis, float angle) {
 	return from * cos(angle) + cross(axis, from) * sin(angle) + axis * dot(axis, from) * (1.0 - cos(angle));
@@ -50,6 +51,7 @@ varying float on_screen;
 #endif
 
 void vertex() {
+	bool is_sea = false;
 	if (clock >= 0.0) {
 		int motion = int(CUSTOM0.x + 0.5);
 		if (motion > 0) {
@@ -102,12 +104,20 @@ void vertex() {
 			} else if (motion == ALARM || motion == OTHER_ALARM) {
 				COLOR.rgb *= 1.0 + way * 2.6 * smoothstep(-0.4, 0.4, sin(clock * 5.2) * (motion == ALARM ? 1.0 : -1.0));
 			}
+			if (motion == SEA) {
+				// Cells of water that lie side by side are one, so the grain and the light go on from each to the next.
+				vec2 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+				UV = at;
+				COLOR.rgb *= 1.0 + 0.05 * sin(at.x * 0.9 + at.y * 0.6 + clock * 0.7);
+				is_sea = true;
+			}
 			if (angle != 0.0) {
 				VERTEX = middle + turned(from, axis, angle);
 				NORMAL = turned(NORMAL, axis, angle);
 			}
 		}
-		for (int i = 0; i < 4; i++) {
+		// A lake does not hop, or its cells would come apart.
+		for (int i = 0; i < 4 && !is_sea; i++) {
 			float age = clock - knocks[i].z;
 			if (age < KNOCK_TIME) {
 				float away = distance(knocks[i].xy, MODEL_MATRIX[3].xz) / KNOCK_REACH;

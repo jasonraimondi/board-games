@@ -15,6 +15,7 @@ extends RefCounted
 ## A street is a cell of road for cars. Its way has a bit for each side, by heading, where it goes on. Its turn says where it lies: 0
 ## or 1 only along x or y, so that track can cross it, and 2 with a corner or a junction. STREET keeps the wide curve and other
 ## streets out. The road crossing leaves only the ground across it free, which nothing but a street can use alone.
+## Water has a layer of its own, WATER, so that track and roads can lie over it. All that must stand on dry floor has that layer too.
 
 const Scenery := preload("res://scenery.gd")
 const Sizes := preload("res://sizes.gd")
@@ -33,6 +34,9 @@ const RADII := {"curve": CURVE_RADIUS, "curve_left": CURVE_RADIUS, "tight_curve"
 const DECK := 2
 const RIM := 3
 const STREET := 5
+const WATER := 6
+## Track that is no line but a building, which cannot stand in water.
+const DRY := ["tunnel", "station", "turntable"]
 ## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.
 const SHARED := {"curve": [Vector2i(1, 0), [0, 1]], "wide_curve": [Vector2i(1, 1), [RIM, RIM + 1, STREET]]}
 ## By kind of bridge, its cells that have a deck.
@@ -191,6 +195,11 @@ const OWN := {
 		"ends": [],
 		"middle": Vector2.ZERO,
 	},
+	"water": {
+		"cells": [Vector2i(0, 0)],
+		"ends": [],
+		"middle": Vector2.ZERO,
+	},
 	"tree": {
 		"cells": [Vector2i(0, 0)],
 		"ends": [],
@@ -252,6 +261,10 @@ static func layers(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 	var all := cells(kind, cell, turn)
 	var along := [turn % 2, RIM + turn % 2]
 	for i in all.size():
+		if _is_dry(kind, i):
+			found.append(Vector3i(all[i].x, all[i].y, WATER))
+		if kind == "water":
+			continue
 		if kind in ["street", "road"]:
 			for layer in [[0, STREET], [1, STREET], [0, 1, STREET], [0, 1, STREET]][turn] if kind == "street" else along + [RIM + 1 - turn % 2]:
 				found.append(Vector3i(all[i].x, all[i].y, layer))
@@ -260,6 +273,12 @@ static func layers(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 		for layer in along if kind == "straight" else along + [DECK] if is_deck(kind, i) else SHARED[kind][1] if is_shared else [0, 1, RIM, RIM + 1]:
 			found.append(Vector3i(all[i].x, all[i].y, layer))
 	return found
+
+## Whether no water can be in this cell of a piece, or whether it is the water. A river can run below the leaves of a drawbridge.
+static func _is_dry(kind: String, number: int) -> bool:
+	if kind == "drawbridge":
+		return number != 1
+	return kind in DRY or kind != "street" and ALL[kind].ends.is_empty()
 
 static func ends(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 	var found: Array[Vector3i] = []

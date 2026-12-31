@@ -79,7 +79,7 @@ func _numbers() -> void:
 	for name in found:
 		wanted[name] = (Shapes as Script).get_script_constant_map().get(name)
 	check.same(found, wanted, "the shader and the meshes mean the same by each number")
-	check.same(found.size(), Shapes.OTHER_ALARM, "and the shader knows all of them")
+	check.same(found.size(), Shapes.SEA, "and the shader knows all of them")
 	for shader in ["wood", "smoke"]:
 		check.yes(not RegEx.create_from_string("\\bTIME\\b").search(load("res://%s.gdshader" % shader).code), "%s has the clock of the game, which stops with it" % shader)
 

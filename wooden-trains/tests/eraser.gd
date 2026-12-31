@@ -176,7 +176,7 @@ func _each_kind() -> void:
 	for kind in Kinds.ALL:
 		main.hands.layout.put(kind, Vector2i(7, 5), 0)
 		_frame()
-		var shape: String = "street_alone" if kind == "street" else kind
+		var shape: String = "street_alone" if kind == "street" else "water 0 0" if kind == "water" else kind
 		var place := Vector2(7.5, 5.5) if Kinds.ALL[kind].ends else Vector2(7, 5) + Kinds.middle(kind, 0)
 		var finger := _take_eraser(_seen(place, 0.3 if Kinds.TALL.has(kind) else 0.0))
 		check.same([main.hands.layout.pieces.size(), _count(main.view._track, shape), _count(main.view._preview, shape), _count(main.view._outline, kind)], [1, 0, 1, 1], "a %s below the finger is pale, in a frame" % kind)

@@ -25,6 +25,8 @@ static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "st
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1"]
 ## The shapes of a road that turns or ends, and a level crossing.
 static var ROAD_SHAPES := Shapes.STREETS.keys().slice(1) + ["level"]
+## What lies on water, or between it and what goes over it.
+static var OVER_WATER := ["waves", "railing"] + Kinds.ALL.keys().filter(func(kind): return Kinds.paths[kind] and not _spans_water(kind)).map(func(kind): return "planks " + kind)
 ## A turntable and a drawbridge on the table are drawn as these.
 const PARTS := ["tray", "deck", "banks", "banks 1", "leaf", "arm"]
 ## The most of a toy box that a toy fills, in cells of the first zoom, and how it is on a tab.
@@ -90,6 +92,7 @@ var _toys_shown := []
 ## The bright floor below the track piece of each box, while it is picked.
 var _picked: Array[MeshInstance3D] = []
 var _picked_road: Array[MeshInstance3D] = []
+var _picked_water: Array[MeshInstance3D] = []
 var _erasers: Array[MeshInstance3D] = []
 var _shown := []
 ## By shape, the poses of the pieces that were drawn last, without animals and cars on roads.
@@ -139,6 +142,13 @@ func _ready() -> void:
 			_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind != "crossing":
 			_held[kind] = _many(_track[kind].multimesh.mesh, _painted, 16, STANDING)
+	for shape in Shapes.water_shapes():
+		_track[shape] = _many(Shapes.piece(shape), _alive, 16, FLAT)
+		_track[shape].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_preview[shape] = _many(_track[shape].multimesh.mesh, _pale, 16, STANDING)
+		_preview[shape].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for shape in OVER_WATER:
+		_track[shape] = _many(Shapes.piece(shape), _alive if shape == "waves" else _lying, 16, FLAT)
 	for part in PARTS:
 		_track[part] = _many(Shapes.piece(part), _lying, 16, STANDING)
 	_drivers = _many(Shapes.piece("car"), _alive, 16, STANDING, true)
@@ -284,6 +294,10 @@ func add_toy_boxes() -> void:
 		_add_box(place)
 		_picked_road.append(_add_plate(place.grow(-6), Paint.PICKED))
 		_add_toy("street", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
+	for place in Boxes.WATERS:
+		_add_box(place)
+		_picked_water.append(_add_plate(place.grow(-6), Paint.PICKED))
+		_add_toy("water", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
 	for box in Eraser.PLACES.size():
 		_add_box(Eraser.PLACES[box])
 		var eraser := _flat(Shapes.eraser())
@@ -300,7 +314,7 @@ func show_erasers(eraser: Eraser) -> void:
 		_erasers[box].position = _on_tray(eraser.middle(box)) + Vector3(0, height, height * tan(TableCamera.TILT))
 
 func show_toys(boxes: Boxes) -> void:
-	var now := [boxes.shown, boxes.slid, boxes.is_track_picked, boxes.is_road_picked]
+	var now := [boxes.shown, boxes.slid, boxes.is_track_picked, boxes.is_road_picked, boxes.is_water_picked]
 	if now == _toys_shown:
 		return
 	_toys_shown = now.duplicate(true)
@@ -308,6 +322,8 @@ func show_toys(boxes: Boxes) -> void:
 		plate.visible = boxes.is_track_picked
 	for plate in _picked_road:
 		plate.visible = boxes.is_road_picked
+	for plate in _picked_water:
+		plate.visible = boxes.is_water_picked
 	for box in _toy_boxes.size():
 		var list := Boxes.list(box)
 		for group in _toy_boxes[box].size():
@@ -471,6 +487,15 @@ func _show_track(hands: Hands) -> void:
 	for id in hands.layout.pieces:
 		if not leaving.has(id) and not hands.layout.walkers.has(id) and not hands.layout.cars.has(id):
 			var piece: Dictionary = hands.layout.pieces[id]
+			lying.append_array(_over_water(hands.layout, id))
+			if piece.kind == "water":
+				# A drawbridge has water of its own.
+				if hands.layout.owner_of(piece.cell) == id or hands.layout.pieces[hands.layout.owner_of(piece.cell)].kind != "drawbridge":
+					lying.append(_lies(hands, id))
+				continue
+			if piece.kind == "boat":
+				lying.append(_lies(hands, id))
+				continue
 			if piece.kind in Kinds.MOVING:
 				var pose := _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
 				for part in Shapes.parts(piece.kind, piece.way, hands.layout.left_to_move(id)):
@@ -499,6 +524,20 @@ func _show_track(hands: Hands) -> void:
 	_walkers_shown.clear()
 	_fill(_preview, coming)
 	_refresh_picture()
+
+static func _spans_water(kind: String) -> bool:
+	return Kinds.DECKS.has(kind) or kind == "drawbridge" or kind in Kinds.DRY
+
+## The waves on open water, and what carries a piece that goes over it, as _fill() takes them.
+static func _over_water(layout: Layout, id: int) -> Array:
+	var piece: Dictionary = layout.pieces[id]
+	if piece.kind == "water":
+		return [["waves", piece.cell, posmod(piece.cell.x + piece.cell.y, 2) * 2]] if layout.owners_of(piece.cell).size() == 1 and layout.berth(piece.cell) == Vector2(piece.cell) + Vector2(0.5, 0.5) and posmod(piece.cell.x + 2 * piece.cell.y, 5) < 3 else []
+	if not layout.cells_of(id).any(func(cell): return layout.water_at(cell) > 0):
+		return []
+	if piece.kind == "street":
+		return [["railing", piece.cell, piece.turn]] if piece.turn < 2 and not layout.track_across(piece.cell) else []
+	return [["planks " + piece.kind, piece.cell, piece.turn]] if Kinds.paths[piece.kind] and not _spans_water(piece.kind) else []
 
 func _show_walkers(hands: Hands) -> void:
 	var poses := {}
@@ -586,7 +625,12 @@ static func _lies(hands: Hands, id: int) -> Array:
 	if piece.kind == "street":
 		var street := Shapes.street_of(hands.layout.arms(piece.cell))
 		return [street[0], piece.cell, street[1]]
+	if piece.kind == "water":
+		var water := Shapes.water_of(hands.layout.shores(piece.cell))
+		return [water[0], piece.cell, water[1]]
 	var found := [_shape_of(piece), piece.cell, piece.turn]
+	if piece.kind == "boat":
+		found.append(_sized(_pose(Transform2D(piece.turn * PI / 2, hands.layout.berth(piece.cell))), "boat"))
 	if hands.layout.cars.has(id):
 		found.append(driver_pose(hands.layout, hands.layout.cars[id].place()))
 	if hands.layout.walkers.has(id):

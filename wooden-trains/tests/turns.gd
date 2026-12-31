@@ -214,7 +214,7 @@ func _shared_cell() -> void:
 		var shared := Kinds.turned(Vector2i(1, 1), turn)
 		var fitting := []
 		for kind in Kinds.ALL:
-			if not kind in Kinds.Scenery.WALKERS:
+			if not kind in Kinds.Scenery.WALKERS and kind != "water":
 				for other in 4:
 					for cell in Kinds.cells(kind, Vector2i.ZERO, other):
 						if layout.fits(kind, shared - cell, other):

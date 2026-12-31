@@ -110,9 +110,10 @@ func owner_of(cell: Vector2i) -> int:
 	if is_bridged(cell):
 		return owner(Vector3i(cell.x, cell.y, Kinds.DECK))
 	var all := owners_of(cell)
-	# Track lies on top of a road.
-	if all.size() > 1:
-		all.erase(street_at(cell))
+	# Track lies on top of a road, and both on top of water.
+	for below in [water_at(cell), street_at(cell)]:
+		if all.size() > 1:
+			all.erase(below)
 	return all.max() if all else 0
 
 func owner(layer: Vector3i) -> int:
@@ -161,6 +162,8 @@ func _keeps_out(kind: String, cell: Vector2i) -> bool:
 		var below: String = pieces[id].kind if pieces.has(id) else ""
 		if id and below != "street" and not (kind == "duck" and below == "pond"):
 			return true
+	if water_at(cell) and not street_at(cell) and kind != "duck":
+		return true
 	return loose_trains.any(func(train): return train.cells.has(cell) or train.decks.has(cell))
 
 ## From a cell to the line between two places.
@@ -193,7 +196,7 @@ func find(kind: String) -> int:
 ## The pieces in a cell, one below the other or across.
 func owners_of(cell: Vector2i) -> Array:
 	var found := []
-	for layer in GROUND + [Kinds.DECK]:
+	for layer in GROUND + [Kinds.DECK, Kinds.WATER]:
 		var id := owner(Vector3i(cell.x, cell.y, layer))
 		if pieces.has(id) and id not in found:
 			found.append(id)
@@ -321,7 +324,8 @@ func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
 	if parked:
 		release(pieces[parked], parked)
 	for layer in Kinds.layers(kind, cell, turn):
-		_owners[layer] = id
+		if kind != "boat" or layer.z != Kinds.WATER or not water_at(cell):
+			_owners[layer] = id
 	if track_across(cell) and cars.values().any(func(car): return car.cell == cell or car.behind == cell):
 		crossed[cell] = true
 	if parked:
@@ -477,7 +481,14 @@ func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
 		return is_open(kind, at) and not is_crowded(Scenery.WALKERS[kind], at, at, own) and is_safe(kind, at)
 	if kind == "car" and street_at(cell):
 		return not track_across(cell) and _lane_to(cell, turn).y == turn and not _is_full(cell) and has_room_on_road(spot_on_road(cell, turn), own)
-	var may_go := [0, own, _parked_at(cell)] if kind == "street" else [0, own]
+	var may_go := [0, own]
+	match kind:
+		"street":
+			may_go.append(_parked_at(cell))
+		"water":
+			may_go.append(boat_at(cell))
+		"boat":
+			may_go.append(water_at(cell))
 	return _poses[kind][turn].layers.all(func(layer): return owner(layer + Vector3i(cell.x, cell.y, 0)) in may_go)
 
 ## The pieces that a new one here would take the place of, or nothing. It must cover each of them whole and lead on wherever they are
@@ -548,6 +559,8 @@ func release(piece: Dictionary, id: int) -> void:
 		if owner(layer) == id:
 			_owners.erase(layer)
 	version += 1
+	if piece.kind == "water" and boat_at(piece.cell):
+		_owners[Vector3i(piece.cell.x, piece.cell.y, Kinds.WATER)] = boat_at(piece.cell)
 	if piece.kind == "street" and not pieces.has(id):
 		for car in cars.keys():
 			if cars[car].cell == piece.cell:
@@ -556,6 +569,36 @@ func release(piece: Dictionary, id: int) -> void:
 func street_at(cell: Vector2i) -> int:
 	var id := owner(Vector3i(cell.x, cell.y, Kinds.STREET))
 	return id if pieces.has(id) and pieces[id].kind == "street" else 0
+
+func water_at(cell: Vector2i) -> int:
+	var id := owner(Vector3i(cell.x, cell.y, Kinds.WATER))
+	return id if pieces.has(id) and pieces[id].kind == "water" else 0
+
+## The boat in this cell, on water or beside it, or 0.
+func boat_at(cell: Vector2i) -> int:
+	var id := owner(Vector3i(cell.x, cell.y, 0))
+	return id if pieces.has(id) and pieces[id].kind == "boat" else 0
+
+## The sides, as bits, on which the water in this cell goes on, and as bits the corners, each clockwise after its side, around which
+## all is water.
+func shores(cell: Vector2i) -> Vector2i:
+	var found := Vector2i.ZERO
+	for heading in 4:
+		found.x |= int(water_at(cell + Kinds.STEPS[heading]) > 0) << heading
+	for heading in 4:
+		var next := (heading + 1) % 4
+		if found.x & 1 << heading and found.x & 1 << next and water_at(cell + Kinds.STEPS[heading] + Kinds.STEPS[next]):
+			found.y |= 1 << heading
+	return found
+
+## Where a boat lies in this cell: in the middle, but off the rounded corner of a lake.
+func berth(cell: Vector2i) -> Vector2:
+	var middle := Vector2(cell) + Vector2(0.5, 0.5)
+	var around := shores(cell)
+	for heading in 4:
+		if water_at(cell) and around.y == 1 << heading and around.x == (1 << heading | 1 << (heading + 1) % 4):
+			middle += Vector2(Kinds.STEPS[heading] + Kinds.STEPS[(heading + 1) % 4]) * Feel.BERTH_ASIDE
+	return middle
 
 ## The sides, as bits, on which the road in this cell goes on to that in the next. After its last neighbor has gone, a street that
 ## track crosses still keeps its arm, but it leads nowhere.

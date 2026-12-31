@@ -4,6 +4,7 @@ extends RefCounted
 
 const Cars := preload("res://cars.gd")
 const Feel := preload("res://feel.gd")
+const Flooding := preload("res://flooding.gd")
 const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
@@ -44,8 +45,8 @@ var _touched_at := {}
 var _movers := {}
 
 ## `raised` is the place that the finger points at on the height of a train. A finger that does not draw moves what is loose, and one
-## that paves draws road.
-func down(finger: int, at: Vector2, raised := at, draws := true, paves := false) -> void:
+## that paves draws road, or one that floods water.
+func down(finger: int, at: Vector2, raised := at, draws := true, paves := false, floods := false) -> void:
 	cancel(finger)
 	var train := trains.train_at(raised)
 	if train:
@@ -54,7 +55,7 @@ func down(finger: int, at: Vector2, raised := at, draws := true, paves := false)
 		_touched[finger] = layout.piece_at(at)
 		_touched_at[finger] = at
 		if draws:
-			_begin(finger, at, paves)
+			_begin(finger, at, paves, floods)
 		else:
 			_movers[finger] = true
 
@@ -72,13 +73,14 @@ func waiting() -> Array:
 	var fingers := _touched.keys().filter(func(finger): return not (strokes.has(finger) and strokes[finger].is_drawing))
 	return fingers.map(func(finger): return _touched[finger]) + fading.keys()
 
-## Roads are drawn and erased, but never carried.
+## Roads and water are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
-	return layout.pieces.has(id) and layout.pieces[id].kind != "street"
+	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water"]
 
-## Whether the finger went down on bare floor and does not draw.
+## Whether the finger went down on bare floor or water and does not draw.
 func is_on_floor(finger: int) -> bool:
-	return _movers.has(finger) and _touched.get(finger, 0) == 0
+	var id: int = _touched.get(finger, 0)
+	return _movers.has(finger) and (id == 0 or layout.pieces.has(id) and layout.pieces[id].kind == "water")
 
 func _pick_up(finger: int, id: int, at: Vector2) -> void:
 	for stroke in strokes.values():
@@ -154,9 +156,9 @@ func joins() -> Array:
 		found.append_array(drop_of(finger).joins)
 	return found
 
-func _begin(finger: int, at: Vector2, paves: bool) -> void:
-	if paves:
-		var road := Paving.begin(layout, at)
+func _begin(finger: int, at: Vector2, paves: bool, floods: bool) -> void:
+	if paves or floods:
+		var road := Paving.begin(layout, at) if paves else Flooding.begin(layout, at)
 		if road:
 			strokes[finger] = road
 		return
@@ -177,8 +179,9 @@ func floor_moved(finger: int, at: Vector2) -> void:
 		held[finger].at = at
 	elif strokes.has(finger):
 		var paves: bool = strokes[finger] is Paving
+		var floods: bool = strokes[finger] is Flooding
 		strokes.erase(finger)
-		_begin(finger, at, paves)
+		_begin(finger, at, paves, floods)
 	elif _taps.has(finger):
 		_taps[finger][1] = at
 

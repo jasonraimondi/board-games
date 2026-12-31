@@ -107,7 +107,7 @@ func _boxes() -> void:
 	for pair in [["switch_left", "switch_right"], ["short_left", "short_right"]]:
 		check.yes(Boxes.GROUPS[0].find(pair[1]) == Boxes.GROUPS[0].find(pair[0]) + 1 and pair[0] in Boxes.GROUPS[0], "%s and %s lie side by side" % pair)
 	var all := _all_toys()
-	var drawn_only := ["straight", "curve", "bend_right", "bend_left", "street"]
+	var drawn_only := ["straight", "curve", "bend_right", "bend_left", "street", "water"]
 	check.same(Kinds.ALL.keys().filter(func(kind): return all.count(kind) != (0 if kind in drawn_only else 1)), [], "every piece that nobody can draw, and the tight curve, lies in the boxes once")
 
 static func _all_toys() -> Array:

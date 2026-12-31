@@ -134,7 +134,7 @@ func _stays_still(what: String) -> void:
 func _buttons() -> void:
 	var buttons := func(): return main.Follow.buttons(main.hands.trains)
 	check.same(buttons.call().keys(), ["follow 0", "follow 1"], "there is a button for each train on the track, and none for the train in the box")
-	check.same([main._button_at(RED), main._button_at(BLUE), main._button_at(Vector2(64, 156))], ["follow 0", "follow 1", ""], "in the place of its color")
+	check.same([main._button_at(RED), main._button_at(BLUE), main._button_at(Vector2(64, 732))], ["follow 0", "follow 1", ""], "in the place of its color")
 	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL] + main.BOXES
 	var places: Array = main.Follow.PLACES.map(func(place): return Rect2(place, main.Follow.SIZE))
 	check.same(places.size(), main.hands.Trains.MOST, "every color has a place")

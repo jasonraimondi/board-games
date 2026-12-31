@@ -27,6 +27,11 @@ const STREET_HALF := 0.39
 const STREET_HEIGHT := 0.036
 ## By name of a street's shape, the sides on which it goes on.
 const STREETS := {"street": 5, "street_corner": 3, "street_tee": 7, "street_four": 15, "street_end": 1, "street_alone": 0}
+## Half the width of a river, and across its bank half the width and height from the water to the floor.
+const RIVER_HALF := 0.4
+const RIVER_HEIGHT := 0.018
+const BANK: Array[Vector2] = [Vector2(0.4, 0.018), Vector2(0.418, 0.03), Vector2(0.455, 0.03), Vector2(0.485, 0)]
+const SHALLOW := 0.33
 const TRAIN_COLORS := [Color("bf332d"), Color("2f66b0"), Color("3f9350"), Color("7148a8"),
 	Color("ffc800"), Color("e68fb4"), Color("2fb0ae"), Color("4b4c55")]
 ## Across the track: distance from the middle and height.
@@ -50,6 +55,7 @@ const DECK_HALF := 1.42
 const TRAY := Color("6f8f86")
 const WATER := Color("3f8fc4")
 const FOAM := Color("a5d3e6")
+const SHORE := Color("6d9a3e")
 const SIGNAL_GO := Color("3fb34f")
 const SIGNAL_STOP := Color("e0332b")
 ## How far the two halves of a drawbridge rise.
@@ -68,7 +74,7 @@ const BARE := Vector2(0, 0)
 const PAINT := Vector2(1, 0)
 const WORN := Vector2(1, 1)
 ## How a part moves, which the wood shader reads from CUSTOM0 with the place about which it does. The numbers are those of the shader.
-enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM}
+enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM, SEA}
 const ROUND := 0.035
 const TURNED_PARTS := 20
 const SMOOTH_ANGLE := 1.0
@@ -247,6 +253,16 @@ static func piece(name: String) -> ArrayMesh:
 			return road(STREET_HALF, STREET_HEIGHT)
 		"street", "street_corner", "street_tee", "street_four", "street_end", "street_alone":
 			return street(STREETS[kind])
+		"water":
+			return water(int(name.get_slice(" ", 1)), int(name.get_slice(" ", 2))) if " " in name else harbor()
+		"waves":
+			var shape := new()
+			shape._add_waves()
+			return shape._finish()
+		"planks":
+			return planks(name.get_slice(" ", 1))
+		"railing":
+			return railing()
 		"station":
 			return station()
 		"switch_right", "switch_left", "switch_y", "switch_three":
@@ -425,6 +441,123 @@ static func street(arms: int) -> ArrayMesh:
 			line = [Transform2D(0, Vector2(0.625, 0.5)), Transform2D(0, Vector2(0.875, 0.5))]
 		if line:
 			shape._level(_band(line, -0.02, 0.02), STREET_HEIGHT + 0.008, CREAM)
+	return shape._finish()
+
+## The shape and the turn of water that goes on at these sides and around these corners, as Layout.shores() gives them.
+static var _waters := {}
+
+static func water_of(shores: Vector2i) -> Array:
+	if not _waters.has(shores):
+		var all := range(4).map(func(turn): return [_turned_back(shores.x, turn) * 16 + _turned_back(shores.y, turn), turn])
+		var least: Array = all.min()
+		_waters[shores] = ["water %d %d" % [least[0] / 16, least[0] % 16], least[1]]
+	return _waters[shores]
+
+static func _turned_back(bits: int, turn: int) -> int:
+	return (bits >> turn | bits << (4 - turn)) & 15
+
+static func water_shapes() -> Array:
+	var found := {}
+	for arms in 16:
+		for corners in 16:
+			if range(4).all(func(i): return not corners & 1 << i or arms & 1 << i and arms & 1 << (i + 1) % 4):
+				found[water_of(Vector2i(arms, corners))[0]] = true
+	return found.keys()
+
+## The lines of the shore in a cell of water, this far from the middle of a river, or for a corner in the open its one point.
+static func _shore_lines(arms: int, corners: int, half: float) -> Array:
+	var sides := range(4).filter(func(heading): return arms & 1 << heading)
+	if sides.is_empty():
+		return [range(25).map(func(i): return Vector2.from_angle(i * TAU / 24) * half)]
+	var found := []
+	for i in sides.size():
+		var out := Vector2(Kinds.STEPS[sides[i]])
+		var aside := out.rotated(PI / 2)
+		var next: int = posmod(sides[(i + 1) % sides.size()] - sides[i] - 1, 4) + 1
+		if next == 1 and corners & 1 << sides[i]:
+			found.append([(out + aside) / 2])
+		elif next == 2:
+			found.append([out / 2 + aside * half, -out / 2 + aside * half])
+		else:
+			var line := range(13).map(func(part):
+				var on := Vector2.from_angle(part / 12.0 * (PI if next == 4 else PI / 2))
+				if next == 1:
+					return (out + aside) / 2 - (aside * on.x + out * on.y) * (0.5 - half)
+				return (out - aside) / 2 + (aside * on.x - out * on.y) * (0.5 + half) if next == 3 else (aside * on.x - out * on.y) * half)
+			found.append([out / 2 + aside * half] + line + [out / 2 - aside * half] if next == 4 else line)
+	return found
+
+## Blue paint between green banks. Where water goes on, the cell has no edge.
+static func water(arms: int, corners: int) -> ArrayMesh:
+	var shape := new()
+	shape._add_water(arms, corners)
+	return shape._finish()
+
+func _add_water(arms: int, corners: int) -> void:
+	_coat = PAINT
+	_moves(SEA)
+	var area := PackedVector2Array()
+	for line in _shore_lines(arms, corners, RIVER_HALF):
+		area.append_array(PackedVector2Array(line))
+	if arms == 0:
+		area.remove_at(area.size() - 1)
+	_level(Transform2D(0, Vector2.ONE / 2) * area, RIVER_HEIGHT, WATER)
+	_add_shore(arms, corners, Vector2(SHALLOW, RIVER_HEIGHT + 0.003), Vector2(RIVER_HALF, RIVER_HEIGHT + 0.003), WATER.lerp(FOAM, 0.35))
+	for i in BANK.size() - 1:
+		_add_shore(arms, corners, BANK[i], BANK[i + 1], SHORE)
+	_moves(STILL)
+
+func _add_shore(arms: int, corners: int, from: Vector2, to: Vector2, color: Color) -> void:
+	var inner := _shore_lines(arms, corners, from.x)
+	var outer := _shore_lines(arms, corners, to.x)
+	for line in inner.size():
+		for i in inner[line].size() - 1:
+			var ends := [inner[line][i], inner[line][i + 1], outer[line][i + 1], outer[line][i]]
+			var away: Vector2 = (ends[3] + ends[2] - ends[0] - ends[1]).normalized() * (from.y - to.y)
+			_quad([Vector3(ends[0].x, from.y, ends[0].y), Vector3(ends[1].x, from.y, ends[1].y), Vector3(ends[2].x, to.y, ends[2].y), Vector3(ends[3].x, to.y, ends[3].y)],
+				Vector3(away.x, to.x - from.x, away.y).normalized(), color)
+
+func _add_waves() -> void:
+	_coat = PAINT
+	_moves(DRIFT)
+	for wave in [Vector3(-0.1, -0.15, 0.2), Vector3(0.12, 0.13, 0.14)]:
+		_box(Vector3(wave.x, RIVER_HEIGHT + 0.006, wave.y), Vector3(wave.z, 0.004, 0.026), FOAM, 0)
+	_moves(STILL)
+
+## A small pool with a boat, for the toy box.
+static func harbor() -> ArrayMesh:
+	var shape := new()
+	shape._add_water(0, 0)
+	shape._add_waves()
+	var first := shape._vertices.size()
+	Scenery.add(shape, "boat")
+	for i in range(first, shape._vertices.size()):
+		shape._vertices[i] *= 0.75
+	return shape._finish()
+
+## Below track that lies over water, with a post at both ends of each second one.
+static func planks(kind: String) -> ArrayMesh:
+	var shape := new()
+	shape._coat = BARE
+	for path in Kinds.paths[kind].size():
+		var length: float = Kinds.paths[kind][path][3]
+		var count := roundi(length * 4)
+		for i in count:
+			var spot := Kinds.spot(kind, Vector2i.ZERO, 0, (i + 0.5) * length / count, path)
+			var turn := Basis(Vector3.UP, -spot.get_rotation())
+			var middle := Vector3(spot.origin.x - 0.5, 0.045, spot.origin.y - 0.5)
+			shape._box(middle, Vector3(0.13, 0.05, 0.7), WALL.darkened(0.2), 0.01, turn)
+			for side in [-1, 1] if i % 2 == 0 else []:
+				shape._box(middle + turn * Vector3(0, 0.03, side * 0.32), Vector3(0.09, 0.12, 0.09), GROOVE, 0.015, turn)
+	return shape._finish()
+
+## At both sides of a straight road that goes over water.
+static func railing() -> ArrayMesh:
+	var shape := new()
+	for side in [-1, 1]:
+		shape._box(Vector3(0, 0.15, side * 0.43), Vector3(1, 0.035, 0.05), CREAM, 0.01)
+		for x in [-0.33, 0, 0.33]:
+			shape._box(Vector3(x, 0.08, side * 0.43), Vector3(0.05, 0.16, 0.05), WOOD.darkened(0.15), 0.01)
 	return shape._finish()
 
 ## A road climbs to the track on both sides. The grooves stay open for the wheels. `wide` is half its width, and `low` the height at

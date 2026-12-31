@@ -54,6 +54,7 @@ const ALL := {
 	"bush": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.45, 0.7)},
 	"fence": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.45, 0.5)},
 	"car": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
+	"boat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.85, 0.6, 0.5)},
 	"windmill": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 1.5, 0.8)},
 	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
 	"barn": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
@@ -72,6 +73,9 @@ const ONLY_ONE := ["shepherd"]
 
 ## Where the sails of a windmill turn. They look between two sides of the cell, so they are never seen from their edge.
 static var hub := _hub()
+
+## Sails are as bright from behind as from the front, as thin cloth is.
+const SAIL_LIGHT := Vector3.UP
 
 static func _hub() -> Transform3D:
 	var ahead := Basis(Vector3.UP, PI / 4) * Basis(Vector3.RIGHT, -0.2)
@@ -118,6 +122,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_fence(shape)
 		"car":
 			_car(shape)
+		"boat":
+			_boat(shape)
 		"windmill":
 			_tower(shape)
 			_sails(shape, hub)
@@ -347,6 +353,36 @@ static func _car(shape: RefCounted) -> void:
 	_pair(shape, Vector3(0.41, 0.22, 0.13), Vector3(0.03, 0.04, 0.04), STRAW, 8)
 	_pair(shape, Vector3(-0.41, 0.22, 0.14), Vector3(0.02, 0.03, 0.03), RED, 8)
 	shape._pennant(Vector3(-0.29, 0.27, -0.1), 0.29, 0.13, -1, RED)
+
+## A sail stands across the boat at a slant, so that it is seen from above whichever way the boat goes.
+static func _boat(shape: RefCounted) -> void:
+	var outline := [Vector2(0.42, 0), Vector2(0.34, 0.1), Vector2(0.2, 0.18), Vector2(0, 0.215), Vector2(-0.22, 0.2), Vector2(-0.38, 0.15)]
+	var edge := PackedVector2Array(outline)
+	for i in range(outline.size() - 1, 0, -1):
+		edge.append(outline[i] * Vector2(1, -1))
+	for band in [[0.78, 0.0, 0.92, 0.09, RED], [0.92, 0.09, 1.0, 0.16, WHITE], [1.0, 0.16, 1.02, 0.2, RED]]:
+		for i in edge.size():
+			var ends := [edge[i], edge[(i + 1) % edge.size()]]
+			var out: Vector2 = -(ends[1] - ends[0]).orthogonal().normalized()
+			if out.dot(ends[0] + ends[1]) < 0:
+				out = -out
+			shape._quad([[ends[0], band[0], band[1]], [ends[0], band[2], band[3]], [ends[1], band[2], band[3]], [ends[1], band[0], band[1]]].map(func(at): return Vector3(at[0].x * at[1], at[2], at[0].y * at[1])), Vector3(out.x, 0.15, out.y).normalized(), band[4])
+	shape._level(Transform2D(0, Vector2.ONE / 2) * (Transform2D.IDENTITY.scaled(Vector2.ONE * 1.02) * edge), 0.2, RED)
+	shape._coat = shape.BARE
+	shape._level(Transform2D(0, Vector2.ONE / 2) * (Transform2D.IDENTITY.scaled(Vector2.ONE * 0.84) * edge), 0.204, shape.WOOD)
+	shape._box(Vector3(-0.24, 0.225, 0), Vector3(0.1, 0.05, 0.3), shape.WOOD.darkened(0.25), 0.012)
+	shape._box(Vector3(0.05, 0.4, 0), Vector3(0.035, 0.42, 0.035), shape.WOOD.darkened(0.15), 0)
+	shape._coat = shape.PAINT
+	var slant := Basis(Vector3.UP, deg_to_rad(-38))
+	var first: int = shape._normals.size()
+	for sail in [[Vector3(-0.02, 0.26, 0), Vector3(-0.36, 0.28, 0), Vector3(-0.02, 0.6, 0), WHITE], [Vector3(0.03, 0.26, 0), Vector3(0.24, 0.27, 0), Vector3(0.03, 0.5, 0), GOLD]]:
+		var corners: Array = sail.slice(0, 3).map(func(corner): return Vector3(0.05, 0, 0) + slant * corner)
+		for side in [-1, 1]:
+			var facing: Vector3 = slant * Vector3(0, 0, side)
+			shape._quad([corners[0], corners[1], corners[2], corners[2]].map(func(corner): return corner + facing * 0.012), facing, sail[3])
+	for i in range(first, shape._normals.size()):
+		shape._normals[i] = SAIL_LIGHT
+	shape._pennant(Vector3(0.05, 0.56, 0), 0.12, 0.13, -1, BLUE)
 
 static func _tower(shape: RefCounted) -> void:
 	shape._coat = shape.BARE

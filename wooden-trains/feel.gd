@@ -209,3 +209,5 @@ const HALF_AWAY := 600.0
 
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)
+## In the rounded corner of a lake, a boat lies this much nearer to the open water, along x and y.
+const BERTH_ASIDE := 0.2

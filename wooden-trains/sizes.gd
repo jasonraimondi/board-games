@@ -8,6 +8,7 @@ extends RefCounted
 const SCALES := {
 	"in scale": {
 		"car": Vector3.ONE * 0.55,
+		"boat": Vector3.ONE * 0.8,
 		"horse": Vector3.ONE * 0.468,
 		"cow": Vector3.ONE * 0.453,
 		"pig": Vector3.ONE * 0.449,
@@ -24,6 +25,7 @@ const SCALES := {
 	},
 	"smaller": {
 		"car": Vector3.ONE * 0.55,
+		"boat": Vector3.ONE * 0.8,
 		"horse": Vector3.ONE * 0.394,
 		"cow": Vector3.ONE * 0.379,
 		"pig": Vector3.ONE * 0.346,
