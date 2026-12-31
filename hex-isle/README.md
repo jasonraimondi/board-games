@@ -1,6 +1,17 @@
 # Hex Isle
 
-An island settlement game for three or four people around Board. Plain colors and simple shapes, no artwork. A player with a phone has a secret hand, and a player without one keeps open cards on the table. Both kinds can play in the same game, and no phone is needed.
+An island settlement game for three or four people around Board. Collect resources from the tiles, trade, and build paths, outposts and towns. Ten points win.
+
+[![The table with four players and no phones: the island in the middle, a place with cards and costs in each corner, and strips along all four sides that say it is the turn of White.](../docs/screenshots/hex-isle/2026-12-30-09-open-action-cards.webp)](../docs/screenshots/hex-isle/2026-12-30-09-open-action-cards.webp)
+
+<p>
+  <a href="../docs/screenshots/hex-isle/2026-12-30-07-trading.webp"><img src="../docs/screenshots/hex-isle/2026-12-30-07-trading.webp" width="49%" alt="The table above four phones. White has offered a trade, and each phone shows the hand of its player and an answer."></a>
+  <a href="../docs/screenshots/hex-isle/2026-12-30-08-action-cards.webp"><img src="../docs/screenshots/hex-isle/2026-12-30-08-action-cards.webp" width="49%" alt="The table above four phones. White has played a Seizure and names a resource on the phone."></a>
+</p>
+
+[More pictures, and how the game grew](../docs/screenshots/README.md#hex-isle)
+
+Plain colors and simple shapes, no artwork. A player with a phone has a secret hand, and a player without one keeps open cards on the table. Both kinds can play in the same game, and no phone is needed.
 
 - [Rules](RULES.md): the board, pieces, turn structure and scoring, checked against a printed rulebook, and where this game differs
 - [Phones](docs/phone-join.md): how they join, what each viewer gets, and how a phone gets its place back
