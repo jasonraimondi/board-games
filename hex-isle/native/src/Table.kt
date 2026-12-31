@@ -167,6 +167,10 @@ class Table(
                     "steal" -> game.steal(number(2))
                     "trade" -> isOpen && number(2) in 0..4 && number(3) in 0..4 && game.trade(number(2), number(3))
                     "offer" -> isOpen && cards(2)?.let { give -> cards(3)?.let { game.offer(give, it) } } == true
+                    "buy" -> game.buy()
+                    "action" -> isOpen && Action.entries.getOrNull(number(2))?.let(game::play) == true
+                    "take" -> isOpen && cards(2)?.let(game::take) == true
+                    "seize" -> game.seize(number(2))
                     "withdraw" -> game.withdraw()
                     "end" -> game.endTurn()
                     else -> false
@@ -268,7 +272,7 @@ class Table(
         }.toString()
     }
 
-    /** What lies open for all: the board, and how many cards each player holds, but never which. */
+    /** What lies open for all: the board, the cards that were played, and how many cards each player holds, but never which. */
     private fun JsonObjectBuilder.everyone() {
         put("isPlaying", isPlaying)
         put("seated", numbers(places))
@@ -291,6 +295,13 @@ class Table(
         if (!isPlaying) return
         put("waiting", numbers(game.waiting()))
         put("holder", game.routeHolder)
+        put("guardHolder", game.guardHolder)
+        put("stack", game.stack.size)
+        put("played", game.played?.ordinal ?: NOBODY)
+        put("isActing", game.isActing)
+        put("freePaths", game.freePaths)
+        put("bounty", game.bounty())
+        put("seized", game.seized)
         put("victims", numbers(game.victims()))
         putJsonArray("people") {
             for (player in 0 until game.players) addJsonObject {
@@ -298,6 +309,9 @@ class Table(
                 put("cards", game.hands[player].sum())
                 put("got", game.gained[player].sum() + (game.changes[player]?.get?.sum() ?: 0))
                 put("route", game.route(player))
+                put("actions", game.actions[player].size)
+                put("guards", game.guards[player])
+                put("hiddenPoints", if (game.phase == Phase.OVER) game.hiddenPoints(player) else 0)
                 put("owed", game.owed[player])
                 put("left", numbers(Kind.entries.map { game.left(player, it) }))
                 put("rates", numbers((0..4).map { game.rate(player, it) }))
@@ -322,10 +336,16 @@ class Table(
             }
         }
         put("affords", JsonArray(Kind.entries.map { JsonPrimitive(game.canPay(player, it) && game.left(player, it) > 0) }))
+        val held = game.actions[player]
+        put("actions", numbers(Action.entries.map { action -> held.count { it == action } }))
+        put("total", game.total(player))
         if (player == game.turn) {
+            put("fresh", numbers(held.takeLast(game.fresh).map { it.ordinal }))
+            put("playable", numbers(Action.entries.filter(game::canPlay).map { it.ordinal }))
+            put("canBuy", game.canBuy())
             put("places", spots(game::places))
             put("gives", numbers((0..4).filter(game::canGive)))
-            put("gets", numbers(if (game.phase == Phase.BUILD) (0..4).filter { game.supply(it) > 0 } else emptyList()))
+            put("gets", numbers(if (game.phase == Phase.BUILD || game.phase == Phase.BOUNTY) (0..4).filter { game.supply(it) > 0 } else emptyList()))
             offer?.let { open -> put("agreeable", numbers(open.answers.filter { it.get != null && game.hands[player].holds(it.get) }.map { it.id })) }
         } else if (offer != null) {
             put("canAccept", game.hands[player].holds(offer.get))
@@ -361,7 +381,11 @@ class Table(
             putJsonArray("tiles") { Island.tiles.forEach { add(numbers(it.toList())) } }
             putJsonArray("corners") { Island.corners.forEach { add(numbers(it.toList())) } }
             putJsonArray("edges") { Island.edges.forEach { add(numbers(it.toList())) } }
-            putJsonObject("costs") { for (kind in Kind.entries) put(kind.name.lowercase(), numbers(kind.cost)) }
+            putJsonObject("costs") {
+                for (kind in Kind.entries) put(kind.name.lowercase(), numbers(kind.cost))
+                put("action", numbers(ACTION_COST))
+            }
+            putJsonArray("actions") { Action.entries.forEach { add(JsonArray(listOf(JsonPrimitive(it.title), JsonPrimitive(it.text)))) } }
         }.toString()
     }
 }

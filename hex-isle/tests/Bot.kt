@@ -11,13 +11,24 @@ class Bot(private val random: Random, private val isWild: Boolean = false, priva
         return when (game.phase) {
             Phase.OUTPOST -> turn to "outpost:$step:${game.places(Kind.OUTPOST).let { if (isWild) it.random(random) else best(game, it) }}"
             Phase.PATH -> turn to "path:$step:${game.places(Kind.PATH).random(random)}"
-            Phase.ROLL -> turn to "roll:$step"
+            Phase.ROLL -> turn to (cardToPlay(game) ?: "roll:$step")
             Phase.DISCARD -> game.waiting().random(random).let { it to "back:${game.seven}:${text(firstCards(game.hands[it], game.owed[it]))}" }
             Phase.BANDIT -> turn to "tile:$step:${(0..18).filter { it != game.bandit }.random(random)}"
             Phase.STEAL -> turn to "steal:$step:${game.victims().random(random)}"
+            Phase.FREE_PATHS -> turn to "path:$step:${game.places(Kind.PATH).random(random)}"
+            Phase.BOUNTY -> turn to "take:$step:${text(anyCards(game))}"
+            Phase.SEIZURE -> turn to "seize:$step:${random.nextInt(5)}"
             Phase.BUILD -> turn to if (trades && random.nextInt(6) == 0 && game.hands[turn].sum() > 0) offer(game) else if (isWild) wildBuild(game) else build(game)
             Phase.OVER -> error("The game is over")
         }
+    }
+
+    private fun cardToPlay(game: Game) = Action.entries.filter(game::canPlay).takeIf { it.isNotEmpty() && random.nextInt(3) == 0 }
+        ?.let { "action:${game.step}:${it.random(random).ordinal}" }
+
+    private fun anyCards(game: Game): Cards {
+        val supply = (0..4).flatMap { resource -> List(game.supply(resource)) { resource } }.shuffled(random).take(2)
+        return List(5) { resource -> supply.count { it == resource } }
     }
 
     private fun offer(game: Game): String {
@@ -48,6 +59,8 @@ class Bot(private val random: Random, private val isWild: Boolean = false, priva
     private fun wildBuild(game: Game): String {
         val found = mutableListOf("end:${game.step}")
         for (kind in Kind.entries) game.places(kind).mapTo(found) { "${kind.name.lowercase()}:${game.step}:$it" }
+        if (game.canBuy()) found += "buy:${game.step}"
+        Action.entries.filter(game::canPlay).mapTo(found) { "action:${game.step}:${it.ordinal}" }
         for (give in 0..4) for (get in 0..4) if (game.canTrade(give, get)) found += "trade:${game.step}:$give:$get"
         return found.random(random)
     }
@@ -57,6 +70,8 @@ class Bot(private val random: Random, private val isWild: Boolean = false, priva
         for (kind in listOf(Kind.TOWN, Kind.OUTPOST)) game.places(kind).takeIf { it.isNotEmpty() }?.let {
             return "${kind.name.lowercase()}:$step:${best(game, it)}"
         }
+        cardToPlay(game)?.let { return it }
+        if (game.canBuy() && random.nextInt(3) == 0) return "buy:$step"
         val goals = mutableListOf(Kind.TOWN)
         if (game.left(game.turn, Kind.OUTPOST) > 0) goals += if (game.room(Kind.OUTPOST).isNotEmpty()) Kind.OUTPOST else Kind.PATH
         if (Kind.PATH in goals && game.places(Kind.PATH).isNotEmpty()) return "path:$step:${game.places(Kind.PATH).random(random)}"

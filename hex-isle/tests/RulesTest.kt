@@ -21,6 +21,7 @@ class RulesTest {
         first = 0
         turn = 0
         this.phase = phase
+        dice = if (phase == Phase.ROLL) emptyList() else listOf(4, 5)
     }
 
     private fun edge(one: Int, two: Int) = Island.edges.indexOf(minOf(one, two) to maxOf(one, two))
@@ -395,9 +396,290 @@ class RulesTest {
         assertEquals(game.hands, copy.hands)
     }
 
+    @Test fun theStack() {
+        val game = Game(4)
+        assertEquals(listOf(14, 2, 2, 2, 5), Action.entries.map { action -> game.stack.count { it == action } })
+        assertNotEquals("stacks differ", Game(4).stack, game.stack)
+    }
+
+    @Test fun buyingActionCards() {
+        val game = deal()
+        game.stack = listOf(Action.BOUNTY, Action.GUARD)
+        game.hands[0] = cards(1, 1, 3, 3, 3)
+        assertTrue(game.buy())
+        assertEquals("the top card for 1 wool, 1 grain and 1 ore", listOf(Action.BOUNTY) to cards(1, 1, 2, 2, 2), game.actions[0] to game.hands[0])
+        assertTrue("as many as one can pay for", game.buy())
+        assertFalse("the stack is empty", game.buy())
+        assertEquals(listOf(Action.BOUNTY, Action.GUARD) to cards(1, 1, 1, 1, 1), game.actions[0] to game.hands[0])
+        game.stack = listOf(Action.GUARD)
+        for (missing in 2..4) {
+            game.hands[0] = List(5) { if (it == missing) 0 else 5 }
+            assertFalse("not without resource $missing", game.buy())
+        }
+        game.hands[0] = RICH
+        for (phase in Phase.entries - Phase.BUILD) {
+            game.phase = phase
+            assertFalse("not in $phase", game.buy())
+        }
+    }
+
+    @Test fun oneActionCardInATurn() {
+        val game = deal()
+        game.stack = listOf(Action.GUARD, Action.SEIZURE)
+        game.hands[0] = RICH
+        game.buy()
+        assertFalse("not in the turn it was bought", game.play(Action.GUARD))
+        game.actions[0] = listOf(Action.GUARD) + game.actions[0]
+        assertTrue("but an older one of the same kind", game.play(Action.GUARD))
+        assertEquals("the bought one is left", listOf(Action.GUARD), game.actions[0])
+        game.moveBandit(3)
+        game.actions[0] = listOf(Action.BOUNTY) + game.actions[0]
+        assertFalse("a second card", game.play(Action.BOUNTY))
+        repeat(3) {
+            assertTrue(game.endTurn())
+            game.phase = Phase.BUILD
+        }
+        assertTrue("in the next own turn", game.play(Action.GUARD))
+        assertFalse("never a card one does not hold", deal().play(Action.GUARD))
+    }
+
+    @Test fun whenActionCardsCanBePlayed() {
+        for (phase in Phase.entries) {
+            val game = deal(phase)
+            game.outposts[2] = 0
+            game.actions[0] = Action.entries
+            val expected = if (phase == Phase.ROLL || phase == Phase.BUILD) listOf(Action.GUARD, Action.FREE_PATHS, Action.BOUNTY, Action.SEIZURE) else emptyList()
+            assertEquals("in $phase", expected, Action.entries.filter(game::canPlay))
+        }
+    }
+
+    @Test fun guard() {
+        for (before in listOf(Phase.ROLL, Phase.BUILD)) {
+            val game = deal(before)
+            game.actions[0] = listOf(Action.GUARD)
+            game.outposts[2] = 1
+            game.hands[1] = cards(0, 0, 9, 0, 0)
+            assertTrue(game.play(Action.GUARD))
+            assertEquals("nobody puts cards back", listOf(Phase.BANDIT, listOf(0), listOf(0, 0, 0)), listOf(game.phase, game.waiting(), game.owed))
+            assertFalse("the bandit must leave its tile", game.moveBandit(9))
+            assertTrue(game.moveBandit(0))
+            assertEquals("one card is stolen", listOf(cards(0, 0, 1, 0, 0), cards(0, 0, 8, 0, 0), NO_CARDS), game.hands)
+            assertEquals("the turn goes on where it was", before, game.phase)
+            assertEquals("the Guard lies open", listOf(1, 0, 0) to emptyList<Action>(), game.guards to game.actions[0])
+            assertEquals("the roll is still to come", before == Phase.ROLL, game.roll(4, 5))
+        }
+        val game = deal(Phase.ROLL)
+        game.actions[0] = listOf(Action.GUARD)
+        game.outposts[2] = 1
+        game.towns[0] = 2
+        game.play(Action.GUARD)
+        game.moveBandit(0)
+        assertEquals("a choice of two", Phase.STEAL to listOf(1, 2), game.phase to game.victims())
+        game.steal(2)
+        assertEquals(Phase.ROLL, game.phase)
+        game.roll(3, 4)
+        assertEquals("a 7 after a Guard moves the bandit again, and that is no card", Phase.BANDIT to false, game.phase to game.isActing)
+        game.moveBandit(5)
+        assertEquals(Phase.BUILD, game.phase)
+    }
+
+    @Test fun largestGuard() {
+        val game = deal(Phase.ROLL)
+        game.actions[0] = List(5) { Action.GUARD }
+        game.actions[1] = List(5) { Action.GUARD }
+        fun guard(player: Int): List<Any> {
+            game.turn = player
+            game.phase = Phase.ROLL
+            game.played = null
+            assertTrue(game.play(Action.GUARD))
+            return listOf(game.guardHolder, game.points(0), game.points(1))
+        }
+        assertEquals(listOf(-1, 0, 0), guard(0))
+        assertEquals("2 Guards are too few", listOf(-1, 0, 0), guard(0))
+        assertEquals("the third gives 2 points", listOf(0, 2, 0), guard(0))
+        guard(1)
+        guard(1)
+        assertEquals("a tie leaves it where it is", listOf(0, 2, 0), guard(1))
+        assertEquals("more Guards take it", listOf(1, 0, 2), guard(1))
+        assertEquals("a tie again", listOf(1, 0, 2), guard(0))
+        assertEquals(listOf(0, 2, 0), guard(0))
+    }
+
+    @Test fun largestGuardWinsBeforeTheRoll() {
+        val game = deal(Phase.ROLL)
+        for (corner in listOf(0, 20, 30, 40)) game.towns[corner] = 0
+        game.guards[0] = 2
+        game.actions[0] = listOf(Action.GUARD)
+        assertTrue(game.play(Action.GUARD))
+        assertEquals(listOf(Phase.OVER, 0, 10), listOf(game.phase, game.turn, game.points(0)))
+        assertFalse("the bandit stays", game.moveBandit(3))
+    }
+
+    @Test fun freePaths() {
+        for (before in listOf(Phase.ROLL, Phase.BUILD)) {
+            val game = deal(before)
+            game.actions[0] = listOf(Action.FREE_PATHS)
+            game.outposts[2] = 0
+            assertTrue(game.play(Action.FREE_PATHS))
+            assertEquals("by the usual rules", setOf(edge(2, 1), edge(2, 3), edge(2, 9)), game.places(Kind.PATH).toSet())
+            assertEquals("no outpost", emptyList<Int>(), game.places(Kind.OUTPOST))
+            assertFalse(game.build(Kind.PATH, edge(9, 8)))
+            assertTrue(game.build(Kind.PATH, edge(2, 9)))
+            assertEquals(Phase.FREE_PATHS to 1, game.phase to game.freePaths)
+            assertFalse("the second one is not optional", game.endTurn())
+            assertTrue("the second one may go on from the first", game.build(Kind.PATH, edge(9, 8)))
+            assertEquals("both at no cost", listOf(before, NO_CARDS, 2), listOf(game.phase, game.hands[0], game.paths.size))
+        }
+    }
+
+    @Test fun freePathsAndTheLongestRoute() {
+        val game = deal(Phase.ROLL)
+        for (corner in listOf(20, 30, 40, 50)) game.towns[corner] = 0
+        game.outposts[0] = 0
+        game.lay(0, 0, 1, 2, 3, 4)
+        game.towns.remove(50)
+        game.outposts[50] = 0
+        game.actions[0] = listOf(Action.FREE_PATHS)
+        assertEquals(8, game.points(0))
+        game.play(Action.FREE_PATHS)
+        game.build(Kind.PATH, edge(4, 5))
+        assertEquals("the first path wins, and the second is not needed", listOf(Phase.OVER, 10, 5), listOf(game.phase, game.points(0), game.paths.size))
+    }
+
+    @Test fun tooFewPathsOrPlaces() {
+        var game = deal()
+        game.actions[0] = listOf(Action.FREE_PATHS)
+        game.outposts[2] = 0
+        val far = Island.edges.indices.filter { edge -> Island.edges[edge].toList().none { it == 2 || it in Island.neighbors(2) } }
+        far.take(14).forEach { game.paths[it] = 0 }
+        assertEquals(1, game.left(0, Kind.PATH))
+        assertTrue(game.play(Action.FREE_PATHS))
+        assertTrue(game.build(Kind.PATH, edge(2, 1)))
+        assertEquals("the last path ends the card", Phase.BUILD to 0, game.phase to game.left(0, Kind.PATH))
+        game = deal()
+        game.actions[0] = listOf(Action.FREE_PATHS)
+        game.outposts[2] = 0
+        game.lay(1, 2, 1)
+        game.lay(1, 2, 3)
+        game.outposts[9] = 1
+        assertTrue(game.play(Action.FREE_PATHS))
+        assertTrue(game.build(Kind.PATH, edge(2, 9)))
+        assertEquals("no second place is free", Phase.BUILD, game.phase)
+        game = deal()
+        game.actions[0] = listOf(Action.FREE_PATHS)
+        assertFalse("no place at all: the card stays in the hand", game.play(Action.FREE_PATHS))
+        assertEquals(listOf(Action.FREE_PATHS) to null, game.actions[0] to game.played)
+    }
+
+    @Test fun bounty() {
+        for (before in listOf(Phase.ROLL, Phase.BUILD)) {
+            val game = deal(before)
+            game.actions[0] = listOf(Action.BOUNTY)
+            game.hands[1] = cards(18, 19, 0, 0, 0)
+            assertTrue(game.play(Action.BOUNTY))
+            for (wrong in listOf(cards(0, 0, 1, 0, 0), cards(0, 0, 3, 0, 0), cards(2, 0, 0, 0, 0), cards(0, 1, 1, 0, 0), cards(0, 0, 3, -1, 0))) {
+                assertFalse("$wrong", game.take(wrong))
+            }
+            assertTrue(game.take(cards(1, 0, 0, 0, 1)))
+            assertEquals(before to cards(1, 0, 0, 0, 1), game.phase to game.hands[0])
+        }
+        val game = deal()
+        game.actions[0] = listOf(Action.BOUNTY)
+        game.stack = listOf(Action.GUARD)
+        game.play(Action.BOUNTY)
+        game.take(cards(0, 0, 2, 0, 0))
+        game.hands[0] = game.hands[0].more(cards(0, 0, 0, 1, 1))
+        assertTrue("the cards can be spent in the same turn", game.buy())
+    }
+
+    @Test fun bountyFromAShortSupply() {
+        val game = deal()
+        game.actions[0] = listOf(Action.BOUNTY)
+        game.hands[1] = cards(19, 19, 19, 19, 18)
+        game.play(Action.BOUNTY)
+        assertEquals(1, game.bounty())
+        assertFalse(game.take(cards(0, 0, 0, 0, 2)))
+        assertTrue("the one card that is left", game.take(cards(0, 0, 0, 0, 1)))
+        game.actions[0] = listOf(Action.BOUNTY)
+        game.played = null
+        assertFalse("an empty supply: the card stays in the hand", game.play(Action.BOUNTY))
+        assertEquals(listOf(Action.BOUNTY), game.actions[0])
+    }
+
+    @Test fun seizure() {
+        for (before in listOf(Phase.ROLL, Phase.BUILD)) {
+            val game = deal(before)
+            game.actions[0] = listOf(Action.SEIZURE)
+            game.hands[0] = cards(0, 1, 1, 0, 0)
+            game.hands[1] = cards(2, 0, 3, 0, 0)
+            game.hands[2] = cards(0, 0, 4, 1, 0)
+            assertTrue(game.play(Action.SEIZURE))
+            assertFalse(game.seize(5))
+            assertTrue(game.seize(2))
+            assertEquals("all wool of the others", listOf(cards(0, 1, 8, 0, 0), cards(2, 0, 0, 0, 0), cards(0, 0, 0, 1, 0)), game.hands)
+            assertEquals(before, game.phase)
+        }
+        val game = deal()
+        game.actions[0] = listOf(Action.SEIZURE)
+        game.hands[1] = cards(2, 0, 0, 0, 0)
+        assertTrue(game.play(Action.SEIZURE))
+        assertTrue("a resource that nobody has gives nothing", game.seize(4))
+        assertEquals(listOf(NO_CARDS, cards(2, 0, 0, 0, 0), NO_CARDS), game.hands)
+    }
+
+    @Test fun hiddenPoints() {
+        var game = deal()
+        for (corner in listOf(0, 20, 30, 40)) game.towns[corner] = 0
+        game.stack = listOf(Action.HIDDEN_POINT, Action.HIDDEN_POINT, Action.GUARD)
+        game.hands[0] = RICH
+        game.actions[1] = listOf(Action.HIDDEN_POINT, Action.GUARD)
+        game.buy()
+        assertEquals("the others see 8 points, the player 9", listOf(8, 9, Phase.BUILD), listOf(game.points(0), game.total(0), game.phase))
+        assertFalse("it is never played", game.play(Action.HIDDEN_POINT))
+        game.buy()
+        assertEquals("the second one wins in the turn it was bought", listOf(Phase.OVER, 0, 10), listOf(game.phase, game.turn, game.points(0)))
+        assertEquals("then the others show theirs", 1, game.points(1))
+        game = deal()
+        for (corner in listOf(0, 20, 30, 40)) game.towns[corner] = 1
+        game.actions[1] = listOf(Action.HIDDEN_POINT, Action.HIDDEN_POINT)
+        game.actions[0] = listOf(Action.BOUNTY)
+        game.play(Action.BOUNTY)
+        game.take(cards(1, 1, 0, 0, 0))
+        assertEquals("10 points with Hidden Points do not win in another player's turn", Phase.BUILD to 8, game.phase to game.points(1))
+        game.endTurn()
+        assertEquals("but when the own turn comes", listOf(Phase.OVER, 1, 10), listOf(game.phase, game.turn, game.points(1)))
+    }
+
+    @Test fun aCardGoesOnAfterARestart() {
+        var game = deal(Phase.ROLL)
+        game.actions[0] = listOf(Action.FREE_PATHS, Action.HIDDEN_POINT)
+        game.actions[2] = listOf(Action.SEIZURE)
+        game.guards[1] = 3
+        game.guardHolder = 1
+        game.outposts[2] = 0
+        game.play(Action.FREE_PATHS)
+        game.build(Kind.PATH, edge(2, 9))
+        val stack = game.stack
+        game = gameFrom(game.state())
+        assertEquals(listOf(Phase.FREE_PATHS, 1, Action.FREE_PATHS, true), listOf(game.phase, game.freePaths, game.played, game.isActing))
+        assertEquals(listOf(listOf(Action.HIDDEN_POINT), emptyList(), listOf(Action.SEIZURE)), game.actions)
+        assertEquals(listOf(listOf(0, 3, 0), 1, stack), listOf(game.guards, game.guardHolder, game.stack))
+        assertTrue(game.build(Kind.PATH, edge(9, 8)))
+        assertEquals("back to the roll", Phase.ROLL, game.phase)
+        game.phase = Phase.BUILD
+        game.stack = listOf(Action.GUARD)
+        game.hands[0] = RICH
+        game.played = null
+        game.buy()
+        assertFalse("a card bought before the restart is still from this turn", gameFrom(game.state()).play(Action.GUARD))
+    }
+
     @Test fun wholeGames() {
         val turns = mutableListOf<Int>()
         var trades = 0
+        val used = MutableList(5) { 0 }
+        var guardWins = 0
+        var hiddenWins = 0
         repeat(400) { index ->
             val random = Random(index)
             val table = Table()
@@ -407,19 +689,39 @@ class RulesTest {
             val bot = Bot(random, isWild = index % 4 > 1)
             var ends = 0
             var steps = 0
+            var gone = 0
             while (table.game.phase != Phase.OVER) {
                 assertTrue("game $index does not end", steps++ < 1_000_000)
                 val (player, command) = bot.step(table.game)
                 if (command.startsWith("end")) ends++
                 if (command.startsWith("choose")) trades++
+                val before = table.game.hands.sumOf { it.sum() }
                 assertEquals("game $index refuses $command", Result.DONE, table.act("play:$player:$command"))
+                val change = table.game.hands.sumOf { it.sum() } - before
+                when (command.substringBefore(':')) {
+                    "buy" -> assertEquals(-3, change)
+                    "take" -> assertEquals(2, change)
+                    "action", "seize", "tile", "steal", "choose", "end" -> assertEquals(command, 0, change)
+                }
+                if (command.startsWith("action")) {
+                    val action = command.substringAfterLast(':').toInt()
+                    used[action]++
+                    if (action != 0) gone++
+                }
+                val game = table.game
+                assertEquals("25 action cards", 25, game.stack.size + game.actions.sumOf { it.size } + game.guards.sum() + gone)
                 assertSound(table.game, "game $index after $command")
             }
             assertTrue(table.game.points(table.game.turn) >= 10)
+            if (table.game.guardHolder == table.game.turn) guardWins++
+            if (table.game.hiddenPoints(table.game.turn) > 0) hiddenWins++
             turns += ends
         }
         turns.sort()
         println("400 games, ${turns.first()} to ${turns.last()} turns, median ${turns[200]}, $trades trades between players")
+        println("Played action cards by kind: $used; $guardWins winners with Largest Guard, $hiddenWins with Hidden Points")
+        assertTrue("every kind but the Hidden Point is played", used.take(4).all { it > 100 } && used[4] == 0)
+        assertTrue(guardWins > 20 && hiddenWins > 20)
         assertTrue(trades > 1000)
     }
 

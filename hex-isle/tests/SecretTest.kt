@@ -49,6 +49,10 @@ class SecretTest {
                     compared++
                     val (text, changed) = read(one, viewer) to read(other, viewer)
                     if (text != changed) return "game $index, viewer $viewer, before $command: ${difference(text, changed)}"
+                    for (probe in forbidden(table, viewer, phones)) {
+                        val (text, changed) = answer(one, viewer, probe.first, probe.second) to answer(other, viewer, probe.first, probe.second)
+                        if (text != changed) return "game $index, viewer $viewer, refusal of $probe: ${difference(text, changed)}"
+                    }
                     if (viewer == player || viewer == BOARD && player !in phones) {
                         val (text, changed) = answer(one, viewer, player, command) to answer(other, viewer, player, command)
                         if (text != changed) return "game $index, viewer $viewer, answer to $command: ${difference(text, changed)}"
@@ -57,6 +61,7 @@ class SecretTest {
                 val status = if (player in phones) table.phone("token $player", command, secret(12)).status else table.act("play:$player:$command").status
                 assertEquals(command, 200, status)
             }
+            if (table.game.phase == Phase.OVER) for (viewer in phones + BOARD) clueAtTheEnd(table, viewer, phones)?.let { return it }
         }
         return null
     }
@@ -66,12 +71,22 @@ class SecretTest {
         return "${one.drop(start).take(120)} | ${other.drop(start).take(120)}"
     }
 
-    /** What a player gets back from a step without chance. Moving the bandit can rob the only neighbor at once. A supply trade only says whether it was possible. */
+    /** What a player gets back from a step without chance or a new secret. Moving the bandit can rob the only neighbor at once. A supply trade only says whether it was possible. */
     private fun answer(table: Table, viewer: Int, player: Int, command: String): String {
         val word = command.substringBefore(':')
-        if (word in setOf("roll", "tile", "steal", "choose")) return ""
+        if (word in setOf("roll", "tile", "steal", "choose", "seize")) return ""
         val result: Any = if (viewer == BOARD) table.act("play:$player:$command") else table.phone("token $viewer", command, "a tap of a phone").status
-        return if (word == "trade") "$result" else "$result ${read(table, viewer)}"
+        // The end shows everybody's Hidden Points.
+        return if (word == "trade" || word == "buy" || table.game.phase == Phase.OVER) "$result" else "$result ${read(table, viewer)}"
+    }
+
+    /** Commands that this viewer may not give now: for a card of a secret hand from the table, and out of turn from a phone. */
+    private fun forbidden(table: Table, viewer: Int, phones: Set<Int>): List<Pair<Int, String>> {
+        val turn = table.game.turn
+        if (if (viewer == BOARD) turn !in phones else turn == viewer) return emptyList()
+        val step = table.game.step
+        val cards = Action.entries.map { "action:$step:${it.ordinal}" } + "take:$step:1,1,0,0,0"
+        return (if (viewer == BOARD) cards else cards + "buy:$step" + "seize:$step:2").map { (if (viewer == BOARD) turn else viewer) to it }
     }
 
     private fun changeSecrets(game: Game, viewer: Int, phones: Set<Int>) {
@@ -80,11 +95,12 @@ class SecretTest {
             val player = hidden.random(random)
             val from = random.nextInt(5)
             val to = random.nextInt(5)
-            // An empty supply is no secret: it stays empty, and no other becomes empty.
-            if (from != to && game.hands[player][from] > 0 && game.supply(from) > 0 && game.supply(to) > 1) {
+            // Whether the supply has none, one or more of a resource is no secret.
+            if (from != to && game.hands[player][from] > 0 && game.supply(from) > 1 && game.supply(to) > 2) {
                 game.hands[player] = game.hands[player].less(only(from, 1)).more(only(to, 1))
             }
         }
+        changeActions(game, hidden)
         fun knows(player: Int) = player !in hidden
         for (player in 0 until game.players) game.changes[player]?.let {
             val isKnown = if (viewer == BOARD) knows(player) && knows(it.with) else knows(player)
@@ -97,6 +113,31 @@ class SecretTest {
             }
             if (isHeard) offer.copy(answers = answers) else offer.copy(give = offer.give.turned(), get = offer.get.turned(), answers = answers)
         }
+    }
+
+    /** Deals the unknown action cards again, but nobody gets enough Hidden Points to win: that player would have shown them. */
+    private fun changeActions(game: Game, hidden: List<Int>) {
+        val counts = hidden.map { game.actions[it].size }
+        val wins = hidden.map { game.total(it) >= GOAL }
+        val unknown = game.stack + hidden.flatMap { game.actions[it] }
+        do {
+            var rest = unknown.shuffled(random)
+            for ((index, player) in hidden.withIndex()) {
+                game.actions[player] = rest.take(counts[index])
+                rest = rest.drop(counts[index])
+            }
+            game.stack = rest
+        } while (hidden.map { game.total(it) >= GOAL } != wins)
+    }
+
+    /** At the end, Hidden Points lie open and the other cards do not. */
+    private fun clueAtTheEnd(table: Table, viewer: Int, phones: Set<Int>): String? {
+        val other = Table(table.state())
+        for (player in 0 until table.game.players) if (if (viewer == BOARD) player in phones else player != viewer) {
+            other.game.actions[player] = other.game.actions[player].map { if (it == Action.HIDDEN_POINT) it else Action.entries[(it.ordinal + 1) % 4] }
+        }
+        val (text, changed) = read(Table(table.state()), viewer) to read(other, viewer)
+        return if (text == changed) null else "at the end, viewer $viewer: ${difference(text, changed)}"
     }
 
     private fun Cards.turned() = drop(1) + first()
@@ -114,6 +155,10 @@ class SecretTest {
             "who can pay for a path" to { table, _ -> table.game.hands.indices.map { table.game.canPay(it, Kind.PATH) } },
             "how many cards the supply has" to { table, _ -> (0..4).map(table.game::supply) },
             "which card was stolen" to { table, _ -> table.game.changes.toList() },
+            "the action cards" to { table, _ -> table.game.actions },
+            "the next card of the stack" to { table, _ -> table.game.stack.first() },
+            "the points with Hidden Points" to { table, _ -> (0 until table.game.players).map(table.game::total) },
+            "who can play a Guard" to { table, _ -> table.game.canPlay(Action.GUARD) },
             "a counter-offer" to { table, _ -> table.game.offer?.answers.toString() },
             "whether the wanted cards are there" to { table, _ -> table.game.offer?.let { offer -> table.game.hands.map { it.holds(offer.get) } }.toString() }
         )

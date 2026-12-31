@@ -8,6 +8,7 @@ import kotlinx.serialization.json.*
 fun numbers(values: Iterable<Int>) = JsonArray(values.map { JsonPrimitive(it) })
 fun pairs(values: Map<Int, Int>) = JsonArray(values.map { (key, value) -> numbers(listOf(key, value)) })
 fun lists(values: List<Cards>) = JsonArray(values.map(::numbers))
+private fun ordinals(values: List<Action>) = numbers(values.map { it.ordinal })
 
 private val JsonElement.whole get() = jsonPrimitive.int
 private val JsonElement.wholes get() = jsonArray.map { it.whole }
@@ -40,6 +41,17 @@ fun Game.state() = buildJsonObject {
     put("routeHolder", routeHolder)
     put("step", step)
     put("seven", seven)
+    putJsonObject("actions") {
+        put("stack", ordinals(stack))
+        put("held", JsonArray(actions.map(::ordinals)))
+        put("fresh", fresh)
+        put("played", played?.ordinal)
+        put("isActing", isActing)
+        put("freePaths", freePaths)
+        put("seized", seized)
+        put("guards", numbers(guards))
+        put("guardHolder", guardHolder)
+    }
     offer?.let { open ->
         putJsonObject("offer") {
             put("id", open.id)
@@ -82,6 +94,18 @@ fun gameFrom(saved: JsonObject) = Game(saved.whole("players")).apply {
     step = saved.whole("step")
     seven = saved.whole("seven")
     lastId = saved.whole("lastId")
+    // A game from before the action cards goes on with a full stack.
+    saved["actions"]?.jsonObject?.let { cards ->
+        stack = cards.wholes("stack").map(Action.entries::get)
+        cards.each("held").forEachIndexed { player, held -> actions[player] = held.wholes.map(Action.entries::get) }
+        fresh = cards.whole("fresh")
+        played = cards.getValue("played").jsonPrimitive.intOrNull?.let(Action.entries::get)
+        isActing = cards.getValue("isActing").jsonPrimitive.boolean
+        freePaths = cards.whole("freePaths")
+        seized = cards.whole("seized")
+        cards.wholes("guards").forEachIndexed { player, count -> guards[player] = count }
+        guardHolder = cards.whole("guardHolder")
+    }
     offer = saved["offer"]?.jsonObject?.let { open ->
         Offer(open.whole("id"), open.wholes("give"), open.wholes("get"), open.each("answers").map { it.jsonObject }.map {
             Answer(it.whole("id"), it.whole("player"), it["give"]?.wholes, it["get"]?.wholes, it.getValue("isCounter").jsonPrimitive.boolean)

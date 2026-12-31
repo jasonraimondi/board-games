@@ -9,6 +9,7 @@ const val SUPPLY = 19
 const val HAND_LIMIT = 7
 const val ROUTE_LENGTH = 5
 const val GOAL = 10
+const val GUARDS_NEEDED = 3
 
 /** How many of wood, brick, wool, grain and ore. */
 typealias Cards = List<Int>
@@ -25,8 +26,18 @@ enum class Kind(val cost: Cards, val stock: Int) {
     TOWN(listOf(0, 0, 0, 2, 3), 4)
 }
 
-/** OUTPOST and PATH are the start round. */
-enum class Phase { OUTPOST, PATH, ROLL, DISCARD, BANDIT, STEAL, BUILD, OVER }
+enum class Action(val count: Int, val title: String, val text: String) {
+    GUARD(14, "Guard", "Move the bandit, take a card"),
+    FREE_PATHS(2, "Free Paths", "Place 2 paths at no cost"),
+    BOUNTY(2, "Bounty", "Take 2 cards from the supply"),
+    SEIZURE(2, "Seizure", "Take all cards of one kind"),
+    HIDDEN_POINT(5, "Hidden Point", "Counts for you, shown at the end")
+}
+
+val ACTION_COST: Cards = listOf(0, 0, 1, 1, 1)
+
+/** OUTPOST and PATH are the start round. FREE_PATHS, BOUNTY and SEIZURE carry out the action card of that name. */
+enum class Phase { OUTPOST, PATH, ROLL, DISCARD, BANDIT, STEAL, BUILD, FREE_PATHS, BOUNTY, SEIZURE, OVER }
 
 /** What one player says to an offer: the cards that this player would give and get, or null for no. */
 data class Answer(val id: Int, val player: Int, val give: Cards?, val get: Cards?, val isCounter: Boolean)
@@ -62,7 +73,7 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
     var placed = 0
     var lastOutpost = 0
     var dice = emptyList<Int>()
-    /** What each player got from the last roll. */
+    /** What each player got in this turn from the roll, a Bounty or a Seizure. */
     val gained = MutableList(players) { NO_CARDS }
     /** How many cards each player still has to put back after a 7. */
     val owed = MutableList(players) { 0 }
@@ -71,6 +82,19 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
     var offer: Offer? = null
     var step = ++lastId
     var seven = 0
+    /** The action cards nobody has bought yet, the top one first. */
+    var stack = Action.entries.flatMap { action -> List(action.count) { action } }.shuffled(random)
+    /** The action cards each player holds, in the order of buying. The last `fresh` ones of the player in turn are from this turn. */
+    val actions = MutableList(players) { emptyList<Action>() }
+    var fresh = 0
+    /** The one action card of this turn, and whether it is still being carried out. */
+    var played: Action? = null
+    var isActing = false
+    var freePaths = 0
+    /** The resource that a Seizure of this turn took. */
+    var seized = NOBODY
+    val guards = MutableList(players) { 0 }
+    var guardHolder = NOBODY
 
     private fun spreadNumbers(): List<Int> {
         while (true) {
@@ -83,8 +107,12 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
     fun ownerOf(corner: Int) = outposts[corner] ?: towns[corner] ?: NOBODY
     fun laid(kind: Kind) = when (kind) { Kind.PATH -> paths; Kind.OUTPOST -> outposts; Kind.TOWN -> towns }
     fun left(player: Int, kind: Kind) = kind.stock - laid(kind).values.count { it == player }
-    fun points(player: Int) = outposts.values.count { it == player } + 2 * towns.values.count { it == player } +
-        if (routeHolder == player) 2 else 0
+    private fun openPoints(player: Int) = outposts.values.count { it == player } + 2 * towns.values.count { it == player } +
+        (if (routeHolder == player) 2 else 0) + (if (guardHolder == player) 2 else 0)
+    fun hiddenPoints(player: Int) = actions[player].count { it == Action.HIDDEN_POINT }
+    /** With the Hidden Points, which only the player may know before the end. */
+    fun total(player: Int) = openPoints(player) + hiddenPoints(player)
+    fun points(player: Int) = if (phase == Phase.OVER) total(player) else openPoints(player)
     fun supply(resource: Int) = SUPPLY - hands.sumOf { it[resource] }
     fun canPay(player: Int, kind: Kind) = hands[player].holds(kind.cost)
 
@@ -104,8 +132,9 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
     fun room(kind: Kind): List<Int> = when {
         phase == Phase.OUTPOST -> if (kind == Kind.OUTPOST) Island.corners.indices.filter(::hasRoom) else emptyList()
         phase == Phase.PATH -> if (kind == Kind.PATH) Island.cornerEdges[lastOutpost].filter { it !in paths } else emptyList()
+        phase == Phase.FREE_PATHS -> if (kind == Kind.PATH) pathRoom() else emptyList()
         phase != Phase.BUILD || left(turn, kind) == 0 -> emptyList()
-        kind == Kind.PATH -> Island.edges.indices.filter { it !in paths && Island.edges[it].toList().any(::leadsOn) }
+        kind == Kind.PATH -> pathRoom()
         kind == Kind.OUTPOST -> Island.corners.indices.filter { hasRoom(it) && hasPath(it) }
         else -> outposts.keys.filter { outposts[it] == turn }
     }
@@ -113,6 +142,8 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
     /** Where the player whose turn it is can build this now. */
     fun places(kind: Kind) = if (phase == Phase.BUILD && !canPay(turn, kind)) emptyList() else room(kind)
 
+    private fun pathRoom() = if (left(turn, Kind.PATH) == 0) emptyList()
+        else Island.edges.indices.filter { it !in paths && Island.edges[it].toList().any(::leadsOn) }
     private fun hasRoom(corner: Int) = ownerOf(corner) == NOBODY && Island.neighbors(corner).all { ownerOf(it) == NOBODY }
     private fun hasPath(corner: Int) = Island.cornerEdges[corner].any { paths[it] == turn }
     private fun leadsOn(corner: Int) = ownerOf(corner) == turn || ownerOf(corner) == NOBODY && hasPath(corner)
@@ -127,14 +158,16 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
 
     fun build(kind: Kind, place: Int): Boolean {
         if (place !in places(kind)) return false
-        val isStart = phase != Phase.BUILD
+        val isStart = phase == Phase.OUTPOST || phase == Phase.PATH
         val held = if (routeHolder == NOBODY) 0 else route(routeHolder)
-        if (!isStart) hands[turn] = hands[turn].less(kind.cost)
+        if (phase == Phase.BUILD) hands[turn] = hands[turn].less(kind.cost)
         if (kind == Kind.TOWN) outposts.remove(place)
         laid(kind)[place] = turn
         if (isStart) return goOnWithStart(kind, place)
         awardRoute(held)
-        return goOn(winOr(Phase.BUILD))
+        if (phase == Phase.BUILD) return goOn(winOr(Phase.BUILD))
+        freePaths--
+        return goOn(winOr(if (freePaths > 0 && pathRoom().isNotEmpty()) Phase.FREE_PATHS else rest()))
     }
 
     private fun goOnWithStart(kind: Kind, place: Int): Boolean {
@@ -195,7 +228,7 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
         goOn(Phase.STEAL)
         val found = victims()
         return when (found.size) {
-            0 -> goOn(Phase.BUILD)
+            0 -> goOn(rest())
             1 -> steal(found[0])
             else -> true
         }
@@ -210,7 +243,78 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
         if (victim !in victims()) return false
         val taken = hands[victim].flatMapIndexed { resource, count -> List(count) { resource } }.randomOrNull(random)
         if (taken != null) exchange(turn, NO_CARDS, victim, only(taken, 1))
-        return goOn(Phase.BUILD)
+        return goOn(rest())
+    }
+
+    /** Where the turn goes on after the bandit or an action card, which can come before the roll. */
+    private fun rest(): Phase {
+        isActing = false
+        return if (dice.isEmpty()) Phase.ROLL else Phase.BUILD
+    }
+
+    fun canBuy() = phase == Phase.BUILD && stack.isNotEmpty() && hands[turn].holds(ACTION_COST)
+
+    fun buy(): Boolean {
+        if (!canBuy()) return false
+        hands[turn] = hands[turn].less(ACTION_COST)
+        actions[turn] += stack.first()
+        stack = stack.drop(1)
+        fresh++
+        return goOn(winOr(Phase.BUILD))
+    }
+
+    /** A card that could do nothing at all stays in the hand. Whether a Seizure finds anything is a secret until it is played. */
+    fun canPlay(action: Action) = (phase == Phase.ROLL || phase == Phase.BUILD) && played == null &&
+        action in actions[turn].dropLast(fresh) && when (action) {
+            Action.GUARD, Action.SEIZURE -> true
+            Action.FREE_PATHS -> pathRoom().isNotEmpty()
+            Action.BOUNTY -> bounty() > 0
+            Action.HIDDEN_POINT -> false
+        }
+
+    fun play(action: Action): Boolean {
+        if (!canPlay(action)) return false
+        // Removes the oldest of its kind, so the fresh ones stay the last ones.
+        actions[turn] -= action
+        played = action
+        isActing = true
+        val next = when (action) {
+            Action.GUARD -> Phase.BANDIT
+            Action.FREE_PATHS -> Phase.FREE_PATHS
+            Action.BOUNTY -> Phase.BOUNTY
+            else -> Phase.SEIZURE
+        }
+        if (action == Action.GUARD) awardGuard()
+        if (action == Action.FREE_PATHS) freePaths = 2
+        return goOn(winOr(next))
+    }
+
+    private fun awardGuard() {
+        guards[turn]++
+        if (guards[turn] >= GUARDS_NEEDED && (guardHolder == NOBODY || guards[turn] > guards[guardHolder])) guardHolder = turn
+    }
+
+    /** How many cards a Bounty takes now. */
+    fun bounty() = minOf(2, (0..4).sumOf(::supply))
+
+    fun take(cards: Cards): Boolean {
+        if (phase != Phase.BOUNTY || cards.sum() != bounty() || (0..4).any { cards[it] !in 0..supply(it) }) return false
+        hands[turn] = hands[turn].more(cards)
+        gained[turn] = gained[turn].more(cards)
+        return goOn(rest())
+    }
+
+    fun seize(resource: Int): Boolean {
+        if (phase != Phase.SEIZURE || resource !in 0..4) return false
+        for (player in hands.indices) if (player != turn && hands[player][resource] > 0) {
+            val cards = only(resource, hands[player][resource])
+            hands[player] = hands[player].less(cards)
+            hands[turn] = hands[turn].more(cards)
+            gained[turn] = gained[turn].more(cards)
+            changes[player] = Change(turn, cards, NO_CARDS)
+        }
+        seized = resource
+        return goOn(rest())
     }
 
     private fun exchange(one: Int, given: Cards, two: Int, gotten: Cards) {
@@ -278,10 +382,13 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
         dice = emptyList()
         gained.fill(NO_CARDS)
         changes.fill(null)
+        fresh = 0
+        played = null
+        seized = NOBODY
         return goOn(winOr(Phase.ROLL))
     }
 
-    private fun winOr(next: Phase) = if (points(turn) >= GOAL) Phase.OVER else next
+    private fun winOr(next: Phase) = if (total(turn) >= GOAL) Phase.OVER else next
 
     fun route(player: Int) = paths.keys.filter { paths[it] == player }
         .flatMap { Island.edges[it].toList() }.maxOfOrNull { walk(player, it, emptySet()) } ?: 0
