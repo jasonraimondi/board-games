@@ -5,7 +5,7 @@ const Feel := preload("res://feel.gd")
 const Saved := preload("res://saved.gd")
 const Sound := preload("res://sound.gd")
 const FRAME := 16
-const SHORT := ["click", "knock", "bump", "whistle", "horn"]
+const SHORT := ["click", "knock", "bump", "whistle", "horn", "bell"]
 ## A closed loop with the blue train, and a straight line of six pieces with the red one near its left end.
 const TABLE := """{"format": 1, "pieces": [
 	{"id": 1, "kind": "curve", "cell": [4, 2], "turn": 0}, {"id": 2, "kind": "curve", "cell": [5, 4], "turn": 1},
@@ -43,7 +43,7 @@ func _run() -> void:
 	_bursts()
 	_toys()
 	_trains()
-	_horn()
+	_signals()
 	_rests()
 	_on_or_off()
 	main.free()
@@ -234,38 +234,42 @@ func _one_waits_for_another() -> void:
 	_wait(1900)
 	check.same(heard, ["whistle"], "and does not bump")
 
-func _toot() -> void:
-	_touch(main.follow.horn().horn.get_center())
+func _press_menu(button: String) -> void:
+	_touch(main.Follow.MENU_BUTTONS[button].get_center())
 
-func _horn() -> void:
+func _signals() -> void:
 	_open()
 	_wait(1000)
 	main._press("follow 1")
 	_wait(1000)
-	_toot()
-	check.same([_hear(), levels], [["horn"], [0.0]], "a tap on the horn toots")
-	for i in 6:
-		_toot()
-		_wait(64)
-	check.same([heard, levels], [["horn", "horn", "horn", "horn", "horn", "horn", "horn"], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], "each of six fast taps toots at the full level")
-	check.same(main.sound.players.horn.max_polyphony, 1, "and one toot cuts off the last")
-	var pitches := []
-	for color in 8:
-		main.follow.train.color = color
-		_toot()
-		pitches.append(main.sound.players.horn.pitch_scale)
-	check.yes(range(1, 8).all(func(i): return pitches[i] / pitches[i - 1] > 1.05), "each train has a pitch of its own, found %s" % [pitches])
-	check.yes(absf(pitches[0] - 0.7492) < 0.0001 and absf(pitches[7] - 1.4983) < 0.0001, "over one octave, from red to gray")
-	main.follow.train.color = 1
-	_wait(100)
-	_press_sound()
-	_toot()
-	check.same(_hear(), [], "with the sound off it is silent")
-	_press_sound()
-	_wait(400)
-	_toot()
-	check.same(_hear(), ["horn"], "and with the sound on it toots again")
-	check.yes(range(AudioServer.get_bus_effect_count(0)).any(func(i): return AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter), "a limiter keeps the horn and all other sounds from clipping together")
+	for sound in ["horn", "bell"]:
+		var player: AudioStreamPlayer = main.sound.players[sound]
+		_press_menu(sound)
+		check.same([_hear(), levels], [[sound], [0.0]], "a tap on the %s is heard" % sound)
+		for i in 6:
+			_press_menu(sound)
+			_wait(64)
+		check.same([heard, levels], [[sound, sound, sound, sound, sound, sound, sound], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], "so is each of six fast taps, at the full level")
+		check.same(player.max_polyphony, 1, "and each cuts off the last")
+		var pitches := []
+		for color in 8:
+			main.follow.selected.color = color
+			_press_menu(sound)
+			pitches.append(player.pitch_scale)
+		check.yes(range(1, 8).all(func(i): return pitches[i] / pitches[i - 1] > 1.05), "each train has a pitch of its own, found %s" % [pitches])
+		check.yes(absf(pitches[0] - 0.7492) < 0.0001 and absf(pitches[7] - 1.4983) < 0.0001, "over one octave, from red to gray")
+		main.follow.selected.color = 1
+		_wait(100)
+		_press_sound()
+		_press_menu(sound)
+		check.same(_hear(), [], "with the sound off it is silent")
+		_press_sound()
+		_wait(400)
+		_press_menu(sound)
+		check.same(_hear(), [sound], "and with the sound on it is heard again")
+	_press_menu("turn")
+	check.same(_hear(1000), [], "to turn a train that stands makes no sound")
+	check.yes(range(AudioServer.get_bus_effect_count(0)).any(func(i): return AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter), "a limiter keeps the horn, the bell and all other sounds from clipping together")
 
 func _rests() -> void:
 	_open()
@@ -351,10 +355,16 @@ func _waves() -> void:
 			check.yes(absf(samples[0]) < 0.003 and absf(samples[-1]) < 0.003, "%s begins and ends at zero" % sound)
 			check.yes(stream.get_length() > 0.04 and stream.get_length() < 0.8, "%s is short" % sound)
 			check.yes(peaks[sound] >= peaks.get("roll", 0.0), "%s is not below the rolling" % sound)
-	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn < 1, "all sounds at once without the horn, with two whistles, do not clip")
+	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn - peaks.bell < 1, "all sounds at once without the horn and the bell, with two whistles, do not clip")
 	var level := func(from: float, to: float) -> float:
 		return Array(waves.horn.slice(int(from * 24000), int(to * 24000))).reduce(func(most, value): return maxf(most, absf(value)), 0.0)
 	check.yes(level.call(0.05, 0.15) > 0.1 and level.call(0.242, 0.318) == 0 and level.call(0.4, 0.6) > 0.1, "the horn hoots twice, with a pause between")
+	check.yes(absf(linear_to_db(loudest.bell / loudest.horn)) < 6, "the bell is about as loud as the horn")
+	var crossings := {}
+	for sound in ["horn", "bell"]:
+		var wave: PackedFloat32Array = waves[sound].slice(1200, 3600)
+		crossings[sound] = range(1, wave.size()).filter(func(i): return (wave[i] < 0) != (wave[i - 1] < 0)).size()
+	check.yes(crossings.bell > 1.5 * crossings.horn, "and rings much higher, found %s" % crossings)
 	check.yes(peaks.click < peaks.knock and peaks.click < peaks.bump, "the click is the softest wood")
 	check.yes(loudest.roll < loudest.whistle / 2 and loudest.roll < loudest.knock / 2, "the rolling is quiet")
 	var roll: PackedFloat32Array = waves.roll

@@ -286,6 +286,8 @@ func _random_tables() -> void:
 			var count := hands.trains.all.size() + hands.trains.loose.size()
 			var before := hands.trains.crashes_version
 			var lying := hands.trains.loose.map(func(train): return train.stands)
+			if frame % 110 == 109 and hands.trains.all:
+				hands.trains.reverse(hands.trains.all.pick_random())
 			var began := Time.get_ticks_usec()
 			hands.trains.advance(STEP)
 			slowest = maxi(slowest, Time.get_ticks_usec() - began)
@@ -386,6 +388,7 @@ func _in_the_hand() -> void:
 		_wait(FRAME)
 	var knocks := int(main.sound.players.knock.playing)
 	check.same([followed != null, main.follow.train, knocks], [true, null, 1], "a train that is followed crashes with a knock, and is not followed any longer")
+	check.same(main.follow.selected, null, "and its menu goes")
 	var middle: Vector2 = camera.middle
 	_wait(300)
 	check.same([camera.middle, _wrongly_lying(main.hands)], [middle, []], "the floor stands still, and no train lies in the place of the tree")
@@ -397,7 +400,7 @@ func _in_the_hand() -> void:
 func _hidden_floor() -> void:
 	_press("crashes")
 	var camera: TableCamera = main.view.camera
-	var covers: Array = main.BOXES + main.TOY_BOXES + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK]
+	var covers: Array = main.BOXES + main.TOY_BOXES + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.Follow.MENU]
 	for corner in [Vector2(1780, 40), Vector2(1864, 56), Vector2(1700, 540), Vector2(60, 1020), Vector2(960, 1060), Vector2(960, 20), Vector2(960, 540)]:
 		for cell in [TableCamera.CELL_FAR, TableCamera.CELL, TableCamera.CELL_NEAR]:
 			main.hands.clear()

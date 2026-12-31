@@ -24,6 +24,8 @@ class Train:
 	var goes := false
 	## 1 with the engine ahead, -1 with the wagons ahead.
 	var way := 1
+	## Someone wants it to go the other way, and it brakes first.
+	var turns := false
 	var speed := 0.0
 	var waits := 0.0
 	var color := 0
@@ -36,6 +38,10 @@ class Train:
 	var tumbles := 0.0
 	var fell_from: Array[Transform2D] = []
 	var fell_heights: Array[Vector2] = []
+
+	## The way that it goes, or will go once it has braked.
+	func heads() -> int:
+		return -way if turns else way
 
 var layout: Layout
 var all: Array[Train] = []
@@ -100,9 +106,22 @@ func is_on_track(train: Train) -> bool:
 func remove(train: Train) -> void:
 	all.erase(train)
 	loose.erase(train)
+	train.way = train.heads()
+	train.turns = false
 	_let_go(train)
 	if crashes:
 		_claim_anew()
+
+## The train goes back the way it came, with the wagons ahead or with the engine ahead again. No car turns around.
+func reverse(train: Train) -> void:
+	train.turns = not train.turns
+	_turn_if_still(train)
+
+func _turn_if_still(train: Train) -> void:
+	if train.turns and train.speed == 0:
+		train.way = -train.way
+		train.turns = false
+		train.waits = 0
 
 ## With crashes, trains can share a piece. Those that do when it ends could never pass each other, so only the first stays on it.
 func let_crash(is_on: bool) -> void:
@@ -315,7 +334,9 @@ func _drive(train: Train, delta: float) -> void:
 		if train.waits <= 0:
 			train.way = -train.way
 		return
-	train.speed = move_toward(train.speed, Feel.CRUISE if train.goes else 0.0, delta * (Feel.SPEED_UP if train.goes else Feel.BRAKE))
+	var drives := train.goes and not train.turns
+	train.speed = move_toward(train.speed, Feel.CRUISE if drives else 0.0, delta * (Feel.SPEED_UP if drives else Feel.BRAKE))
+	_turn_if_still(train)
 	if train.speed == 0:
 		return
 	var ahead := layout.next(_joint_ahead(train)).x
@@ -333,6 +354,7 @@ func _drive(train: Train, delta: float) -> void:
 	if room - step < 0.0001:
 		train.speed = 0
 		train.waits = Feel.WAIT_FOR_TRAIN if ahead else Feel.TURN_BACK_AFTER
+		_turn_if_still(train)
 
 func _to_joint(train: Train) -> float:
 	return maxf(0, _length(train.track[0]) - train.at if train.way > 0 else _covered(train) - LENGTH)

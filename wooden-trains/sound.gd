@@ -1,6 +1,6 @@
 extends Node
 
-## Watches the table and plays what happens on it. Only the horn is played by a button.
+## Watches the table and plays what happens on it. Only the horn and the bell are played by a button.
 
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
@@ -11,6 +11,7 @@ const SOUNDS := {
 	"bump": preload("res://sounds/bump.wav"),
 	"whistle": preload("res://sounds/whistle.wav"),
 	"horn": preload("res://sounds/horn.wav"),
+	"bell": preload("res://sounds/bell.wav"),
 	"roll": preload("res://sounds/roll.wav"),
 }
 
@@ -45,7 +46,7 @@ func _ready() -> void:
 		add_child(player)
 		players[sound] = player
 	players.whistle.max_polyphony = 2
-	# With the horn, all sounds at once could be too loud for the speaker.
+	# With the horn and the bell, all sounds at once could be too loud for the speaker.
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	var roll: AudioStreamWAV = SOUNDS.roll
@@ -123,12 +124,12 @@ func _changes(hands: Hands) -> Array:
 			heard.append("bump")
 	return heard
 
-## Every toot begins at once and at its full level. It cuts off the last one, so that fast taps are many short toots and never louder.
-func toot(color: int) -> void:
+## For the horn and the bell of a train. Each begins at once and at its full level. It cuts off the last one, so that fast taps are many short sounds and never louder.
+func play_signal(sound: String, color: int) -> void:
 	if not is_on or is_resting:
 		return
-	players.horn.pitch_scale = 2 ** (Feel.HORN_PITCHES[color] / 12.0)
-	players.horn.play()
+	players[sound].pitch_scale = 2 ** (Feel.HORN_PITCHES[color] / 12.0)
+	players[sound].play()
 
 ## Many at once are one sound, and those that follow each other fast are softer.
 func _play(sound: String) -> void:

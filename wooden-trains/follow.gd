@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Keeps one train in the middle of the screen, and has a button for every train on the track.
+## Has a button for every train on the track, and a menu for the one that is selected. Keeps one train in the middle of the screen.
 
 const Feel := preload("res://feel.gd")
 const Paint := preload("res://paint.gd")
@@ -11,12 +11,17 @@ const SIZE := Vector2(112, 88)
 ## By color. None is beside Exit or Board's settings button, where a miss would end or cover the game.
 const PLACES: Array[Vector2] = [Vector2(8, 304), Vector2(8, 208), Vector2(8, 112), Vector2(8, 16),
 	Vector2(1800, 304), Vector2(1800, 208), Vector2(1800, 688), Vector2(1800, 784)]
-## By color, the place of the horn while that train is followed: beside its button, but above the toy box there, or on the other side
-## of the eraser.
-const HORNS: Array[Vector2] = [Vector2(128, 184), Vector2(128, 184), Vector2(128, 104), Vector2(128, 16),
-	Vector2(1648, 184), Vector2(1648, 184), Vector2(1528, 784), Vector2(1528, 784)]
-const HORN_SIZE := Vector2(144, 104)
+## The menu of the selected train, in the middle below the table, and its buttons.
+const MENU := Rect2(546, 916, 828, 152)
+const MENU_BUTTONS := {
+	"turn": Rect2(562, 932, 300, 120),
+	"horn": Rect2(878, 932, 160, 120),
+	"bell": Rect2(1054, 932, 160, 120),
+	"deselect": Rect2(1230, 932, 128, 120),
+}
 
+## The train that the menu is for, or null. It can be selected without being followed.
+var selected: Trains.Train
 ## The train in the middle of the screen, or null.
 var train: Trains.Train
 ## The zoom that people chose for following.
@@ -39,9 +44,9 @@ static func buttons(trains: Trains) -> Dictionary:
 		found["follow %d" % on_track.color] = Rect2(PLACES[on_track.color], SIZE)
 	return found
 
-## By name, the button of the horn, if a train is followed.
-func horn() -> Dictionary:
-	return {"horn": Rect2(HORNS[train.color], HORN_SIZE)} if train else {}
+## By name, the buttons of the menu if a train is selected, and at last the menu itself, where a touch between them does nothing.
+func menu() -> Dictionary:
+	return MENU_BUTTONS.merged({"menu": MENU}) if selected else {}
 
 func start(new_train: Trains.Train, trains: Trains, camera: TableCamera) -> void:
 	if not train and not is_equal_approx(camera.cell, _left_at):
@@ -95,24 +100,54 @@ func draw(item: CanvasItem, trains: Trains, held: Array) -> void:
 		var ink := _ink_on(color)
 		var rect: Rect2 = all[button].grow(-4 if button in held else 0)
 		Paint.box(item, rect, Paint.DARK)
-		if on_track == train:
+		if on_track == selected:
 			Paint.box(item, rect.grow(-5), ink, 12)
 			_draw_engine(item, rect.get_center(), color)
-			_draw_corners(item, rect.grow(-13), Paint.CHALK if ink == Paint.DARK else Paint.DARK)
+			if on_track == train:
+				_draw_corners(item, rect.grow(-13), Paint.CHALK if ink == Paint.DARK else Paint.DARK)
 		else:
 			Paint.box(item, rect.grow(-5), color, 12)
 			_draw_engine(item, rect.get_center(), ink)
-	if train:
-		_draw_horn(item, horn().horn.grow(-4 if "horn" in held else 0), Shapes.in_light(Shapes.TRAIN_COLORS[train.color]))
+	if selected:
+		_draw_menu(item, held)
+
+func _draw_menu(item: CanvasItem, held: Array) -> void:
+	Paint.box(item, MENU, Paint.DARK, 24)
+	Paint.box(item, MENU.grow(-5), Shapes.in_light(Shapes.TRAIN_COLORS[selected.color]), 20)
+	for button in MENU_BUTTONS:
+		var rect: Rect2 = MENU_BUTTONS[button].grow(-5 if button in held else 0)
+		Paint.box(item, rect, Paint.CHALK_DIM if button in held else Paint.CHALK)
+		var middle := rect.get_center()
+		match button:
+			"turn":
+				_draw_direction(item, middle, selected.heads())
+			"horn":
+				_draw_horn(item, middle)
+			"bell":
+				_draw_bell(item, middle)
+			"deselect":
+				for side in [-1, 1]:
+					item.draw_line(middle - Vector2(26, 26 * side), middle + Vector2(26, 26 * side), Paint.DARK, 13, true)
+
+## The train between two arrows. The dark one is at the end that goes ahead.
+static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int) -> void:
+	item.draw_set_transform(middle, 0, Vector2(1.15, 1.15))
+	_draw_engine(item, Vector2(31, 0), Paint.DARK)
+	item.draw_rect(Rect2(-54, -10, 50, 22), Paint.DARK)
+	item.draw_rect(Rect2(-6, 4, 12, 5), Paint.DARK)
+	for wheel in [-43, -15]:
+		item.draw_circle(Vector2(wheel, 15), 8, Paint.DARK, true, -1, true)
+	item.draw_set_transform(middle)
+	for side in [-1, 1]:
+		var arrow := PackedVector2Array([Vector2(side * 134, 0), Vector2(side * 88, -40), Vector2(side * 88, 40)])
+		item.draw_colored_polygon(arrow, Paint.GO if side == heads else Paint.CHALK_DARK)
+	item.draw_set_transform(Vector2.ZERO)
 
 static func _ink_on(color: Color) -> Color:
 	return Paint.DARK if color.srgb_to_linear().get_luminance() > 0.5 else Paint.CHALK
 
-static func _draw_horn(item: CanvasItem, rect: Rect2, color: Color) -> void:
-	var ink := _ink_on(color)
-	Paint.box(item, rect, Paint.DARK)
-	Paint.box(item, rect.grow(-5), color, 12)
-	var middle := rect.get_center()
+static func _draw_horn(item: CanvasItem, middle: Vector2) -> void:
+	var ink := Paint.DARK
 	item.draw_set_transform(middle + Vector2(-22, 10), 0, Vector2(1, 0.65))
 	item.draw_arc(Vector2.ZERO, 20, 0, TAU, 32, ink, 7, true)
 	item.draw_set_transform(middle + Vector2(0, -3))
@@ -122,6 +157,17 @@ static func _draw_horn(item: CanvasItem, rect: Rect2, color: Color) -> void:
 	for radius in [18, 32]:
 		item.draw_arc(Vector2(24, 0), radius, -0.7, 0.7, 16, ink, 6, true)
 	item.draw_set_transform(Vector2.ZERO)
+
+static func _draw_bell(item: CanvasItem, middle: Vector2) -> void:
+	var ink := Paint.DARK
+	item.draw_circle(middle + Vector2(0, -38), 7, ink, true, -1, true)
+	item.draw_circle(middle + Vector2(0, 30), 10, ink, true, -1, true)
+	var half := [Vector2(10, -34), Vector2(20, -26), Vector2(25, -12), Vector2(27, 6), Vector2(38, 22)]
+	var others := half.map(func(corner): return corner * Vector2(-1, 1))
+	others.reverse()
+	item.draw_colored_polygon(PackedVector2Array((half + others).map(func(corner): return middle + corner)), ink)
+	for side in [0.0, PI]:
+		item.draw_arc(middle, 50, side - 0.5, side + 0.5, 16, ink, 6, true)
 
 static func _draw_engine(item: CanvasItem, middle: Vector2, color: Color) -> void:
 	for part in [Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)]:

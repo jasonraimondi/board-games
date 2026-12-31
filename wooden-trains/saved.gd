@@ -57,7 +57,7 @@ static func to_text(hands: Hands) -> String:
 	return JSON.stringify(table, "", false, true)
 
 static func _describe(train: Trains.Train) -> Dictionary:
-	var found := {"color": Trains.COLORS[train.color], "way": train.way}
+	var found := {"color": Trains.COLORS[train.color], "way": train.heads()}
 	if train.stands:
 		found.loose = train.stands.map(func(car): return [car.origin.x, car.origin.y, rad_to_deg(car.get_rotation())])
 		found.cells = train.cells.keys().map(_pair)

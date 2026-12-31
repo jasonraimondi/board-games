@@ -93,7 +93,7 @@ func _count(shapes: Dictionary, shape: String) -> int:
 
 func _places() -> void:
 	var others: Array = main.BOXES + main.TOY_BOXES + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK]
-	others += Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + Follow.HORNS.map(func(place): return Rect2(place, Follow.HORN_SIZE))
+	others += Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + [Follow.MENU]
 	for box in 2:
 		var place: Rect2 = Eraser.PLACES[box]
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(place) and not others.any(func(other): return other.intersects(place)), "eraser %d has a place of its own" % box)

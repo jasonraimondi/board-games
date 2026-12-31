@@ -33,7 +33,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://following-test.json"
-	for test in [_buttons, _start_and_stop, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons, _horn]:
+	for test in [_buttons, _start_and_stop, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons, _menu, _menu_buttons, _selection]:
 		_open()
 		test.call()
 		main.free()
@@ -118,6 +118,9 @@ func _follow_red() -> void:
 	_tap(RED)
 	_wait(1000)
 	check.same([_follows(), _is_in_middle(0)], [0, true], "the screen follows the red train")
+
+func _selected() -> int:
+	return main.follow.selected.color if main.follow.selected else -1
 
 func _stays_still(what: String) -> void:
 	var middle: Vector2 = main.view.camera.middle
@@ -349,26 +352,107 @@ func _other_buttons() -> void:
 	check.same([main.view.camera.middle, main.view.camera.cell], [TableCamera.START, TableCamera.CELL], "to clear the table brings the first view back")
 	_stays_still("and ends the following too")
 
-func _horn() -> void:
-	var horn: AudioStreamPlayer = main.sound.players.horn
-	var place := Vector2(200, 236)
-	check.same(main._button_at(place), "", "there is no horn while no train is followed")
+func _menu() -> void:
+	var menu: Rect2 = main.Follow.MENU
+	var buttons: Dictionary = main.Follow.MENU_BUTTONS
+	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
+	check.yes(Rect2(0, 0, 1920, 1080).encloses(menu) and not kept.any(func(other): return other.intersects(menu)), "the menu covers no box, eraser or button")
+	for button in buttons:
+		var others: Array = buttons.keys().filter(func(other): return other != button).map(func(other): return buttons[other])
+		check.yes(menu.encloses(buttons[button]) and not others.any(func(other): return other.intersects(buttons[button])) and buttons[button].size.x >= 110 and buttons[button].size.y >= 110, "its button %s has a place, and at least 30 mm" % button)
+		check.same(main._button_at(buttons[button].get_center()), "", "which does nothing while no train is selected")
 	_follow_red()
-	check.same(main._button_at(place), "horn", "beside the button of the followed train is one")
-	check.yes(main._seen_floor()[1].any(func(cover): return cover.has_point(main.view.camera.screen_to_ground(place))), "and no train that crashes lands below it")
+	check.yes(main._seen_floor()[1].any(func(cover): return cover.has_point(main.view.camera.screen_to_ground(menu.get_center()))), "no train that crashes lands below it")
+	_tap(RED)
+	_wait(300)
+	main.view.camera.look_at_floor(TableCamera.START, 104)
+	_train(0).goes = false
+	var table := _lying()
+	main._press_follow(0)
+	main._stop_following()
+	main.view.camera.look_at_floor(TableCamera.START, 104)
+	for from in [menu.position + Vector2(8, 8), buttons.turn.get_center(), Vector2(buttons.horn.end.x + 8, menu.get_center().y)]:
+		var finger := _down(from)
+		_wait(600)
+		for i in 40:
+			_move(finger, from + Vector2(0, -8 * i))
+		_up(finger, from + Vector2(0, -320))
+		check.same([_lying(), main.hands.held, _selected(), _train(0).way], [table, {}, 0, 1], "a finger that comes down on the menu draws, lifts and turns nothing, wherever it goes")
+
+func _menu_buttons() -> void:
+	var buttons: Dictionary = main.Follow.MENU_BUTTONS
+	_follow_red()
 	var pieces := _lying()
-	var finger := _down(place)
-	check.same(horn.playing, true, "it toots when the finger comes down")
-	horn.stop()
-	_wait(600)
-	_up(finger, place)
-	check.same([horn.playing, _follows(), _train(0).goes, _lying()], [false, 0, true, pieces], "and not again when it lifts, and changes nothing else")
+	for sound in ["horn", "bell"]:
+		var player: AudioStreamPlayer = main.sound.players[sound]
+		var finger := _down(buttons[sound].get_center())
+		check.same(player.playing, true, "the %s is heard when the finger comes down" % sound)
+		player.stop()
+		_wait(600)
+		_up(finger, buttons[sound].get_center())
+		check.same([player.playing, _follows(), _train(0).goes, _train(0).way, _lying()], [false, 0, true, 1, pieces], "and not again when it lifts, and changes nothing else")
+	_tap(buttons.turn.get_center())
+	check.same([_train(0).heads(), main.shown_heads, _follows()], [-1, -1, 0], "a tap on the arrows sends the train back and shows it, and the screen follows it")
+	_wait(1000)
+	check.same([_train(0).way, _train(0).goes, _is_in_middle(0)], [-1, true, true], "with the wagons ahead")
+	_tap(BLUE)
+	_wait(300)
+	check.same([main.shown_heads, _train(1).goes], [1, false], "for the blue train it shows forward")
+	_tap(buttons.turn.get_center())
+	check.same([_train(1).way, _train(1).goes, _train(0).way], [-1, false, -1], "which stands, turns, and still stands")
+	_train(1).goes = true
+	var was: int = _train(1).way
+	for i in 1000:
+		_frame()
+		if _train(1).way != was:
+			break
+	_frame()
+	check.same([_train(1).way, main.shown_heads], [1, 1], "a train that turns by itself at the end of its track turns in the menu too")
+	_tap(buttons.deselect.get_center())
+	check.same([_selected(), _follows(), main._button_at(buttons.deselect.get_center())], [-1, -1, ""], "the cross closes the menu")
+	_stays_still("and ends the following")
+
+func _selection() -> void:
+	var camera: TableCamera = main.view.camera
+	_follow_red()
+	check.same(_selected(), 0, "a train that is followed is selected")
+	var hand := [_down(Vector2(860, 300)), _down(Vector2(1060, 340))]
+	_wait(100)
+	_drag_both(hand, [Vector2(860, 300), Vector2(1060, 340)], [Vector2(500, 500), Vector2(700, 540)])
+	_both(hand, ENDED, Vector2(500, 500), Vector2(700, 540))
+	check.same([_follows(), _selected(), main._button_at(main.Follow.MENU_BUTTONS.turn.get_center())], [-1, 0, "turn"], "two fingers that slide the floor leave the menu")
+	_wait(300)
+	_tap(main.Follow.MENU_BUTTONS.turn.get_center())
+	check.same([_train(0).heads(), _follows()], [-1, -1], "which works without the camera")
+	_follow_red()
+	check.same(_selected(), 0, "the button at the side brings the camera back")
+	var eraser := _down(main.Eraser.PLACES[0].get_center())
+	_move(eraser, Vector2(900, 200))
+	check.same([_follows(), _selected()], [-1, 0], "an eraser leaves the menu too")
+	_tap(BLUE)
+	check.same([_follows(), _selected()], [-1, 1], "another button selects its train even then, and moves no floor")
+	_up(eraser, main.Eraser.PLACES[0].get_center())
+	_tap(BLUE)
+	_wait(1000)
+	check.same([_follows(), _is_in_middle(1)], [1, true], "and follows it at the next tap")
 	_tap(RED)
-	check.same(main._button_at(place), "", "it goes when the following ends")
-	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
+	check.same([_follows(), _selected()], [0, 0], "the button of another train selects that one instead")
+	_tap(main.SHOW_ALL.get_center())
+	check.same([_follows(), _selected()], [-1, 0], "the button for all track leaves the menu")
+	_follow_red()
 	_tap(RED)
-	for color in main.hands.Trains.MOST:
-		main.follow.train.color = color
-		var rect: Rect2 = main.follow.horn().horn
-		check.yes(Rect2(0, 0, 1920, 1080).encloses(rect) and not kept.any(func(other): return other.intersects(rect)), "the horn of train %d covers nothing" % color)
-		check.yes(rect.get_center().distance_to(main.Follow.buttons(main.hands.trains)["follow %d" % color].get_center()) < 280 and rect.size.x >= 110 and rect.size.y >= 100, "is near its button, and at least 30 by 28 mm")
+	check.same([_follows(), _selected()], [-1, -1], "a second tap on a train that is followed deselects it")
+	_follow_red()
+	main._stop_following()
+	main.hands.trains.free_piece(_train(0).track[0].x)
+	_frame()
+	check.same(_selected(), -1, "a train that loses its track loses the menu")
+	_tap(BLUE)
+	main._stop_following()
+	camera.look_at_floor(TableCamera.START, 104)
+	var finger := _down(_train_place(1, Shapes.CAR_MIDDLE))
+	_wait(200)
+	for i in 30:
+		_move(finger, _seen(Vector2(8, 5.5)) + Vector2(0, -8 * i))
+	check.same([main.hands.carried.size(), _selected()], [1, -1], "so does one that is taken off the table")
+	_up(finger, BOX)

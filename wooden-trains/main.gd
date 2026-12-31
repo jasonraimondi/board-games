@@ -40,6 +40,8 @@ var eraser := Eraser.new()
 var view: View
 var speed: Speed
 var follow := Follow.new()
+## Where the menu shows that the selected train goes, as Train.heads() gives it.
+var shown_heads := 0
 var sound := Sound.new()
 var now := Time.get_ticks_msec
 var trouble := []
@@ -138,7 +140,7 @@ func _seen_floor() -> Array:
 	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
 		var from := view.camera.screen_to_ground(rect.position, from_height)
 		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
-	var covers: Array = BOXES + TOY_BOXES + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + follow.horn().values()
+	var covers: Array = BOXES + TOY_BOXES + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + [Follow.MENU]
 	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), covers.map(func(cover): return on_floor.call(cover))]
 
 ## All that has something on it, also a loose train far from the track.
@@ -228,8 +230,8 @@ func _down(finger: int, at: Vector2) -> void:
 	elif button:
 		pressed[finger] = button
 		# The others act when the finger lifts.
-		if button == "horn":
-			sound.toot(follow.train.color)
+		if button in ["horn", "bell"]:
+			sound.play_signal(button, follow.selected.color)
 	elif speed:
 		return
 	else:
@@ -359,18 +361,32 @@ func _stop_following() -> void:
 			hands.floor_moved(finger, view.camera.screen_to_ground(places[finger]))
 	queue_redraw()
 
+func _deselect() -> void:
+	_stop_following()
+	follow.selected = null
+	queue_redraw()
+
+## The button of a train selects it and brings it into the middle. If it is there already, the button deselects it.
 func _press_follow(color: int) -> void:
 	var train: RefCounted = hands.trains.all.filter(func(on_track): return on_track.color == color)[0]
 	if train == follow.train:
-		_stop_following()
-	elif not _is_floor_in_use():
+		_deselect()
+		return
+	follow.selected = train
+	if not _is_floor_in_use():
 		follow.start(train, hands.trains, view.camera)
 
 func _follow(delta: float) -> void:
+	if follow.selected and follow.selected not in hands.trains.all:
+		_deselect()
+	var heads := follow.selected.heads() if follow.selected else 0
+	if heads != shown_heads:
+		shown_heads = heads
+		queue_redraw()
 	if not follow.train:
 		return
 	var is_certain: bool = pair.all(func(finger): return now.call() - landed[finger].time > Feel.PALM_TIME)
-	if follow.train not in hands.trains.all or follow.hand_slides(pair, places, is_certain):
+	if follow.hand_slides(pair, places, is_certain):
 		_stop_following()
 	else:
 		follow.advance(hands.trains, view.camera, delta)
@@ -436,7 +452,7 @@ func _button_at(at: Vector2) -> String:
 	all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
 	if not speed:
 		all.merge(Follow.buttons(hands.trains))
-		all.merge(follow.horn())
+		all.merge(follow.menu())
 		all.merge(Boxes.buttons())
 	if _can_take_back() and not speed:
 		all["take back"] = TAKE_BACK
@@ -458,7 +474,7 @@ func _press(button: String) -> void:
 			if table != Saved.to_text(Hands.new()):
 				cleared = table
 			_drop_fingers()
-			_stop_following()
+			_deselect()
 			hands.clear()
 			view.camera.show_all([])
 		"take back":
@@ -494,6 +510,10 @@ func _press(button: String) -> void:
 				add_child(speed)
 		"back":
 			_leave_speed()
+		"turn":
+			hands.trains.reverse(follow.selected)
+		"deselect":
+			_deselect()
 		_:
 			if speed and button.begins_with("setting "):
 				speed.choose(int(button.trim_prefix("setting ")))

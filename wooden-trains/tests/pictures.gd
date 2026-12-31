@@ -2,6 +2,7 @@ extends SceneTree
 
 ## Opens a window and saves pictures of the game to a folder.
 
+const Follow := preload("res://follow.gd")
 const Saved := preload("res://saved.gd")
 
 const LOOP := [Vector2(3.5, 2.5), Vector2(10.0, 2.4), Vector2(12.4, 4.2), Vector2(12.5, 6.5), Vector2(10.6, 8.6), Vector2(5.0, 8.5), Vector2(2.6, 7.0)]
@@ -212,11 +213,14 @@ func _village() -> void:
 	main.hands.trains.all[0].goes = true
 	main._press("follow 0")
 	_step(1500)
-	await _picture("horn")
-	for color in [3, 4, 6]:
+	await _picture("menu")
+	main._press("turn")
+	_step(1500)
+	await _picture("menu-backward")
+	for color in Follow.PLACES.size():
 		main.hands.trains.all[0].color = color
 		main.queue_redraw()
-		await _picture("horn-%d" % color)
+		await _picture("menu-%d" % color)
 
 func _draw_loop(points: Array) -> void:
 	_touch(points[0], true)

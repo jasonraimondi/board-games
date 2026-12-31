@@ -692,6 +692,8 @@ func _has_free_way(hands: Hands, train: Trains.Train) -> bool:
 
 func _traffic() -> void:
 	seed(37)
+	var people := RandomNumberGenerator.new()
+	people.seed = 37
 	var wrong := [0, 0]
 	var jumps := 0
 	var longest := 0.0
@@ -718,6 +720,9 @@ func _traffic() -> void:
 						var before: int = hands.layout.pieces[id].way
 						hands._tap(id)
 						taps += int(hands.layout.pieces[id].get("way") != before)
+			if frame % 170 == 169 and hands.trains.all:
+				hands.trains.reverse(hands.trains.all[people.randi() % hands.trains.all.size()])
+				turned += 1
 			hands.trains.advance(STEP)
 			wrong[0] += _shared(hands)
 			wrong[1] += _overlaps(hands)
@@ -734,7 +739,7 @@ func _traffic() -> void:
 				if decks and hands.layout.busy.get(hands.layout.below(decks[0].x), train) != train:
 					seen["train above another"] += 1
 		sets += hands.layout.ways_version - ways
-	print("%d layouts for %d minutes, %d of them with eight trains: %s; trains set switches %d times and people %d times; the longest wait with a free way was %.1f s" % [LAYOUTS, MINUTES, full, seen, sets, taps, longest])
+	print("%d layouts for %d minutes, %d of them with eight trains: %s; trains set switches %d times and people %d times, and people sent %d trains back; the longest wait with a free way was %.1f s" % [LAYOUTS, MINUTES, full, seen, sets, taps, turned, longest])
 	check.same([wrong, jumps], [[0, 0], 0], "no piece and no crossing with two trains, no two trains that touch, and no jump")
 	check.yes(longest <= 10, "no train with a free way stands still for ten seconds, found %.1f" % longest)
 	check.yes(full >= LAYOUTS / 2 and sets > 50 and taps > 50 and seen["train above another"] > 100 and Kinds.ALL.keys().all(func(kind): return seen.get(kind, 0) >= 5) and seen.crossing >= 5, "with every kind, and most tables full")
