@@ -1,6 +1,17 @@
 # 2048
 
-The number puzzle for one player, on Board. Swipe anywhere except on a button to slide the tiles. Two tiles with the same value become one. The game in progress, the best scores, the chosen tiles and the sound setting survive closing the app.
+The number puzzle for one player, on Board. Swipe to slide the tiles: two tiles with the same value become one, up to 2048 and beyond. The tiles show plain numbers or one of two sets of pictures.
+
+[![A game in progress with the Through Time tiles: clay homes, from a tent for 2 to a house among the stars for 8192. Score and best score are on the left, the buttons on the right.](../docs/screenshots/2048/2026-12-29-10-through-time.webp)](../docs/screenshots/2048/2026-12-29-10-through-time.webp)
+
+<p>
+  <a href="../docs/screenshots/2048/2026-12-29-08-2048-max-vanish.webp"><img src="../docs/screenshots/2048/2026-12-29-08-2048-max-vanish.webp" width="49%" alt="The number tiles in 2048 max: two 2048 tiles have just met and vanished for 4096 points."></a>
+  <a href="../docs/screenshots/2048/2026-12-30-01-new-game.webp"><img src="../docs/screenshots/2048/2026-12-30-01-new-game.webp" width="49%" alt="The panel for a new game, with three sets of tiles and two ways to play: Endless and 2048 max."></a>
+</p>
+
+[More pictures, and how the game grew](../docs/screenshots/README.md#2048)
+
+**How to play:** swipe anywhere except on a button. The tiles slide as far as they can, and then a new one appears. The game in progress, the best scores, the chosen tiles and the sound setting survive closing the app.
 
 **New game** shows the tiles, with the last ones chosen, and the two ways to play. A tap on a way starts the game. The tiles can still be changed until the first slide; then they stay until the next new game. A game keeps its way until the end, and each way has its own best score.
 
