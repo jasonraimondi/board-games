@@ -65,7 +65,7 @@ func bring(finger: int, kind: String, at: Vector2) -> void:
 func drop_of(finger: int) -> Dictionary:
 	var it: Dictionary = held[finger]
 	if it.at.distance_to(it.from) < Feel.START:
-		return {"place": it.piece, "put": [], "joins": []}
+		return {"place": it.piece, "take": [], "put": [], "joins": []}
 	return Laying.drop(layout, it.piece, it.at + it.aside, it.known, it.id, it.grip)
 
 ## Where the middle of a held piece is when it is turned this way.
@@ -170,6 +170,10 @@ func up(finger: int, at: Vector2) -> void:
 			trains.add(train)
 	elif held.has(finger):
 		var drop := drop_of(finger)
+		for id in drop.take:
+			for stroke in strokes.values():
+				stroke.lose(id)
+			layout.take(id)
 		_lay(finger, drop.place)
 		for piece in drop.put:
 			layout.put(piece[0], piece[1], piece[2])

@@ -66,6 +66,10 @@ const REACH_SEEN := 12
 const HOLD_TIME := 350
 ## A held piece lands with its middle at most this far from the finger.
 const REACH_PLACE := 1.25
+## It takes the place of track that is this near to its middle. Curved track, which few pieces fit, sends it on to other track that is
+## this near.
+const REACH_ONTO := 0.3
+const REACH_BESIDE_CURVE := 2.1
 
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150

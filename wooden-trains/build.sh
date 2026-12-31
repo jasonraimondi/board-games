@@ -49,6 +49,7 @@ case "$mode" in
         run 'Following passed' --headless --script res://tests/following.gd --quit-after 60000
         run 'Saving passed' --headless --script res://tests/saving.gd
         run 'More passed' --headless --script res://tests/more.gd
+        run 'Pieces passed' --headless --script res://tests/pieces.gd
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000
         run 'Wood passed' --headless --script res://tests/wood.gd
         run 'Sound passed' --headless --script res://tests/sound.gd

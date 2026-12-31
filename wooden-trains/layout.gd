@@ -125,6 +125,39 @@ func lay(piece: Dictionary) -> int:
 func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
 	return _poses[kind][turn].layers.all(func(layer): return owner(layer + Vector3i(cell.x, cell.y, 0)) in [0, own])
 
+## The pieces that a new one here would take the place of, or nothing. It must cover each of them whole and lead on wherever they are
+## joined to others, so that nothing changes outside of it and trains still find their way.
+func replaced(kind: String, cell: Vector2i, turn: int, own := 0) -> Array:
+	var found := []
+	for layer in _poses[kind][turn].layers:
+		var id := owner(layer + Vector3i(cell.x, cell.y, 0))
+		if id not in [0, own] and id not in found:
+			if not pieces.has(id) or is_in_use(id) or ends(id).is_empty():
+				return []
+			found.append(id)
+	if found.size() == 1 and pieces[found[0]].kind == kind:
+		return []
+	var cells := Kinds.cells(kind, cell, turn)
+	var joints := Kinds.ends(kind, cell, turn)
+	var joined := []
+	for id in found:
+		if cells_of(id).any(func(place): return place not in cells):
+			return []
+		for end in ends(id):
+			if next(end).x not in found + [0]:
+				joined.append(end)
+	if joined.any(func(end): return end not in joints) or joined.size() > 1 and not joined.all(func(end): return _path_between(kind, joints, joined, end) >= 0):
+		return []
+	return found
+
+## The number of the path from this end to another one of these, or -1.
+static func _path_between(kind: String, joints: Array[Vector3i], joined: Array, end: Vector3i) -> int:
+	for i in Kinds.paths[kind].size():
+		var both: Array = Kinds.paths[kind][i].slice(0, 2).map(func(number): return joints[number])
+		if end in both and both.all(func(joint): return joint in joined):
+			return i
+	return -1
+
 func take(id: int) -> bool:
 	if not pieces.has(id) or busy.has(id):
 		return false
@@ -176,8 +209,8 @@ func turn(id: int) -> void:
 				taps_version += 1
 				return
 
-## The places where a piece in a hand fits near this point, each with its joints, the distance of its middle, and where its middle
-## should be: around the point, and at every open end within reach of it. `grip` leads from the finger to the middle, and turns with
+## The places where a piece in a hand fits near this point, each with its joints, the distance of its middle, where its middle should
+## be, and the pieces that it takes the place of: around the point, and at every open end within reach of it. `grip` leads from the finger to the middle, and turns with
 ## the piece. `own` is the id that the piece had on the table.
 func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO) -> Array:
 	var found := []
@@ -188,27 +221,44 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 			var pose: Dictionary = _poses[kind][turn]
 			var middle := at + grip.rotated(i * PI / 2)
 			var corner: Vector2 = middle - pose.middle
-			var from := Vector2i((corner - Vector2.ONE * Feel.REACH_PLACE).ceil())
-			var to := Vector2i((corner + Vector2.ONE * Feel.REACH_PLACE).floor())
+			var below := owner_of(Vector2i(middle.floor()))
+			var is_on_curve: bool = pieces.has(below) and pieces[below].kind in ["curve", "bend_right", "bend_left"]
+			var reach := Feel.REACH_BESIDE_CURVE if is_on_curve else Feel.REACH_PLACE
+			var from := Vector2i((corner - Vector2.ONE * reach).ceil())
+			var to := Vector2i((corner + Vector2.ONE * reach).floor())
 			var cells := {}
 			for x in range(from.x, to.x + 1):
 				for y in range(from.y, to.y + 1):
-					if corner.distance_to(Vector2(x, y)) <= Feel.REACH_PLACE:
+					if corner.distance_to(Vector2(x, y)) <= reach:
 						cells[Vector2i(x, y)] = true
+			var at_ends := {}
 			for loose in loose_ends() if pose.ends else []:
 				if middle.distance_to(Kinds.place_of(loose)) <= Feel.reach_join(kind):
 					for end in pose.ends:
 						if (end.z + 2) % 4 == loose.z:
-							cells[Vector2i(loose.x - end.x, loose.y - end.y) / 2] = true
+							at_ends[Vector2i(loose.x - end.x, loose.y - end.y) / 2] = true
+			cells.merge(at_ends)
 			for cell in cells:
-				if fits(kind, cell, turn, own):
+				var is_near: bool = corner.distance_to(cell) <= Feel.REACH_PLACE
+				var take := []
+				var is_free := fits(kind, cell, turn, own)
+				# A bridge that lies across a line goes over it, and into one that runs its own way.
+				if not is_free and pose.ends and (i == 0 or kind != "bridge"):
+					take = replaced(kind, cell, turn, own)
+					is_near = take.any(func(id): return _is_over(id, middle))
+				if is_free and (is_near or cell in at_ends) or take and (is_near or is_on_curve):
 					var place := piece.duplicate()
 					place.merge({"kind": kind, "cell": cell, "turn": turn}, true)
-					var joints: Array = pose.ends.map(func(end): return end + Vector3i(cell.x * 2, cell.y * 2, 0)).filter(func(end): return next(end) != Vector2i.ZERO)
+					var joints: Array = pose.ends.map(func(end): return end + Vector3i(cell.x * 2, cell.y * 2, 0)).filter(func(end): return next(end).x not in take + [0])
+					if take and place.has("way") and joints.size() > 1:
+						place.way = _path_between(kind, Kinds.ends(kind, cell, turn), joints, joints[0])
 					# A toy without ends has nothing to turn for, except to fit at all.
 					var distance := corner.distance_to(cell) + (0.0 if pose.ends else 10.0 * i)
-					found.append({"place": place, "joints": joints, "distance": distance, "middle": middle})
+					found.append({"place": place, "joints": joints, "distance": distance, "middle": middle, "take": take, "is_near": is_near})
 	return found
+
+func _is_over(id: int, at: Vector2) -> bool:
+	return cells_of(id).any(func(cell): return at.distance_to(at.clamp(cell, cell + Vector2i.ONE)) <= Feel.REACH_ONTO)
 
 func clear() -> void:
 	busy.clear()

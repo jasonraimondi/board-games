@@ -283,7 +283,12 @@ func _show_track(hands: Hands) -> void:
 				leaving[id] = true
 			coming.append_array(plan.put)
 	for finger in hands.held:
-		coming.append_array(hands.drop_of(finger).put)
+		var drop := hands.drop_of(finger)
+		coming.append_array(drop.put)
+		for id in drop.take:
+			var piece: Dictionary = hands.layout.pieces[id]
+			leaving[id] = true
+			coming.append([_shape_of(piece), piece.cell, piece.turn])
 	var now := [hands.layout.get_instance_id(), hands.layout.version, hands.layout.ways_version, leaving, coming]
 	if now == _shown:
 		return

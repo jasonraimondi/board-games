@@ -173,7 +173,7 @@ func _others(hands: Hands, finger: int) -> Array:
 func _four_people() -> void:
 	seed(3)
 	var wrong := {"cells": 0, "pieces": 0, "trains": 0, "others": 0}
-	var seen := {"lifts": 0, "moves": 0, "back": 0, "away": 0, "canceled": 0, "loose": 0, "loose again on track": 0, "trains": 0, "added": 0}
+	var seen := {"lifts": 0, "moves": 0, "back": 0, "away": 0, "canceled": 0, "loose": 0, "loose again on track": 0, "trains": 0, "added": 0, "replaced": 0}
 	for table in TABLES:
 		var hands := Hands.new()
 		var at := {}
@@ -217,6 +217,12 @@ func _four_people() -> void:
 				else:
 					var place: Dictionary = hands.landing(finger) if own else {}
 					var added: Array = hands.drop_of(finger).put if own else []
+					# A drop onto track takes the place of pieces, and says which.
+					var replaced: Array = hands.drop_of(finger).take if own else []
+					may_go = may_go + replaced
+					for id in replaced:
+						before[pieces[id].kind] -= 1
+						seen.replaced += 1
 					for piece in added:
 						before[piece[0]] += 1
 					seen.added += added.size()

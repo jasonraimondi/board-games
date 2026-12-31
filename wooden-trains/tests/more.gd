@@ -341,7 +341,8 @@ func _snapping() -> void:
 			_line(hands, Vector2i(-10, 0), Vector2i(-1, 0))
 			# A bridge is held by its middle, far from its ends.
 			_drop(hands, kind, (Kinds.middle(kind, 0) if kind == "bridge" else Vector2(0, 0.5)) + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, 1.5))
-			worked[kind] += int(hands.layout.next(Vector3i(0, 1, 0)) != Vector2i.ZERO)
+			# Over the line and away from its end, a piece goes into it instead.
+			worked[kind] += int(hands.layout.next(Vector3i(0, 1, 0)) != Vector2i.ZERO or hands.layout.loose_ends().size() == 3 and hands.layout.owner_of(Vector2i(-1, 0)) == 10)
 	check.same(worked, {"switch_right": 300, "bridge": 300}, "a held piece snaps to an end within 1.5 cells")
 	var sides := {}
 	for side in [1, -1]:

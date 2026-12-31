@@ -111,15 +111,15 @@ func lose(id: int) -> void:
 			goes_on = true
 			return
 
-## Where a held piece would land at this point: {place, put, joins}. It takes the place with the most joints, and then the nearest. If
-## some of its ends are still open near other ones, the game lays the missing pieces between them. Without any place it stays where it
+## Where a held piece would land at this point: {place, take, put, joins}. It takes the place with the most joints, and then the
+## nearest. Rather than take the place of other pieces, `take`, it goes on from an open end. If some of its ends are still open near other ones, the game lays the missing pieces between them. Without any place it stays where it
 ## was, or `place` is empty if `own`, its id on the table, is 0. `known` keeps the missing pieces of earlier calls.
 static func drop(on: Layout, piece: Dictionary, at: Vector2, known: Dictionary, own: int, grip := Vector2.ZERO) -> Dictionary:
 	if known.get("version") != on.version:
 		known.clear()
 		known.version = on.version
-	var best := {"place": piece if own else {}, "put": [], "joins": []}
-	var most := -1
+	var best := {"place": piece if own else {}, "take": [], "put": [], "joins": []}
+	var most := -INF
 	var nearest := INF
 	for found in on.places_near(piece, at, own, grip):
 		var gaps := []
@@ -127,11 +127,11 @@ static func drop(on: Layout, piece: Dictionary, at: Vector2, known: Dictionary, 
 			if not known.has(found.place):
 				known[found.place] = _fill(on, own, found)
 			gaps = known[found.place].filter(func(gap): return found.middle.distance_to(Kinds.place_of(gap.goal)) <= Feel.reach_join(piece.kind))
-		var joined: int = found.joints.size() * 2 + gaps.size()
+		var joined: int = found.joints.size() * 2 + gaps.size() - (0 if found.take.is_empty() else 1 if found.is_near else 3)
 		if joined > most or joined == most and found.distance < nearest - 0.001:
 			most = joined
 			nearest = found.distance
-			best = {"place": found.place, "put": [], "joins": found.joints + gaps.map(func(gap): return gap.goal)}
+			best = {"place": found.place, "take": found.take, "put": [], "joins": found.joints + gaps.map(func(gap): return gap.goal)}
 			for gap in gaps:
 				best.put.append_array(gap.put)
 	return best
@@ -142,6 +142,9 @@ static func _fill(on: Layout, own: int, found: Dictionary) -> Array:
 	var place: Dictionary = found.place
 	var kept := Kinds.layers(place.kind, place.cell, place.turn)
 	var taken: Array = found.joints.map(Kinds.opposite)
+	var gone := []
+	for id in found.take:
+		gone.append_array(on.ends(id))
 	for open in Kinds.ends(place.kind, place.cell, place.turn):
 		if open not in found.joints:
 			var stroke := new()
@@ -149,8 +152,8 @@ static func _fill(on: Layout, own: int, found: Dictionary) -> Array:
 			stroke._only_ahead = true
 			stroke._kept = kept
 			stroke.finger = Kinds.place_of(open)
-			var goals := on.loose_ends().filter(func(end): return end not in taken and stroke._distance(end) <= Feel.REACH_CLOSE).map(Kinds.opposite)
-			var gap := stroke._search([{"joint": open, "ids": [own], "cost": 0.0}], goals, Feel.CLOSE_PIECES, INF) if goals else {}
+			var goals := on.loose_ends().filter(func(end): return end not in taken and end not in gone and stroke._distance(end) <= Feel.REACH_CLOSE).map(Kinds.opposite)
+			var gap := stroke._search([{"joint": open, "ids": [own] + found.take, "cost": 0.0}], goals, Feel.CLOSE_PIECES, INF) if goals else {}
 			if gap:
 				gaps.append(gap)
 				taken.append(Kinds.opposite(gap.goal))
