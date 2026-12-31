@@ -67,5 +67,19 @@ static func take_back_button(item: CanvasItem, rect: Rect2, is_held: bool) -> vo
 	var end := middle + out * 24
 	item.draw_colored_polygon([end + out * 16, end - out * 16, end + out.orthogonal() * 24], CHALK)
 
+## The eye alone is pale, for a table on which all else is hidden.
+static func eye_button(item: CanvasItem, rect: Rect2, is_held: bool, is_alone: bool) -> void:
+	if not is_alone:
+		_key(item, rect, is_held)
+	elif is_held:
+		box(item, rect.grow(-4), Color(DARK, 0.4))
+	else:
+		box(item, rect, Color(DARK, 0.25))
+	var ink := Color(CHALK, 0.45) if is_alone else CHALK
+	var lid := range(17).map(func(i): return Vector2(-32 + i * 4, -20 * sin(i / 16.0 * PI)))
+	var under := lid.map(func(corner): return -corner)
+	item.draw_polyline(PackedVector2Array((lid + under.slice(1)).map(func(corner): return rect.get_center() + corner)), ink, 6, true)
+	item.draw_circle(rect.get_center(), 10, ink, true, -1, true)
+
 static func _key(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
 	box(item, rect.grow(-4) if is_held else rect, DARK.lightened(0.15) if is_held else DARK)

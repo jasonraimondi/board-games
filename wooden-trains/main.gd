@@ -142,7 +142,7 @@ func _seen_floor() -> Array:
 	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
 		var from := view.camera.screen_to_ground(rect.position, from_height)
 		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
-	var covers: Array = BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + [Follow.MENU]
+	var covers: Array = BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + Follow.EYES + [Follow.MENU]
 	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), covers.map(func(cover): return on_floor.call(cover))]
 
 ## All that has something on it, also a loose train far from the track.
@@ -260,7 +260,7 @@ func _pull_lever(button: String) -> void:
 	follow.selected.set_step(int(button.trim_prefix("pace ")))
 
 func _is_in_box(at: Vector2) -> bool:
-	return (BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES).any(func(box): return box.has_point(at))
+	return not follow.hides and (BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES).any(func(box): return box.has_point(at))
 
 func _take_toy(finger: int, at: Vector2) -> void:
 	if eraser.down(finger, at):
@@ -487,14 +487,16 @@ func _up(finger: int, at: Vector2) -> void:
 		_press(button)
 
 func _button_at(at: Vector2) -> String:
-	var all := {"exit": EXIT}
-	all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
-	if not speed:
-		all.merge(Follow.buttons(hands.trains))
-		all.merge(follow.menu())
-		all.merge(Boxes.buttons())
-	if _can_take_back() and not speed:
-		all["take back"] = TAKE_BACK
+	var all := follow.eyes()
+	if not follow.hides:
+		all.merge({"exit": EXIT})
+		all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
+		if not speed:
+			all.merge(Follow.buttons(hands.trains))
+			all.merge(follow.menu())
+			all.merge(Boxes.buttons())
+		if _can_take_back() and not speed:
+			all["take back"] = TAKE_BACK
 	for button in all:
 		if all[button].has_point(at):
 			return button
@@ -559,6 +561,8 @@ func _press(button: String) -> void:
 			_look_at_new_middle()
 		"deselect":
 			_deselect()
+		"eye 0", "eye 1":
+			follow.hides = not follow.hides
 		_:
 			if speed and button.begins_with("setting "):
 				speed.choose(int(button.trim_prefix("setting ")))
@@ -598,7 +602,7 @@ func _process(delta: float) -> void:
 	sound.follow(active, delta, speed == null)
 	view.show_toys(boxes)
 	view.show_erasers(eraser)
-	view.present(active, speed == null)
+	view.present(active, speed == null and not follow.hides)
 
 func _needs_first_step() -> bool:
 	return hands.layout.pieces.is_empty() and hands.trains.loose.is_empty() and not trouble
@@ -620,6 +624,9 @@ func _draw_first_step() -> void:
 			draw_colored_polygon([tip, tip - Vector2(side * 60, -44), tip - Vector2(side * 60, 44)], Paint.PICKED)
 
 func _draw() -> void:
+	follow.draw_eyes(self, pressed.values())
+	if follow.hides:
+		return
 	Paint.button(self, EXIT, "Exit", "exit" in pressed.values())
 	if speed:
 		Paint.button(self, Speed.BACK, "Back", "back" in pressed.values())

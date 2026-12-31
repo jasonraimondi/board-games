@@ -7,6 +7,7 @@ const Feel := preload("res://feel.gd")
 const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
 const TableCamera := preload("res://table_camera.gd")
+const Trains := preload("res://trains.gd")
 const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
@@ -33,7 +34,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://following-test.json"
-	for test in [_buttons, _start_and_stop, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons, _menu, _menu_buttons, _selection]:
+	for test in [_buttons, _start_and_stop, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons, _menu, _menu_buttons, _selection, _eyes, _hidden_controls, _in_hands_when_hidden, _controls_come_back]:
 		_open()
 		test.call()
 		main.free()
@@ -366,7 +367,7 @@ func _other_buttons() -> void:
 func _menu() -> void:
 	var menu: Rect2 = main.Follow.MENU
 	var buttons: Dictionary = main.Follow.MENU_BUTTONS
-	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
+	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE)) + main.Follow.EYES
 	check.yes(Rect2(0, 0, 1920, 1080).encloses(menu) and not kept.any(func(other): return other.intersects(menu)), "the menu covers no box, eraser or button")
 	for button in buttons:
 		var others: Array = buttons.keys().filter(func(other): return other != button).map(func(other): return buttons[other])
@@ -467,3 +468,153 @@ func _selection() -> void:
 		_move(finger, _seen(Vector2(8, 5.5)) + Vector2(0, -8 * i))
 	check.same([main.hands.carried.size(), _selected()], [1, -1], "so does one that is taken off the table")
 	_up(finger, BOX)
+
+const LEFT_EYE := Vector2(300, 832)
+const RIGHT_EYE := Vector2(1620, 248)
+
+func _covers() -> Array:
+	return [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.Follow.MENU] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Boxes.ROADS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
+
+func _eyes() -> void:
+	check.same([main._button_at(LEFT_EYE), main._button_at(RIGHT_EYE)], ["", ""], "without a train in the middle there is no eye")
+	var eyes: Array = main.Follow.EYES
+	check.yes(eyes.all(func(eye): return Rect2(0, 0, 1920, 1080).encloses(eye) and not _covers().any(func(cover): return cover.grow(8).intersects(eye))), "the eyes have a place of their own")
+	check.same(eyes[1].get_center(), Vector2(1920, 1080) - eyes[0].get_center(), "and people at both long sides see the same")
+	_follow_red()
+	for eye in [LEFT_EYE, RIGHT_EYE]:
+		check.same(main.view._tray.visible, true, "the boxes are seen")
+		_tap(eye)
+		_frame()
+		check.same([main.follow.hides, main.view._tray.visible, _follows()], [true, false, 0], "a tap on an eye hides them, and the screen still follows")
+		check.same([main._button_at(LEFT_EYE), main._button_at(RIGHT_EYE)], ["eye 0", "eye 1"], "the eyes stay where they are")
+		_wait(2000)
+		check.same([main.follow.hides, _is_in_middle(0)], [true, true], "for as long as people like")
+		_tap(eye)
+		_frame()
+		check.same([main.follow.hides, main.view._tray.visible, _follows()], [false, true, 0], "another tap brings all back")
+	_tap(LEFT_EYE)
+	board.pause_result_received.emit("RESUME", "", [])
+	_wait(400)
+	check.same([main.follow.hides, _follows()], [true, 0], "Board's menu changes nothing of that")
+	_tap(RIGHT_EYE)
+	check.same(main.follow.hides, false, "and the eyes still work after it")
+	_tap(LEFT_EYE)
+	var quits := board.quits
+	board.pause_result_received.emit("EXIT_GAME_UNSAVED", "", [])
+	check.same(board.quits, quits + 1, "Quit in Board's menu works while all is hidden")
+
+func _hidden_controls() -> void:
+	_follow_red()
+	_train(1).goes = false
+	# So that the train goes on, and yet each place on the screen has bare floor.
+	_tap(LEFT_EYE)
+	var table := _lying()
+	var before := [_train(0).wagons, _train(0).heads(), _train(0).step(), main.boxes.shown.duplicate(), main.boxes.is_track_picked]
+	var quits := board.quits
+	for cover in _covers():
+		if cover == main.KEPT:
+			continue
+		var at: Vector2 = cover.get_center()
+		check.same([main._button_at(at), main._is_in_box(at)], ["", false], "nothing is hidden at %s that takes a touch" % at)
+		var finger := _down(at)
+		check.same([main.hands._touched.size() + main.hands._taps.size(), main.boxes._touches, main.eraser._touches, main.hands.carried], [1, {}, {}, {}], "a finger there reaches the table")
+		_up(finger, at)
+		_wait(200)
+	check.same([main.follow.hides, board.quits, _lying().size(), main.hands.trains.all.size()], [true, quits, table.size(), 2], "taps on hidden buttons do nothing")
+	check.same([_train(0).wagons, _train(0).heads(), _train(0).step(), main.boxes.shown, main.boxes.is_track_picked], before, "nor change anything")
+	var finger := _down(Vector2(184, 640))
+	for i in 60:
+		_move(finger, Vector2(184 + 6 * i, 640))
+	check.same([_follows(), main.follow.hides, main.view._tray.visible], [-1, false, true], "a line that begins where a box was ends the following, and so the controls are back")
+	_up(finger, Vector2(544, 640))
+
+func _in_hands_when_hidden() -> void:
+	_follow_red()
+	# A toy from the box, a train from the box and a piece from the table, each above a place that a box covers.
+	var goals := {"toy": Vector2(184, 500), "train": Vector2(64, 540), "piece": Vector2(184, 330)}
+	main.hands.layout.put("tree", Vector2i(60, 60), 0, 900)
+	for what in goals:
+		var at := Fixture.slot(main.boxes, "tree") if what == "toy" else BOX
+		var finger := _down(at)
+		if what == "piece":
+			var touch: int = main.places.keys()[0]
+			main.hands.cancel(touch)
+			main.hands._pick_up(touch, 900, Vector2(60.5, 60.5))
+		_move(finger, Vector2(700, 300))
+		check.same(main.hands.held.size() + main.hands.carried.size(), 1, "a finger holds the %s" % what)
+		_tap(LEFT_EYE)
+		_wait(100)
+		check.same([main.follow.hides, main.hands.held.size() + main.hands.carried.size()], [true, 1], "and still does after all is hidden")
+		var count: int = main.hands.layout.pieces.size()
+		for i in 10:
+			_move(finger, goals[what] + Vector2(i, 0))
+		if what == "train":
+			# Below the box of the trains there is track now.
+			var ground := Vector2i(main.view.camera.screen_to_ground(goals[what]).floor())
+			for x in range(-4, 5):
+				main.hands.layout.put("straight", ground + Vector2i(x, 0), 0)
+			count = main.hands.layout.pieces.size()
+			_move(finger, main.view.camera.ground_to_screen(Vector2(ground) + Vector2(0.5, 0.5)))
+			_up(finger, main.view.camera.ground_to_screen(Vector2(ground) + Vector2(0.5, 0.5)))
+			check.same([main.hands.trains.all.size(), main.hands.layout.pieces.size()], [3, count], "the train lands on the track there")
+		else:
+			_up(finger, goals[what] + Vector2(9, 0))
+			var trees: Array = main.hands.layout.pieces.values().filter(func(piece): return piece.kind == "tree" and piece.cell != Vector2i(60, 60))
+			check.same([main.hands.held, main.hands.layout.pieces.size(), trees.size()], [{}, count + 1, 1 if what == "toy" else 2], "the %s lands on the table there" % what)
+		check.same(main.follow.hides, true, "with all still hidden")
+		_tap(LEFT_EYE)
+	var toy := _down(Fixture.slot(main.boxes, "tree"))
+	_tap(LEFT_EYE)
+	_move(toy, Vector2(700, 200))
+	check.same([main.follow.hides, main.hands.held.size()], [true, 1], "a toy that a finger already has in the box still comes out")
+	_up(toy, Vector2(700, 200))
+	_tap(LEFT_EYE)
+	var pressed := _down(main.EXIT.get_center())
+	var quits := board.quits
+	_tap(LEFT_EYE)
+	_up(pressed, main.EXIT.get_center())
+	check.same([main.follow.hides, board.quits], [true, quits], "a button that is hidden below a finger does nothing when it lifts")
+
+func _controls_come_back() -> void:
+	var ends := {
+		"the train is lifted": func(): main.hands.trains.free_piece(_train(0).track[0].x),
+		"the train crashes": func(): main.hands.trains._throw_off([_train(0)] as Array[Trains.Train]),
+		"the table is cleared": func(): board.pause_result_received.emit("CUSTOM_ACTION", "clear", []),
+		"the speed test begins": func(): board.pause_result_received.emit("CUSTOM_ACTION", "speed", []),
+		"two fingers slide the floor": func():
+			var hand := [_down(Vector2(860, 300)), _down(Vector2(1060, 340))]
+			_wait(100)
+			_drag_both(hand, [Vector2(860, 300), Vector2(1060, 340)], [Vector2(500, 500), Vector2(700, 540)])
+			_both(hand, ENDED, Vector2(500, 500), Vector2(700, 540)),
+	}
+	for what in ends:
+		if what != ends.keys()[0]:
+			main.free()
+			_open()
+		_follow_red()
+		_tap(LEFT_EYE)
+		check.same([main._button_at(main.EXIT.get_center()), main.follow.hides], ["", true], "Exit is hidden")
+		ends[what].call()
+		_frame()
+		check.same([main._button_at(main.EXIT.get_center()), main.follow.hides], ["exit", false], "when %s, it is back" % what)
+	main.free()
+	_open()
+	_follow_red()
+	_tap(LEFT_EYE)
+	# Whatever goes wrong with the train and in the frames, a touch alone must bring Exit back.
+	for stuck in ["the train is gone and no frame comes", "nobody is followed"]:
+		var train: RefCounted = main.follow.train
+		if stuck == "nobody is followed":
+			main.follow.train = null
+		else:
+			main.hands.trains.all.clear()
+		next_id += 1
+		board.report([[next_id, BEGAN, RIGHT_EYE.x, RIGHT_EYE.y]])
+		board.report([[next_id, ENDED, RIGHT_EYE.x, RIGHT_EYE.y]])
+		var quits := board.quits
+		next_id += 1
+		board.report([[next_id, BEGAN, main.EXIT.get_center().x, main.EXIT.get_center().y]])
+		board.report([[next_id, ENDED, main.EXIT.get_center().x, main.EXIT.get_center().y]])
+		check.same([main.follow.hides, board.quits], [false, quits + 1], "if %s, the eye brings Exit back, and it works" % stuck)
+		main.follow.train = train
+		main.follow.hides = true

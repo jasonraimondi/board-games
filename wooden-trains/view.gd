@@ -351,6 +351,7 @@ func set_trees(places: Array) -> void:
 
 func present(hands: Hands, with_boxes := true) -> void:
 	_follow_camera()
+	_tray.visible = with_boxes
 	_show_track(hands)
 	_show_walkers(hands)
 	_show_drivers(hands)
@@ -373,7 +374,6 @@ func present(hands: Hands, with_boxes := true) -> void:
 	if with_boxes and hands.has_train_in_box():
 		for place in _box_places:
 			_show_train(_lone_train(place), hands.next_color(), 0.05, _painted, _tray.transform)
-	_tray.visible = with_boxes
 	for i in range(_car_count, _cars.size()):
 		_cars[i].visible = false
 	_car_blobs.multimesh.visible_instance_count = _car_count
@@ -526,7 +526,7 @@ func _show_held(hands: Hands) -> void:
 		if shown.kind == "windmill":
 			_sails_shown.append(pose * Scenery.sails(hands.mills.angle(it.id)))
 		# In a box the piece is put away.
-		if place and not _boxes.any(func(box): return box.has_point(camera.ground_to_screen(it.at))):
+		if place and not (_tray.visible and _boxes.any(func(box): return box.has_point(camera.ground_to_screen(it.at)))):
 			places.append([place.kind, place.cell, place.turn])
 			if place.kind == "car" and hands.layout.street_at(place.cell):
 				places.back().append(driver_pose(hands.layout, hands.layout.spot_on_road(place.cell, place.turn)))

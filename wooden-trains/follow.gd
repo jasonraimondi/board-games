@@ -27,6 +27,9 @@ const MENU_BUTTONS := {
 	"bell": Rect2(1479, 932, 130, 120),
 	"deselect": Rect2(1625, 932, 116, 120),
 }
+## While the screen follows a train, a tap on an eye hides all else that lies over the table, or brings it back. Each long
+## side of the table has one near it, at the same place for the people there, and above and below the train in the middle.
+const EYES: Array[Rect2] = [Rect2(256, 788, 88, 88), Rect2(1576, 204, 88, 88)]
 ## Between the buttons for fewer and more wagons, a picture of the train as it is.
 const WAGONS := Rect2(1057, 932, 138, 120)
 
@@ -34,6 +37,8 @@ const WAGONS := Rect2(1057, 932, 138, 120)
 var selected: Trains.Train
 ## The train in the middle of the screen, or null.
 var train: Trains.Train
+## Only the eyes lie over the table. Ends with the following.
+var hides := false
 ## The zoom that people chose for following.
 var _cell := 0.0
 ## The zoom of the camera when following ended.
@@ -53,6 +58,9 @@ static func buttons(trains: Trains) -> Dictionary:
 	for on_track in trains.all:
 		found["follow %d" % on_track.color] = Rect2(PLACES[on_track.color], SIZE)
 	return found
+
+func eyes() -> Dictionary:
+	return {"eye 0": EYES[0], "eye 1": EYES[1]} if train or hides else {}
 
 ## By name, the buttons of the menu if a train is selected, and at last the menu itself, where a touch between them does nothing.
 func menu() -> Dictionary:
@@ -75,6 +83,7 @@ func start(new_train: Trains.Train, trains: Trains, camera: TableCamera) -> void
 
 func stop(camera: TableCamera) -> void:
 	train = null
+	hides = false
 	_left_at = camera.cell
 
 func advance(trains: Trains, camera: TableCamera, delta: float) -> void:
@@ -108,6 +117,11 @@ func hand_slides(pair: Array, places: Dictionary, is_certain: bool) -> bool:
 		_pinches = true
 		_spread = spread
 	return not _pinches and middle.distance_to(_middle) >= Feel.SLIDE_WIDTH
+
+func draw_eyes(item: CanvasItem, held: Array) -> void:
+	var all := eyes()
+	for button in all:
+		Paint.eye_button(item, all[button], button in held, hides)
 
 func draw(item: CanvasItem, trains: Trains, held: Array) -> void:
 	var all := buttons(trains)

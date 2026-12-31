@@ -110,6 +110,8 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 **The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left, which shows all track, above the menu if that is open. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
+**The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the boxes, the buttons, the menu and Exit. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden box. Board's settings button and its menu work as always.
+
 ## The wooden look
 
 `shapes.gd` makes all meshes in code, and `wood.gdshader` and `floor.gdshader` draw them with the one grain picture `grain.png`, which `make_grain.gd` makes. The train that a saved table calls `orange` is yellow.
