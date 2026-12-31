@@ -4,6 +4,8 @@ extends Node
 
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
+const Kinds := preload("res://kinds.gd")
+const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const SOUNDS := {
 	"click": preload("res://sounds/click.wav"),
@@ -12,15 +14,24 @@ const SOUNDS := {
 	"whistle": preload("res://sounds/whistle.wav"),
 	"horn": preload("res://sounds/horn.wav"),
 	"bell": preload("res://sounds/bell.wav"),
-	"roll": preload("res://sounds/roll.wav"),
 }
+const ROLL := preload("res://sounds/roll.wav")
 
 static var path := "user://settings.cfg"
 
 var is_on := true
 ## Board's menu may lie over the game, or the app is paused.
 var is_resting := false
+var camera: TableCamera
 var players := {}
+## By color of the train.
+var rolls: Array[AudioStreamPlayer2D] = []
+## The whistle before the last one can still sound, at another place.
+var _other_whistle := _player(SOUNDS.whistle)
+## By player, how loud it is on the side where it is louder.
+var _levels := {}
+## By horn or bell, the train that it belongs to.
+var _callers := {}
 var _clock := 0.0
 ## By sound, when it last began.
 var _began := {}
@@ -31,27 +42,35 @@ var _newest := 0
 var _taps := 0
 var _crashes := 0
 var _erases := 0
-var _holding := []
+## By finger that holds something, where it is.
+var _holding := {}
 ## By train: {goes, waits, wagons}.
 var _trains := {}
-var _rolling := 0.0
 
 func _ready() -> void:
 	var settings := ConfigFile.new()
 	settings.load(path)
 	is_on = settings.get_value("sound", "on", true)
 	for sound in SOUNDS:
-		var player := AudioStreamPlayer.new()
-		player.stream = SOUNDS[sound]
+		players[sound] = _player(SOUNDS[sound])
+	for color in Trains.MOST:
+		rolls.append(_player(ROLL))
+	for player in players.values() + rolls + [_other_whistle]:
 		add_child(player)
-		players[sound] = player
-	players.whistle.max_polyphony = 2
 	# With the horn and the bell, all sounds at once could be too loud for the speaker.
 	if AudioServer.get_bus_effect_count(0) == 0:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	var roll: AudioStreamWAV = SOUNDS.roll
+	var roll: AudioStreamWAV = ROLL
 	roll.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	roll.loop_end = roundi(roll.get_length() * roll.mix_rate)
+
+## The engine pans it by where it is on the screen. How soft it is far away is decided here instead.
+static func _player(stream: AudioStream) -> AudioStreamPlayer2D:
+	var player := AudioStreamPlayer2D.new()
+	player.stream = stream
+	player.attenuation = 0
+	player.panning_strength = 4 * Feel.SIDE
+	return player
 
 func menu_button() -> Dictionary:
 	return {"id": "sound", "title": "Turn sound off" if is_on else "Turn sound on", "icon": "square"}
@@ -73,86 +92,138 @@ func wake() -> void:
 	is_resting = false
 
 func _hush() -> void:
-	_rolling = 0
-	for player in players.values():
+	for player in get_children():
 		player.stop()
 
-## Must be called once in every frame, after the trains have moved. A table that it has not seen before makes no sound by being there.
-func follow(hands: Hands, delta: float, is_heard: bool) -> void:
+## Must be called once in every frame, after the trains and the camera have moved. A table that it has not seen before makes no sound by
+## being there. `followed` is the train that the camera follows, or null.
+func follow(hands: Hands, delta: float, is_heard: bool, followed: Trains.Train) -> void:
 	_clock += delta
 	var heard := _changes(hands)
 	var is_new := hands != _table
 	_table = hands
 	if not is_on or is_resting or not is_heard:
-		return _roll([], delta)
+		return _roll([], null, delta)
 	if not is_new:
 		for sound in heard:
-			_play(sound)
-	_roll(hands.trains.all.filter(func(train): return train.speed > 0), delta)
+			_play(sound[0], sound[1])
+	for sound in _callers:
+		if players[sound].playing and _callers[sound] in hands.trains.all:
+			_aim(players[sound], _middle_of(_callers[sound]), 1, delta / Feel.HEARD_MOVES)
+	_roll(hands.trains.all.filter(func(train): return train.speed > 0), followed, delta)
 
+func _middle_of(train: Trains.Train) -> Vector2:
+	var cars := _table.trains.cars(train)
+	return cars[cars.size() / 2].origin
+
+static func _place_of(piece: Dictionary) -> Vector2:
+	return Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn)
+
+## Each is [sound, place on the floor].
 func _changes(hands: Hands) -> Array:
 	var heard := []
 	if hands != _table or hands.layout.version != _version:
 		_version = hands.layout.version
 		var newest: int = hands.layout.pieces.keys().max() if hands.layout.pieces else 0
 		if newest > _newest:
-			heard.append("click")
+			heard.append(["click", _place_of(hands.layout.pieces[newest])])
 		if newest > _newest or hands != _table:
 			_newest = newest
 		if hands.layout.taps_version != _taps:
 			_taps = hands.layout.taps_version
-			heard.append("click")
+			if hands.layout.pieces.has(hands.layout.tapped):
+				heard.append(["click", _place_of(hands.layout.pieces[hands.layout.tapped])])
 	if hands.trains.crashes_version != _crashes:
 		_crashes = hands.trains.crashes_version
-		heard.append("knock")
+		var cars := []
+		for train in hands.trains.loose:
+			if train.tumbles == Feel.TUMBLE_TIME:
+				cars.append_array(train.fell_from)
+		if cars:
+			heard.append(["knock", cars.reduce(func(sum, car): return sum + car.origin, Vector2.ZERO) / cars.size()])
 	if hands.erases != _erases:
 		_erases = hands.erases
-		heard.append("knock")
+		if hands.erased:
+			heard.append(["knock", _place_of(hands.erased.back())])
 	var held := _holding
-	_holding = hands.held.keys() + hands.carried.keys()
-	if held.any(func(finger): return finger not in _holding):
-		heard.append("knock")
+	_holding = {}
+	for in_hand in [hands.held, hands.carried]:
+		for finger in in_hand:
+			_holding[finger] = in_hand[finger].at
+	for finger in held:
+		if not _holding.has(finger):
+			heard.append(["knock", held[finger]])
 	var before := _trains
 	_trains = {}
 	for train in hands.trains.all:
 		var was: Dictionary = before.get(train, {"goes": false, "waits": false, "wagons": train.wagons})
 		_trains[train] = {"goes": train.goes, "waits": train.waits > 0, "wagons": train.wagons}
 		if train.wagons != was.wagons:
-			heard.append("click" if train.wagons > was.wagons else "knock")
+			heard.append(["click" if train.wagons > was.wagons else "knock", hands.trains.cars(train)[-1].origin])
 		if train.goes and not was.goes:
-			heard.append("whistle")
+			heard.append(["whistle", hands.trains.cars(train)[0].origin])
 		# A train that waits for another one has not hit anything, and waits longer.
 		if train.waits > 0 and not was.waits and train.waits <= Feel.TURN_BACK_AFTER:
-			heard.append("bump")
+			heard.append(["bump", hands.trains.cars(train)[0 if train.way > 0 else -1].origin])
 	return heard
 
 ## For the horn and the bell of a train. Each begins at once and at its full level. It cuts off the last one, so that fast taps are many short sounds and never louder.
-func play_signal(sound: String, color: int) -> void:
+func play_signal(sound: String, train: Trains.Train) -> void:
 	if not is_on or is_resting:
 		return
-	players[sound].pitch_scale = 2 ** (Feel.HORN_PITCHES[color] / 12.0)
+	players[sound].pitch_scale = 2 ** (Feel.HORN_PITCHES[train.color] / 12.0)
+	_callers[sound] = train
+	_aim(players[sound], _middle_of(train), 1)
 	players[sound].play()
 
 ## Many at once are one sound, and those that follow each other fast are softer.
-func _play(sound: String) -> void:
+func _play(sound: String, at: Vector2) -> void:
 	var since: float = _clock - _began.get(sound, -INF)
 	if since < Feel.SOUND_GAP:
 		return
 	_began[sound] = _clock
-	var player: AudioStreamPlayer = players[sound]
-	player.volume_db = remap(clampf(since, Feel.SOUND_GAP, Feel.SOUND_CALM), Feel.SOUND_GAP, Feel.SOUND_CALM, Feel.SOUND_SOFTEST, 0)
+	if sound == "whistle":
+		var last: AudioStreamPlayer2D = players.whistle
+		players.whistle = _other_whistle
+		_other_whistle = last
+	var player: AudioStreamPlayer2D = players[sound]
+	_aim(player, at, db_to_linear(remap(clampf(since, Feel.SOUND_GAP, Feel.SOUND_CALM), Feel.SOUND_GAP, Feel.SOUND_CALM, Feel.SOUND_SOFTEST, 0)))
 	player.pitch_scale = randf_range(0.96, 1.04)
 	player.play()
 
-func _roll(moving: Array, delta: float) -> void:
-	_rolling = move_toward(_rolling, sqrt(float(moving.size()) / Trains.MOST), delta / Feel.ROLL_FADE)
-	var player: AudioStreamPlayer = players.roll
-	if moving:
-		var pitch: float = moving.map(func(train): return Feel.ROLL_PITCHES[train.pace]).reduce(func(sum, it): return sum + it) / moving.size()
-		player.pitch_scale = move_toward(player.pitch_scale, pitch, delta / Feel.ROLL_FADE)
-	if _rolling > 0:
-		player.volume_linear = _rolling
-		if not player.playing:
-			player.play()
-	elif player.playing:
-		player.stop()
+func _roll(moving: Array, followed: Trains.Train, delta: float) -> void:
+	var by_color := {}
+	for train in moving:
+		by_color[train.color] = train
+	var part := delta / Feel.HEARD_MOVES
+	for color in rolls.size():
+		var player := rolls[color]
+		var train: Trains.Train = by_color.get(color)
+		if train:
+			var at := _middle_of(train)
+			var pitch: float = Feel.ROLL_PITCHES[train.pace]
+			if not player.playing:
+				_aim(player, at, 0)
+				player.pitch_scale = pitch
+				player.play(color * Feel.ROLL_APART)
+			_aim(player, at, Feel.ROLL_LEVEL * (Feel.NOT_FOLLOWED if followed and train != followed else 1.0), part, part * Feel.ROLL_LEVEL)
+			player.pitch_scale = move_toward(player.pitch_scale, pitch, part)
+		elif player.playing:
+			_set_level(player, move_toward(_levels[player], 0, part * Feel.ROLL_LEVEL))
+			if _levels[player] == 0:
+				player.stop()
+
+## Moves a sound to where this place on the floor is on the screen, or to the nearest edge, by at most this part of the screen, and its
+## level by at most `fade`.
+func _aim(player: AudioStreamPlayer2D, at: Vector2, level: float, part := INF, fade := part) -> void:
+	var seen := camera.ground_to_screen(at)
+	var edge := seen.clamp(Vector2.ZERO, TableCamera.SCREEN)
+	player.position = player.position.move_toward(edge, part * TableCamera.SCREEN.x)
+	level *= Feel.HALF_AWAY / (Feel.HALF_AWAY + seen.distance_to(edge))
+	_set_level(player, move_toward(_levels.get(player, 0.0), level, fade))
+
+## The engine gives the two sides 0.5 each in the middle, and more to one than the other elsewhere. Here the louder side always has the
+## whole level, so that no speaker ever gets more than it would without stereo.
+func _set_level(player: AudioStreamPlayer2D, level: float) -> void:
+	_levels[player] = level
+	player.volume_linear = level * 2 / (1 + Feel.SIDE * absf(player.position.x / TableCamera.SCREEN.x * 2 - 1))

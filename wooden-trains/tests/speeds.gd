@@ -824,7 +824,7 @@ func _menu() -> void:
 	check.same(steps, [1, 2, 3], "a finger that slides along the lever takes it along, and leaves it at the last step beyond it")
 	_frame([[8, 3, finger.x + 400, finger.y - 30]])
 	check.same([train.step(), train.wagons], [3, 2], "also when it lifts on another button")
-	var player: AudioStreamPlayer = main.sound.players.roll
+	var player: AudioStreamPlayer2D = main.sound.rolls[train.color]
 	_wait(1500)
 	check.yes(player.playing and player.pitch_scale > 1.2, "a fast train rolls with a higher sound")
 	_tap(buttons["pace 1"].get_center())

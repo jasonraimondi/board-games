@@ -396,7 +396,7 @@ func _menu_buttons() -> void:
 	_follow_red()
 	var pieces := _lying()
 	for sound in ["horn", "bell"]:
-		var player: AudioStreamPlayer = main.sound.players[sound]
+		var player: AudioStreamPlayer2D = main.sound.players[sound]
 		var finger := _down(buttons[sound].get_center())
 		check.same(player.playing, true, "the %s is heard when the finger comes down" % sound)
 		player.stop()

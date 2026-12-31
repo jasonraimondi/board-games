@@ -92,6 +92,7 @@ func _ready() -> void:
 	add_child(view)
 	view.add_boxes(BOXES)
 	view.add_toy_boxes()
+	sound.camera = view.camera
 	view.camera.show_all(_cells())
 	var settings := ConfigFile.new()
 	settings.load(Sound.path)
@@ -245,7 +246,7 @@ func _down(finger: int, at: Vector2) -> void:
 		pressed[finger] = button
 		# The others act when the finger lifts.
 		if button in ["horn", "bell"]:
-			sound.play_signal(button, follow.selected.color)
+			sound.play_signal(button, follow.selected)
 		elif button.begins_with("pace "):
 			_pull_lever(button)
 		elif button.begins_with("track ") or button.begins_with("road "):
@@ -644,7 +645,7 @@ func _process(delta: float) -> void:
 		alternating.hide_all()
 	else:
 		alternating.show_over(hands.layout, view.camera, _covers() + (Follow.EYES if follow.train else []) + ([Follow.MENU] if follow.selected else []))
-	sound.follow(active, delta, speed == null)
+	sound.follow(active, delta, speed == null, follow.train)
 	view.show_toys(boxes)
 	view.show_erasers(eraser)
 	view.present(active, speed == null and not follow.hides)

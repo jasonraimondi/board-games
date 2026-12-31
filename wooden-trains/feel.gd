@@ -178,10 +178,21 @@ const SOUND_SOFTEST := -9.0
 ## By color, the pitch of the horn and the bell of a train, in half tones from that of the file. The steps are those of a
 ## scale, so several at once and one after the other sound like music.
 const HORN_PITCHES := [-5, -3, -1, 0, 2, 4, 6, 7]
-## The rolling of the trains swells and fades in this time.
-const ROLL_FADE := 0.3
-## By step of the lever, the pitch of the rolling. With trains at different steps, it is the mean.
+## By step of the lever, the pitch of the rolling.
 const ROLL_PITCHES := [1.0, 0.8, 1.0, 1.3]
+## The level of the rolling of one train. Eight different ones at this level add up to one at the full level.
+const ROLL_LEVEL := 0.35
+## The rolling of the next color begins this many seconds later in the file. If trains that start together began at the same place, they
+## would add up to one loud train.
+const ROLL_APART := 0.56
+## The rolling of a train swells and fades in this time, and a sound that is heard for longer moves at most across the screen in it.
+const HEARD_MOVES := 0.3
+## While the camera follows a train, the others roll at this part of their level.
+const NOT_FOLLOWED := 0.5
+## At the left edge of the screen, the left speaker has 1 + SIDE parts of a sound and the right one 1 - SIDE.
+const SIDE := 0.5
+## A sound this many pixels outside the screen is half as loud as at its edge.
+const HALF_AWAY := 600.0
 
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)

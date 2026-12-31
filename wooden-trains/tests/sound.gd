@@ -4,6 +4,7 @@ const Fixture := preload("res://tests/board_fixture.gd")
 const Feel := preload("res://feel.gd")
 const Saved := preload("res://saved.gd")
 const Sound := preload("res://sound.gd")
+const TableCamera := preload("res://table_camera.gd")
 const FRAME := 16
 const SHORT := ["click", "knock", "bump", "whistle", "horn", "bell"]
 ## A closed loop with the blue train, and a straight line of six pieces with the red one near its left end.
@@ -24,6 +25,8 @@ var next_id := 100
 ## The short sounds that began since the last look, and how loud, in dB.
 var heard := []
 var levels := []
+## How much louder the right speaker has them than the left one, in dB.
+var sides := []
 
 func _init() -> void:
 	Engine.register_singleton("BoardSDK", board)
@@ -46,6 +49,13 @@ func _run() -> void:
 	_signals()
 	_rests()
 	_on_or_off()
+	_places()
+	_two_whistles()
+	_wanders()
+	_outside()
+	_followed()
+	_ends()
+	await _mix()
 	main.free()
 	_forget()
 	check.finish(self, "Sound")
@@ -76,10 +86,12 @@ func _frame() -> void:
 	clock += FRAME
 	main._process(FRAME / 1000.0)
 	for sound in SHORT:
-		var player: AudioStreamPlayer = main.sound.players[sound]
+		var player: AudioStreamPlayer2D = main.sound.players[sound]
 		if player.playing:
 			heard.append(sound)
-			levels.append(player.volume_db)
+			var ears := _ears(player)
+			levels.append(snappedf(linear_to_db(maxf(ears.x, ears.y)), 0.01))
+			sides.append(_side(ears))
 			player.stop()
 
 func _wait(milliseconds: int) -> void:
@@ -90,11 +102,20 @@ func _wait(milliseconds: int) -> void:
 func _hear(milliseconds := 100) -> Array:
 	heard.clear()
 	levels.clear()
+	sides.clear()
 	_wait(milliseconds)
 	return heard.duplicate()
 
 func _rolls() -> bool:
-	return main.sound.players.roll.playing
+	return main.sound.rolls.any(func(player): return player.playing)
+
+## What the left and the right speaker get of a player, as the engine pans it. _mix() measures that this is true.
+func _ears(player: AudioStreamPlayer2D) -> Vector2:
+	var right := 0.5 + (player.position.x / 1920 - 0.5) * player.panning_strength * 0.25
+	return Vector2(1 - right, right) * player.volume_linear if player.playing else Vector2.ZERO
+
+func _side(ears: Vector2) -> float:
+	return snappedf(linear_to_db(ears.y / ears.x), 0.01)
 
 func _touch(at: Vector2) -> void:
 	next_id += 1
@@ -113,6 +134,7 @@ func _start() -> void:
 
 func _track() -> void:
 	_open()
+	main.view.camera.look_at_floor(Vector2(6, 12), 104)
 	_wait(1000)
 	main.hands.down(1, Vector2(2.5, 14.5))
 	main.hands.move(1, Vector2(3.6, 14.5))
@@ -190,12 +212,10 @@ func _trains() -> void:
 	_tap(loop)
 	check.same([_hear(), _rolls()], [["whistle"], true], "a tap starts a train with a whistle, and it rolls")
 	_wait(1000)
-	var one: float = main.sound.players.roll.volume_db
 	check.same(_hear(5000), [], "around the loop there is nothing else")
 	_tap(line)
 	check.same(_hear(400), ["whistle"], "the second train whistles too")
-	var two: float = main.sound.players.roll.volume_db
-	check.yes(two > one + 2 and two <= 0, "two trains sound fuller than one, found %.1f and %.1f dB" % [one, two])
+	check.same(range(8).filter(func(color): return main.sound.rolls[color].playing), [0, 1], "each of the two trains rolls by itself")
 	_tap(loop)
 	_wait(1500)
 	check.same([loop.speed, line.goes], [0.0, true], "the first train stands")
@@ -243,7 +263,7 @@ func _signals() -> void:
 	main._press("follow 1")
 	_wait(1000)
 	for sound in ["horn", "bell"]:
-		var player: AudioStreamPlayer = main.sound.players[sound]
+		var player: AudioStreamPlayer2D = main.sound.players[sound]
 		_press_menu(sound)
 		check.same([_hear(), levels], [[sound], [0.0]], "a tap on the %s is heard" % sound)
 		for i in 6:
@@ -327,12 +347,277 @@ func _on_or_off() -> void:
 	_tap(main.hands.trains.all[0])
 	check.same(_hear(1000), ["whistle"], "also after a restart")
 
+## Eight trains on lines below each other, far enough apart for all sides of the screen.
+func _open_full() -> void:
+	_open('{"format": 1, "pieces": [], "trains": []}')
+	for color in 8:
+		for x in 40:
+			main.hands.layout.put("straight", Vector2i(x, color * 2), 0)
+		main.hands.carry(1, Vector2(1, 1))
+		main.hands.up(1, Vector2(20.5, color * 2 + 0.5))
+	_wait(1000)
+
+## So that this place on the floor is at this place on the screen.
+func _look(place: Vector2, at: Vector2, cell := 104.0) -> void:
+	main.view.camera.look_at_floor(place, cell)
+	main.view.camera.pull(TableCamera.SCREEN / 2, at)
+
+func _middle(train: RefCounted) -> Vector2:
+	return main.hands.trains.cars(train)[1].origin
+
+func _near(found: float, wanted: float, what: String, within := 0.3) -> void:
+	check.yes(absf(found - wanted) <= within, "%s, found %.2f, wanted %.2f" % [what, found, wanted])
+
+func _places() -> void:
+	for x in [0, 960, 1920]:
+		var wanted: float = {0: -9.54, 960: 0.0, 1920: 9.54}[x]
+		var name: String = {0: "left", 960: "middle", 1920: "right"}[x]
+		_open_full()
+		main.hands.trains.let_crash(true)
+		var train: RefCounted = main.hands.trains.all[3]
+		var end: Vector2 = main.hands.trains.cars(train)[0].origin
+		_look(end, Vector2(x, 540))
+		_tap(train)
+		_hear()
+		check.same([heard, levels], [["whistle"], [0.0]], "a train that starts on the %s whistles at the full level" % name)
+		_near(sides[0], wanted, "and there")
+		_wait(500)
+		_look(_middle(train), Vector2(x, 540))
+		for sound in ["horn", "bell"]:
+			main.sound.play_signal(sound, train)
+			_near(_side(_ears(main.sound.players[sound])), wanted, "the %s of a train on the %s" % [sound, name])
+			main.sound.players[sound].stop()
+		_look(Vector2(20.5, 20.5), Vector2(x, 540))
+		main.hands.layout.put("straight", Vector2i(20, 20), 0)
+		_hear()
+		check.same(heard, ["click"], "a new piece")
+		_near(sides[0], wanted, "clicks on the %s" % name)
+		_wait(600)
+		main.hands.down(5, Vector2(20.5, 20.5))
+		main.hands.up(5, Vector2(20.5, 20.5))
+		_hear()
+		check.same(heard, ["click"], "a tap that turns it")
+		_near(sides[0], wanted, "clicks on the %s" % name)
+		_wait(600)
+		main.hands.erase(main.hands.layout.piece_at(Vector2(20.5, 20.5)))
+		_hear()
+		check.same(heard, ["knock"], "the eraser")
+		_near(sides[0], wanted, "knocks on the %s" % name)
+		_wait(600)
+		main.hands.bring(5, "straight", Vector2(20.5, 24.5))
+		_wait(100)
+		main.hands.put_away(5)
+		_hear()
+		check.same(heard, ["knock"], "a piece out of a hand")
+		_near(sides[0], wanted, "knocks on the %s" % name)
+		_wait(600)
+		var other: RefCounted = main.hands.trains.all[5]
+		_look(main.hands.trains.cars(other)[-2].origin, Vector2(x, 540))
+		main.hands.trains.take_wagon(other)
+		_hear()
+		check.same(heard, ["knock"], "a wagon that is taken off")
+		_near(sides[0], wanted, "knocks on the %s" % name)
+		_wait(600)
+		other = main.hands.trains.all[6]
+		_look(_middle(other), Vector2(x, 540))
+		main.hands.trains.call("_throw_off", main.hands.trains.all.filter(func(it): return it == other))
+		main.sound.follow(main.hands, 0.016, true, null)
+		var player: AudioStreamPlayer2D = main.sound.players.knock
+		check.yes(player.playing, "a crash is heard")
+		_near(_side(_ears(player)), wanted, "on the %s" % name)
+		_open()
+		_wait(1000)
+		var line: RefCounted = main.hands.trains.all[1]
+		line.goes = true
+		while line.waits == 0:
+			clock += FRAME
+			main.hands.trains.advance(0.016)
+		_look(main.hands.trains.cars(line)[0].origin, Vector2(x, 540))
+		main.sound.follow(main.hands, 0.016, true, null)
+		check.yes(main.sound.players.bump.playing, "a bump is heard")
+		_near(_side(_ears(main.sound.players.bump)), wanted, "on the %s" % name)
+
+func _two_whistles() -> void:
+	_open_full()
+	var trains: Array = main.hands.trains.all
+	for color in [2, 5]:
+		_look(main.hands.trains.cars(trains[color])[0].origin, Vector2(0 if color == 2 else 1920, 540))
+		trains[color].goes = true
+		for i in 10:
+			clock += FRAME
+			main._process(FRAME / 1000.0)
+	var found: Array = main.sound.get_children().filter(func(player): return player.playing and player.stream == Sound.SOUNDS.whistle).map(func(player): return _side(_ears(player)))
+	found.sort()
+	check.yes(found.size() == 2 and found[0] < -8 and found[1] > 8, "a whistle on the right leaves one on the left where it is, found %s" % [found])
+
+## A train that drives across the whole screen.
+func _wanders() -> void:
+	_open_full()
+	var train: RefCounted = main.hands.trains.all[3]
+	_look(_middle(train), Vector2(100, 540))
+	var start: float = main.view.camera.ground_to_screen(_middle(train)).x
+	train.goes = true
+	train.pace = 3
+	var player: AudioStreamPlayer2D = main.sound.rolls[3]
+	main.sound.play_signal("horn", train)
+	_wait_for_roll()
+	var before := _ears(player)
+	var first := _side(before)
+	var step := 0.0
+	var always_right := true
+	var both := true
+	var horn := _side(_ears(main.sound.players.horn))
+	while main.view.camera.ground_to_screen(_middle(train)).x < 1820:
+		clock += FRAME
+		main._process(FRAME / 1000.0)
+		var now := _ears(player)
+		always_right = always_right and _side(now) >= _side(before)
+		both = both and minf(now.x, now.y) > 0.11 and maxf(now.x, now.y) < 0.351
+		step = maxf(step, (now - before).abs()[(now - before).abs().max_axis_index()])
+		before = now
+	check.yes(start < 200 and first < -7 and _side(before) > 7, "a train goes from the left to the right, and its sound too, found %.1f and %.1f dB" % [first, _side(before)])
+	check.yes(always_right and step < 0.01, "steadily, found %.4f in a frame" % step)
+	check.yes(both, "with some in both speakers, and none above the level of one train")
+	check.yes(horn < -7 and _side(_ears(main.sound.players.horn)) > 7, "its horn goes along with it")
+	main.view.camera.look_at_floor(_middle(train) + Vector2(5, 0), 104)
+	_settle()
+	step = 0.0
+	before = _ears(player)
+	_near(_side(before), -4.81, "it is on the left")
+	main.view.camera.look_at_floor(_middle(train) - Vector2(5, 0), 60)
+	for i in 60:
+		clock += FRAME
+		main.sound.follow(main.hands, 0.016, true, null)
+		var now := _ears(player)
+		step = maxf(step, (now - before).abs()[(now - before).abs().max_axis_index()])
+		before = now
+	check.yes(step > 0.001 and step < 0.05, "a camera that jumps does not make the sound jump, found %.4f in a frame" % step)
+	_near(_side(before), 2.74, "which ends where the train is")
+
+func _wait_for_roll() -> void:
+	for i in 40:
+		clock += FRAME
+		main._process(FRAME / 1000.0)
+
+## Stands still for the measurement, but sounds as if it drives.
+func _settle() -> void:
+	for i in 60:
+		main.sound.follow(main.hands, 0.016, true, null)
+
+func _outside() -> void:
+	_open_full()
+	var train: RefCounted = main.hands.trains.all[3]
+	train.speed = 1.0
+	var player: AudioStreamPlayer2D = main.sound.rolls[3]
+	for wanted in [[Vector2(0, 540), 0.35, 0.1167], [Vector2(-600, 540), 0.175, 0.0583], [Vector2(-1800, 540), 0.0875, 0.0292], [Vector2(960, 540), 0.35, 0.35], [Vector2(960, 1680), 0.175, 0.175]]:
+		_look(_middle(train), wanted[0])
+		_settle()
+		var ears := _ears(player)
+		_near(ears.x, wanted[1], "a train at %s in the left speaker" % wanted[0], 0.001)
+		_near(ears.y, wanted[2], "and in the right one", 0.001)
+	_look(_middle(train), Vector2(2520, 540))
+	_settle()
+	_near(_ears(player).y, 0.175, "one beyond the right edge is softer too", 0.001)
+	_near(_ears(player).x, 0.0583, "and comes from the right", 0.001)
+
+func _followed() -> void:
+	_open_full()
+	for train in main.hands.trains.all:
+		train.goes = true
+	main._press("follow 3")
+	_wait(1500)
+	for hides in [false, true]:
+		main.follow.hides = hides
+		_wait(200)
+		var ears: Array = main.sound.rolls.map(func(player): return _ears(player))
+		check.same(main.follow.train, main.hands.trains.all[3], "a train is followed")
+		_near(ears[3].x, 0.35, "it is heard in the middle at its full level, controls hidden %s" % hides, 0.005)
+		_near(ears[3].y, 0.35, "on both sides", 0.005)
+		check.yes(range(8).all(func(color): return color == 3 or ears[color].x > 0.05 and ears[color].x < 0.18), "and the others are heard, but softer, found %s" % [ears])
+	main._press("show all")
+	_wait(500)
+	check.same(main.follow.train, null, "when nothing is followed")
+	_near(_ears(main.sound.rolls[3])[0] / _ears(main.sound.rolls[4])[0], 1.0, "all are alike again", 0.05)
+
+func _ends() -> void:
+	_open_full()
+	for train in main.hands.trains.all:
+		train.goes = true
+	_wait(600)
+	check.same(main.sound.rolls.map(func(player): return player.playing), [true, true, true, true, true, true, true, true], "eight trains roll")
+	var lifted: RefCounted = main.hands.trains.all[2]
+	main.sound.play_signal("horn", lifted)
+	main.hands.down(1, _middle(lifted))
+	main.hands.move(1, _middle(lifted) + Vector2(0, 0.5))
+	check.same(main.hands.carried.keys(), [1], "one is lifted")
+	_wait(400)
+	check.same(main.sound.rolls.map(func(player): return player.playing), [true, true, false, true, true, true, true, true], "and it alone is silent")
+	main.hands.trains.call("_throw_off", main.hands.trains.all.filter(func(it): return it.color == 5))
+	_wait(400)
+	check.same(main.sound.rolls.map(func(player): return player.playing), [true, true, false, true, true, false, true, true], "so is one that crashes")
+	_press_sound()
+	check.same(_rolls(), false, "sound off ends all at once")
+	_press_sound()
+	_wait(400)
+	check.same(main.sound.rolls.filter(func(player): return player.playing).size(), 6, "and sound on brings them back")
+
+## What really comes out: the root mean square and the peak of the left and the right side, over one round of the rolling.
+func _record(seconds := 4.0) -> Dictionary:
+	var capture: AudioEffectCapture = AudioServer.get_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+	var settle := capture.get_pushed_frames() + 12000
+	while capture.get_pushed_frames() < settle:
+		await process_frame
+	capture.clear_buffer()
+	var frames := PackedVector2Array()
+	while frames.size() < seconds * 48000:
+		await process_frame
+		frames.append_array(capture.get_buffer(capture.get_frames_available()))
+	var power := Vector2.ZERO
+	var peak := Vector2.ZERO
+	for frame in frames:
+		power += frame * frame
+		peak = peak.max(frame.abs())
+	return {"rms": Vector2(sqrt(power.x / frames.size()), sqrt(power.y / frames.size())), "peak": peak}
+
+func _mix() -> void:
+	check.same([AudioServer.get_speaker_mode(), AudioServer.get_mix_rate()], [AudioServer.SPEAKER_MODE_STEREO, 48000.0], "the output is stereo")
+	var capture := AudioEffectCapture.new()
+	capture.buffer_length = 5
+	AudioServer.add_bus_effect(0, capture)
+	_open_full()
+	var trains: Array = main.hands.trains.all
+	trains[3].speed = 1.0
+	for wanted in [["left", Vector2(0, 540), -45.0, -54.5], ["middle", Vector2(960, 540), -45.0, -45.0], ["right", Vector2(1920, 540), -54.5, -45.0], ["left, outside", Vector2(-600, 540), -51.0, -60.6]]:
+		_look(_middle(trains[3]), wanted[1])
+		_settle()
+		var found: Dictionary = await _record()
+		var rms := Vector2(linear_to_db(found.rms.x), linear_to_db(found.rms.y))
+		print("One train %s: left %.1f, right %.1f dBFS" % [wanted[0], rms.x, rms.y])
+		_near(rms.x, wanted[2], "one train %s, in the left speaker" % wanted[0], 0.7)
+		_near(rms.y, wanted[3], "one train %s, in the right speaker" % wanted[0], 0.7)
+	for train in trains:
+		train.speed = 1.0
+	for x in [960, 0]:
+		_look(Vector2(20.5, 7.5), Vector2(x, 540), 60)
+		main.sound.rest()
+		main.sound.wake()
+		_settle()
+		var all: Dictionary = await _record()
+		var peak := linear_to_db(maxf(all.peak.x, all.peak.y))
+		print("Eight trains at %d: left %.1f, right %.1f, peak %.1f dBFS" % [x, linear_to_db(all.rms.x), linear_to_db(all.rms.y), peak])
+		check.yes(peak < -22.4 and maxf(all.rms.x, all.rms.y) < db_to_linear(-35.5), "eight trains at once are no louder than the one rolling was, with a peak of -22.5 and a level of -35.9 dB")
+	main.sound.toggle()
+	var off: Dictionary = await _record(0.5)
+	check.same(off.peak, Vector2.ZERO, "with the sound off nothing comes out")
+	main.sound.toggle()
+	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+
 ## Nobody can listen here, so the files are measured.
 func _waves() -> void:
 	var peaks := {}
 	var loudest := {}
 	var waves := {}
-	for sound in Sound.SOUNDS:
+	for sound in Sound.SOUNDS.keys() + ["roll"]:
 		var stream := AudioStreamWAV.load_from_file("res://sounds/%s.wav" % sound)
 		var samples := PackedFloat32Array()
 		for i in stream.data.size() / 2:
@@ -370,7 +655,7 @@ func _waves() -> void:
 	steps.sort()
 	var seam := absf(roll[0] - roll[-1])
 	check.yes(seam <= steps[int(steps.size() * 0.95)], "the seam of the loop is a step like the others, found %.5f" % seam)
-	check.same([Sound.SOUNDS.roll.format, Sound.SOUNDS.roll.data.size()], [AudioStreamWAV.FORMAT_16_BITS, roll.size() * 2], "the game has it uncompressed")
+	check.same([Sound.ROLL.format, Sound.ROLL.data.size()], [AudioStreamWAV.FORMAT_16_BITS, roll.size() * 2], "the game has it uncompressed")
 
 func _level(wave: PackedFloat32Array, from: float, to: float) -> float:
 	var part := wave.slice(int(from * 48000), int(to * 48000))

@@ -81,6 +81,8 @@ var version := 0
 var ways_version := 0
 ## Changes when a tap sets a switch or turns a piece.
 var taps_version := 0
+## The piece that was tapped last.
+var tapped := 0
 ## By layer of a cell, as Kinds.layers gives it.
 var _owners := {}
 ## The moving pieces that someone tapped. Trains.advance() moves each as soon as no train is in the way.
@@ -612,11 +614,13 @@ func change_way(id: int) -> void:
 	pieces[id].way = (pieces[id].way + 1) % Kinds.ways(pieces[id].kind)
 	version += 1
 	taps_version += 1
+	tapped = id
 
 func let_alternate(id: int, is_on: bool) -> void:
 	pieces[id].alternates = is_on
 	version += 1
 	taps_version += 1
+	tapped = id
 
 func set_next_way(id: int) -> void:
 	set_way(Vector2i(id, (pieces[id].way + 1) % Kinds.ways(pieces[id].kind) + 1))
@@ -655,6 +659,7 @@ func turn(id: int) -> void:
 		piece.turn = posmod(roundi(walkers[id].heading / (PI / 2)), 4)
 		version += 1
 		taps_version += 1
+		tapped = id
 		return
 	var pivots: Array = Kinds.ALL[piece.kind].cells.duplicate()
 	var distances := pivots.map(func(cell): return Kinds.ALL[piece.kind].middle.distance_to(cell))
@@ -667,6 +672,7 @@ func turn(id: int) -> void:
 				release(lift(id), id)
 				lay(piece.merged({"cell": cell, "turn": turn}, true), id)
 				taps_version += 1
+				tapped = id
 				return
 
 ## The places where a piece in a hand fits near this point, each with its joints, the distance of its middle, where its middle should
