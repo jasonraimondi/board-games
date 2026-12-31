@@ -7,6 +7,7 @@ const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
+const Trains := preload("res://trains.gd")
 const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
@@ -173,12 +174,14 @@ func _draw_and_ride() -> void:
 		_frame()
 		frames += 1
 		for car in _cars().slice(0, 3):
-			worst = maxf(worst, _off_the_line(Vector2(car.position.x, car.position.z)))
+			for axle in [-Trains.AXLE, Trains.AXLE]:
+				var wheels: Vector3 = car.position + car.basis.x.normalized() * axle
+				worst = maxf(worst, _off_the_line(Vector2(wheels.x, wheels.z)))
 		var at := Vector2(_cars()[0].position.x, _cars()[0].position.z)
 		turned += (last - Vector2(6.5, 5)).angle_to(at - Vector2(6.5, 5))
 		last = at
 	check.yes(turned >= 3 * TAU, "a tap starts it, and it goes three times around")
-	check.yes(worst < 0.01, "within 0.01 cell of the middle of the track, found %.4f" % worst)
+	check.yes(worst < 0.01, "every axle within 0.01 cell of the middle of the track, found %.4f" % worst)
 
 ## The distance from the middle line of a track of 8 by 5 cells with corners of 1.5 cells, around (6.5, 5).
 static func _off_the_line(at: Vector2) -> float:
