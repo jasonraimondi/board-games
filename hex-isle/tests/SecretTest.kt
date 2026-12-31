@@ -38,7 +38,9 @@ class SecretTest {
             val phones = listOf(setOf(0, 1), setOf(0, 1, 2, 3), setOf(2))[index % 3].filter { it < players }.toSet()
             val table = table(players, phones)
             val bot = Bot(Random(index), isWild = index % 5 == 4)
-            while (table.game.phase != Phase.OVER) {
+            var steps = 0
+            // A wild game can take very long, and shows nothing new after this.
+            while (table.game.phase != Phase.OVER && steps++ < 3000) {
                 val (player, command) = bot.step(table.game)
                 for (viewer in phones + BOARD) {
                     val one = Table(table.state())

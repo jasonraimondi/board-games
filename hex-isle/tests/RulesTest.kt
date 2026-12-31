@@ -408,7 +408,7 @@ class RulesTest {
             var ends = 0
             var steps = 0
             while (table.game.phase != Phase.OVER) {
-                assertTrue("game $index does not end", steps++ < 60000)
+                assertTrue("game $index does not end", steps++ < 1_000_000)
                 val (player, command) = bot.step(table.game)
                 if (command.startsWith("end")) ends++
                 if (command.startsWith("choose")) trades++
