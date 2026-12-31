@@ -2,6 +2,7 @@ extends Node3D
 
 ## Draws the table from the state of the game. It decides nothing.
 
+const Bins := preload("res://bins.gd")
 const Boxes := preload("res://boxes.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
@@ -57,6 +58,12 @@ const FLOOR := Color("8c5530")
 ## The erasers slant toward the middle of the table. In a hand they are smaller, so that a piece is seen on both sides of them.
 const ERASER_TURN := 0.58
 const ERASER_IN_HAND := 0.7
+## From the middle of the place of a bin to the middle of its bucket, in cells of the first zoom.
+const BUCKET := Vector3(-0.22, 0.1, 0.18)
+## Above the opening of the bucket hangs what would fall into it, this large. A small toy is drawn at most this much larger than its model.
+const ABOVE_BUCKET := 0.6
+const BUCKET_ROOM := 0.72
+const BUCKET_LARGER := 1.5
 
 var camera := TableCamera.new()
 var sun := DirectionalLight3D.new()
@@ -96,6 +103,12 @@ var _picked: Array[MeshInstance3D] = []
 var _picked_road: Array[MeshInstance3D] = []
 var _picked_water: Array[MeshInstance3D] = []
 var _erasers: Array[MeshInstance3D] = []
+## Apart from the boxes, since the bins also come while those are hidden.
+var _bin_tray := Node3D.new()
+var _bins: Array[Node3D] = []
+## The bright floor of each bin while a toy is above it.
+var _bin_lights: Array[MeshInstance3D] = []
+var _in_bins: Array[MeshInstance3D] = []
 var _shown := []
 ## By shape, the poses of the pieces that were drawn last, without animals and cars on roads.
 var _lying_shown := {}
@@ -139,6 +152,7 @@ func _ready() -> void:
 	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ground)
 	add_child(_tray)
+	add_child(_bin_tray)
 	for kind in Kinds.ALL.keys() + OTHER_SHAPES + ROAD_SHAPES:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in Kinds.LINES or kind.begins_with("street")
@@ -321,6 +335,46 @@ func add_toy_boxes() -> void:
 		_tray.add_child(eraser)
 		_erasers.append(eraser)
 
+func add_bins() -> void:
+	for place in Bins.PLACES:
+		var bin := Node3D.new()
+		_bin_tray.add_child(bin)
+		_bins.append(bin)
+		_add_box(place, bin)
+		_bin_lights.append(_add_plate(place.grow(-6), Paint.PICKED, bin))
+		var bucket := _flat(Shapes.bin())
+		bucket.position = _on_tray(place.get_center()) + BUCKET
+		bucket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bin.add_child(bucket)
+		var toy := _flat(null)
+		toy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bin.add_child(toy)
+		_in_bins.append(toy)
+
+## A toy above a bin is drawn in it, and not at the finger.
+func show_bins(shown: Array, hands: Hands) -> void:
+	for bin in _bins.size():
+		_bins[bin].visible = bin in shown
+		_bin_lights[bin].visible = bin in hands.over_bin.values()
+		_in_bins[bin].visible = _bin_lights[bin].visible
+	for finger in hands.over_bin:
+		var bin: int = hands.over_bin[finger]
+		if hands.held.has(finger):
+			var piece: Dictionary = hands.held[finger].piece
+			_put_in_bin(bin, _preview[_shape_of(piece)].multimesh.mesh, Sizes.of(piece.kind) * PRESSED.get(piece.kind, Vector3.ONE), piece.turn)
+		elif hands.carried.has(finger):
+			# Of a long train, all cars would be too small to see.
+			var it: Dictionary = hands.carried[finger]
+			_put_in_bin(bin, _car_meshes[_car_key(it.get("train", it.get("new")), 0, it.color)], Vector3.ONE, 0)
+
+func _put_in_bin(bin: int, mesh: Mesh, size: Vector3, turn: int) -> void:
+	var bounds := mesh.get_aabb()
+	var room := bounds.size * size
+	size *= minf(BUCKET_LARGER, BUCKET_ROOM / room[room.max_axis_index()])
+	var turned := Basis(Vector3.UP, -turn * PI / 2) * Basis.from_scale(size)
+	_in_bins[bin].mesh = mesh
+	_in_bins[bin].transform = Transform3D(turned, _on_tray(Bins.PLACES[bin].get_center()) + BUCKET + Vector3(0, ABOVE_BUCKET, 0) - turned * bounds.get_center())
+
 func show_erasers(eraser: Eraser) -> void:
 	for box in _erasers.size():
 		# In a hand it is above all toys in the boxes.
@@ -368,23 +422,24 @@ func _on_tray(on_screen: Vector2) -> Vector3:
 	var place := (camera.screen_to_ground(on_screen) - camera.middle) / camera.zoomed_out()
 	return Vector3(place.x, 0, place.y)
 
-func _add_plate(place: Rect2, color: Color) -> MeshInstance3D:
+func _add_plate(place: Rect2, color: Color, onto := _tray) -> MeshInstance3D:
 	var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
 	var node := _flat(Shapes.box(Vector3(size.x, 0.01, size.y), color))
 	node.position = _on_tray(place.get_center()) + Vector3(0, 0.105, 0)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_tray.add_child(node)
+	onto.add_child(node)
 	return node
 
-func _add_box(place: Rect2) -> Vector2:
-	_boxes.append(place)
+func _add_box(place: Rect2, onto := _tray) -> Vector2:
 	var middle := camera.screen_to_ground(place.get_center()) - camera.middle
 	var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
 	for part in [[Vector3(size.x, 0.12, size.y), Shapes.GROOVE, -0.02], [Vector3(size.x - 0.12, 0.01, size.y - 0.12), BOX_FLOOR, 0.1]]:
 		var node := _flat(Shapes.box(part[0], part[1]))
 		node.position = Vector3(middle.x, part[2], middle.y)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_tray.add_child(node)
+		onto.add_child(node)
+	if onto == _tray:
+		_boxes.append(place)
 	return middle
 
 func _follow_camera() -> void:
@@ -397,6 +452,7 @@ func _follow_camera() -> void:
 	_ground.position = middle - Vector3(0, 0.01, 0)
 	# Nearer to the eye, so that no toy on the floor sticks out through a box.
 	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(TRAY_NEARER, 2 * out))
+	_bin_tray.transform = _tray.transform
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
 	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + [_drivers, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
@@ -446,6 +502,8 @@ func present(hands: Hands, with_boxes := true) -> void:
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
 	for finger in hands.carried:
+		if hands.over_bin.has(finger):
+			continue
 		var held: Dictionary = hands.carried[finger]
 		var in_hand: Trains.Train = held.get("train", held.get("new"))
 		_show_train(_lone_train(held.at, in_hand), in_hand, held.color, LIFTED, _painted)
@@ -713,6 +771,8 @@ func _show_held(hands: Hands) -> void:
 	var lifted := {}
 	var places := []
 	for finger in hands.held:
+		if hands.over_bin.has(finger):
+			continue
 		var it: Dictionary = hands.held[finger]
 		var place := hands.landing(finger)
 		var shown: Dictionary = place if place else it.piece

@@ -1,6 +1,7 @@
 extends Node2D
 
 const Alternating := preload("res://alternating.gd")
+const Bins := preload("res://bins.gd")
 const Boxes := preload("res://boxes.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
@@ -45,6 +46,9 @@ var boxes := Boxes.new()
 ## By finger, where it came down in a box of trains, until it takes the train out.
 var box_taps := {}
 var eraser := Eraser.new()
+var bins := Bins.new()
+## The numbers of the bins that are drawn.
+var shown_bins := []
 var view: View
 var speed: Speed
 var follow := Follow.new()
@@ -102,6 +106,7 @@ func _ready() -> void:
 	add_child(view)
 	view.add_boxes(BOXES)
 	view.add_toy_boxes()
+	view.add_bins()
 	sound.camera = view.camera
 	view.camera.show_all(_cells())
 	var settings := ConfigFile.new()
@@ -212,6 +217,7 @@ func _drop_fingers() -> void:
 	hands.drop()
 	boxes.drop()
 	eraser.drop()
+	bins.drop()
 	places.clear()
 	box_taps.clear()
 	landed.clear()
@@ -274,6 +280,7 @@ func _down(finger: int, at: Vector2) -> void:
 	else:
 		var partner := _same_hand(finger, at)
 		places[finger] = at
+		bins.down(finger, at)
 		if partner < 0:
 			resting[finger] = true
 			# Only a tap is for the button of a switch, so that a finger can draw or slide the floor from there.
@@ -373,6 +380,7 @@ func _move(finger: int, at: Vector2) -> void:
 		return
 	var before: Vector2 = places[finger]
 	places[finger] = at
+	bins.move(finger, at)
 	if eraser.has(finger):
 		eraser.move(finger, at)
 		# On a floor that moves, pieces would come to the tip by themselves.
@@ -510,6 +518,7 @@ func _let_go(finger: int) -> void:
 	box_taps.erase(finger)
 	boxes.let_go(finger)
 	eraser.let_go(finger)
+	bins.let_go(finger)
 	landed.erase(finger)
 	resting.erase(finger)
 	sliders.erase(finger)
@@ -534,14 +543,18 @@ func _up(finger: int, at: Vector2) -> void:
 		return
 	if places.has(finger):
 		places[finger] = at
+		bins.move(finger, at)
 		if _slide_toys(finger, at) and hands.is_out(boxes.below(finger)):
 			_seek(boxes.below(finger))
 		if _rests_while_following(finger):
 			hands.floor_moved(finger, view.camera.screen_to_ground(at))
 		hands.move(finger, view.camera.screen_to_ground(at))
 		_stop_following_a_line()
-		# The floor may have track below the box.
-		if hands.has_toy(finger) and _is_in_box(at):
+		_find_over_bins()
+		if hands.over_bin.has(finger):
+			hands.throw_away(finger)
+		elif hands.has_toy(finger) and _is_in_box(at):
+			# The floor may have track below the box.
 			hands.put_away(finger)
 		else:
 			hands.up(finger, view.camera.screen_to_ground(at))
@@ -553,6 +566,8 @@ func _up(finger: int, at: Vector2) -> void:
 
 func _button_at(at: Vector2) -> String:
 	var all := follow.eyes()
+	for bin in bins.shown(hands, needs_exit):
+		all["bin %d" % bin] = Bins.PLACES[bin]
 	if not follow.hides:
 		if needs_exit:
 			all["exit"] = EXIT
@@ -567,6 +582,14 @@ func _button_at(at: Vector2) -> String:
 		if all[button].has_point(at):
 			return button
 	return ""
+
+## Must follow whenever a finger has moved, before anybody asks where its toy would land.
+func _find_over_bins() -> void:
+	hands.over_bin.clear()
+	var shown := bins.shown(hands, needs_exit)
+	for finger in places:
+		if hands.has_toy(finger) and Bins.bin_at(places[finger]) in shown:
+			hands.over_bin[finger] = Bins.bin_at(places[finger])
 
 func _can_take_back() -> bool:
 	return cleared != "" or hands.can_take_back()
@@ -671,6 +694,11 @@ func _process(delta: float) -> void:
 		eraser.advance(hands, view.camera, now.call(), func(at): return _is_in_box(at) or _button_at(at) != "")
 		if hands.fading != faded:
 			queue_redraw()
+	_find_over_bins()
+	var bins_now := bins.shown(hands, needs_exit)
+	if shown_bins != bins_now:
+		shown_bins = bins_now
+		queue_redraw()
 	var active := speed.hands if speed else hands
 	# A long frame must not throw a train across the table.
 	active.trains.advance(minf(delta, 0.05))
@@ -688,10 +716,11 @@ func _process(delta: float) -> void:
 	if speed or follow.hides:
 		alternating.hide_all()
 	else:
-		alternating.show_over(hands.layout, view.camera, _covers() + (Follow.EYES if follow.train else []) + ([Follow.MENU] if follow.selected else []))
+		alternating.show_over(hands.layout, view.camera, _covers() + (Follow.EYES if follow.train else []) + ([Follow.MENU] if follow.selected else []) + shown_bins.map(func(bin): return Bins.PLACES[bin]))
 	sound.follow(active, delta, speed == null, follow.train)
 	view.show_toys(boxes)
 	view.show_erasers(eraser)
+	view.show_bins(shown_bins, hands)
 	view.present(active, speed == null and not follow.hides)
 
 func _needs_first_step() -> bool:
@@ -725,7 +754,8 @@ func _draw() -> void:
 		for id in hands.fading:
 			if hands.layout.pieces.has(id):
 				Paint.erase_frame(self, view.rect_of(hands, id))
-		Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
+		if 0 not in shown_bins:
+			Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
 		follow.draw(self, hands.trains, pressed.values())
 		for place in Boxes.TRACKS if boxes.is_track_picked else Boxes.ROADS if boxes.is_road_picked else Boxes.WATERS if boxes.is_water_picked else []:
 			Paint.frame(self, place.grow(4), Paint.PICKED)

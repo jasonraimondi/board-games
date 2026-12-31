@@ -35,9 +35,11 @@ var carried := {}
 ## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from the box.
 ## `grip` leads along the piece from the finger to its middle, and turns with it, and `aside` across.
 var held := {}
+## By finger that would throw its toy away if it lifted now, the number of the bin below it.
+var over_bin := {}
 ## The ids of the pieces below an eraser, which will go in a moment.
 var fading := {}
-## The pieces that an eraser took, the last one at the end, and how many it ever took.
+## The pieces that an eraser or a bin took, the last one at the end, and how many an eraser ever took.
 var erased := []
 var erases := 0
 var _taps := {}
@@ -118,6 +120,8 @@ func bring(finger: int, kind: String, at: Vector2) -> bool:
 ## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it.
 func drop_of(finger: int) -> Dictionary:
 	var it: Dictionary = held[finger]
+	if over_bin.has(finger):
+		return {"place": {}, "take": [], "put": [], "joins": []}
 	if it.at.distance_to(it.from) < Feel.START:
 		return {"place": it.piece, "take": [], "put": [], "joins": []}
 	# Asked several times in every frame, and a finger often rests.
@@ -319,6 +323,12 @@ func put_away(finger: int) -> void:
 	if held.has(finger):
 		_forget_held(finger)
 	cancel(finger)
+
+## A piece from the table can be taken back like an erased one.
+func throw_away(finger: int) -> void:
+	if held.has(finger) and held[finger].id:
+		erased.append(held[finger].piece)
+	put_away(finger)
 
 ## Track that is already laid stays, a carried train goes back into its box, and a held piece to its old place or its box.
 func cancel(finger: int) -> void:

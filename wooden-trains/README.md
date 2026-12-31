@@ -60,9 +60,17 @@ A water piece lies in a box of its own at both sides, above the train buttons. I
 
 ## Pieces
 
-The boxes beside the trains hold all pieces that a finger does not draw. The four tabs at the top choose between turns with switches, other track, buildings with plants, and animals with people, at most ten toys each. A tap on the tab that is shown goes on to the next. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box.
+The boxes beside the trains hold all pieces that a finger does not draw. The four tabs at the top choose between turns with switches, other track, buildings with plants, and animals with people, at most ten toys each. A tap on the tab that is shown goes on to the next. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box, or throw it away.
 
-**To take a piece away**, drag the eraser from its place below a toy box onto the table. The piece right below the finger becomes pale and goes after 0.3 seconds. Until then a frame lies around it, which is always larger than the fingertip that covers the piece. A finger that moves slowly along a track, up to three pieces in a second, takes one piece after the other. An eraser that only passes over a piece takes nothing. On a bridge or a crossing the upper piece goes first, and the one below it only after another second. A piece with a train on it stays, and trains are never erased. When the finger lifts, the eraser is back in its place. The arrow at the lower left brings erased pieces back, the last one first, as long as their places are free; after a restart it no longer can. While an eraser is on the table, the floor stands still. The code is in `eraser.gd`, and the times are in `feel.gd`.
+**To throw something away**, drag it to one of the two trash bins. They come up at the lower left and the lower right as soon as somebody holds something: a piece, an animal, a car, a boat or a whole train. They stay as long as any hand holds something. When the finger is above a bin, its floor turns yellow, the toy hangs in the bucket, and nothing of it is shown on the table; a finger that lifts then throws it away. Only the finger counts, not the place where a long bridge would lie. The arrow at the lower left brings a piece back that came from the table, like an erased one, but not a train or a toy that was new from a box.
+
+- A tap brings up no bin. A finger that rests on a loose piece for 0.35 seconds lifts it, and then they come.
+- The left bin takes the place of the button that shows all track. Both have room beside the menu of a train, and they also come while the eye hides all else.
+- No bin comes up below a finger that lifts a toy in that corner, or the toy would be gone when the finger lifts. It comes once the finger has left the corner. The right one also stays away while Exit is there.
+
+The code is in `bins.gd`.
+
+**To take a piece away**, drag the eraser from its place below a toy box onto the table. The piece right below the finger becomes pale and goes after 0.3 seconds. Until then a frame lies around it, which is always larger than the fingertip that covers the piece. A finger that moves slowly along a track, up to three pieces in a second, takes one piece after the other. An eraser that only passes over a piece takes nothing. On a bridge or a crossing the upper piece goes first, and the one below it only after another second. A piece with a train on it stays, and trains are never erased. When the finger lifts, the eraser is back in its place. The arrow at the lower left brings erased pieces back, and those thrown into a bin, the last one first, as long as their places are free; after a restart it no longer can. While an eraser is on the table, the floor stands still. The code is in `eraser.gd`, and the times are in `feel.gd`.
 
 **Into track that is already there:** drop a toy, or a piece that you lifted, onto the track. If its ends fit, it takes the place of the pieces below it and the line stays joined. Before the finger lifts, a frame shows where the piece will lie, the pieces that will go are pale, and yellow rings mark the joints. A piece with a train on it stays. Where nothing fits, the toy lands on the floor beside the track.
 
@@ -227,7 +235,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | What happens | Sound |
 |---|---|
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns its button, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
-| A piece or a train is put down or put away, or a piece is erased | a knock |
+| A piece or a train is put down, put away or thrown away, or a piece is erased | a knock |
 | A wagon is hung on, or taken off | a click, or a knock |
 | A tap chooses an engine in a box, or the kind of a wagon | a click |
 | A tap or the lever starts a train | a short wooden whistle |

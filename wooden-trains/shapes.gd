@@ -76,6 +76,11 @@ const WORN := Vector2(1, 1)
 ## How a part moves, which the wood shader reads from CUSTOM0 with the place about which it does. The numbers are those of the shader.
 enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM, SEA}
 const ROUND := 0.035
+## Of a trash bin.
+const BIN_RIM := 0.45
+const BIN_HEIGHT := 0.52
+const BIN_STAVES := 14
+const BIN_LID := Vector3(0.62, 0.16, 0.28)
 const TURNED_PARTS := 20
 const SMOOTH_ANGLE := 1.0
 const COUPLING_HEIGHT := 0.2
@@ -907,6 +912,25 @@ static func eraser() -> ArrayMesh:
 	shape._box(Vector3(0.15, 0, 0), Vector3(0.1, 0.27, 0.4), WAY, 0.02)
 	shape._coat = BARE
 	shape._box(Vector3(-0.19, 0, 0), Vector3(0.64, 0.25, 0.37), WOOD, 0.05)
+	return shape._finish()
+
+## An open bucket of staves with two hoops, and its lid beside it. The middle of the floor of the bucket is at the origin.
+static func bin() -> ArrayMesh:
+	var shape := new()
+	shape._turned([Vector2(0, 0.02), Vector2(BIN_RIM - 0.13, 0.02), Vector2(BIN_RIM - 0.1, BIN_HEIGHT - 0.12)], Transform3D.IDENTITY, DARK)
+	for i in BIN_STAVES:
+		var around := Basis(Vector3.UP, i * TAU / BIN_STAVES)
+		var lean := Basis(Vector3.BACK, -0.17)
+		shape._box(around * Vector3(BIN_RIM - 0.06, BIN_HEIGHT / 2, 0), Vector3(0.06, BIN_HEIGHT, 0.2), WOOD if i % 2 else WALL, 0.02, around * lean)
+	shape._coat = PAINT
+	for height in [0.14, 0.4]:
+		var out: float = BIN_RIM - 0.06 + (height - BIN_HEIGHT / 2) * 0.17
+		shape._turned([Vector2(out + 0.03, height + 0.035), Vector2(out + 0.055, height + 0.03), Vector2(out + 0.045, height - 0.03), Vector2(out + 0.02, height - 0.035)], Transform3D.IDENTITY, RED)
+	var lid := Transform3D(Basis(Vector3.BACK, -0.5), BIN_LID)
+	shape._coat = BARE
+	shape._turned([Vector2(0, 0.05), Vector2(0.24, 0.05), Vector2(0.27, 0.03), Vector2(0.27, -0.02)], lid, WOOD)
+	shape._coat = PAINT
+	shape._ball(lid * Vector3(0, 0.1, 0), 0.07, RED)
 	return shape._finish()
 
 static func box(size: Vector3, color: Color) -> ArrayMesh:
