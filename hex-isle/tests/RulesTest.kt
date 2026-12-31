@@ -54,6 +54,15 @@ class RulesTest {
         assertTrue("islands differ", seen.size > 190)
     }
 
+    @Test fun thePlacesOfThePorts() {
+        val (upperRight, right, lowerRight, lowerLeft, left) = listOf(0, 1, 2, 3, 4)
+        val upperLeft = 5
+        val printed = listOf(0 to upperLeft, 1 to upperRight, 6 to upperRight, 11 to right, 15 to lowerRight, 17 to lowerRight,
+            16 to lowerLeft, 12 to left, 3 to left)
+        val edges = printed.map { (tile, side) -> edge(Island.tileCorners[tile][side], Island.tileCorners[tile][(side + 1) % 6]) }
+        assertEquals(edges.toSet(), Game(4).ports.keys)
+    }
+
     @Test fun startRound() {
         val game = Game(4)
         game.terrain = TERRAIN
@@ -102,9 +111,11 @@ class RulesTest {
         assertEquals("two players are owed 3 ore and 2 are left: nobody gets any", listOf(0, 0), listOf(game.hands[0][4], game.hands[1][4]))
         game = deal(Phase.ROLL)
         game.towns[19] = 1
+        game.outposts[Island.tileCorners[14][0]] = 0
         game.hands[2] = cards(0, 0, 0, 0, 18)
         game.roll(4, 4)
-        assertEquals("one player alone takes what remains", 1, game.hands[1][4])
+        assertEquals("one player alone is owed 2 ore and 1 is left: none either", 0, game.hands[1][4])
+        assertEquals("the grain of the same roll is not affected", cards(0, 0, 0, 1, 0), game.hands[0])
     }
 
     @Test fun costs() {
@@ -195,7 +206,7 @@ class RulesTest {
         game = deal(Phase.BANDIT)
         game.outposts[2] = 1
         game.moveBandit(0)
-        assertEquals("a player without cards cannot be robbed", Phase.BUILD, game.phase)
+        assertEquals("a single victim without cards", Phase.BUILD to NO_CARDS, game.phase to game.hands[0])
         game = deal(Phase.BANDIT)
         game.outposts[2] = 1
         game.hands[1] = cards(0, 0, 2, 0, 0)
@@ -212,6 +223,15 @@ class RulesTest {
         assertFalse("not oneself", game.steal(0))
         assertTrue("the second one", game.steal(2))
         assertEquals("one grain changes hands", listOf(cards(0, 0, 0, 1, 0), cards(0, 0, 1, 0, 0), cards(0, 0, 0, 2, 0)), game.hands)
+        assertEquals(Phase.BUILD, game.phase)
+        game = deal(Phase.BANDIT)
+        game.outposts[2] = 1
+        game.towns[0] = 2
+        game.hands[1] = cards(0, 0, 1, 0, 0)
+        game.moveBandit(0)
+        assertEquals("a player without cards can be chosen", listOf(1, 2), game.victims())
+        assertTrue(game.steal(2))
+        assertEquals("and gives nothing", listOf(NO_CARDS, cards(0, 0, 1, 0, 0), NO_CARDS), game.hands)
         assertEquals(Phase.BUILD, game.phase)
     }
 
@@ -266,6 +286,19 @@ class RulesTest {
         game.hands[1] = RICH
         assertTrue("an outpost on another player's route", game.build(Kind.OUTPOST, 2))
         assertEquals("breaks it", 3 to NOBODY, game.route(0) to game.routeHolder)
+        for ((other, holder) in listOf(5 to NOBODY, 6 to 1)) {
+            game = deal()
+            game.lay(0, 9, 2, 3, 4, 5, 0, 1)
+            game.lay(1, 1, 2)
+            game.lay(1, 8, 7, 10, 11, 12, 13)
+            if (other == 6) game.lay(1, 13, 8)
+            game.routeHolder = 0
+            game.turn = 1
+            game.hands[1] = RICH
+            assertEquals(6, game.route(0))
+            assertTrue(game.build(Kind.OUTPOST, 2))
+            assertEquals("a broken route of 5 against $other", listOf(5, other, holder), listOf(game.route(0), game.route(1), game.routeHolder))
+        }
     }
 
     @Test fun victory() {

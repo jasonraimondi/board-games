@@ -128,11 +128,12 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
     fun build(kind: Kind, place: Int): Boolean {
         if (place !in places(kind)) return false
         val isStart = phase != Phase.BUILD
+        val held = if (routeHolder == NOBODY) 0 else route(routeHolder)
         if (!isStart) hands[turn] = hands[turn].less(kind.cost)
         if (kind == Kind.TOWN) outposts.remove(place)
         laid(kind)[place] = turn
         if (isStart) return goOnWithStart(kind, place)
-        awardRoute()
+        awardRoute(held)
         return goOn(winOr(Phase.BUILD))
     }
 
@@ -171,11 +172,9 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
             }
         }
         for (resource in 0..4) {
-            val takers = due.indices.filter { due[it][resource] > 0 }
-            val rest = supply(resource)
-            if (takers.size > 1 && takers.sumOf { due[it][resource] } > rest) continue
-            for (player in takers) {
-                val cards = only(resource, minOf(due[player][resource], rest))
+            if (due.sumOf { it[resource] } > supply(resource)) continue
+            for (player in due.indices) {
+                val cards = only(resource, due[player][resource])
                 gained[player] = gained[player].more(cards)
                 hands[player] = hands[player].more(cards)
             }
@@ -202,14 +201,15 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
         }
     }
 
+    /** Whoever has a building at the bandit, with or without cards. */
     fun victims() = if (phase != Phase.STEAL) emptyList() else (0 until players).filter { player ->
-        player != turn && hands[player].sum() > 0 && Island.tileCorners[bandit].any { ownerOf(it) == player }
+        player != turn && Island.tileCorners[bandit].any { ownerOf(it) == player }
     }
 
     fun steal(victim: Int): Boolean {
         if (victim !in victims()) return false
-        val taken = only(hands[victim].flatMapIndexed { resource, count -> List(count) { resource } }.random(random), 1)
-        exchange(turn, NO_CARDS, victim, taken)
+        val taken = hands[victim].flatMapIndexed { resource, count -> List(count) { resource } }.randomOrNull(random)
+        if (taken != null) exchange(turn, NO_CARDS, victim, only(taken, 1))
         return goOn(Phase.BUILD)
     }
 
@@ -292,17 +292,18 @@ class Game(val players: Int, var lastId: Int = 0, private val random: Random = R
             .maxOfOrNull { 1 + walk(player, Island.across(it, corner), walked + it) } ?: 0
     }
 
-    internal fun awardRoute() {
+    /** `held` is the length of the holder's route before this step. Only a holder with an unbroken route keeps the tile in a tie. */
+    private fun awardRoute(held: Int) {
         val lengths = (0 until players).map(::route)
         val longest = lengths.max()
-        if (routeHolder != NOBODY && longest >= ROUTE_LENGTH && lengths[routeHolder] == longest) return
+        if (routeHolder != NOBODY && lengths[routeHolder] == longest && longest >= held) return
         routeHolder = if (longest >= ROUTE_LENGTH && lengths.count { it == longest } == 1) lengths.indexOf(longest) else NOBODY
     }
 
     companion object {
         private val NUMBERS = listOf(2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12)
         private val STRONG = listOf(6, 8)
-        /** Places on the coast's 30 edges, so that no two ports share a corner. */
-        private val PORT_STEPS = listOf(0, 3, 6, 10, 13, 16, 20, 23, 26)
+        /** The printed places of the ports on the coast's 30 edges. */
+        private val PORT_STEPS = listOf(1, 4, 7, 11, 14, 17, 21, 24, 27)
     }
 }

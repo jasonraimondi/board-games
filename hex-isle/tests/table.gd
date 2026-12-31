@@ -9,6 +9,7 @@ const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
 const MIDDLE := Vector2(960, 540)
+const ISLAND := Vector2(918, 540)
 const RED := Vector2(200, 270)
 const BLUE := Vector2(1720, 270)
 const WHITE := Vector2(1720, 810)
@@ -126,7 +127,7 @@ func _tap_twice(at: Vector2) -> void:
 	_tap(at)
 
 static func _corner(corner: int) -> Vector2:
-	return MIDDLE + Island.corner_at(corner)
+	return ISLAND + Island.corner_at(corner)
 
 static func _on_seat(place: int, at: Vector2) -> Vector2:
 	return [Vector2(396, 528) - at, Vector2(1916, 528) - at, Vector2(1524, 552) + at, Vector2(4, 552) + at][place]
@@ -179,7 +180,7 @@ func _two_taps() -> void:
 	check.same([main.game.outposts, main.chosen, main.message()], [{}, ["outpost", 2], name + ": tap it again"], "one tap only chooses")
 	_tap(_corner(19))
 	check.same([main.game.outposts, main.chosen], [{}, ["outpost", 19]], "a tap elsewhere chooses that instead")
-	_tap(Vector2(700, 940))
+	_tap(Vector2(658, 940))
 	check.same([main.game.outposts, main.chosen], [{}, ["outpost", 19]], "a tap on the sea does nothing")
 	next_id += 1
 	_down(next_id, _corner(19))
@@ -189,7 +190,7 @@ func _two_taps() -> void:
 	_tap(_corner(19))
 	check.same([main.game.outposts, main.message()], [{19: main.game.turn}, name + ": place a path"], "the second tap builds")
 	var edge: int = _edges_at(19)[0]
-	_tap_twice(MIDDLE + Island.edge_at(edge))
+	_tap_twice(ISLAND + Island.edge_at(edge))
 	check.same(main.game.paths.keys(), [edge], "and a path")
 
 func _two_fingers() -> void:
@@ -254,7 +255,7 @@ func _a_turn() -> void:
 	_tap(_on_seat(2, Vector2(318, 470)))
 	check.same([main.seats[2].give, _hand(2)], [-1, [2, 1, 1, 1, 1]], "Trade")
 	var edge: int = main.game.places("path")[0]
-	_tap_twice(MIDDLE + Island.edge_at(edge))
+	_tap_twice(ISLAND + Island.edge_at(edge))
 	check.same([main.game.paths[edge], _hand(2)], [2, [1, 0, 1, 1, 1]], "a path for 1 wood and 1 brick")
 	check.same(main.message(), "White: end your turn", "nothing else can be done")
 	_tap(WHITE_END)
@@ -291,9 +292,9 @@ func _putting_back() -> void:
 
 func _robbing() -> void:
 	_deal("bandit", [0, 0, 0, 0, 0], {"bandit": 9, "outposts": [[2, 0], [0, 3]], "hands": [[1, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 1, 0]]})
-	_tap(MIDDLE + Island.tile_at(0))
+	_tap(ISLAND + Island.tile_at(0))
 	check.same(main.game.bandit, 9, "one tap leaves the bandit")
-	_tap(MIDDLE + Island.tile_at(0))
+	_tap(ISLAND + Island.tile_at(0))
 	check.same([main.game.bandit, main.message()], [0, "White: choose whom to rob"], "two victims")
 	var purple := _on_seat(2, Vector2(314, 470))
 	_tap(purple)
@@ -378,12 +379,12 @@ func _secret_hands() -> void:
 	check.same([main.game.open[1], main.game.open[2], main.game.people[2].cards], [null, null, 5], "the table knows how many cards, not which")
 	check.same([main.message(), main.seats[2].buttons().keys()], ["White: build, trade or end", ["end"]], "nothing on the table tells what White can do")
 	check.same(edge in main.game.places("path"), true, "a path fits here, paid for or not")
-	_tap_twice(MIDDLE + Island.edge_at(edge))
+	_tap_twice(ISLAND + Island.edge_at(edge))
 	check.same([main.game.paths, main.message()], [{}, "White: not possible now"], "White has no wood, and the table does not say so")
 	main.note_until = 0
 	main.look()
 	_change({"hands": [[0, 0, 0, 0, 1], [0, 3, 0, 0, 0], [1, 1, 5, 0, 0], [0, 0, 0, 0, 0]]})
-	_tap_twice(MIDDLE + Island.edge_at(edge))
+	_tap_twice(ISLAND + Island.edge_at(edge))
 	check.same([main.game.paths, main.game.people[2].cards], [{edge: 2}, 5], "White builds on the table too")
 	check.same(_phone(2, "offer:%d:0,0,1,0,0:0,0,0,0,1" % main.game.step), "200", "White offers from the phone")
 	check.same([main.game.offer.get, main.seats[0].buttons().keys(), main.seats[1].buttons().keys()], [[0, 0, 0, 0, 1], ["no", "other", "yes"], ["no"]],
@@ -458,7 +459,7 @@ func _whole_game(seated: Array) -> void:
 ## The taps for one command of the bot.
 func _do(place: int, words: PackedStringArray) -> void:
 	match words[0]:
-		"path", "outpost", "town", "tile": _tap_twice(MIDDLE + Island.spot_of([words[0], words[2].to_int()]))
+		"path", "outpost", "town", "tile": _tap_twice(ISLAND + Island.spot_of([words[0], words[2].to_int()]))
 		"steal": _press(place, "steal " + words[2])
 		"trade":
 			_tap(_card(place, words[2].to_int()))
@@ -532,8 +533,8 @@ func _nothing_covered() -> void:
 	for step in main.game.ports:
 		var spot := Island.port_at(step, main.game.port_tiles[step])
 		signs.append(["the port at edge %d" % step, spot, Island.PORT])
-		check.yes(Rect2(476, 82, 968, 916).encloses(Rect2(MIDDLE + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the strips" % step)
-		check.yes(not main.MENU.intersects(Rect2(MIDDLE + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the menu" % step)
+		check.yes(Rect2(476, 82, 968, 916).encloses(Rect2(ISLAND + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the strips" % step)
+		check.yes(not main.MENU.intersects(Rect2(ISLAND + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the menu" % step)
 	for sign in signs:
 		for corner in View.corner_spots.size():
 			if Island.corner_at(corner).distance_to(sign[1]) < Island.TOWN + sign[2]:

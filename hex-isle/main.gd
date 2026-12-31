@@ -6,6 +6,8 @@ const Paint := preload("res://paint.gd")
 const Seat := preload("res://seat.gd")
 const View := preload("res://view.gd")
 const MIDDLE := Vector2(960, 540)
+## A little to the left, to leave room for the port at the right end of the middle row.
+const ISLAND := Vector2(918, 540)
 const MENU := Rect2(488, 884, 130, 88)
 const NO_TOUCH := "Board cannot read touches. The game closes in 15 seconds."
 const NO_RULES := "The game cannot start. Tap Exit."
@@ -43,7 +45,7 @@ func _ready() -> void:
 	plugin = Engine.get_singleton("HexIsle")
 	plugin.open(FileAccess.get_file_as_string("res://phone/index.html"))
 	View.learn(plugin.layout())
-	island.position = MIDDLE
+	island.position = ISLAND
 	add_child(island)
 	for index in 4:
 		var seat := Seat.new()
@@ -145,7 +147,7 @@ func _target_at(point: Vector2) -> Array:
 		var button := seats[index].button_at(seats[index].to_local(point))
 		if button:
 			return [button, index]
-	return [] if overlay.visible else island.option_at(point - MIDDLE)
+	return [] if overlay.visible else island.option_at(point - ISLAND)
 
 func _tap(target: Array, was_chosen: bool) -> void:
 	var is_place: bool = target[0] in ["path", "outpost", "town", "tile"]
