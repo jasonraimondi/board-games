@@ -18,9 +18,6 @@ uniform float clock = -1.0;
 uniform vec3 knocks[4];
 const float KNOCK_REACH = 2.2;
 const float KNOCK_TIME = 0.7;
-// The angle of the wheels, or for an animal of its steps, or 1 for a level crossing that is closed. A MultiMesh adds it to the alpha of its
-// colors, because Godot's Compatibility renderer draws some black that have custom data and no color.
-instance uniform float gone = 0.0;
 uniform vec3 water;
 
 // CUSTOM0.x, as in shapes.gd. CUSTOM0.yzw is the place about which the part moves.
@@ -60,7 +57,9 @@ void vertex() {
 			vec3 from = VERTEX - middle;
 			// Neighbors are not in step, and wind goes over the table in waves.
 			float phase = dot(MODEL_MATRIX[3].xz, vec2(1.3, 2.1));
-			float way = gone + COLOR.a - 1.0;
+			// The angle of the wheels, or for an animal of its steps, or 1 for a level crossing that is closed. It comes with the color of
+			// an instance, because Godot's Compatibility renderer draws some black that have custom data and no color.
+			float way = COLOR.a - 1.0;
 			vec3 axis = vec3(1.0, 0.0, 0.0);
 			float angle = 0.0;
 			if (motion == SWAY) {

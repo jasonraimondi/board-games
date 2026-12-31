@@ -115,7 +115,7 @@ func _pieces() -> int:
 	return main.hands.layout.pieces.size()
 
 func _cars() -> Array:
-	return main.view._cars.filter(func(car): return car.visible)
+	return main.view._cars_shown.duplicate()
 
 func _shown_track() -> int:
 	return main.view._track.values().map(func(many): return many.multimesh.visible_instance_count).reduce(func(sum, count): return sum + count)
@@ -163,9 +163,9 @@ func _draw_and_ride() -> void:
 	check.same(_cars().size(), 12, "the train under the finger, its landing place, and another train in each box")
 	_up(second, _seen(Vector2(6, 3)))
 	check.same([main.hands.trains.all.size(), _cars().size()], [1, 9], "a second finger brings the train")
-	var stands: Vector3 = _cars()[0].position
+	var stands: Vector3 = _cars()[0].origin
 	_wait(500)
-	check.same(_cars()[0].position, stands, "it stands until a tap")
+	check.same(_cars()[0].origin, stands, "it stands until a tap")
 	_tap(_seen(Vector2(stands.x, stands.z), 0.3))
 	var turned := 0.0
 	var worst := 0.0
@@ -176,9 +176,9 @@ func _draw_and_ride() -> void:
 		frames += 1
 		for car in _cars().slice(0, 3):
 			for axle in [-Trains.AXLE, Trains.AXLE]:
-				var wheels: Vector3 = car.position + car.basis.x.normalized() * axle
+				var wheels: Vector3 = car.origin + car.basis.x.normalized() * axle
 				worst = maxf(worst, _off_the_line(Vector2(wheels.x, wheels.z)))
-		var at := Vector2(_cars()[0].position.x, _cars()[0].position.z)
+		var at := Vector2(_cars()[0].origin.x, _cars()[0].origin.z)
 		turned += (last - Vector2(6.5, 5)).angle_to(at - Vector2(6.5, 5))
 		last = at
 	check.yes(turned >= 3 * TAU, "a tap starts it, and it goes three times around")
@@ -195,14 +195,14 @@ func _raised_parts() -> void:
 	var missed := []
 	for i in 40:
 		_wait(700)
-		var car: Transform3D = _cars()[0].transform
+		var car: Transform3D = _cars()[0]
 		var quarter := posmod(roundi(car.basis.x.signed_angle_to(Vector3.RIGHT, Vector3.DOWN) / (PI / 2)), 4)
 		if headings.has(quarter):
 			continue
 		headings[quarter] = true
 		for part in [Vector3(0.38, 0.45, 0), Vector3(-0.23, 0.63, 0), Vector3(0.24, 0.6, 0), Vector3(-0.2, 0.3, 0.13)]:
 			var went: bool = train.goes
-			car = _cars()[0].transform
+			car = _cars()[0]
 			_down(main.view.camera.unproject_position(car * part))
 			_up(next_id, main.view.camera.unproject_position(car * part))
 			if train.goes == went:
@@ -396,7 +396,7 @@ func _window() -> void:
 		var row: Vector2 = view[0].floor() + Vector2(-3.5, 0.5)
 		_draw([row, row + Vector2(7, 0)])
 		_frame()
-		var boxed := _cars().map(func(car): return main.view.camera.unproject_position(car.position))
+		var boxed := _cars().map(func(car): return main.view.camera.unproject_position(car.origin))
 		check.yes(boxed.size() == 6 and boxed.all(func(at): return main.BOXES.any(func(box): return box.grow(12).has_point(at))), "the trains stay in the boxes on the screen, found %s" % [boxed])
 		var finger := _down(BOX)
 		_move(finger, _seen(row + Vector2(1, -2)))

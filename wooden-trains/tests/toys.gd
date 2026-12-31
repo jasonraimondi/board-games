@@ -294,14 +294,14 @@ func _bridge_is_found() -> void:
 	_touch(MOVED, finger, goal)
 	_touch(ENDED, finger, goal)
 	var train: RefCounted = main.hands.trains.all[0]
-	var car: MeshInstance3D = main.view._cars[1]
-	check.yes(absf(car.position.y - Kinds.BRIDGE_HEIGHT) < 0.001, "a train that is dropped on the deck is drawn on it")
-	_tap(main.view.camera.unproject_position(car.position + Vector3(0, 0.33, 0)))
+	var car: Vector3 = main.view._cars_shown[1].origin
+	check.yes(absf(car.y - Kinds.BRIDGE_HEIGHT) < 0.001, "a train that is dropped on the deck is drawn on it")
+	_tap(main.view.camera.unproject_position(car + Vector3(0, 0.33, 0)))
 	check.same(train.goes, true, "a tap on it starts it")
 	var tilted := 0.0
 	for i in 100:
 		_frame()
-		tilted = maxf(tilted, absf(main.view._cars[0].basis.x.y))
+		tilted = maxf(tilted, absf(main.view._cars_shown[0].basis.x.y))
 	check.yes(tilted > 0.3 and tilted < 0.5, "and it leans on the ramp, found %.2f" % tilted)
 	main.hands.trains.clear()
 	finger = _down(_seen(Vector2(6.5, 5.5), Kinds.BRIDGE_HEIGHT + Kinds.TRACK_HEIGHT))
