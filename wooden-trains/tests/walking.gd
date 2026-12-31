@@ -17,8 +17,8 @@ const ENDED := 3
 const FRAME := 16
 const STEP := 1 / 30.0
 ## How far the mesh of each reaches from its middle, at the nose or the tail.
-const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
-const KINDS := ["cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl"]
+const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "shepherd": 0.471, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
+const KINDS := ["cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl", "shepherd"]
 const PLACES := [Vector2(3.5, 8.5), Vector2(11, 8.5), Vector2(12, 0.5), Vector2(7.5, 5)]
 
 var check := preload("res://tests/check.gd").new()
@@ -98,7 +98,7 @@ func _alone() -> void:
 func _calm() -> void:
 	var hands := Hands.new()
 	for i in 20:
-		_put(hands, KINDS[i % 9], i % 5 * 3, i / 5 * 3)
+		_put(hands, KINDS[i % KINDS.size()], i % 5 * 3, i / 5 * 3)
 	var most := 0
 	var sum := 0
 	for i in 30 * 600:
@@ -171,7 +171,7 @@ func _long_time(crashes: bool) -> void:
 		hands.trains.add(train)
 	for i in 400:
 		if layout.walkers.size() < 24:
-			layout.put(KINDS[layout.walkers.size() % 9], Vector2i(randi_range(-2, 17), randi_range(-2, 10)), randi_range(0, 3))
+			layout.put(KINDS[layout.walkers.size() % KINDS.size()], Vector2i(randi_range(-2, 17), randi_range(-2, 10)), randi_range(0, 3))
 	check.same(layout.walkers.size(), 24, "24 animals stand among them")
 	var wrong := [0, 0, 0]
 	var walked := 0.0

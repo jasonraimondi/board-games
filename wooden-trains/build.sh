@@ -62,6 +62,7 @@ case "$mode" in
         run 'Motion passed' --headless --script res://tests/motion.gd --quit-after 60000
         run 'Eraser passed' --headless --script res://tests/eraser.gd --quit-after 60000
         run 'Walking passed' --headless --script res://tests/walking.gd --quit-after 60000
+        run 'Shepherd passed' --headless --script res://tests/shepherd.gd
         run 'Sound passed' --headless --script res://tests/sound.gd
         run 'Crashes passed' --headless --script res://tests/crashes.gd --quit-after 60000
         run 'Joined passed' --headless --script res://tests/joined.gd --quit-after 60000

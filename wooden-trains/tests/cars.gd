@@ -199,7 +199,7 @@ func _parked_train() -> void:
 	var seen := _watch(hands, 120, func(): check.yes(_on_track(hands).x == 0, "") if _on_track(hands).x else null)
 	check.yes(seen.longest < 20 and seen.driven > 20, "before a train that is parked on the crossing, cars turn round")
 
-const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
+const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "shepherd": 0.471, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
 
 ## How many cars touch an animal.
 func _on_animals(hands: Hands) -> int:

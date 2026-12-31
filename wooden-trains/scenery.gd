@@ -30,6 +30,11 @@ const GOLD := Color("e0a51e")
 const STRAW := Color("e9c765")
 const HAIR := Color("6a3a1e")
 const NAVY := Color("2f4478")
+## Of the shepherd. Darker than BLACK, so that she is black beside the wood, and her nose still shows on it.
+const COAT := Color("211f22")
+const NOSE := Color("0c0b0c")
+const AMBER := Color("d08a2a")
+const INNER_EAR := Color("6b5651")
 ## Hats lean back, so that the face below is seen from above.
 const HAT := Transform3D(Vector3(0.94, 0.342, 0), Vector3(-0.342, 0.94, 0), Vector3.BACK, Vector3(0.19, 0.045, 0))
 
@@ -40,6 +45,7 @@ const ALL := {
 	"sheep": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.6, 0.6)},
 	"pig": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.5, 0.6)},
 	"dog": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.7, 0.55, 0.6)},
+	"shepherd": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.78, 0.6)},
 	"duck": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.45, 0.6)},
 	"farmer": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.8, 0.6)},
 	"conductor": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.8, 0.6)},
@@ -56,11 +62,13 @@ const ALL := {
 
 ## These walk around, and take this much room around their middle whichever way they are turned: as far as the nose or the tail
 ## reaches, and less than half a cell, so that they can stand in one.
-const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25}
+const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "shepherd": 0.48, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25}
 ## Of a windmill. They turn, so a windmill on the table is drawn as these.
 const PARTS := ["tower", "sails"]
 const CAR_WHEEL := 0.1
-const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog"]
+const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog", "shepherd"]
+## The table never has a second one of these.
+const ONLY_ONE := ["shepherd"]
 
 ## Where the sails of a windmill turn. They look between two sides of the cell, so they are never seen from their edge.
 static var hub := _hub()
@@ -92,6 +100,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_pig(shape)
 		"dog":
 			_dog(shape)
+		"shepherd":
+			_shepherd(shape)
 		"duck":
 			_duck(shape)
 		"farmer":
@@ -210,6 +220,33 @@ static func _dog(shape: RefCounted) -> void:
 	_pair(shape, Vector3(0.15, 0.45, 0.115), Vector3(0.055, 0.1, 0.03), SADDLE)
 	shape._moves(shape.WAG, Vector3(-0.23, 0.32, 0))
 	_limb(shape, [[Vector3(-0.23, 0.32, 0), Vector2(0.026, 0.026)], [Vector3(-0.31, 0.44, 0), Vector2(0.018, 0.018)]], SADDLE, 8)
+
+static func _shepherd(shape: RefCounted) -> void:
+	_legs(shape, [0.13, -0.2], 0.068, 0.04, 0.31, COAT, true)
+	shape._coat = shape.WORN
+	_limb(shape, [[Vector3(-0.2, 0.31, 0), Vector2(0.095, 0.1)], [Vector3(-0.03, 0.335, 0), Vector2(0.11, 0.105)], [Vector3(0.12, 0.355, 0), Vector2(0.135, 0.12)]], COAT)
+	shape._coat = shape.PAINT
+	_limb(shape, [[Vector3(0.16, 0.42, 0), Vector2(0.095, 0.09)], [Vector3(0.21, 0.51, 0), Vector2(0.08, 0.08)]], COAT)
+	_egg(shape, Vector3(0.195, 0.345, 0), Vector3(0.1, 0.135, 0.1), WHITE)
+	shape._turned([Vector2(0.09, 0.034), Vector2(0.108, 0.02), Vector2(0.108, -0.02), Vector2(0.09, -0.034)] as Array[Vector2],
+		Transform3D(Basis(Vector3.BACK, -0.45), Vector3(0.188, 0.468, 0)), RED, 16)
+	shape._moves(shape.NOD, Vector3(0.2, 0.49, 0))
+	_egg(shape, Vector3(0.235, 0.565, 0), Vector3(0.1, 0.09, 0.098), COAT)
+	_limb(shape, [[Vector3(0.3, 0.55, 0), Vector2(0.058, 0.06)], [Vector3(0.405, 0.53, 0), Vector2(0.042, 0.043)]], COAT, 10)
+	_egg(shape, Vector3(0.448, 0.552, 0), Vector3(0.022, 0.02, 0.026), NOSE, 8)
+	_pair(shape, Vector3(0.308, 0.6, 0.05), Vector3.ONE * 0.016, AMBER, 6)
+	for side in [-1, 1]:
+		var ear := Transform3D(Basis(Vector3.RIGHT, side * 0.16) * Basis(Vector3.BACK, 0.12), Vector3(0.2, 0.615, side * 0.056))
+		_ear(shape, ear, Vector3(0.026, 0.17, 0.056), COAT)
+		_ear(shape, ear * Transform3D(Basis.IDENTITY, Vector3(0.013, 0.01, 0)), Vector3(0.02, 0.12, 0.034), INNER_EAR)
+	shape._moves(shape.WAG, Vector3(-0.27, 0.35, 0))
+	_limb(shape, [[Vector3(-0.26, 0.355, 0), Vector2(0.04, 0.04)], [Vector3(-0.33, 0.32, 0), Vector2(0.068, 0.062)], [Vector3(-0.385, 0.245, 0), Vector2(0.066, 0.062)]], COAT, 10)
+	_limb(shape, [[Vector3(-0.39, 0.225, 0), Vector2(0.067, 0.063)], [Vector3(-0.415, 0.15, 0), Vector2(0.034, 0.034)]], WHITE, 10)
+
+## A pointed ear that stands up. `size` is half of its depth, its height and half of its width.
+static func _ear(shape: RefCounted, place: Transform3D, size: Vector3, color: Color) -> void:
+	shape._turned([Vector2(0, 1), Vector2(0.16, 0.93), Vector2(0.85, 0.3), Vector2(1, 0), Vector2(0.8, -0.15)] as Array[Vector2],
+		place * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, 10)
 
 static func _duck(shape: RefCounted) -> void:
 	_egg(shape, Vector3(-0.03, 0.13, 0), Vector3(0.21, 0.13, 0.145), DUCK)
@@ -388,11 +425,14 @@ static func _barn(shape: RefCounted) -> void:
 	_egg(shape, Vector3(0.535, 1.275, 0), Vector3(0.045, 0.04, 0.018), GOLD, 8)
 
 ## Two pairs of pegs of bare wood, with painted hooves.
-static func _legs(shape: RefCounted, along: Array, side: float, wide: float, high: float, hoof: Color) -> void:
+static func _legs(shape: RefCounted, along: Array, side: float, wide: float, high: float, hoof: Color, is_painted := false) -> void:
 	for x in along:
 		for z in [-side, side]:
 			var place := Transform3D(Basis.IDENTITY, Vector3(x, 0, z))
 			shape._moves(shape.LEG if x * z > 0 else shape.OTHER_LEG, Vector3(x, high, z))
+			if is_painted:
+				shape._turned([Vector2(wide, high), Vector2(wide, 0)] as Array[Vector2], place, hoof, 10)
+				continue
 			shape._coat = shape.BARE
 			shape._turned([Vector2(wide, high), Vector2(wide, 0.05)] as Array[Vector2], place, shape.WOOD, 10)
 			shape._coat = shape.PAINT

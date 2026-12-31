@@ -183,6 +183,13 @@ func is_crowded(reach: float, from: Vector2, to: Vector2, own := 0) -> bool:
 				return true
 	return false
 
+## The first piece of this kind, or 0.
+func find(kind: String) -> int:
+	for id in pieces:
+		if pieces[id].kind == kind:
+			return id
+	return 0
+
 ## The pieces in a cell, one below the other or across.
 func owners_of(cell: Vector2i) -> Array:
 	var found := []

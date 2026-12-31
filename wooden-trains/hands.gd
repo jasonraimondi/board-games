@@ -13,6 +13,7 @@ const Paving := preload("res://paving.gd")
 const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
 const Walkers := preload("res://walkers.gd")
+const Woofs := preload("res://woofs.gd")
 
 var layout := Layout.new()
 var trains := Trains.new(layout)
@@ -20,6 +21,7 @@ var walkers := Walkers.new(layout)
 var cars := Cars.new(layout, trains)
 var mills := Mills.new(layout)
 var motion := Motion.new(layout, trains)
+var woofs := Woofs.new(layout)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
@@ -90,13 +92,20 @@ func _pick_up(finger: int, id: int, at: Vector2) -> void:
 		aside = to_middle - grip
 	held[finger] = {"at": at, "from": at, "id": id, "piece": piece, "grip": grip, "aside": aside, "known": {}}
 
-## A new piece from the box.
-func bring(finger: int, kind: String, at: Vector2) -> void:
+## Whether there is only one of this kind, and she is on the table or in a hand.
+func is_out(kind: String) -> bool:
+	return kind in Scenery.ONLY_ONE and (layout.pieces.values() + held.values().map(func(it): return it.piece)).any(func(piece): return piece.kind == kind)
+
+## A new piece from the box. Returns false if there is only one of it and it is out.
+func bring(finger: int, kind: String, at: Vector2) -> bool:
 	cancel(finger)
+	if is_out(kind):
+		return false
 	var piece := {"kind": kind, "cell": Vector2i.ZERO, "turn": 0}
 	if Kinds.ways(kind) > 1:
 		piece.way = 0
 	held[finger] = {"at": at, "from": Vector2.INF, "id": 0, "piece": piece, "grip": Vector2.ZERO, "aside": Vector2.ZERO, "known": {}}
+	return true
 
 ## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it.
 func drop_of(finger: int) -> Dictionary:
@@ -281,6 +290,8 @@ func take_back() -> void:
 			return
 
 func _has_room(piece: Dictionary) -> bool:
+	if is_out(piece.kind):
+		return false
 	return piece.kind in Scenery.WALKERS or piece.kind == "car" and layout.street_at(piece.cell) or layout.fits(piece.kind, piece.cell, piece.turn)
 
 func has_toy(finger: int) -> bool:

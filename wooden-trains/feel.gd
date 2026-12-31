@@ -111,6 +111,16 @@ const REACH_WALKER := 0.6
 const JUMP_TIME := 0.4
 const JUMP_HOP := 0.5
 
+## The shepherd woofs once or twice at a dog that is this near, in cells, and then not again for a time between these, in seconds.
+const WOOF_NEAR := 3.0
+const WOOF_PAUSE_LEAST := 6.0
+const WOOF_PAUSE_MOST := 12.0
+## From one woof to a second one, and how long she stands still for them.
+const WOOF_NEXT := 0.45
+const WOOF_STANDS := 1.0
+## On a new table she is quiet for this time.
+const WOOF_FIRST := 1.0
+
 ## Cars on a road drive this fast, and keep this far apart. With much less, two would touch in a right turn.
 const CAR_SPEED := 1.2
 const CAR_SPEED_UP := 2.5
@@ -163,6 +173,8 @@ const REST_TIME := 400
 ## A train that someone follows is seen this much closer than before, and is in the middle after this many seconds.
 const FOLLOW_CLOSER := 1.3
 const FOLLOW_TIME := 0.9
+## The floor moves to the shepherd in this time, when someone asks for a second one.
+const SEEK_TIME := 0.9
 ## While the floor follows a train, a hand pinches once its fingers part or close by this many pixels (11 mm). It slides the floor,
 ## which ends the following, only if its middle goes this far (22 mm) before that.
 const PINCH_WIDTH := 40.0

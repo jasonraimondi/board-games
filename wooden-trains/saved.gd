@@ -130,6 +130,8 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 		return false
 	if found.kind == "street" and numbers[1] != Kinds.street_turn(way[0]):
 		return false
+	if hands.is_out(found.kind):
+		return true
 	if found.kind in Scenery.WALKERS:
 		return _stand_walker(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	if found.kind == "car" and hands.layout.street_at(Vector2i(cell[0], cell[1])):

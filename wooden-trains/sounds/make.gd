@@ -3,8 +3,8 @@ extends SceneTree
 ## Makes all sounds of the game: `bash build.sh sounds`.
 
 const RATE := 24000
-## By sound, its peak. All sounds at once without the horn and the bell, but with two whistles, must stay below 1.
-const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "roll": 0.075}
+## By sound, its peak. All sounds at once without the horn, the bell and the woof, but with two whistles, must stay below 1.
+const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "woof": 0.2, "roll": 0.075}
 ## Wood rings at a few pitches that fade fast. Each is [start in seconds, pitch in Hz, fade to a third in seconds, strength].
 const RINGS := {
 	"click": [[0, 880, 0.011, 1.0], [0, 2050, 0.006, 0.5], [0, 3300, 0.003, 0.2]],
@@ -15,6 +15,12 @@ const RINGS_FOR := 6
 const WHISTLE := [[659, 1.0], [831, 0.8], [988, 0.6]]
 const WHISTLE_OVERTONES := {1: 1.0, 3: 0.12}
 const BLOW_TIME := 0.5
+const WOOF_TIME := 0.32
+## The pitch of the throat in Hz, by the part of the time that has gone. It rises fast and falls, as in a large dog that is glad.
+const WOOF_PITCHES := [[0.0, 130.0], [0.16, 215.0], [0.45, 185.0], [1.0, 105.0]]
+## The mouth opens and closes: each hollow in it is [pitch in Hz when closed, when open, width in Hz, strength].
+const WOOF_HOLLOWS := [[300.0, 620.0, 170.0, 1.0], [700.0, 1080.0, 230.0, 0.6], [2100.0, 2500.0, 500.0, 0.12]]
+const WOOF_BREATH := 0.35
 ## The breath of the horn and the strike of the bell need higher tones than the wood.
 const SIGNAL_RATE := 48000
 ## The level of the loudest 50 milliseconds of the horn and the bell. Breath and strike make single peaks, which say little about how loud it is.
@@ -66,6 +72,7 @@ func _init() -> void:
 	_save("roll", _roll())
 	_save("horn", _horn(), SIGNAL_RATE)
 	_save("bell", _bell(), SIGNAL_RATE)
+	_save("woof", _woof())
 	print("Sounds made")
 	quit()
 
@@ -95,6 +102,37 @@ func _blow(tones: Array, overtones: Dictionary, breath_strength: float) -> Packe
 			for overtone in overtones:
 				value += tone[1] * overtones[overtone] * sin(overtone * phase * tone[0])
 		samples[i] = value * smoothstep(0, 0.04, time) * smoothstep(0, 0.14, left)
+	return samples
+
+func _woof() -> PackedFloat32Array:
+	random.seed = 1
+	var samples := _silence(WOOF_TIME)
+	var phase := 0.0
+	var low := 0.0
+	var lower := 0.0
+	for i in samples.size():
+		var time := float(i) / RATE
+		var part := time / WOOF_TIME
+		var pitch := 0.0
+		for p in range(1, WOOF_PITCHES.size()):
+			if part <= WOOF_PITCHES[p][0] or p == WOOF_PITCHES.size() - 1:
+				pitch = lerpf(WOOF_PITCHES[p - 1][1], WOOF_PITCHES[p][1], smoothstep(WOOF_PITCHES[p - 1][0], WOOF_PITCHES[p][0], part))
+				break
+		phase += TAU * pitch / RATE
+		var is_open := smoothstep(0, 0.2, part) * smoothstep(1, 0.4, part)
+		var value := 0.0
+		for overtone in range(1, 24):
+			var through := 0.12 / overtone
+			for hollow in WOOF_HOLLOWS:
+				through += hollow[3] * exp(-((overtone * pitch - lerpf(hollow[0], hollow[1], is_open)) / hollow[2]) ** 2)
+			value += through / sqrt(overtone) * sin(overtone * phase)
+		var noise := random.randf_range(-1, 1)
+		low += 0.35 * (noise - low)
+		lower += 0.08 * (low - lower)
+		value += WOOF_BREATH * (low - lower) * (1 + 2 * part)
+		# Each second beat of the throat is weaker, which makes it rough.
+		value *= 1 + 0.3 * sin(phase / 2)
+		samples[i] = value * smoothstep(0, 0.018, time) * exp(-4.5 * maxf(0, part - 0.25)) * smoothstep(0, 0.1, WOOF_TIME - time)
 	return samples
 
 func _horn() -> PackedFloat32Array:

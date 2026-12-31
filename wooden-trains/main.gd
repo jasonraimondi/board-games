@@ -10,6 +10,7 @@ const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 const Paint := preload("res://paint.gd")
 const Saved := preload("res://saved.gd")
+const Seek := preload("res://seek.gd")
 const Shapes := preload("res://shapes.gd")
 const Sizes := preload("res://sizes.gd")
 const Sound := preload("res://sound.gd")
@@ -42,6 +43,7 @@ var eraser := Eraser.new()
 var view: View
 var speed: Speed
 var follow := Follow.new()
+var seek := Seek.new()
 var alternating := Alternating.new()
 ## What the menu of the selected train shows, as Follow.shown() gives it.
 var shown_menu := {}
@@ -289,9 +291,17 @@ func _take_toy(finger: int, at: Vector2) -> void:
 func _slide_toys(finger: int, at: Vector2) -> bool:
 	if boxes.has(finger):
 		var kind := boxes.move(finger, at)
-		if kind:
-			hands.bring(finger, kind, view.camera.screen_to_ground(at))
+		if kind and not hands.bring(finger, kind, view.camera.screen_to_ground(at)):
+			_seek(kind)
 	return boxes.has(finger)
+
+## Shows the only one of this kind, instead of a second one. In a hand it is on the screen already.
+func _seek(kind: String) -> void:
+	var id := hands.layout.find(kind)
+	if not id:
+		return
+	_stop_following()
+	seek.start(id, hands.layout, view.camera)
 
 ## The touches that are one palm with a new touch at this place, or nothing.
 func _palm_with(at: Vector2) -> Array:
@@ -497,7 +507,8 @@ func _up(finger: int, at: Vector2) -> void:
 			return
 	if places.has(finger):
 		places[finger] = at
-		_slide_toys(finger, at)
+		if _slide_toys(finger, at) and hands.is_out(boxes.below(finger)):
+			_seek(boxes.below(finger))
 		if _rests_while_following(finger):
 			hands.floor_moved(finger, view.camera.screen_to_ground(at))
 		hands.move(finger, view.camera.screen_to_ground(at))
@@ -639,8 +650,11 @@ func _process(delta: float) -> void:
 	active.cars.advance(minf(delta, 0.05), active.waiting())
 	active.mills.advance(minf(delta, 0.05))
 	active.motion.advance(minf(delta, 0.05))
+	active.woofs.advance(minf(delta, 0.05))
 	if not speed:
 		_follow(minf(delta, 0.05))
+		if seek.advance(hands.layout, view.camera, minf(delta, 0.05), not _is_floor_in_use() and not follow.train):
+			_floor_moved()
 	if speed or follow.hides:
 		alternating.hide_all()
 	else:

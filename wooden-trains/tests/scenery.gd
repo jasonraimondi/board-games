@@ -15,7 +15,7 @@ const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
 const FRAME := 16
-const ANIMALS := ["cow", "horse", "sheep", "pig", "dog", "duck"]
+const ANIMALS := ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck"]
 const MOST_TRIANGLES := 1800
 
 var check := preload("res://tests/check.gd").new()
@@ -99,7 +99,7 @@ func _touch_it(kind: String) -> void:
 ## As they are drawn, in cells. A car of a train is 0.82 long.
 func _sizes() -> void:
 	var layout: RefCounted = main.hands.layout
-	for wanted in [["car", 0.48], ["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["duck", 0.25], ["house", 1.76]]:
+	for wanted in [["car", 0.48], ["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["shepherd", 0.37], ["duck", 0.25], ["house", 1.76]]:
 		check.yes(absf(_drawn(wanted[0]).size.x - wanted[1]) < 0.005, "a %s is %.2f cells long" % wanted)
 	for wanted in [["farmer", 0.42], ["conductor", 0.43], ["girl", 0.34], ["house", 1.11], ["tree", 1.18]]:
 		check.yes(absf(_drawn(wanted[0]).size.y - wanted[1]) < 0.005, "a %s is %.2f cells high" % wanted)
@@ -200,7 +200,7 @@ func _save_all() -> void:
 	var layout: RefCounted = main.hands.layout
 	var kinds := Scenery.ALL.keys()
 	for i in kinds.size():
-		for turn in 4:
+		for turn in 1 if kinds[i] in Scenery.ONLY_ONE else 4:
 			check.yes(layout.put(kinds[i], Vector2i(turn * 4, i * 4), turn) > 0, "there is room for a %s" % kinds[i])
 	Saved.write(main.hands)
 	check.same(Saved.read().layout.pieces, layout.pieces, "every toy in every turn is the same after save and load")

@@ -6,7 +6,7 @@ const Saved := preload("res://saved.gd")
 const Sound := preload("res://sound.gd")
 const TableCamera := preload("res://table_camera.gd")
 const FRAME := 16
-const SHORT := ["click", "knock", "bump", "whistle", "horn", "bell"]
+const SHORT := ["click", "knock", "bump", "whistle", "horn", "bell", "woof"]
 ## A closed loop with the blue train, and a straight line of six pieces with the red one near its left end.
 const TABLE := """{"format": 1, "pieces": [
 	{"id": 1, "kind": "curve", "cell": [4, 2], "turn": 0}, {"id": 2, "kind": "curve", "cell": [5, 4], "turn": 1},
@@ -656,8 +656,10 @@ func _waves() -> void:
 			var longest: float = {"horn": 2.2, "bell": 3.9}.get(sound, 0.8)
 			check.yes(stream.get_length() > 0.04 and stream.get_length() < longest, "%s is not longer than %.1f s" % [sound, longest])
 			check.yes(peaks[sound] >= peaks.get("roll", 0.0), "%s is not below the rolling" % sound)
-	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn - peaks.bell < 1, "all sounds at once without the horn and the bell, with two whistles, do not clip")
+	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn - peaks.bell - peaks.woof < 1, "all sounds at once without the horn, the bell and the woof, with two whistles, do not clip")
 	check.yes(peaks.roll + 2 * peaks.whistle + peaks.click + peaks.horn + peaks.bell < 1, "nor do the horn and the bell over trains that start and roll")
+	check.yes(peaks.roll + 2 * peaks.whistle + peaks.click + peaks.knock + peaks.woof < 1, "nor does the woof over a train that starts and a toy that is put down")
+	check.yes(linear_to_db(loudest.woof / loudest.horn) < -3 and loudest.woof > 2 * loudest.roll, "the woof is softer than the horn and louder than the rolling")
 	check.yes(absf(linear_to_db(loudest.bell / loudest.horn)) < 1.5, "the bell is about as loud as the horn")
 	_horn_wave(waves.horn)
 	_bell_wave(waves.bell)

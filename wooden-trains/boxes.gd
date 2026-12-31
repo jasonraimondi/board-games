@@ -14,7 +14,7 @@ const GROUPS := [
 	["tight_curve", "short_left", "short_right", "wide_curve", "switch_left", "switch_right", "switch_y", "switch_three", "cross"],
 	["bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "station", "road", "end_stop"],
 	["tree", "house", "barn", "windmill", "pond", "fence", "round_tree", "bush", "car"],
-	["cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl"],
+	["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer", "conductor", "girl"],
 ]
 const TAB_HEIGHT := 72.0
 const TABS_IN_ROW := 2
@@ -85,6 +85,10 @@ func move(finger: int, at: Vector2) -> String:
 	slid[it.box] = clampf(slid[it.box] + it.at.y - at.y, 0, most)
 	it.at = at
 	return ""
+
+## The toy that a finger rests on which has not slid the list, or "".
+func below(finger: int) -> String:
+	return _touches[finger].kind if has(finger) and not _touches[finger].slides else ""
 
 func let_go(finger: int) -> void:
 	_touches.erase(finger)

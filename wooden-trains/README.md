@@ -32,7 +32,7 @@ A road piece lies above the track piece in both boxes. It is picked and put away
 
 ## Pieces
 
-The boxes beside the trains hold all pieces that a finger does not draw. The four tabs at the top choose between turns with switches, other track, buildings with plants, and animals with people, at most nine toys each. A tap on the tab that is shown goes on to the next. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box.
+The boxes beside the trains hold all pieces that a finger does not draw. The four tabs at the top choose between turns with switches, other track, buildings with plants, and animals with people, at most ten toys each. A tap on the tab that is shown goes on to the next. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box.
 
 **To take a piece away**, drag the eraser from its place below a toy box onto the table. The piece right below the finger becomes pale and goes after 0.3 seconds. Until then a frame lies around it, which is always larger than the fingertip that covers the piece. A finger that moves slowly along a track, up to three pieces in a second, takes one piece after the other. An eraser that only passes over a piece takes nothing. On a bridge or a crossing the upper piece goes first, and the one below it only after another second. A piece with a train on it stays, and trains are never erased. When the finger lifts, the eraser is back in its place. The arrow at the lower left brings erased pieces back, the last one first, as long as their places are free; after a restart it no longer can. While an eraser is on the table, the floor stands still. The code is in `eraser.gd`, and the times are in `feel.gd`.
 
@@ -57,7 +57,7 @@ The boxes beside the trains hold all pieces that a finger does not draw. The fou
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the box, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the two lower tabs. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the two lower tabs. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -74,6 +74,10 @@ Only one train at a time goes over a cross or a crossing, unless crashes are on.
 A train of up to two wagons that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
 
 **Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+
+**There is only one shepherd**, a black German shepherd with a white chest, a white tip on her tail and a red collar. While she is on the table, a tap on her in a toy box or a drag out of it brings no second one. The picture moves to where she is now, and she hops. That ends the following of a train. If someone draws or erases at that moment, the floor stays and she only hops, and if someone holds her, nothing moves, since she is on the screen already. After the eraser she can come out of the box again. A table with two of her loads with the first.
+
+She woofs once or twice at another dog within three cells, and first turns to it. Then she is quiet for 6 to 12 seconds, also if the dog stays. While she or the dog is in a hand, or she is on a road, she is silent. `woofs.gd` decides when, `seek.gd` moves the picture, and the numbers are in `feel.gd`.
 
 `alternating.gd` finds the places of the buttons beside the switches and draws them, and `trains.gd` decides when a switch goes on.
 
@@ -166,6 +170,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
 | A train hits the end of the track | a bump |
 | Trains crash | a knock |
+| The shepherd sees another dog | a low, friendly woof or two, softer than the horn |
 | Trains drive | a quiet rolling for each train, higher for a fast one and lower for a slow one. Eight together are as loud as the file `roll.wav` by itself |
 
 **Left and right.** Every sound comes from where it happens on the screen. The rolling of a train wanders with it, and so do its horn and its bell. At the edge of the screen the near speaker gets three times (9.5 dB) as much as the far one, so people on every side hear all of it. In the middle both get the same. The louder speaker never gets more than it would without stereo, also with eight trains at one edge.

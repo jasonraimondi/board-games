@@ -65,7 +65,7 @@ func _every_kind() -> void:
 	for kind in Kinds.ALL:
 		check.same(_motions(kind).is_empty(), kind in PLAIN, "%s: whether a part of it moves by itself" % kind)
 	check.same(_motions("street_corner") + _motions("crossing"), [], "roads and crossings lie still")
-	for kind in ["cow", "horse", "pig", "sheep", "dog"]:
+	for kind in ["cow", "horse", "pig", "sheep", "dog", "shepherd"]:
 		check.yes([Shapes.NOD, Shapes.LEG, Shapes.OTHER_LEG].all(func(motion): return motion in _motions(kind)), "a %s moves its head and its legs" % kind)
 	check.same([_motions("drawbridge").has(Shapes.LAMP), _motions("banks 1").has(Shapes.LAMP)], [false, true], "the lamps of a drawbridge blink only while it is open")
 

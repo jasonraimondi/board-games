@@ -63,11 +63,16 @@ static func _is_shy(at: Vector2, pointers: Array) -> bool:
 			return true
 	return false
 
-func _stop(id: int, it: Layout.Walker, rest: float) -> void:
+static func halt(it: Layout.Walker, rest: float) -> void:
 	it.goal = it.at
 	it.gone = 0
+	it.rest = rest
+
+func _stop(id: int, it: Layout.Walker, rest: float) -> void:
+	halt(it, rest)
 	it.is_on_road = layout.is_on_road(layout.pieces[id].kind, it.at)
-	it.rest = minf(rest, Feel.ROAD_REST) if it.is_on_road else rest
+	if it.is_on_road:
+		it.rest = minf(rest, Feel.ROAD_REST)
 
 func _walk(id: int, it: Layout.Walker, delta: float) -> void:
 	var ahead := (it.goal - it.at).angle()

@@ -102,7 +102,7 @@ func _farm() -> Hands:
 
 func _two_of_each(hands: Hands) -> void:
 	for kind in Scenery.ALL:
-		for turn in 2:
+		for turn in 1 if kind in Scenery.ONLY_ONE else 2:
 			var is_laid := false
 			for y in range(-3, 15):
 				for x in range(-3, 19):

@@ -15,6 +15,7 @@ const SOUNDS := {
 	"whistle": preload("res://sounds/whistle.wav"),
 	"horn": preload("res://sounds/horn.wav"),
 	"bell": preload("res://sounds/bell.wav"),
+	"woof": preload("res://sounds/woof.wav"),
 }
 const ROLL := preload("res://sounds/roll.wav")
 
@@ -43,6 +44,7 @@ var _newest := 0
 var _taps := 0
 var _crashes := 0
 var _erases := 0
+var _woofs := 0
 ## By finger that holds something, where it is.
 var _holding := {}
 ## By train: {goes, waits, wagons}.
@@ -150,6 +152,9 @@ func _changes(hands: Hands) -> Array:
 		_erases = hands.erases
 		if hands.erased:
 			heard.append(["knock", _middle_of_piece(hands.erased.back())])
+	if hands.woofs.count != _woofs:
+		_woofs = hands.woofs.count
+		heard.append(["woof", hands.woofs.at])
 	var held := _holding
 	_holding = {}
 	for in_hand in [hands.held, hands.carried]:
