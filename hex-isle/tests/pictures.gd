@@ -72,8 +72,42 @@ func _game(places: Array) -> void:
 	table.act("play:%d:yes:%d" % [places[others[0]], main.game.offer.id])
 	table.act("play:%d:counter:%d:1,0,0,0,0:0,0,0,2,1" % [places[others[1]], main.game.offer.id])
 	await _picture(count + "answers")
+	await _cards(count, places)
 	_play_until(func(): return main.game.phase == "over")
 	await _picture(count + "end")
+
+## Open hands of action cards, and each of them while it is carried out.
+func _cards(count: String, places: Array) -> void:
+	table.act("play:%d:withdraw:%d" % [places[main.game.turn], main.game.step])
+	main.look()
+	var turn: int = main.game.turn
+	var place: int = places[turn]
+	var held := places.map(func(_place): return [0, 4])
+	held[turn] = [0, 0, 1, 2, 3, 4]
+	# The next player has Largest Guard.
+	var holder := (turn + 1) % places.size()
+	var guards := places.map(func(_place): return 1)
+	guards[holder] = 3
+	table.ask("load " + JSON.stringify({"actions": {"stack": [0, 0, 1, 4], "held": held, "fresh": 1, "played": null, "isActing": false, "freePaths": 0,
+		"seized": -1, "guards": guards, "guardHolder": holder}}))
+	main.look()
+	main._tap(["actions", place], false)
+	main._tap(["play 0", place], false)
+	await _picture(count + "cards")
+	# Without the Hidden Point, so that no card wins.
+	held[turn] = [0, 0, 1, 2, 3]
+	for kind in 4:
+		table.ask("load " + JSON.stringify({"actions": {"stack": [0, 0, 1, 4], "held": held, "fresh": 0, "played": null, "isActing": false,
+			"freePaths": 0, "seized": -1, "guards": guards, "guardHolder": holder}}))
+		main.look()
+		table.act("play:%d:action:%d:%d" % [place, main.game.step, kind])
+		await _picture(count + "card-%d" % kind)
+		main.look()
+		while main.game.is_acting:
+			var next := table.ask("bot").split(" ")
+			table.act("play:%d:%s" % [place, next[1]])
+			main.look()
+	await _picture(count + "after-a-card")
 
 ## Starts new games until one of them gets there.
 func _play_until(is_there: Callable) -> void:

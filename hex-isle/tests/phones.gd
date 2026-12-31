@@ -44,6 +44,7 @@ func _run() -> void:
 	await _put_back()
 	await _new_phone()
 	await _restart()
+	await _action_cards()
 	await _whole_game()
 	for phone in NAMES:
 		_browser(phone, ["close"])
@@ -163,6 +164,37 @@ func _restart() -> void:
 		main.look()
 	check.same([main.game.phones, main.game.away], [[0, 1, 2, 3], []], "every phone is back by itself")
 
+## White buys a Hidden Point and plays a Seizure, and the others see neither the card nor the hand.
+func _action_cards() -> void:
+	table.ask("load " + JSON.stringify({"phase": "BUILD", "turn": 2, "dice": [4, 5], "step": 2001, "lastId": 2002,
+		"hands": [[2, 1, 2, 0, 1], [3, 0, 1, 2, 1], [1, 0, 1, 1, 1], [1, 1, 0, 1, 0]],
+		"paths": [[8, 0], [9, 0], [30, 1], [31, 1], [40, 2], [41, 2], [60, 3], [61, 3]],
+		"outposts": [[8, 0], [20, 1], [30, 2], [44, 3]], "towns": [[2, 0], [36, 2]],
+		"actions": {"stack": [4, 0, 0, 1], "held": [[0], [2, 4], [0, 3, 1], []], "fresh": 0, "played": null, "isActing": false, "freePaths": 0,
+			"seized": -1, "guards": [2, 1, 3, 0], "guardHolder": 2}}))
+	main.look()
+	_ready_for_step(2)
+	_click(2, "cards")
+	_click(2, "buy:", false)
+	_wait("white", "view.own.actions.join() === '1,1,0,1,1' && mode === 'cards'")
+	main.look()
+	check.same([main.game.open, main.game.people[2].actions, main.game.people[2].points], [[null, null, null, null], 4, 5], "the table sees a fourth card, and no point")
+	_ready_for_step(0)
+	_click(0, "cards")
+	await _together("cards", NAMES)
+	_ready_for_step(2)
+	for time in 2:
+		_click(2, "action:%d:3" % main.game.step)
+	_wait("white", "view.phase === 'seizure'")
+	main.look()
+	_ready_for_step(2)
+	_click(2, "pick:0")
+	await _together("seizure-choice", NAMES)
+	_browser("white", ["click", "#actions .main"])
+	_wait("blue", "view.phase === 'build' && view.own.hand.join() === '0,0,1,2,1'")
+	_wait("white", "view.own.hand.join() === '7,0,0,0,0'")
+	await _together("seized", NAMES)
+
 func _whole_game() -> void:
 	await _tap(main.MENU.get_center())
 	for time in 2:
@@ -170,6 +202,13 @@ func _whole_game() -> void:
 	check.same([main.game.is_playing, main.game.phones], [false, [0, 1, 2, 3]], "a new game keeps the places and the phones")
 	await _tap(START)
 	check.same([main.game.phase, main.game.outposts], ["outpost", {}], "it begins with the start round")
+	# Every kind of card comes early. The rest follows, to 25 in all.
+	var stack := [1, 2, 3, 4, 0, 0, 0, 3, 2, 1, 4, 4]
+	for kind in [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4]:
+		stack.append(kind)
+	table.ask("load " + JSON.stringify({"actions": {"stack": stack, "held": [[], [], [], []], "fresh": 0, "played": null, "isActing": false,
+		"freePaths": 0, "seized": -1, "guards": [0, 0, 0, 0], "guardHolder": -1}}))
+	var played := {}
 	var started := Time.get_ticks_msec()
 	var done := {}
 	var pictures := {}
@@ -189,7 +228,9 @@ func _whole_game() -> void:
 		var kind := words[0]
 		var is_counter: bool = kind == "choose" and main.game.offer.answers.any(func(answer): return answer.id == words[1].to_int() and answer.says == "counter")
 		done[kind] = done.get(kind, 0) + 1
-		if done[kind] <= ON_PHONE or is_counter or kind in ["back", "trade", "offer", "yes", "counter"]:
+		if kind == "action":
+			played[words[2]] = played.get(words[2], 0) + 1
+		if done[kind] <= ON_PHONE or is_counter or kind in ["back", "trade", "offer", "yes", "counter", "action", "take"]:
 			_on_phone(place, words)
 		else:
 			await _on_table(place, words)
@@ -209,7 +250,9 @@ func _whole_game() -> void:
 	for index in 4:
 		_wait(NAMES[index], "document.querySelector('#turn').textContent.startsWith('%s')" % ("You win" if index == winner else NAMES[winner].capitalize() + " wins"))
 	await _together("end", NAMES)
-	print("%d steps in %d seconds: %s" % [steps, (Time.get_ticks_msec() - started) / 1000, done])
+	check.same(played.size(), 4, "every kind of card is played on a phone")
+	check.yes(done.get("buy", 0) > ON_PHONE and done.get("seize", 0) > 0, "cards are bought on the phones and on the table")
+	print("%d steps in %d seconds: %s, cards by kind: %s" % [steps, (Time.get_ticks_msec() - started) / 1000, done, played])
 
 ## A moment worth a picture, or "".
 func _moment() -> String:
@@ -218,7 +261,7 @@ func _moment() -> String:
 		return "asked" if game.waiting != [game.turn] else "answers" if game.offer.answers.any(func(answer): return answer.says == "counter") else ""
 	if game.phase == "build" and game.paths.size() > 16:
 		return "build"
-	return game.phase if game.phase in ["roll", "bandit", "steal"] else ""
+	return game.phase if game.phase in ["roll", "bandit", "steal", "free_paths", "bounty", "seizure"] else ""
 
 ## Waits until this phone shows the step that the table shows, and takes taps.
 func _ready_for_step(place: int) -> void:
@@ -230,6 +273,8 @@ func _click(place: int, id: String, is_whole := true) -> void:
 
 func _on_phone(place: int, words: PackedStringArray) -> void:
 	_ready_for_step(place)
+	if main.game.turn == place and _browser(NAMES[place], ["eval", "mode"]) == "\"cards\"":
+		_click(place, "back out")
 	match words[0]:
 		"path", "outpost", "town", "tile":
 			if main.game.phase == "build":
@@ -244,6 +289,19 @@ func _on_phone(place: int, words: PackedStringArray) -> void:
 			var id := ":".join(words)
 			_click(place, id)
 			_click(place, id)
+		"buy":
+			_click(place, "cards")
+			_click(place, ":".join(words))
+		"action":
+			_click(place, "cards")
+			for time in 2:
+				_click(place, ":".join(words))
+		"take":
+			_click_cards(place, "get", words[2])
+			_browser(NAMES[place], ["click", "#actions .main"])
+		"seize":
+			_click(place, "pick:" + words[2])
+			_browser(NAMES[place], ["click", "#actions .main"])
 		"trade":
 			_click(place, "trade")
 			for time in main.game.people[place].rates[words[2].to_int()]:
@@ -273,6 +331,7 @@ func _on_table(place: int, words: PackedStringArray) -> void:
 				await _tap(ISLAND + Island.spot_of([words[0], words[2].to_int()]))
 		"steal": await _press(place, "steal " + words[2])
 		"choose": await _press(place, "answer " + words[1])
+		"seize": await _press(place, "seize " + words[2])
 		_: await _press(place, words[0])
 
 func _press(place: int, id: String) -> void:
