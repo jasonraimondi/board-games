@@ -7,9 +7,34 @@ import com.google.zxing.qrcode.QRCodeReader
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.URL
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/** Starts and stops a server while its port is taken. Returns what then reached a thread's handler, which on Android closes the app. */
+fun uncaughtWhenTaken(port: Int, start: () -> Unit, stop: () -> Unit): Throwable? {
+    val uncaught = LinkedBlockingQueue<Throwable>()
+    val before = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
+    try {
+        ServerSocket(port, 5, InetAddress.getByName("127.0.0.1")).use {
+            assertThrows(Exception::class.java) { start() }
+            stop()
+        }
+        return uncaught.poll(2, TimeUnit.SECONDS)
+    } finally {
+        Thread.setDefaultUncaughtExceptionHandler(before)
+    }
+}
 
 class ServerTest {
+    @Test fun aPortThatIsTaken() {
+        val server = SymbolServer("127.0.0.1", "page")
+        assertNull(uncaughtWhenTaken(8765, server::start, server::stop))
+    }
+
     @Test fun staleCodeAfterRestart() {
         val first = SymbolServer("127.0.0.1", "old")
         first.start()

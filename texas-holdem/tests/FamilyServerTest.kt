@@ -11,6 +11,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.CyclicBarrier
 import org.junit.Assert.*
 import org.junit.Test
+import symbols.uncaughtWhenTaken
 
 fun FamilyServer.play(command: String) {
     val revision = Json.parseToJsonElement(board()).jsonObject.getValue("revision").jsonPrimitive.int
@@ -18,6 +19,11 @@ fun FamilyServer.play(command: String) {
 }
 
 class FamilyServerTest {
+    @Test fun aPortThatIsTaken() {
+        val server = FamilyServer("127.0.0.1", "page")
+        assertNull(uncaughtWhenTaken(8766, server::start, server::stop))
+    }
+
     @Test fun isolatedSeatsAndRevocation() {
         val server = FamilyServer("127.0.0.1", "family")
         val pool = Executors.newFixedThreadPool(7)

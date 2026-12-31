@@ -8,6 +8,9 @@ import io.ktor.server.cio.*
 import io.ktor.server.engine.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 fun Application.localRequests(authority: String) {
     intercept(ApplicationCallPipeline.Plugins) {
@@ -23,12 +26,15 @@ fun Application.localRequests(authority: String) {
     }
 }
 
+/** Ktor also throws a failed start on a thread of its own, where it would close the app. `start` throws it as well. */
+fun serverScope() = CoroutineScope(SupervisorJob() + CoroutineExceptionHandler { _, _ -> })
+
 class SymbolServer(host: String, page: String) {
     private val authority = "$host:8765"
     private val path = "/${nonce()}/"
     val url = "http://$authority$path"
     private val table = Table()
-    private val server = embeddedServer(CIO, host = host, port = 8765) {
+    private val server = serverScope().embeddedServer(CIO, host = host, port = 8765) {
         localRequests(authority)
         routing {
             get(path) { call.respondText(page, ContentType.Text.Html) }
