@@ -38,6 +38,10 @@ func _init() -> void:
 	_car_on_track()
 	_parked_train()
 	_everything()
+	_cow_ahead()
+	_cow_stays()
+	_cow_waits()
+	_animals()
 	check.finish(self, "Cars")
 
 func _roads(lines: Array, hands := Hands.new()) -> Hands:
@@ -194,6 +198,114 @@ func _parked_train() -> void:
 	_car(hands, 6, 2, 3)
 	var seen := _watch(hands, 120, func(): check.yes(_on_track(hands).x == 0, "") if _on_track(hands).x else null)
 	check.yes(seen.longest < 20 and seen.driven > 20, "before a train that is parked on the crossing, cars turn round")
+
+const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
+
+## How many cars touch an animal.
+func _on_animals(hands: Hands) -> int:
+	var found := 0
+	for id in hands.layout.walkers:
+		var it: Layout.Walker = hands.layout.walkers[id]
+		for car in hands.layout.cars.values():
+			var place: Transform2D = car.place()
+			if it.at.distance_to(place.origin) < 0.8:
+				var body := PackedVector2Array(range(16).map(func(corner): return it.at + Vector2.from_angle(corner * TAU / 16) * REACH[hands.layout.pieces[id].kind]))
+				found += int(not Geometry2D.intersect_polygons(outline(place, Lanes.CAR), body).is_empty())
+	return found
+
+func _cow_ahead() -> void:
+	for kind in REACH:
+		var hands := _roads([[[0, 0], [14, 0]]])
+		var car := _car(hands, 2, 0, 0)
+		for frame in 30:
+			_advance(hands)
+		var id := hands.layout.put(kind, Vector2i(7, 0), 1)
+		check.yes(id > 0, "a %s can be put on a road" % kind)
+		var it: Layout.Walker = hands.layout.walkers[id]
+		it.rest = 1
+		var wrong := 0
+		var stood := 0
+		var after := 0
+		for frame in 30 * 20:
+			_advance(hands)
+			wrong += _on_animals(hands)
+			stood += int(car.speed == 0 and car.turned == 0)
+			after += int(car.cell.x > 9)
+		check.same(wrong, 0, "a car touches no %s on its road" % kind)
+		check.yes(after > 0 and stood < 30 * 9, "and drives on after it has gone, having stood for %d frames" % stood)
+	var hands := _roads([[[0, 0], [14, 0]]])
+	var car := _car(hands, 2, 0, 0)
+	for frame in 30:
+		_advance(hands)
+	check.same([hands.layout.put("cow", car.cell, 0), hands.layout.put("cow", car.cell + Vector2i(4, 0), 0) > 0], [0, true], "nobody can put a cow so close before a car that it cannot stop")
+	check.same(hands.layout.put("car", car.cell + Vector2i(4, 0), 0), 0, "nor a car onto a cow")
+
+## A cow that has no way off the road.
+func _cow_stays() -> void:
+	var hands := _roads([[[0, 0], [14, 0]]])
+	for x in 15:
+		for y in [-1, 1]:
+			hands.layout.put("tree", Vector2i(x, y), 0)
+	var car := _car(hands, 2, 0, 0)
+	var it: Layout.Walker = hands.layout.walkers[hands.layout.put("cow", Vector2i(7, 0), 0)]
+	var stood := 0
+	var went := false
+	for frame in 30 * 25:
+		_advance(hands)
+		stood += int(car.speed == 0 and car.turned == 0)
+		went = went or car.cell.x > 9
+	check.yes(stood > 30 and went, "a car waits for a cow that cannot walk off the road, and the cow jumps aside after a while")
+	check.yes(not hands.layout.is_on_road("cow", it.at), "to a place beside it")
+
+func _cow_waits() -> void:
+	var hands := _roads([[[0, 0], [14, 0]]])
+	var car := _car(hands, 5, 0, 0)
+	for frame in 10:
+		_advance(hands)
+	check.same([hands.layout.is_safe("cow", Vector2(8, 1.6), Vector2(8, -0.7)), hands.layout.is_safe("cow", Vector2(6.2, 1.6), Vector2(6.2, -0.7)), hands.layout.is_safe("cow", Vector2(6.2, 1.6), Vector2(7.2, 1.6))], [true, false, true], "a cow does not cross close before a car, but walks beside the road")
+	hands = _roads(BLOCK)
+	car = _car(hands, 3, 2, 0)
+	for frame in 300:
+		_advance(hands)
+		if car.route:
+			break
+	var corner := Vector2(car.route[0][0]) + Vector2(0.5, 0.5)
+	check.yes(not hands.layout.is_safe("girl", corner + Vector2(0, 2), corner), "nor onto a junction that a car is about to pass")
+
+## Roads all over, a dozen cars, trains, and two dozen animals.
+func _animals() -> void:
+	var sum := {"cars": 0, "animals": 0, "trains": 0, "stopped on track": 0, "longest": 0.0, "crossed": 0, "rested on road": 0.0, "driven": 0.0}
+	for i in 6:
+		var hands := Hands.new()
+		_ring(hands, Vector2i(0, 0), Vector2i(16, 10))
+		_roads(BLOCK + [[[5, -2], [5, 12]], [[2, 6], [18, 6]], [[-2, 4], [9, 4]]], hands)
+		for place in [Vector2(5, 0.5), Vector2(12, 0.5), Vector2(8, 10.5)]:
+			_train(hands, place, randi_range(1, 3), 2, hands.trains.all.size())
+		_fill(hands, 12)
+		for n in 400:
+			if hands.layout.walkers.size() < 24:
+				hands.layout.put(REACH.keys()[hands.layout.walkers.size() % 9], Vector2i(randi_range(-1, 17), randi_range(-1, 11)), randi_range(0, 3))
+		check.same(hands.layout.walkers.size(), 24, "24 animals stand among them")
+		var were := {}
+		var on_road := {}
+		var seen := _watch(hands, 300, func():
+			sum.animals += _on_animals(hands)
+			var wrong := _on_track(hands)
+			sum.trains += wrong.x
+			sum["stopped on track"] += wrong.y
+			for id in hands.layout.walkers:
+				var it: Layout.Walker = hands.layout.walkers[id]
+				var is_on: bool = hands.layout.is_on_road(hands.layout.pieces[id].kind, it.at)
+				sum.crossed += int(is_on and not were.get(id, false))
+				were[id] = is_on
+				on_road[id] = on_road.get(id, 0.0) + STEP if is_on else 0.0
+				sum["rested on road"] = maxf(sum["rested on road"], on_road[id]))
+		sum.cars += seen.touches
+		sum.longest = maxf(sum.longest, seen.longest)
+		sum.driven += seen.driven
+	print("Six tables with animals for five minutes: %s" % sum)
+	check.same([sum.cars, sum.animals, sum.trains, sum["stopped on track"]], [0, 0, 0, 0], "among animals no car touches anything or stops on track")
+	check.yes(sum.crossed > 100 and sum["rested on road"] < 12 and sum.longest < 60, "while animals cross, none stays on a road, and every car goes on")
 
 ## Random track and roads, eight trains and twelve cars, with and without crashes.
 func _everything() -> void:

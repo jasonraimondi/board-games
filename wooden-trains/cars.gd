@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Toy cars on roads drive by themselves, each in its lane. A zone is a junction or a level crossing: a car comes into one only once
-## it knows that it can leave it again, so it never stops there. One car at a time is in a junction.
+## it knows that it can leave it again, so it never stops there. One car at a time is in a junction. Cars stop before animals.
 
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
@@ -19,6 +19,7 @@ const GONE := Lanes.CAR.x / 2 - 0.1
 const SWING := 0.2
 ## How far a car looks ahead.
 const LOOK := 1.3
+const LOOK_STEP := 0.05
 
 var layout: Layout
 var trains: Trains
@@ -28,6 +29,10 @@ var _lanes := {}
 var _zones := {}
 ## By lane, the car that comes out of a zone there.
 var _coming := {}
+## By cell, the ways of animals that are on a road there or about to come: [from, to, how far a car must stay away].
+var _animals := {}
+## By id of an animal, its goal and whether its way there leads over a road.
+var _ways := {}
 var _known := -1
 ## As Trains.arrivals gives it, once a car has asked in this frame.
 var _arrivals := {}
@@ -45,8 +50,10 @@ func advance(delta: float, held := []) -> void:
 	_has_asked = false
 	if _known != layout.version:
 		_check_roads()
+		_ways.clear()
 		_known = layout.version
 	_look_around()
+	_look_for_animals()
 	for id in layout.cars:
 		var car: Layout.Car = layout.cars[id]
 		if id in held:
@@ -123,6 +130,21 @@ func _look_around() -> void:
 			_zones.get_or_add(car.cell + Kinds.STEPS[car.to], []).append(car)
 		_reserve(car)
 
+func _look_for_animals() -> void:
+	_animals.clear()
+	for id in layout.walkers:
+		var it: Layout.Walker = layout.walkers[id]
+		var kind: String = layout.pieces[id].kind
+		if not _ways.has(id) or _ways[id][0] != it.goal:
+			_ways[id] = [it.goal, layout.is_on_road(kind, it.at, it.goal)]
+		if _ways[id][1]:
+			var away: float = Scenery.WALKERS[kind] + Lanes.CAR.length() / 2 + 0.05
+			var first := Vector2i((it.at.min(it.goal) - Vector2.ONE * away).floor())
+			var last := Vector2i((it.at.max(it.goal) + Vector2.ONE * away).floor())
+			for x in range(first.x, last.x + 1):
+				for y in range(first.y, last.y + 1):
+					_animals.get_or_add(Vector2i(x, y), []).append([it.at, it.goal, away])
+
 func _reserve(car: Layout.Car) -> void:
 	for step in car.route:
 		_zones.get_or_add(step[0], []).append(car)
@@ -193,7 +215,7 @@ func _look_ahead(car: Layout.Car) -> Dictionary:
 	var number := 0
 	while true:
 		var length := Lanes.length(step[1], step[2])
-		room = minf(room, _to_next_car(car, step[0], step[1], start))
+		room = minf(room, minf(_to_next_car(car, step[0], step[1], start), _to_animal(step[0], step[1], step[2], start)))
 		if not layout.leads(step[0]) & 1 << step[2] and car.route.size() <= number:
 			var to_end := start + length / 2
 			return {"room": minf(room, to_end), "is_end": number == 0 and to_end < room and layout.leads(step[0]) > 0, "is_blocked": false}
@@ -227,6 +249,17 @@ func _to_next_car(car: Layout.Car, cell: Vector2i, from: int, start: float) -> f
 			room = minf(room, start + other[1] - SPACING - (SWING if other[2] else 0.0))
 	return room
 
+## How far a car can go before it comes to an animal on this lane, which begins at `start` from here.
+func _to_animal(cell: Vector2i, from: int, to: int, start: float) -> float:
+	var along := maxf(0, -start)
+	while _animals.has(cell) and along < Lanes.length(from, to):
+		var at := Lanes.spot(cell, from, to, along).origin
+		for way in _animals[cell]:
+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, way[0], way[1])) < way[2]:
+				return start + along - LOOK_STEP
+		along += LOOK_STEP
+	return INF
+
 func _has_train(cell: Vector2i) -> bool:
 	return layout.loose_trains.any(func(train): return train.cells.has(cell))
 
@@ -246,8 +279,8 @@ func _find_way(car: Layout.Car, cell: Vector2i, to: int, distance: float, seen: 
 	var next: Vector2i = cell + Kinds.STEPS[to]
 	var from := Lanes.opposite(to)
 	if not _is_zone(next):
-		return [_step_to(cell, to)] if _has_room_behind(next, from, car) else []
-	if most == 0 or seen.has(next) or _has_train(next):
+		return [_step_to(cell, to)] if not _animals.has(next) and _has_room_behind(next, from, car) else []
+	if most == 0 or seen.has(next) or _animals.has(next) or _has_train(next):
 		return []
 	seen[next] = true
 	var ways := [to]
@@ -297,6 +330,9 @@ func _turn_round(car: Layout.Car) -> void:
 		return
 	var here := car.place()
 	var around := Transform2D(here.get_rotation(), here.origin - here.y * Lanes.ASIDE).affine_inverse()
+	var middle := here.origin - here.y * Lanes.ASIDE
+	if layout.is_crowded(Vector2(Lanes.CAR.x / 2, Lanes.ASIDE + Lanes.CAR.y / 2).length(), middle, middle):
+		return
 	for other: Layout.Car in layout.cars.values():
 		var place := around * other.place().origin
 		if other != car and absf(place.y) < SPACING and place.x > -SPACING + 0.01 and place.x < SPACING + SWING + other.speed ** 2 / 2 / Feel.CAR_BRAKE:

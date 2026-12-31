@@ -127,6 +127,9 @@ const TRAIN_IN_SIGHT := 8.0
 const PATIENCE_ON_TRACK := 1.0
 ## Another car stands beside roads that have more than this many for each cell. With one for each, cars block each other for good.
 const CARS_PER_CELL := 0.6
+## On a road, an animal rests no longer than this, in seconds, and jumps aside if it has not come away after so many.
+const ROAD_REST := 1.0
+const ROAD_TIME := 5.0
 ## A finger on a road takes a car that is this near.
 const REACH_CAR := 0.45
 

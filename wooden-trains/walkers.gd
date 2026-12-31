@@ -1,6 +1,7 @@
 extends RefCounted
 
-## Animals and people walk around near the place where they were put, and rest in between.
+## Animals and people walk around near the place where they were put, and rest in between. They also cross roads, but not close before
+## a car, and rest beside them.
 
 const Feel := preload("res://feel.gd")
 const Layout := preload("res://layout.gd")
@@ -35,19 +36,25 @@ func advance(delta: float, pointers := []) -> void:
 		var it: Layout.Walker = layout.walkers[id]
 		it.jumps = maxf(0, it.jumps - delta)
 		it.rest -= delta
+		it.strays = it.strays + delta if it.is_on_road else 0.0
 		if it.rest > 0:
 			continue
-		if _is_shy(it.at, pointers):
-			_stop(it, Feel.SHY_TIME)
+		if it.at == it.goal:
+			it.is_on_road = layout.is_on_road(layout.pieces[id].kind, it.at)
+		if it.strays > Feel.ROAD_TIME:
+			it.strays = 0
+			_jump_aside(id, it, pointers)
+		elif _is_shy(it.at, pointers):
+			_stop(id, it, Feel.SHY_TIME)
 		elif it.at != it.goal:
 			_walking += 1
-			_walk(it, delta)
-		elif may_choose and (is_calm or it.is_new):
+			_walk(id, it, delta)
+		elif may_choose and (is_calm or it.is_new or it.is_on_road):
 			# At most one in a frame, since this is the only slow step.
 			may_choose = false
 			_choose(id, it)
 			_walking += int(it.at != it.goal)
-		elif not it.is_new:
+		elif not it.is_new and not it.is_on_road:
 			it.rest = randf_range(0, Feel.REST_LEAST)
 
 static func _is_shy(at: Vector2, pointers: Array) -> bool:
@@ -56,12 +63,13 @@ static func _is_shy(at: Vector2, pointers: Array) -> bool:
 			return true
 	return false
 
-static func _stop(it: Layout.Walker, rest: float) -> void:
+func _stop(id: int, it: Layout.Walker, rest: float) -> void:
 	it.goal = it.at
 	it.gone = 0
-	it.rest = rest
+	it.is_on_road = layout.is_on_road(layout.pieces[id].kind, it.at)
+	it.rest = minf(rest, Feel.ROAD_REST) if it.is_on_road else rest
 
-func _walk(it: Layout.Walker, delta: float) -> void:
+func _walk(id: int, it: Layout.Walker, delta: float) -> void:
 	var ahead := (it.goal - it.at).angle()
 	it.heading = rotate_toward(it.heading, ahead, Feel.WALK_TURN * delta)
 	if absf(angle_difference(it.heading, ahead)) > 0.01:
@@ -69,23 +77,25 @@ func _walk(it: Layout.Walker, delta: float) -> void:
 	it.at = it.at.move_toward(it.goal, Feel.WALK * delta)
 	it.gone += Feel.WALK * delta
 	if it.at == it.goal:
-		_stop(it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
+		_stop(id, it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
 
 func _choose(id: int, it: Layout.Walker) -> void:
 	it.is_new = false
+	var kind: String = layout.pieces[id].kind
 	for i in TRIES:
 		var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
 		var way := home + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, Feel.WALK_HOME) - it.at
 		# Whole steps, so that it ends upright.
 		var goal := it.at + way.normalized() * floorf(way.length() / Feel.WALK_STEP) * Feel.WALK_STEP
-		if it.at.distance_to(goal) >= Feel.WALK_LEAST and _is_way_open(id, it.at, goal):
+		if it.at.distance_to(goal) >= Feel.WALK_LEAST and _is_way_open(id, it.at, goal) and not layout.is_on_road(kind, goal) and layout.is_safe(kind, it.at, goal):
 			it.goal = goal
+			it.is_on_road = false
 			return
 	var turned := it.at + Vector2.from_angle(it.heading + randf_range(1, TAU - 1)) * TURN_STEP
 	if _is_way_open(id, it.at, turned):
 		it.goal = turned
 		return
-	it.rest = randf_range(Feel.REST_LEAST, Feel.REST_MOST)
+	_stop(id, it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
 
 func _is_way_open(id: int, from: Vector2, to: Vector2) -> bool:
 	var kind: String = layout.pieces[id].kind
@@ -97,9 +107,9 @@ func _make_room(pointers: Array) -> void:
 		if it.crowds or not layout.is_open(layout.pieces[id].kind, it.at):
 			_jump_aside(id, it, pointers)
 		elif it.at != it.goal and not _is_way_open(id, it.at, it.goal):
-			_stop(it, Feel.SHY_TIME)
+			_stop(id, it, Feel.SHY_TIME)
 
-## To the nearest free cell, and rather not where a finger is about to lay more track. That is its new home.
+## To the nearest free cell beside all roads, and rather not where a finger is about to lay more track. That is its new home.
 func _jump_aside(id: int, it: Layout.Walker, pointers: Array) -> void:
 	var kind: String = layout.pieces[id].kind
 	var nearest := INF
@@ -109,7 +119,7 @@ func _jump_aside(id: int, it: Layout.Walker, pointers: Array) -> void:
 		for cell in Layout.ring(Vector2i(it.at.floor()), ring):
 			var place := Vector2(cell) + Vector2(0.5, 0.5)
 			var distance := it.at.distance_to(place) + (Feel.SHY if _is_shy(place, pointers) else 0.0)
-			if distance < nearest and layout.is_open(kind, place) and not layout.is_crowded(Scenery.WALKERS[kind], place, place, id):
+			if distance < nearest and layout.is_open(kind, place) and not layout.is_on_road(kind, place) and not layout.is_crowded(Scenery.WALKERS[kind], place, place, id):
 				nearest = distance
 				found = place
 		ring += 1
@@ -120,4 +130,4 @@ func _jump_aside(id: int, it: Layout.Walker, pointers: Array) -> void:
 	it.jumps = Feel.JUMP_TIME
 	it.crowds = false
 	layout.pieces[id].cell = Vector2i(found.floor())
-	_stop(it, it.rest if it.is_new else randf_range(Feel.REST_LEAST, Feel.REST_MOST))
+	_stop(id, it, it.rest if it.is_new else randf_range(Feel.REST_LEAST, Feel.REST_MOST))

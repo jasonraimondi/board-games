@@ -453,7 +453,7 @@ func _show_walkers(hands: Hands) -> void:
 	for id in hands.layout.walkers:
 		if not hands.fading.has(id):
 			var kind: String = hands.layout.pieces[id].kind
-			poses.get_or_add(kind, []).append(_walker_pose(hands.layout.walkers[id], kind in Scenery.FOUR_LEGS))
+			poses.get_or_add(kind, []).append(_walker_pose(hands.layout, hands.layout.walkers[id], kind in Scenery.FOUR_LEGS))
 	for kind in Scenery.WALKERS:
 		var now: Array = poses.get(kind, [])
 		if now != _walkers_shown.get(kind, []):
@@ -481,11 +481,14 @@ static func _road_height(layout: Layout, at: Vector2) -> float:
 	var along := (at - Vector2(cell) - Vector2(0.5, 0.5))[layout.pieces[layout.street_at(cell)].turn]
 	return clampf(remap(absf(along), 0.22, 0.5, Shapes.PAINT_ON_TOP, Shapes.STREET_HEIGHT), Shapes.STREET_HEIGHT, Shapes.PAINT_ON_TOP)
 
+static func _floor_height(layout: Layout, at: Vector2) -> float:
+	return Shapes.STREET_HEIGHT if layout.street_at(Vector2i(at.floor())) else 0.0
+
 ## Four legs rock forward and back, and two waddle from side to side.
-static func _walker_pose(it: Layout.Walker, has_four_legs: bool) -> Transform3D:
+static func _walker_pose(layout: Layout, it: Layout.Walker, has_four_legs: bool) -> Transform3D:
 	var swing := sin(it.gone / Feel.WALK_STEP * PI)
 	var part := it.jumps / Feel.JUMP_TIME
-	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), absf(swing) * SWING_HOP + 4 * part * (1 - part) * Feel.JUMP_HOP)
+	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + absf(swing) * SWING_HOP + 4 * part * (1 - part) * Feel.JUMP_HOP)
 	pose.basis *= Basis(Vector3.BACK if has_four_legs else Vector3.RIGHT, swing * SWING)
 	return pose
 
@@ -499,7 +502,7 @@ static func _lies(hands: Hands, id: int) -> Array:
 	if hands.layout.cars.has(id):
 		found.append(driver_pose(hands.layout, hands.layout.cars[id].place()))
 	if hands.layout.walkers.has(id):
-		found.append(_pose(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at)))
+		found.append(_pose(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at), _floor_height(hands.layout, hands.layout.walkers[id].at)))
 	return found
 
 ## Whether track and a road cross in this cell, and none of the two is about to go.

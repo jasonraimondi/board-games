@@ -21,6 +21,9 @@ class Walker:
 	var gone := 0.0
 	## Whether it was put down too near to another one.
 	var crowds := false
+	## Whether it rests on a road, and for how many seconds it has not come away from there.
+	var is_on_road := false
+	var strays := 0.0
 	## Only after it was in the way: the seconds until it has jumped aside, and where from.
 	var jumps := 0.0
 	var from := Vector2.ZERO
@@ -110,7 +113,8 @@ func owner_of(cell: Vector2i) -> int:
 func owner(layer: Vector3i) -> int:
 	return _owners.get(layer, 0)
 
-## Whether an animal has room here and all the way to another place: on bare floor, not where a train lies, and a duck also on a pond.
+## Whether an animal has room here and all the way to another place: on bare floor or a road, not where a train lies, and a duck also
+## on a pond.
 func is_open(kind: String, from: Vector2, to := from) -> bool:
 	var reach: float = Scenery.WALKERS[kind]
 	var first := Vector2i((from.min(to) - Vector2.ONE * reach).floor())
@@ -121,10 +125,36 @@ func is_open(kind: String, from: Vector2, to := from) -> bool:
 				return false
 	return true
 
+## Whether an animal is on a road, here or anywhere on its way to another place.
+func is_on_road(kind: String, from: Vector2, to := from) -> bool:
+	var reach: float = Scenery.WALKERS[kind]
+	var first := Vector2i((from.min(to) - Vector2.ONE * reach).floor())
+	var last := Vector2i((from.max(to) + Vector2.ONE * reach).floor())
+	for x in range(first.x, last.x + 1):
+		for y in range(first.y, last.y + 1):
+			if street_at(Vector2i(x, y)) and _distance_to_cell(Vector2(x, y), from, to) < reach:
+				return true
+	return false
+
+## Whether every car can still stop before an animal that comes onto a road here and goes on to another place.
+func is_safe(kind: String, from: Vector2, to := from) -> bool:
+	if cars.is_empty() or not is_on_road(kind, from, to):
+		return true
+	var reach: float = Scenery.WALKERS[kind] + 0.1
+	for car: Car in cars.values():
+		var at := car.place().origin
+		var body := Lanes.CAR.length() / 2 + car.speed ** 2 / 2 / Feel.CAR_BRAKE + (2 * Lanes.ASIDE if car.turned > 0 else 0.0)
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, from, to)) < reach + body:
+			return false
+		if car.route.any(func(step): return _distance_to_cell(Vector2(step[0]), from, to) < reach + Lanes.CAR.x / 2):
+			return false
+	return true
+
 func _keeps_out(kind: String, cell: Vector2i) -> bool:
 	for layer in GROUND:
 		var id := owner(Vector3i(cell.x, cell.y, layer))
-		if id and not (kind == "duck" and pieces.has(id) and pieces[id].kind == "pond"):
+		var below: String = pieces[id].kind if pieces.has(id) else ""
+		if id and below != "street" and not (kind == "duck" and below == "pond"):
 			return true
 	return loose_trains.any(func(train): return train.cells.has(cell) or train.decks.has(cell))
 
@@ -294,7 +324,7 @@ func stand(id: int, at: Vector2, heading: float) -> void:
 	it.at = at
 	it.goal = at
 	it.heading = heading
-	it.crowds = is_crowded(Scenery.WALKERS[pieces[id].kind], at, at, id)
+	it.crowds = is_crowded(Scenery.WALKERS[pieces[id].kind], at, at, id) or not is_safe(pieces[id].kind, at)
 	walkers[id] = it
 
 func lay_on_road(id: int, cell: Vector2i, lane: Vector2i, along: float) -> void:
@@ -396,9 +426,9 @@ func _is_full(cell: Vector2i) -> bool:
 				queue.append(next)
 	return cars.values().filter(func(car): return seen.has(car.cell)).size() >= seen.size() * Feel.CARS_PER_CELL
 
-## Whether a car that is put here touches no other. Those on the lane beside it may pass.
+## Whether a car that is put here touches no other and no animal. Those on the lane beside it may pass.
 func has_room_on_road(spot: Transform2D, own := 0, reach := Lanes.CAR.x + Feel.CAR_GAP) -> bool:
-	if loose_trains.any(func(train): return train.cells.has(Vector2i(spot.origin.floor()))):
+	if loose_trains.any(func(train): return train.cells.has(Vector2i(spot.origin.floor()))) or is_crowded(Lanes.CAR.length() / 2, spot.origin, spot.origin):
 		return false
 	for id in cars:
 		var place: Transform2D = cars[id].place()
@@ -429,7 +459,7 @@ func lay(piece: Dictionary, id := _last_id + 1) -> int:
 func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
 	if kind in Scenery.WALKERS:
 		var at := Vector2(cell) + Kinds.middle(kind, turn)
-		return is_open(kind, at) and not is_crowded(Scenery.WALKERS[kind], at, at, own)
+		return is_open(kind, at) and not is_crowded(Scenery.WALKERS[kind], at, at, own) and is_safe(kind, at)
 	if kind == "car" and street_at(cell):
 		return not track_across(cell) and _lane_to(cell, turn).y == turn and not _is_full(cell) and has_room_on_road(spot_on_road(cell, turn), own)
 	var may_go := [0, own, _parked_at(cell)] if kind == "street" else [0, own]

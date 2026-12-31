@@ -25,6 +25,7 @@ func _init() -> void:
 	_tables_with_every_kind()
 	_table_before_the_moving_pieces()
 	_table_before_the_turns()
+	_table_before_the_roads()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -254,6 +255,21 @@ func _table_before_the_turns() -> void:
 	check.same([hands.layout.pieces.keys().filter(func(id): return hands.layout.across(id)).size(), hands.trains.all.size(), hands.trains.loose.size()], [138, 4, 1], "with its crossings and its trains")
 	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
 	# Turning degrees into an angle and back changes the last digits.
+	for piece in written.pieces + again.pieces:
+		if piece.has("heading"):
+			piece.heading = snappedf(piece.heading, 0.001)
+	check.same([again.pieces, again.trains], [written.pieces, written.trains], "and is saved as it was")
+
+## Written by the last game without roads, with all its kinds in every turn and way, and toy cars beside its road crossings.
+func _table_before_the_roads() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/table-18ff237.json")
+	var written: Dictionary = JSON.parse_string(text)
+	var hands := _read(text)
+	var kinds := {}
+	for piece in written.pieces:
+		kinds[piece.kind] = true
+	check.same([kinds.size(), written.pieces.size(), hands.layout.pieces.size(), hands.layout.cars.size(), hands.trains.all.size()], [39, 210, 210, 0, 3], "a table of 18ff237 loads with every kind, and its cars stand")
+	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
 	for piece in written.pieces + again.pieces:
 		if piece.has("heading"):
 			piece.heading = snappedf(piece.heading, 0.001)
