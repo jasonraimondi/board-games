@@ -9,10 +9,11 @@ const Paint := preload("res://paint.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const View := preload("res://view.gd")
-## The last two are drawn as the first.
-const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train"]
+## The last three are drawn as the first.
+const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train", "A lake with ten boats"]
 const LARGE := 5
 const FOLLOWING := 6
+const LAKE := 7
 const FIELD := Vector2i(16, 11)
 const SETTLE := 1.5
 const MEASURE := 12.0
@@ -31,6 +32,11 @@ const TOYS := [["pond", 0, 11], ["windmill", 15, 11], ["barn", 13, 11], ["bush",
 const ROAD := Vector2i(0, 12)
 const ROAD_LENGTH := 12
 const CARS := 6
+## Below the road. Everything is in sight there.
+const WATER := Rect2i(0, 13, 16, 7)
+const BOATS := 10
+const LAKE_MIDDLE := Vector2(8, 9.5)
+const LAKE_CELL := 50.0
 ## From the corner of a half. The stroke of a finger lays 8 cells there and takes them up again.
 const DRAG := [Vector2(1.5, 1.5), Vector2(5.0, 1.5), Vector2(5.6, 2.9), Vector2(6.5, 4.0)]
 const DRAG_LENGTH := 6.44
@@ -57,13 +63,13 @@ func _init(on: View) -> void:
 	_view_before = [view.camera.middle, view.camera.cell]
 
 func _ready() -> void:
-	_lay_table(false)
+	_lay_table(0)
 	view.set_trees(_places_for_trees())
 	_measure(0)
 
-func _lay_table(is_large: bool) -> void:
+func _lay_table(new_row: int) -> void:
 	hands = Hands.new()
-	if is_large:
+	if new_row == LARGE:
 		for y in range(0, 24, 6):
 			_lay_ring(Vector2i(0, y))
 			_lay_ring(Vector2i(16, y))
@@ -82,6 +88,9 @@ func _lay_table(is_large: bool) -> void:
 		for i in CARS:
 			hands.layout.put("car", ROAD + Vector2i(i * 2, 0), i % 2 * 2)
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
+	if new_row == LAKE:
+		_lay_lake()
+		view.camera.look_at_floor(LAKE_MIDDLE, LAKE_CELL)
 	# So far apart that none has to wait for a bridge.
 	for i in HALVES.size() * 2:
 		var like := Trains.Train.new()
@@ -124,6 +133,13 @@ func _lay_row(y: int, places: Array) -> void:
 		if x % 2 == 0:
 			hands.layout.put("straight", Vector2i(x, y), 1)
 
+func _lay_lake() -> void:
+	for x in WATER.size.x:
+		for y in WATER.size.y:
+			hands.layout.put("water", WATER.position + Vector2i(x, y), 0)
+	for i in BOATS:
+		hands.layout.put("boat", WATER.position + Vector2i(2 + i % 5 * 3, 1 + i / 5 * 4), 0)
+
 static func _drag_place(finger: int, part: float) -> Vector2:
 	var left := part * DRAG_LENGTH
 	for i in DRAG.size() - 1:
@@ -156,7 +172,7 @@ func _drag(delta: float) -> void:
 
 func _measure(new_row: int) -> void:
 	if new_row != row and maxi(new_row, row) >= LARGE:
-		_lay_table(new_row == LARGE)
+		_lay_table(new_row)
 		if new_row == FOLLOWING:
 			_follow.start(hands.trains.all[0], hands.trains, view.camera)
 	row = new_row
@@ -206,7 +222,7 @@ static func summary(frames: PackedFloat32Array) -> Dictionary:
 static func buttons() -> Dictionary:
 	var found := {"back": BACK}
 	for i in ROWS.size():
-		found["setting %d" % i] = Rect2(PANEL.position + Vector2(20, 205 + i * 100), Vector2(PANEL.size.x - 40, 92))
+		found["setting %d" % i] = Rect2(PANEL.position + Vector2(20, 205 + i * 88), Vector2(PANEL.size.x - 40, 80))
 	return found
 
 func _draw() -> void:
@@ -231,4 +247,4 @@ func _draw() -> void:
 			_number(Vector2(at.x + 932, middle), results[i].slow, GOAL_SLOW)
 
 func _number(at: Vector2, milliseconds: float, goal: float) -> void:
-	Paint.text(self, at, "%.1f" % milliseconds, 84, 800, Paint.GOOD if milliseconds <= goal else Paint.BAD, RIGHT)
+	Paint.text(self, at, "%.1f" % milliseconds, 74, 800, Paint.GOOD if milliseconds <= goal else Paint.BAD, RIGHT)

@@ -237,7 +237,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, two with each engine, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these and the engines came, its numbers are not to be compared with older ones. The last row follows a train, so that the whole floor moves in every frame.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, two with each engine, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these and the engines came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The last one adds a lake of 112 cells with ten boats below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first.
 
 ## Build on this Mac
 
