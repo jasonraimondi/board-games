@@ -22,7 +22,10 @@ const KEPT := Rect2(1824, 16, 80, 80)
 const BOXES: Array[Rect2] = [Rect2(8, 400, 112, 280), Rect2(1800, 400, 112, 280)]
 ## Beside the boxes of the trains.
 const TOY_BOXES := Boxes.PLACES
+## Only while Board's menu, which has Quit, does not work.
 const EXIT := Rect2(1800, 976, 112, 88)
+## Milliseconds after the start that Board's menu has to get ready.
+const EXIT_AFTER := 5000
 const SHOW_ALL := Rect2(8, 976, 112, 88)
 const TAKE_BACK := Rect2(8, 872, 112, 88)
 ## Milliseconds from a change to the file.
@@ -57,6 +60,8 @@ var known := []
 ## When the next save is due, or -1.
 var save_at := -1
 var menu_offered := false
+var needs_exit := false
+var exit_at := 0
 var calm_until := 0
 ## By finger, the button that it went down on.
 var pressed := {}
@@ -81,6 +86,7 @@ var rest_since := 0
 func _ready() -> void:
 	# Every movement of a finger must arrive in its own order, in the frame in which Board reports it.
 	Input.use_accumulated_input = false
+	exit_at = now.call() + EXIT_AFTER
 	# Board comes first, so that Exit and the menu work even if the table cannot be drawn.
 	if Board.is_on_device:
 		_start_board()
@@ -111,16 +117,23 @@ func _start_board() -> void:
 	Board.input.subscribe()
 
 func _offer_menu() -> void:
-	# The SDK drops a context that is set before Board's services are bound, soon after initialize().
-	if menu_offered or not Board.session.are_services_ready():
+	if menu_offered:
 		return
-	menu_offered = true
+	if not needs_exit and now.call() >= exit_at:
+		needs_exit = true
+		queue_redraw()
+	# The SDK drops a context that is set before Board's services are bound, soon after initialize().
+	if not Board.session.are_services_ready():
+		return
 	var menu := MENU.duplicate(true)
 	# The speed test stays last. In play nobody would miss it if Board had no room for five.
 	menu.custom_buttons.insert(1, {"id": "sizes", "title": "Toys: " + Sizes.shown, "icon": "square"})
 	menu.custom_buttons.insert(1, sound.menu_button())
 	menu.custom_buttons.insert(1, {"id": "crashes", "title": "Turn crashes off" if hands.trains.crashes else "Turn crashes on", "icon": "square"})
 	Board.pause.set_context(menu)
+	menu_offered = true
+	needs_exit = false
+	queue_redraw()
 
 func _menu_closed(result: BoardPauseResult) -> void:
 	# A train in a hand is kept where it stood, also by the save when Android pauses the app. Dropped touches would box it.
@@ -155,8 +168,8 @@ func _seen_floor() -> Array:
 	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), (_covers() + Follow.EYES + [Follow.MENU]).map(func(cover): return on_floor.call(cover))]
 
 ## The places on the screen of all boxes and buttons that can cover the table without a train that is selected.
-static func _covers() -> Array:
-	return BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE))
+func _covers() -> Array:
+	return BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES + [KEPT, SHOW_ALL, TAKE_BACK] + ([EXIT] if needs_exit else []) + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE))
 
 ## All that has something on it, also a loose train far from the track.
 func _cells() -> Array:
@@ -522,7 +535,8 @@ func _up(finger: int, at: Vector2) -> void:
 func _button_at(at: Vector2) -> String:
 	var all := follow.eyes()
 	if not follow.hides:
-		all.merge({"exit": EXIT})
+		if needs_exit:
+			all["exit"] = EXIT
 		all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
 		if not speed:
 			all.merge(Follow.buttons(hands.trains))
@@ -680,7 +694,8 @@ func _draw() -> void:
 	follow.draw_eyes(self, pressed.values())
 	if follow.hides:
 		return
-	Paint.button(self, EXIT, "Exit", "exit" in pressed.values())
+	if needs_exit:
+		Paint.button(self, EXIT, "Exit", "exit" in pressed.values())
 	if speed:
 		Paint.button(self, Speed.BACK, "Back", "back" in pressed.values())
 	else:

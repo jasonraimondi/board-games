@@ -13,6 +13,8 @@ A wooden train set for the whole family, on Board. Pick the track piece and draw
 
 It is a Godot game in GDScript alone, for fingers only.
 
+To end the game, touch Board's settings button at the top right, then Quit. Only if that menu is not ready 5 seconds after the start, an Exit button is at the lower right until it is.
+
 ## The track piece
 
 A straight piece lies in a box of its own above each toy box. A tap on either one picks it, and the next tap puts it away. Board cannot tell whose finger it is, so the pick is for the whole table, and both boxes turn yellow. After a start no track is picked. An empty table says in large words what to do first.
@@ -161,7 +163,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 **The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left, which shows all track, above the menu if that is open. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
-**The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the boxes, the buttons, also those of the switches, the menu and Exit. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden box. Board's settings button and its menu work as always.
+**The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the boxes, the buttons, also those of the switches, and the menu. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden box. Board's settings button and its menu work as always.
 
 ## The wooden look
 
@@ -186,7 +188,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 A train outside the picture is heard from the nearer edge, half as loud 600 pixels beyond it, and softer further away. When the camera jumps, the sound glides to its new place in 0.3 seconds. While the camera follows a train, the others roll half as loud.
 
-The game takes the left speaker to be on the left for someone at the side where "Exit" is the right way up. A short sound stays where it began if the camera moves.
+The game takes the left speaker to be on the left for someone who sees Board's settings button at the top right. A short sound stays where it began if the camera moves.
 
 Many pieces laid at once are one click, and clicks that follow each other fast are softer. The numbers for that are in `feel.gd`.
 

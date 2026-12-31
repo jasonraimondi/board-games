@@ -127,8 +127,17 @@ func _menu_waits_for_the_services() -> void:
 	_wait(100)
 	check.same(board.contexts, [], "no menu before the services are bound")
 	check.same(main.menu_offered, false, "and none is counted as set")
+	check.same([main._button_at(EXIT), main.EXIT in main._covers()], ["", false], "nor is there an Exit at once")
+	_wait(4600)
+	check.same(main._button_at(EXIT), "", "nor after 4.7 seconds")
+	_wait(400)
+	check.same([main._button_at(EXIT), main.EXIT in main._covers()], ["exit", true], "but after 5 seconds without a menu there is one")
+	_tap(EXIT)
+	check.same(board.quits, 1, "which works")
+	board.quits = 0
 	board.bound = true
 	_wait(50)
+	check.same([main._button_at(EXIT), main.EXIT in main._covers()], ["", false], "it goes away once the menu is ready")
 	check.same(board.contexts, [{"gameName": "Wooden Trains", "offerSaveOption": false, "customButtons": [
 		{"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
 		{"id": "crashes", "title": "Turn crashes on", "icon": "square"},
@@ -598,9 +607,11 @@ func _palms() -> void:
 	var on_exit := range(3).map(func(i): return next_id + 1 + i)
 	next_id += 3
 	var places := [EXIT, EXIT + Vector2(-20, -20), EXIT + Vector2(20, 20)]
+	main.needs_exit = true
 	_touches(on_exit, BEGAN, places)
 	_touches(on_exit, ENDED, places)
 	check.same(board.quits, exits, "a palm does not press Exit")
+	main.needs_exit = false
 	var drawer := _draw([Vector2(2.5, 9.5), Vector2(6.5, 9.5)], false)
 	var stroke: RefCounted = main.hands.strokes.values()[0]
 	var hand := range(3).map(func(i): return next_id + 1 + i)
@@ -766,13 +777,30 @@ func _cells_of_toys() -> int:
 
 func _exit() -> void:
 	board.quits = 0
-	var finger := _down(EXIT)
-	_up(finger, Vector2(1500, 500))
-	check.same(board.quits, 0, "a finger that slides off Exit")
+	_clear()
+	_wait(400)
+	main.view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
+	var corner := Vector2i(main.view.camera.screen_to_ground(EXIT).floor())
 	_tap(EXIT)
-	check.same(board.quits, 1, "Exit")
+	check.same(board.quits, 0, "a tap in the corner at the lower right does not end the game")
+	_draw([Vector2(corner) + Vector2(0.5, 0.5), Vector2(corner) + Vector2(-3.5, 0.5)])
+	check.yes(main.hands.layout.owner_of(corner) != 0, "a finger lays track there")
+	_clear()
+	_wait(400)
+	main.view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
+	main.hands.layout.put("tree", corner, 0)
+	var finger := _down(_seen(Vector2(corner) + Vector2(0.5, 0.5)))
+	_wait(Feel.HOLD_TIME + 100)
+	check.same(main.hands.held.size(), 1, "and lifts a tree there")
+	_up(finger, _seen(Vector2(corner) + Vector2(0.5, 0.5)))
 	board.pause_result_received.emit("EXIT_GAME_UNSAVED", "", [])
-	check.same(board.quits, 2, "Quit in Board's menu")
+	check.same(board.quits, 1, "Quit in Board's menu ends it")
+	main.needs_exit = true
+	finger = _down(EXIT)
+	_up(finger, Vector2(1500, 500))
+	check.same(board.quits, 1, "a finger that slides off Exit")
+	_tap(EXIT)
+	check.same(board.quits, 2, "Exit without a menu")
 	board.pause_result_received.emit("CUSTOM_ACTION", "speed", [])
 	_wait(400)
 	_tap(EXIT)
@@ -801,7 +829,10 @@ func _saves() -> void:
 	_wait(1000)
 	_reopen()
 	check.same([_track(), _view(), main.save_at], [[], [TableCamera.START, TableCamera.CELL], -1], "an empty table stays empty after a restart")
-	var ways := {"Exit": func(): _tap(EXIT), "Quit in Board's menu": _quit_by_menu,
+	var ways := {"Exit": func():
+			main.needs_exit = true
+			_tap(EXIT),
+		"Quit in Board's menu": _quit_by_menu,
 		"a pause of the app": func(): main.notification(NOTIFICATION_APPLICATION_PAUSED)}
 	var lines := [2.5, 6.5, 10.5].map(func(y): return [Vector2(2.5, y), Vector2(9.5, y)])
 	for way in ways:
@@ -913,6 +944,8 @@ func _broken_start() -> void:
 	check.same(main.trouble[0], "Board cannot read touches.", "a start without touches says so")
 	board.pause_result_received.emit("EXIT_GAME_UNSAVED", "", [])
 	check.same(board.quits, 1, "and Quit in Board's menu works")
-	_wait(400)
+	board.bound = false
+	_reopen()
+	_wait(5100)
 	_tap(EXIT)
 	check.same(board.quits, 2, "and so does Exit, if touches come after all")

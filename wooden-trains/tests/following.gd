@@ -628,6 +628,7 @@ func _in_hands_when_hidden() -> void:
 	check.same([main.follow.hides, main.hands.held.size()], [true, 1], "a toy that a finger already has in the box still comes out")
 	_up(toy, Vector2(700, 200))
 	_tap(LEFT_EYE)
+	main.needs_exit = true
 	var pressed := _down(main.EXIT.get_center())
 	var quits := board.quits
 	_tap(LEFT_EYE)
@@ -652,14 +653,16 @@ func _controls_come_back() -> void:
 			_open()
 		_follow_red()
 		_tap(LEFT_EYE)
-		check.same([main._button_at(main.EXIT.get_center()), main.follow.hides], ["", true], "Exit is hidden")
+		check.same([main._button_at(main.SHOW_ALL.get_center()), main.follow.hides], ["", true], "the button for all track is hidden")
 		ends[what].call()
 		_frame()
-		check.same([main._button_at(main.EXIT.get_center()), main.follow.hides], ["exit", false], "when %s, it is back" % what)
+		var button := ["back", main.Speed.BACK] if main.speed else ["show all", main.SHOW_ALL]
+		check.same([main._button_at(button[1].get_center()), main.follow.hides], [button[0], false], "when %s, the buttons are back" % what)
 	main.free()
 	_open()
 	_follow_red()
 	_tap(LEFT_EYE)
+	main.needs_exit = true
 	# Whatever goes wrong with the train and in the frames, a touch alone must bring Exit back.
 	for stuck in ["the train is gone and no frame comes", "nobody is followed"]:
 		var train: RefCounted = main.follow.train

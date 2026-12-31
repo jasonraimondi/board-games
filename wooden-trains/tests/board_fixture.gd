@@ -19,8 +19,9 @@ func _init() -> void:
 func initialize(_app_id: String) -> void:
 	pass
 
-func are_services_ready() -> bool:
-	return bound
+## A Boolean of the plugin arrives as an int.
+func are_services_ready() -> int:
+	return int(bound)
 
 func set_pause_context(context: String) -> void:
 	if bound:
