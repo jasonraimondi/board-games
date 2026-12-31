@@ -722,10 +722,12 @@ func _speed() -> void:
 		var cells: int = layout.pieces.values().map(func(piece): return Kinds.ALL[piece.kind].cells.size()).reduce(func(sum, count): return sum + count)
 		most = maxi(most, cells)
 		least = mini(least, cells)
-	check.same(most, 185, "185 cells of track")
-	check.yes(least < 160, "that four fingers lay and take up again, found %d" % least)
+	check.same(most, 185 + _cells_of_toys(), "185 cells of track and houses, and the toys that move")
+	check.yes(least < 160 + _cells_of_toys(), "that four fingers lay and take up again, found %d" % least)
 	check.same([main.speed.hands.trains.all.size(), main.speed.hands.strokes.size(), main.view._trees.multimesh.visible_instance_count], [8, 4, 30], "eight trains, four drags and 30 trees")
 	check.yes(main.speed.hands.trains.all.all(func(train): return train.speed == 2.0), "all trains run")
+	check.same([layout.walkers.size(), layout.cars.size()], [13, 6], "animals and people walk, and cars drive")
+	check.yes(main.view._smoke_of == main.speed.hands.motion and main.view._puffs_shown > 80 and main.view._lying.get_shader_parameter("clock") > 5, "it measures with smoke and all that sways")
 	_wait(64000)
 	check.same([main.speed.row, main.view.setting, _view()], [5, 0, [Vector2(16, 12), TableCamera.CELL_FAR]], "then comes a large table, zoomed out, with everything on")
 	most = 0
@@ -758,6 +760,9 @@ func _speed() -> void:
 	_tap(BACK)
 	check.same([main.speed, main.view.setting, _shown_track(), main.view._trees.multimesh.visible_instance_count], [null, 0, kept, 0], "Back returns to the table as it was")
 	check.same(_view(), view_before, "and to the same view")
+
+func _cells_of_toys() -> int:
+	return Speed.ROAD_LENGTH + Speed.CARS + Speed.TOYS.map(func(toy): return Kinds.ALL[toy[0]].cells.size()).reduce(func(sum, count): return sum + count)
 
 func _exit() -> void:
 	board.quits = 0

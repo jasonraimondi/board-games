@@ -23,6 +23,13 @@ const BACK := Rect2(1800, 872, 112, 88)
 ## The halves of rings with two trains and a finger.
 const HALVES := [Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 6), Vector2i(8, 6)]
 const HOUSES := [Vector2i(3, -1), Vector2i(8, -1), Vector2i(5, 11), Vector2i(10, 11)]
+## With the trees and the smoke of the trains and the houses, these have all kinds of small motions.
+const TOYS := [["pond", 0, 11], ["windmill", 15, 11], ["barn", 13, 11], ["bush", 3, 11], ["round_tree", 4, 11], ["fence", 7, 11], ["fence", 8, 11],
+	["cow", 0, -1], ["cow", 9, 11], ["horse", 1, -1], ["horse", 12, 11], ["sheep", 2, -1], ["sheep", 5, -1], ["pig", 6, -1], ["pig", 10, -1], ["dog", 11, -1],
+	["duck", 12, -1], ["farmer", 16, -1], ["conductor", 14, -1], ["girl", 15, -1]]
+const ROAD := Vector2i(0, 12)
+const ROAD_LENGTH := 12
+const CARS := 6
 ## From the corner of a half. The stroke of a finger lays 8 cells there and takes them up again.
 const DRAG := [Vector2(1.5, 1.5), Vector2(5.0, 1.5), Vector2(5.6, 2.9), Vector2(6.5, 4.0)]
 const DRAG_LENGTH := 6.44
@@ -67,6 +74,12 @@ func _lay_table(is_large: bool) -> void:
 		_lay_row(5, range(3, 13))
 		for cell in HOUSES:
 			hands.layout.put("house", cell, 0)
+		for toy in TOYS:
+			hands.layout.put(toy[0], Vector2i(toy[1], toy[2]), 0)
+		for i in ROAD_LENGTH - 1:
+			hands.layout.join_street(ROAD + Vector2i(i, 0), 0)
+		for i in CARS:
+			hands.layout.put("car", ROAD + Vector2i(i * 2, 0), i % 2 * 2)
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
 	# So far apart that none has to wait for a bridge.
 	for i in HALVES.size() * 2:
