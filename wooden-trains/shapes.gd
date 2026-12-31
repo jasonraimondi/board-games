@@ -36,7 +36,18 @@ const OUTLINE_HEIGHT := 0.11
 const MARK := Color("ffd23f")
 const JOINT_GAP := 0.012
 const CURVE_PARTS := 14
-const BRIDGE_PARTS := 40
+## For each cell of a bridge.
+const BRIDGE_PARTS := 8
+## The deck of a turntable turns in a round tray.
+const TRAY_RADIUS := 1.47
+const DECK_HALF := 1.42
+const TRAY := Color("6f8f86")
+const WATER := Color("3f8fc4")
+const FOAM := Color("a5d3e6")
+const SIGNAL_GO := Color("3fb34f")
+const SIGNAL_STOP := Color("e0332b")
+## How far the two halves of a drawbridge rise.
+const LEAF_ANGLE := deg_to_rad(66)
 ## Where two tracks share wood, the wood of one fills the grooves of the other, so there the grooves are painted on top.
 const GROOVE_ON_TOP := 0.103
 const PAINT_ON_TOP := 0.106
@@ -192,8 +203,17 @@ static func piece(name: String) -> ArrayMesh:
 			return tree()
 		"house":
 			return house()
-		"bridge":
-			return bridge()
+		"bridge", "long_bridge":
+			return bridge(kind)
+		"turntable", "drawbridge":
+			var shape := new()
+			for part in parts(kind, int(name.get_slice(" ", 1)) if " " in name else 0, 0):
+				shape._add_part(part[0], part[1])
+			return shape._finish()
+		"tray", "deck", "banks", "leaf", "arm":
+			var shape := new()
+			shape._add_part(name, Transform3D.IDENTITY)
+			return shape._finish()
 		"crossing":
 			var shape := new()
 			var ways := [0, 1].map(func(turn): return [JOINT_GAP, 1 - JOINT_GAP].map(func(along): return Kinds.spot("straight", Vector2i.ZERO, turn, along)))
@@ -377,33 +397,125 @@ static func station() -> ArrayMesh:
 	shape._box(Vector3(1.022, 0.81, -0.85), Vector3(0.05, 0.018, 0.006), DARK, 0)
 	return shape._finish()
 
-## Track that climbs on two solid ramps to a deck, which a train can pass below.
-static func bridge() -> ArrayMesh:
+## The parts of a turntable or a drawbridge, each with its place on the piece. `left` is the part of its way that it still has to go.
+static func parts(kind: String, way: int, left: float) -> Array:
+	if kind == "turntable":
+		var middle := Vector3(1, 0, 0)
+		return [["tray", Transform3D(Basis.IDENTITY, middle)], ["deck", Transform3D(Basis(Vector3.UP, (left - way) * PI / 2), middle)]]
+	var open := 1 - left if way else left
+	# The arms come down first, and go up last.
+	var arm := Basis(Vector3.RIGHT, minf(1, open * 2.5) * PI / 2)
+	var leaf := Basis(Vector3.BACK, maxf(0, (open - 0.3) / 0.7) * LEAF_ANGLE)
+	var found := [["banks 1" if way else "banks", Transform3D.IDENTITY]]
+	for half in [Transform3D.IDENTITY, Transform3D(Basis(Vector3.UP, PI), Vector3(2, 0, 0))]:
+		found.append(["leaf", half * Transform3D(leaf, Vector3.ZERO)])
+		found.append(["arm", half * Transform3D(arm, Vector3(-0.2, 0.3, -0.36))])
+	return found
+
+func _add_part(name: String, place: Transform3D) -> void:
+	var first := _vertices.size()
+	match name.get_slice(" ", 0):
+		"tray":
+			_add_tray()
+		"deck":
+			_add_deck()
+		"banks":
+			_add_banks(SIGNAL_STOP if " " in name else SIGNAL_GO)
+		"leaf":
+			_add_leaf()
+		"arm":
+			_add_arm()
+	_coat = BARE
+	for i in range(first, _vertices.size()):
+		_vertices[i] = place * _vertices[i]
+		_normals[i] = place.basis * _normals[i]
+
+## Lower than the grooves, so that the wheels roll over its rim.
+func _add_tray() -> void:
+	_coat = PAINT
+	_level(PackedVector2Array(range(48).map(func(i): return Vector2(0.5, 0.5) + Vector2.from_angle(i * TAU / 48) * 1.44)), 0.02, TRAY)
+	_coat = BARE
+	_turned([Vector2(TRAY_RADIUS - 0.05, 0.02), Vector2(TRAY_RADIUS - 0.05, 0.05), Vector2(TRAY_RADIUS, 0.05), Vector2(TRAY_RADIUS, 0)], Transform3D.IDENTITY, WOOD, 48)
+
+func _add_deck() -> void:
+	_sweep([-DECK_HALF, DECK_HALF].map(func(x): return Transform2D(0, Vector2(x + 0.5, 0.5))))
+	_coat = PAINT
+	for side in [-1, 1]:
+		_box(Vector3(0, 0.055, side * 0.33), Vector3(2.66, 0.09, 0.22), RED, 0.02)
+		for end in [-1, 1]:
+			_level_arrow(Vector2(end * 1.0, side * 0.33), end)
+
+func _level_arrow(at: Vector2, facing: int) -> void:
+	_level(PackedVector2Array([Vector2(0.16, 0), Vector2(-0.12, 0.085), Vector2(-0.12, -0.085)].map(func(corner): return at + corner * facing + Vector2(0.5, 0.5))), GROOVE_ON_TOP, CREAM)
+
+## Both ends of a drawbridge with the water between them. The lamps are green while it is closed.
+func _add_banks(lamp: Color) -> void:
+	_coat = PAINT
+	_box(Vector3(1, 0.012, 0), Vector3(1.96, 0.024, 0.96), WATER, 0)
+	for wave in [Vector2(0.3, 0.36), Vector2(0.75, -0.38), Vector2(1.2, 0.4), Vector2(1.65, -0.36), Vector2(0.5, 0.05), Vector2(1.4, -0.05), Vector2(0.95, 0.12)]:
+		_box(Vector3(wave.x, 0.026, wave.y), Vector3(0.22, 0.004, 0.03), FOAM, 0)
+	for side in [-1, 1]:
+		var x: float = 1 + side * 1.24
+		_coat = BARE
+		var ends := [1 + side * (1.5 - JOINT_GAP), 1 + side * 1.01]
+		ends.sort()
+		_sweep(ends.map(func(end): return Transform2D(0, Vector2(end + 0.5, 0.5))))
+		_box(Vector3(x, 0.03, 0), Vector3(0.48, 0.06, 0.94), WALL.darkened(0.12), 0.015)
+		_coat = PAINT
+		for post in [[-0.36, 0.34], [0.36, 0.3]]:
+			_box(Vector3(1 + side * 1.2, post[1] / 2, -side * -post[0]), Vector3(0.1, post[1], 0.1), CREAM, 0.015)
+		var ball: Array[Vector2] = []
+		for i in 7:
+			ball.append(Vector2(0, 0.38) + Vector2.from_angle(PI / 2 - PI * i / 6) * 0.1)
+		_turned(ball, Transform3D(Basis.IDENTITY, Vector3(1 + side * 1.2, 0, -side * 0.36)), lamp)
+	_coat = BARE
+	_peg(Transform2D(0, Vector2(3 - JOINT_GAP, 0.5)))
+
+## Its hinge is at the origin.
+func _add_leaf() -> void:
+	_sweep([0.0, 1 - JOINT_GAP / 2].map(func(x): return Transform2D(0, Vector2(x + 0.5, 0.5))))
+	_quad([Vector3(0, 0.001, -0.22), Vector3(1, 0.001, -0.22), Vector3(1, 0.001, 0.22), Vector3(0, 0.001, 0.22)], Vector3.DOWN, WOOD.darkened(0.2))
+	_coat = PAINT
+	for side in [-1, 1]:
+		_box(Vector3(0.5, 0.075, side * 0.255), Vector3(0.97, 0.12, 0.06), RED, 0.015)
+
+## Points up from its hinge at the origin, with red and white stripes.
+func _add_arm() -> void:
+	_coat = PAINT
+	for i in 5:
+		_box(Vector3(0, 0.08 + i * 0.13, 0), Vector3(0.055, 0.13, 0.055), CREAM if i % 2 else RED, 0)
+
+## Track that climbs on two solid ramps to a deck, which a train can pass below. Pillars hold a long deck between two tracks.
+static func bridge(kind: String) -> ArrayMesh:
 	var shape := new()
-	var spots := range(BRIDGE_PARTS + 1).map(func(i):
-		return Kinds.spot("bridge", Vector2i.ZERO, 0, clampf(Kinds.BRIDGE_LENGTH * i / BRIDGE_PARTS, JOINT_GAP, Kinds.BRIDGE_LENGTH - JOINT_GAP)))
+	var length: float = Kinds.ALL[kind].length
+	var parts := roundi(length) * BRIDGE_PARTS
+	var spots := range(parts + 1).map(func(i):
+		return Kinds.spot(kind, Vector2i.ZERO, 0, clampf(length * i / parts, JOINT_GAP, length - JOINT_GAP)))
 	shape._sweep(spots)
 	shape._peg(spots.back(), PAINT_ON_TOP)
-	shape._climb()
+	shape._climb(kind)
+	for number in Kinds.DECKS[kind].slice(1):
+		shape._box(Vector3(number - 0.5, Kinds.BRIDGE_HEIGHT / 2, 0), Vector3(0.16, Kinds.BRIDGE_HEIGHT, 0.4), WOOD.darkened(0.1), 0.015)
 	var half: float = PROFILE.back().x
-	for i in BRIDGE_PARTS:
+	for i in parts:
 		var from: float = spots[i].origin.x
 		var to: float = spots[i + 1].origin.x
-		if to <= Kinds.RAMP or from >= Kinds.BRIDGE_LENGTH - Kinds.RAMP:
+		if to <= Kinds.RAMP or from >= length - Kinds.RAMP:
 			for side in [-half, half]:
-				shape._quad([Vector3(from - 0.5, Kinds.height("bridge", from), side), Vector3(to - 0.5, Kinds.height("bridge", to), side),
+				shape._quad([Vector3(from - 0.5, Kinds.height(kind, from), side), Vector3(to - 0.5, Kinds.height(kind, to), side),
 					Vector3(to - 0.5, 0, side), Vector3(from - 0.5, 0, side)], Vector3(0, 0, signf(side)), WOOD)
-	for wall in [[Kinds.RAMP, Vector3.RIGHT], [Kinds.BRIDGE_LENGTH - Kinds.RAMP, Vector3.LEFT]]:
+	for wall in [[Kinds.RAMP, Vector3.RIGHT], [length - Kinds.RAMP, Vector3.LEFT]]:
 		var x: float = wall[0] - 0.5
 		shape._quad([Vector3(x, 0, -half), Vector3(x, Kinds.BRIDGE_HEIGHT, -half), Vector3(x, Kinds.BRIDGE_HEIGHT, half), Vector3(x, 0, half)], wall[1], WOOD.darkened(0.25))
 	return shape._finish()
 
 ## Bends level track up to the heights of a bridge.
-func _climb() -> void:
+func _climb(kind: String) -> void:
 	for i in _vertices.size():
 		var along := _vertices[i].x + 0.5
-		var slope := (Kinds.height("bridge", along + 0.01) - Kinds.height("bridge", along - 0.01)) / 0.02
-		_vertices[i].y += Kinds.height("bridge", along)
+		var slope := (Kinds.height(kind, along + 0.01) - Kinds.height(kind, along - 0.01)) / 0.02
+		_vertices[i].y += Kinds.height(kind, along)
 		_normals[i] = Vector3(_normals[i].x - _normals[i].y * slope, _normals[i].y, _normals[i].z).normalized()
 
 ## A flat frame around the cells of a piece.

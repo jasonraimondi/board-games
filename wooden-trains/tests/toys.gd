@@ -88,6 +88,8 @@ func _lying() -> Array:
 	return main.hands.layout.pieces.values()
 
 func _count(shapes: Dictionary, shape: String) -> int:
+	if shapes == main.view._track:
+		shape = {"turntable": "tray", "drawbridge": "banks"}.get(shape, shape)
 	return shapes[shape].multimesh.visible_instance_count
 
 func _clear() -> void:
@@ -129,7 +131,7 @@ func _slide() -> void:
 	_touch(ENDED, finger, from + Vector2(20, 6))
 	check.same(_lying(), [], "and puts it back inside the box")
 	var seen: Array = main.view._toy_boxes[0][0].toys.map(func(toy): return toy[0].visible)
-	check.same(seen, range(10).map(func(i): return i < 4), "only the toys in the list are drawn, and one is cut off to show that there are more")
+	check.same(seen, range(Boxes.GROUPS[0].size()).map(func(i): return i < 4), "only the toys in the list are drawn, and one is cut off to show that there are more")
 
 func _tabs() -> void:
 	for box in 2:
@@ -296,5 +298,5 @@ func _bridge_is_found() -> void:
 	_wait(Feel.HOLD_TIME + 2 * FRAME)
 	check.same(main.hands.held.values().map(func(held): return held.piece.kind), ["bridge"], "a finger that rests on the deck lifts the bridge, and not the track below")
 	_touch(CANCELED, finger, Vector2.ZERO)
-	check.yes(layout.below(layout.owner_of(Vector2i(6, 5))) > 0, "a canceled touch puts it back above the track")
+	check.yes(layout.below(layout.owner_of(Vector2i(6, 5))).size() == 1, "a canceled touch puts it back above the track")
 	_clear()

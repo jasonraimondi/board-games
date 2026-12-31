@@ -67,7 +67,7 @@ func _pick_up(finger: int, id: int, at: Vector2) -> void:
 	var grip := Vector2.ZERO
 	var aside := Vector2.ZERO
 	# A bridge is so long that it would jump away if its middle came to the finger. The part of it that the finger took stays there.
-	if piece.kind == "bridge":
+	if Kinds.DECKS.has(piece.kind):
 		var to_middle := Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn) - at
 		grip = to_middle.project(Vector2.RIGHT.rotated(piece.turn * PI / 2))
 		aside = to_middle - grip
@@ -212,8 +212,12 @@ func up(finger: int, at: Vector2) -> void:
 		_taps[finger][0].goes = not _taps[finger][0].goes
 	cancel(finger)
 
-## Changes the way of a switch that is joined to other track, and turns a piece that is not.
+## Moves the deck of a turntable or a drawbridge, changes the way of a switch that is joined to other track, and turns any other piece
+## that is not joined.
 func _tap(id: int) -> void:
+	if layout.pieces.has(id) and layout.pieces[id].kind in Kinds.MOVING:
+		layout.wishes[id] = true
+		return
 	if not layout.pieces.has(id) or layout.is_in_use(id):
 		return
 	if not layout.is_joined(id):

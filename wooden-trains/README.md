@@ -14,7 +14,7 @@ A straight piece lies in a box of its own above each toy box. A tap on either on
 | drags something loose: a train, an animal, a person, scenery, or a piece that is joined to nothing | moves a train at once, and the rest after a hold | moves it at once |
 | drags joined track | draws on from an end of the line | does nothing |
 | rests on joined track | lifts the piece | lifts the piece |
-| taps | starts a train, sets a switch, turns a loose piece | the same |
+| taps | starts a train, sets a switch, moves a turntable or a drawbridge, turns any other loose piece | the same |
 
 Two fingers slide and zoom the floor in both cases. A line that someone draws goes on when another person puts the piece away. The boxes are in `boxes.gd`, and what a finger does is in `main.gd` and `hands.gd`.
 
@@ -31,15 +31,29 @@ The boxes beside the trains hold all pieces that a finger does not draw. The two
 - **Cross:** one piece with four ends and red corners. Drop it onto a straight, and draw a new track out of its open sides, or draw a line over it. On a curve or a bend, where no other track can go through, it goes to the nearest straight.
 - **Crossing:** a line that is drawn across a straight also crosses it, without a cross. These are two straights, and a finger lifts one at a time.
 - **Bridge:** another track, and a train on it, can pass below the deck. Dropped onto a line, it goes into one that runs its own way, and over one that runs across. A tap turns a loose bridge.
+- **Long bridge:** one piece of seven cells, which goes over up to three tracks side by side. It lies, turns and lifts like the short bridge.
+- **Drawbridge:** a tap raises its two halves, and another lowers them, also when it is joined to nothing. First the lamps turn red and the gates close. A train waits before the open bridge for five seconds, drives on if someone lowers it in that time, and otherwise goes back. The bridge never opens below a train: a tap while one drives over it opens it afterwards, and a tap while one stands on it does nothing.
+- **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the box, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
 - **End stop:** a train stops at its beam and goes back.
 - **Beside the track:** tree, house, cow, horse, sheep, pig, dog, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the second tab. A tap turns one. The animals and people walk around.
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
+**A train on the turntable** turns with the deck when it stands on it completely. The deck is 3 cells long and a train 2.7, so nobody has to stop it by hand at the right moment:
+
+| When someone taps the turntable | What happens |
+|---|---|
+| A train is about to drive onto it, or is driving onto it | It stops in the middle, turns with the deck, and drives on |
+| A train is driving off it | The deck turns once the train is gone |
+| A train stands on it only in part | The train goes to the middle first, turns with the deck, and stands there |
+| A train that fell off its track lies on it | Nothing |
+
+A train that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
+
 **Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
-`kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. One that should walk also needs its reach in `Scenery.WALKERS`.
+`kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. A piece with parts that move has them in `Shapes.parts()`. One that should walk also needs its reach in `Scenery.WALKERS`.
 
 ## Trains that meet
 
@@ -47,7 +61,7 @@ At first, trains wait for each other: one that finds the next piece taken stops,
 
 **Crashes on or off:** touch Board's settings button at the top right, then "Turn crashes on" or "Turn crashes off". Board remembers it in `user://settings.cfg`, with the sound.
 
-With crashes on, no train waits. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it.
+With crashes on, no train waits for another. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
 
 A train lands on the nearest free floor: not on track, toys or other trains, and not below a box, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button at the lower left shows it too.
 
@@ -68,7 +82,7 @@ Every train on the track has a button in its color at the side of the screen. A 
 
 The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap cuts off the last, so many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
 
-**The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
+**The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left, which shows all track, above the menu if that is open. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
 ## The wooden look
 
@@ -78,7 +92,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 | What happens | Sound |
 |---|---|
-| A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns a piece | a soft wooden click |
+| A piece is laid, the game adds pieces to join two ends, or a tap sets a switch, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away, or a piece is erased | a knock |
 | A tap starts a train | a short wooden whistle |
 | A finger comes down on the horn | two soft hoots on a wooden pipe, lower than the whistle and louder |

@@ -23,6 +23,7 @@ func _init() -> void:
 	_in_hand()
 	_older_file()
 	_tables_with_every_kind()
+	_table_before_the_moving_pieces()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -219,6 +220,25 @@ func _tables_with_every_kind() -> void:
 				return [id, piece.kind, piece.cell, piece.turn, piece.get("way", 0)]), "each piece lies as it did")
 		check.same([hands.trains.all.map(func(train): return [train.color, train.way, train.track[0], train.track.size()]), hands.trains.loose.map(func(train): return [train.color, train.stands[0].origin])],
 			[[[2, -1, Vector2i(14, 1), 4], [3, 1, Vector2i(29, 1), 3]], [[0, Vector2(5.5, -10.5)], [1, Vector2(8.5, -10.5)]]], "with two trains on their track and two that crashed beside it")
+
+## Written by the last game without a turntable, with all its kinds in every turn and way, animals that had walked, two trains that
+## go their own ways, one on a bridge, and one that is loose.
+func _table_before_the_moving_pieces() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/table-fe38ab3.json")
+	var written: Dictionary = JSON.parse_string(text)
+	var hands := _read(text)
+	var kinds := {}
+	for piece in written.pieces:
+		kinds[piece.kind] = true
+	check.same([kinds.size(), written.pieces.size(), hands.layout.pieces.size()], [32, 180, 180], "a table of fe38ab3 loads with every kind")
+	check.same(written.pieces.filter(func(piece):
+		var found: Dictionary = hands.layout.pieces[int(piece.id)]
+		var is_same: bool = [found.kind, found.cell, found.turn, found.get("way", 0)] == [piece.kind, Vector2i(piece.cell[0], piece.cell[1]), int(piece.turn), int(piece.get("way", 0))]
+		return not is_same or piece.has("at") and hands.layout.walkers[int(piece.id)].at.distance_to(Vector2(piece.at[0], piece.at[1])) > 0.001), [], "each piece lies as it did, and each animal stands where it was")
+	check.same([hands.trains.all.map(func(train): return [train.color, train.way, train.track[0]]), hands.trains.loose.map(func(train): return train.color)],
+		[[[0, 1, Vector2i(157, 1)], [1, -1, Vector2i(169, 1)], [3, 1, Vector2i(173, 1)]], [2]], "with its trains")
+	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	check.same([again.pieces.size(), again.trains], [180, written.trains], "and is saved as it was")
 
 func _random_tables() -> void:
 	seed(29)

@@ -27,7 +27,7 @@ const REACH_CLOSE := 4.0
 ## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
 const REACH_JOIN := 2.0
 ## The middle of these is so much further from their ends than that of a straight.
-const REACH_JOIN_MORE := {"bridge": 2.0, "station": 1.0}
+const REACH_JOIN_MORE := {"bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "drawbridge": 1.0, "turntable": 1.0}
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
 ## No more track than this is added to close a gap.
@@ -55,6 +55,10 @@ const CLAIM_AHEAD := 0.6
 ## It stops this far before a piece that another train has, and goes back after this time.
 const KEEP_OFF := 0.1
 const WAIT_FOR_TRAIN := 2.0
+## It waits longer for a turntable or a drawbridge, so that someone has time to tap it.
+const WAIT_AT_GATE := 5.0
+## A quarter turn of a turntable, and a drawbridge from closed to open.
+const MOVE_TIMES := {"turntable": 1.5, "drawbridge": 1.6}
 ## A train that falls off the track in a crash rolls over once and jumps this high, and each car ends up to this far askew.
 const TUMBLE_TIME := 0.6
 const TUMBLE_HOP := 0.8

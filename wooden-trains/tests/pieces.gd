@@ -9,7 +9,7 @@ const Shapes := preload("res://shapes.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 60.0
 ## The pieces that lie along a line, and the cells that they take there.
-const ALONG := {"switch_left": 2, "switch_right": 2, "switch_three": 2, "cross": 1, "bridge": 5, "tunnel": 2, "road": 1, "station": 3}
+const ALONG := {"switch_left": 2, "switch_right": 2, "switch_three": 2, "cross": 1, "bridge": 5, "long_bridge": 7, "drawbridge": 3, "turntable": 3, "tunnel": 2, "road": 1, "station": 3}
 
 var check := preload("res://tests/check.gd").new()
 
@@ -99,7 +99,7 @@ func _into_a_line() -> void:
 	_line(hands, Vector2i(5, -4), Vector2i(5, 4))
 	_drop(hands, "bridge", Vector2(5.5, 0.5))
 	var bridge := _find(hands, "bridge")
-	check.same([hands.layout.pieces[bridge].cell, hands.layout.below(bridge) > 0], [Vector2i(3, 0), true], "a bridge on a crossing takes one line over the other")
+	check.same([hands.layout.pieces[bridge].cell, hands.layout.below(bridge).size() == 1], [Vector2i(3, 0), true], "a bridge on a crossing takes one line over the other")
 	for turn in 2:
 		hands = Hands.new()
 		_line(hands, Vector2i(6, 0), Vector2i(6, 12))
@@ -338,10 +338,12 @@ func _saved() -> void:
 	for kind in Kinds.ALL.keys().filter(func(kind): return Kinds.ALL[kind].ends):
 		for way in Kinds.ways(kind):
 			var hands := Hands.new()
+			if kind == "drawbridge" and way:
+				continue
 			hands.layout.put(kind, Vector2i(5, 5), 3, 7, way)
 			for end in hands.layout.ends(7):
 				_line(hands, Kinds.cell_ahead(end), Kinds.cell_ahead(end) + Kinds.STEPS[end.z] * 3)
-			var train := _train(hands, hands.layout.spot(7, 0.3).origin, false)
+			var train := _train(hands, hands.layout.spot(7, 0.3, way if kind == "turntable" else 0).origin, false)
 			var again := Saved.from_text(Saved.to_text(hands))
 			check.same([again.layout.pieces, again.trains.all[0].track, again.trains.cars(again.trains.all[0])], [hands.layout.pieces, train.track, hands.trains.cars(train)], "a %s set to %d is saved with the train on it" % [kind, way])
 	var bad := '{"format": 1, "pieces": [{"id": 1, "kind": "switch_three", "cell": [0, 0], "turn": 0, "way": 3}], "trains": []}'

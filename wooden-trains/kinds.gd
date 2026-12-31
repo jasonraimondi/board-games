@@ -18,9 +18,8 @@ const BEND_RADIUS := 2.5
 const BEND_LENGTH := 2 * BEND_RADIUS * 0.6435011088
 const CURVE_LENGTH := CURVE_RADIUS * PI / 2
 const DECK := 2
-## The cell of a bridge that has a deck.
-const FLAT := 2
-const BRIDGE_LENGTH := 5.0
+## By kind of bridge, its cells that have a deck.
+const DECKS := {"bridge": [2], "long_bridge": [2, 3, 4]}
 ## The deck lets a train pass below. Its ramps are straight, with a rounding at both ends.
 const BRIDGE_HEIGHT := 0.72
 const RAMP := 2.0
@@ -29,13 +28,16 @@ const RAMP_ROUNDING := 0.4
 const TRACK_HEIGHT := 0.1
 ## Where a finger hits a raised piece: this far to the side of a bridge's track, and on others half of this size.
 const BRIDGE_SIDE := 0.35
-static var TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8)}.merged(Scenery.sizes())
+static var TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "drawbridge": Vector3(2, 0.95, 0.5), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8)}.merged(Scenery.sizes())
 ## From the middle of a piece to that of its raised part.
 const TALL_ASIDE := {"station": Vector2(0, -0.5)}
+## A tap moves a part of these, also while they are joined. The way of a turntable is the path along which its deck lies, and that of
+## a drawbridge is 1 while it is open.
+const MOVING := ["turntable", "drawbridge"]
 ## What a finger draws. All other pieces come from a box.
 const LINES := ["straight", "curve", "bend_right", "bend_left"]
 ## These look the same after so many quarter turns.
-const SAME_AFTER := {"cross": 1, "bridge": 2, "tunnel": 2, "road": 2}
+const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "road": 2}
 static var ALL := OWN.merged(Scenery.ALL)
 const OWN := {
 	"straight": {
@@ -120,8 +122,27 @@ const OWN := {
 	"bridge": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)],
 		"ends": [Vector3i(0, 1, 2), Vector3i(10, 1, 0)],
-		"length": BRIDGE_LENGTH,
+		"length": 5.0,
 		"middle": Vector2(2, 0),
+	},
+	"long_bridge": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(14, 1, 0)],
+		"length": 7.0,
+		"middle": Vector2(3, 0),
+	},
+	"drawbridge": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
+		"paths": [[0, 1, "straight", 3.0]],
+		"middle": Vector2(1, 0),
+	},
+	# Its deck is a little longer than a train.
+	"turntable": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(2, -1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0), Vector3i(3, -2, 3), Vector3i(3, 4, 1)],
+		"paths": [[0, 1, "straight", 3.0], [2, 3, "across_table", 3.0]],
+		"middle": Vector2(1, 0),
 	},
 	"tree": {
 		"cells": [Vector2i(0, 0)],
@@ -157,9 +178,12 @@ static func _all_entries() -> Dictionary:
 			return ways[0] if ways.size() == 1 else 0)
 	return all
 
-## How many ways a switch can be set to, and 1 for other pieces.
+## How many ways a switch or a moving piece can be set to, and 1 for other pieces.
 static func ways(kind: String) -> int:
-	return paths[kind].size() if 0 in entries[kind] else 1
+	return 2 if kind in MOVING else paths[kind].size() if 0 in entries[kind] else 1
+
+static func is_deck(kind: String, number: int) -> bool:
+	return DECKS.has(kind) and number in DECKS[kind]
 
 static func turned(place: Vector2i, turn: int) -> Vector2i:
 	for i in turn:
@@ -176,8 +200,7 @@ static func layers(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 	var found: Array[Vector3i] = []
 	var all := cells(kind, cell, turn)
 	for i in all.size():
-		var is_flat := kind == "bridge" and i == FLAT
-		for layer in [turn % 2] if kind == "straight" else [turn % 2, DECK] if is_flat else [0, 1]:
+		for layer in [turn % 2] if kind == "straight" else [turn % 2, DECK] if is_deck(kind, i) else [0, 1]:
 			found.append(Vector3i(all[i].x, all[i].y, layer))
 	return found
 
@@ -219,14 +242,17 @@ static func spot(kind: String, cell: Vector2i, turn: int, along: float, path := 
 	elif shape == "across":
 		angle = PI / 2
 		place = Vector2(0, along - 0.5)
+	elif shape == "across_table":
+		angle = PI / 2
+		place = Vector2(1, along - 1.5)
 	var quarter := turn * PI / 2
 	return Transform2D(angle * side + quarter, (place * Vector2(1, side)).rotated(quarter) + Vector2(cell) + Vector2(0.5, 0.5))
 
 ## How high the track of a piece lies above the floor at this distance from its first end.
 static func height(kind: String, along: float) -> float:
-	if kind != "bridge":
+	if not DECKS.has(kind):
 		return 0.0
-	var up := minf(along, BRIDGE_LENGTH - along)
+	var up := minf(along, ALL[kind].length - along)
 	var steepness := BRIDGE_HEIGHT / (RAMP - RAMP_ROUNDING)
 	if up < RAMP_ROUNDING:
 		return maxf(0, up) ** 2 * steepness / 2 / RAMP_ROUNDING
@@ -237,11 +263,11 @@ static func height(kind: String, along: float) -> float:
 ## Whether a raised part of a piece is at this place and height.
 static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
 	var from_middle := (place - Vector2(piece.cell) - middle(piece.kind, piece.turn)).rotated(-piece.turn * PI / 2)
-	if TALL.has(piece.kind):
+	if TALL.has(piece.kind) and (piece.kind != "drawbridge" or piece.way):
 		var size: Vector3 = TALL[piece.kind]
 		from_middle -= TALL_ASIDE.get(piece.kind, Vector2.ZERO)
 		return absf(from_middle.x) <= size.x / 2 and absf(from_middle.y) <= size.z / 2 and up <= size.y
-	if piece.kind != "bridge" or absf(from_middle.y) > BRIDGE_SIDE:
+	if not DECKS.has(piece.kind) or absf(from_middle.y) > BRIDGE_SIDE:
 		return false
-	var along := from_middle.x + BRIDGE_LENGTH / 2
-	return up <= height("bridge", along) + TRACK_HEIGHT and (up >= BRIDGE_HEIGHT or absf(from_middle.x) > 0.5)
+	var half: float = ALL[piece.kind].length / 2
+	return up <= height(piece.kind, from_middle.x + half) + TRACK_HEIGHT and (up >= BRIDGE_HEIGHT or absf(from_middle.x) > half - RAMP)

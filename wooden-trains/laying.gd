@@ -197,10 +197,10 @@ func _choose_side() -> void:
 func _distance_ahead(end: Vector3i) -> float:
 	return finger.distance_to(Kinds.place_of(end) + Vector2(Kinds.STEPS[end.z]) / 2)
 
-## A line that has come to a cross goes on behind it once the finger is there.
+## A line that has come to a cross or a turntable goes on behind it once the finger is there.
 func _pass_through() -> bool:
 	var entry := layout.next(end())
-	if entry == Vector2i.ZERO or layout.pieces[entry.x].kind != "cross":
+	if entry == Vector2i.ZERO or layout.pieces[entry.x].kind not in ["cross", "turntable"]:
 		return false
 	var far := layout.far_joint(entry)
 	if layout.next(far) != Vector2i.ZERO or (finger - Kinds.place_of(far)).dot(Kinds.STEPS[far.z]) < Feel.START:

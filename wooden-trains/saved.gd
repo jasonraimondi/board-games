@@ -84,7 +84,7 @@ static func _claim(taken: Dictionary, train: Trains.Train, pieces: Dictionary) -
 		var piece: Dictionary = pieces[entry.x]
 		var cells := Kinds.cells(piece.kind, piece.cell, piece.turn)
 		for i in cells.size():
-			below[[cells[i], piece.kind == "bridge" and i == Kinds.FLAT]] = true
+			below[[cells[i], Kinds.is_deck(piece.kind, i)]] = true
 	if below.keys().any(func(place): return taken.has(place)):
 		return false
 	taken.merge(below)

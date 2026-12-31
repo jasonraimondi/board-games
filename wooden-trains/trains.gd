@@ -26,6 +26,8 @@ class Train:
 	var way := 1
 	## Someone wants it to go the other way, and it brakes first.
 	var turns := false
+	## It waits for a turntable or a drawbridge.
+	var is_at_gate := false
 	var speed := 0.0
 	var waits := 0.0
 	var color := 0
@@ -69,9 +71,11 @@ func landing(at: Vector2) -> Train:
 	var best := Vector2i.ZERO
 	var along := 0.0
 	var covered := layout.raised_at(at)
-	for id in [covered] if covered and layout.pieces[covered].kind == "bridge" else _pieces_near(at):
+	for id in [covered] if covered and Kinds.DECKS.has(layout.pieces[covered].kind) else _pieces_near(at):
 		var kind: String = layout.pieces[id].kind
 		for path in Kinds.paths[kind].size():
+			if layout.is_closed(Vector2i(id, path + 1)):
+				continue
 			var length := layout.length(id, path)
 			for i in ceili(length / 0.1) + 1:
 				var here := minf(i * 0.1, length)
@@ -84,7 +88,8 @@ func landing(at: Vector2) -> Train:
 		return null
 	var train := Train.new()
 	train.track = [best]
-	train.at = along
+	# In the middle of a turntable, a train stands completely on the deck.
+	train.at = layout.length(best.x) / 2 if layout.pieces[best.x].kind == "turntable" else along
 	_extend_back(train)
 	_forward(train, LENGTH / 2 + maxf(0, LENGTH / 2 - _covered(train)))
 	if _covered(train) < LENGTH - 0.001 or train.track.any(func(entry): return _is_taken(entry.x)):
@@ -140,7 +145,7 @@ func let_crash(is_on: bool) -> void:
 ## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there. A train that
 ## falls from a bridge onto another one goes back into its box.
 func free_piece(id: int) -> void:
-	for train in all.filter(func(train): return train.track.any(func(entry): return entry.x == id)):
+	for train in _trains_on(id):
 		if train.track.any(func(entry): return layout.has_loose_train(entry.x)):
 			_throw_off([train])
 			continue
@@ -148,18 +153,21 @@ func free_piece(id: int) -> void:
 		for entry in train.track:
 			for cell in layout.ground_cells_of(entry.x):
 				train.cells[cell] = true
-			if layout.pieces[entry.x].kind == "bridge":
-				train.decks[layout.cells_of(entry.x)[Kinds.FLAT]] = true
+			for cell in layout.deck_cells_of(entry.x):
+				train.decks[cell] = true
 		remove(train)
 		loose.append(train)
 	layout.busy.erase(id)
-	var under := layout.below(id)
-	if under and (layout.has_loose_train(under) or _stands_on(under)):
-		for other in loose.filter(func(other): return other.decks.has(layout.pieces[under].cell)):
-			loose.erase(other)
+	for under in layout.below(id):
+		if layout.has_loose_train(under) or _stands_on(under):
+			for other in loose.filter(func(other): return other.decks.has(layout.pieces[under].cell)):
+				loose.erase(other)
 
 func _stands_on(id: int) -> bool:
-	return all.any(func(train): return train.track.any(func(entry): return entry.x == id))
+	return not _trains_on(id).is_empty()
+
+func _trains_on(id: int) -> Array[Train]:
+	return all.filter(func(train): return train.track.any(func(entry): return entry.x == id))
 
 ## `at` is the place that the finger points at on the height of a train on the floor. A deck hides the trains below it.
 func train_at(at: Vector2) -> Train:
@@ -182,7 +190,7 @@ func train_at(at: Vector2) -> Train:
 ## How high the track lies below the front and the back axle of each car.
 func heights(train: Train) -> Array[Vector2]:
 	var found: Array[Vector2] = []
-	var is_flat := train.decks.is_empty() and not train.track.any(func(entry): return layout.pieces.has(entry.x) and layout.pieces[entry.x].kind == "bridge")
+	var is_flat := train.decks.is_empty() and not train.track.any(func(entry): return layout.pieces.has(entry.x) and Kinds.DECKS.has(layout.pieces[entry.x].kind))
 	for i in CARS.size():
 		if is_flat:
 			found.append(Vector2.ZERO)
@@ -203,7 +211,7 @@ func _height_at(train: Train, at: Vector2) -> float:
 		if layout.is_bridged(cell):
 			var bridge: Dictionary = layout.pieces[layout.owner_of(cell)]
 			var from := Vector2(bridge.cell) + Vector2(0.5, 0.5) - Vector2.RIGHT.rotated(bridge.turn * PI / 2) / 2
-			return Kinds.height("bridge", (at - from).rotated(-bridge.turn * PI / 2).x)
+			return Kinds.height(bridge.kind, (at - from).rotated(-bridge.turn * PI / 2).x)
 	return 0.0
 
 ## The middle of each car, turned along the train.
@@ -214,11 +222,26 @@ func cars(train: Train) -> Array[Transform2D]:
 	for middle in CARS:
 		var chord: Vector2 = _spot(train, middle - AXLE) - _spot(train, middle + AXLE)
 		found.append(Transform2D(chord.angle(), _spot(train, middle)))
+	var id := train.track[0].x
+	if layout.moves.has(id):
+		var middle := Vector2(layout.pieces[id].cell) + Kinds.middle("turntable", layout.pieces[id].turn)
+		var back := Transform2D(-layout.left_to_move(id) * PI / 2, middle) * Transform2D(0, -middle)
+		for i in found.size():
+			found[i] = back * found[i]
 	return found
 
 func advance(delta: float) -> void:
 	for train in loose:
 		train.tumbles = maxf(0, train.tumbles - delta)
+	for id in layout.moves.keys():
+		layout.moves[id] -= delta
+		if layout.moves[id] <= 0:
+			layout.moves.erase(id)
+	for id in layout.wishes.keys():
+		if layout.pieces[id].kind == "turntable":
+			_turn_table(id)
+		else:
+			_move_drawbridge(id)
 	for train in all:
 		_drive(train, delta)
 		if not crashes:
@@ -226,6 +249,37 @@ func advance(delta: float) -> void:
 	if crashes:
 		_throw_off(_touching())
 		_claim_anew()
+
+## A train that drives onto the deck stops on it, turns with it and drives on. One that stands on it only in part goes onto it first.
+func _turn_table(id: int) -> void:
+	if layout.moves.has(id):
+		return
+	var on := _trains_on(id)
+	if on.is_empty():
+		if not layout.is_in_use(id):
+			_start_move(id)
+		elif layout.has_loose_train(id):
+			layout.wishes.erase(id)
+	elif on.size() == 1 and on[0].speed == 0:
+		var train := on[0]
+		if train.track.size() == 1:
+			train.waits = 0
+			var way := train.track[0].y
+			train.track[0].y = signi(way) * 2 if absi(way) == 1 else -signi(way)
+			_start_move(id)
+		elif not train.goes and _head(train).x != id:
+			train.way = -train.way
+			train.waits = 0
+
+func _move_drawbridge(id: int) -> void:
+	if not layout.is_in_use(id):
+		_start_move(id)
+	elif not layout.busy.has(id) or not layout.busy[id].goes:
+		layout.wishes.erase(id)
+
+func _start_move(id: int) -> void:
+	layout.wishes.erase(id)
+	layout.start_move(id)
 
 func _touching() -> Array[Train]:
 	var found: Array[Train] = []
@@ -329,25 +383,33 @@ static func _take_nearest(cells: Array[Vector2i], to: Vector2) -> Vector2i:
 	return cells.pop_at(distances.find(distances.min()))
 
 func _drive(train: Train, delta: float) -> void:
+	if layout.moves.has(train.track[0].x):
+		return
+	if train.waits > 0 and train.is_at_gate and not layout.is_closed(layout.next(_joint_ahead(train))):
+		train.waits = 0
 	if train.waits > 0:
 		train.waits -= delta
 		if train.waits <= 0:
 			train.way = -train.way
 		return
-	var drives := train.goes and not train.turns
+	var to_middle := _to_middle_of_table(train)
+	var drives := (train.goes or to_middle < INF) and not train.turns
 	train.speed = move_toward(train.speed, Feel.CRUISE if drives else 0.0, delta * (Feel.SPEED_UP if drives else Feel.BRAKE))
 	_turn_if_still(train)
 	if train.speed == 0:
 		return
 	var joint := _joint_ahead(train)
-	var ahead := layout.next(joint).x
+	var entry := layout.next(joint)
+	var ahead := entry.x
+	train.is_at_gate = layout.is_closed(entry)
 	var room := INF
 	if not ahead:
 		# On a curve, a corner of a car that stands behind the end can reach over it.
 		var is_blocked := loose.any(func(other): return other.cells.has(Kinds.cell_ahead(joint)))
 		room = maxf(0, _to_joint(train) - (Feel.KEEP_OFF if is_blocked else 0.0))
-	elif not crashes and _is_taken(ahead, train):
+	elif train.is_at_gate or not crashes and _is_taken(ahead, train):
 		room = maxf(0, _to_joint(train) - Feel.KEEP_OFF)
+	room = minf(room, to_middle)
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
 	if train.way > 0:
@@ -356,8 +418,21 @@ func _drive(train: Train, delta: float) -> void:
 		_backward(train, step)
 	if room - step < 0.0001:
 		train.speed = 0
-		train.waits = Feel.WAIT_FOR_TRAIN if ahead else Feel.TURN_BACK_AFTER
+		if to_middle == INF:
+			train.waits = Feel.WAIT_AT_GATE if train.is_at_gate else Feel.WAIT_FOR_TRAIN if ahead else Feel.TURN_BACK_AFTER
 		_turn_if_still(train)
+
+## How far a train still goes until it stands in the middle of a turntable that someone tapped, or INF if it is not on its way there.
+func _to_middle_of_table(train: Train) -> float:
+	var id := _head(train).x
+	if not layout.wishes.has(id) or layout.pieces[id].kind != "turntable":
+		return INF
+	var room := _to_joint(train) - (layout.length(id) - LENGTH) / 2
+	return maxf(0, room) if room > -0.001 else INF
+
+## The piece below the end that goes ahead.
+func _head(train: Train) -> Vector2i:
+	return train.track[0] if train.way > 0 else train.track.back()
 
 func _to_joint(train: Train) -> float:
 	return maxf(0, _length(train.track[0]) - train.at if train.way > 0 else _covered(train) - LENGTH)
@@ -368,7 +443,7 @@ func _joint_ahead(train: Train) -> Vector3i:
 func _forward(train: Train, step: float) -> void:
 	train.at += step
 	while train.at > _length(train.track[0]):
-		var entry := layout.next(layout.far_joint(train.track[0]))
+		var entry := _next(layout.far_joint(train.track[0]))
 		if entry == Vector2i.ZERO:
 			train.at = _length(train.track[0])
 			break
@@ -386,10 +461,15 @@ func _backward(train: Train, step: float) -> void:
 
 func _extend_back(train: Train) -> void:
 	while _covered(train) < LENGTH:
-		var entry := layout.next(_near(train.track.back()))
+		var entry := _next(_near(train.track.back()))
 		if entry == Vector2i.ZERO:
 			return
 		train.track.push_back(_back(entry))
+
+## As Layout.next gives it, but nothing where the way is closed.
+func _next(joint: Vector3i) -> Vector2i:
+	var entry := layout.next(joint)
+	return Vector2i.ZERO if layout.is_closed(entry) else entry
 
 ## The length of the track from the front of the engine to the end of the last piece under the train.
 func _covered(train: Train) -> float:
@@ -442,7 +522,7 @@ func _claim_track(train: Train) -> void:
 			_take(train, entry)
 
 func _claim_ahead(train: Train) -> void:
-	var ahead := layout.next(_joint_ahead(train))
+	var ahead := _next(_joint_ahead(train))
 	if ahead.x and train.speed > 0 and _to_joint(train) <= Feel.CLAIM_AHEAD and not _is_taken(ahead.x):
 		_take(train, ahead)
 

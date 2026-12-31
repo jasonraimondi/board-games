@@ -16,14 +16,18 @@ const Trains := preload("res://trains.gd")
 const FLAT := 1
 const STANDING := 2
 const PICTURE := 4
-static var RAISED := ["bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
+static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
-const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2"]
+const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1"]
+## A turntable and a drawbridge on the table are drawn as these.
+const PARTS := ["tray", "deck", "banks", "banks 1", "leaf", "arm"]
 ## The most of a toy box that a toy fills, in cells of the first zoom, and how it is on a tab.
 const TOY_ROOM := Vector2(0.92, 0.98)
 const TAB_ROOM := Vector2(0.42, 0.5)
 ## So long that it is pressed together in a box, or its shape could not be seen.
-const PRESSED := {"bridge": Vector3(0.4, 1, 1)}
+const PRESSED := {"bridge": Vector3(0.4, 1, 1), "long_bridge": Vector3(0.34, 1, 1)}
+## In a box, an open drawbridge shows what it does.
+const IN_BOX := {"drawbridge": "drawbridge 1"}
 const BOX_FLOOR := Color("7c5429")
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
@@ -94,10 +98,12 @@ func _ready() -> void:
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind in Kinds.ALL:
-			_outline[kind] = _many(Shapes.outline(kind) if is_line or kind == "bridge" else Shapes.frame(kind), _pale, 16, STANDING)
+			_outline[kind] = _many(Shapes.outline(kind) if is_line or Kinds.DECKS.has(kind) else Shapes.frame(kind), _pale, 16, STANDING)
 			_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind != "crossing":
 			_held[kind] = _many(mesh, _painted, 16, STANDING)
+	for part in PARTS:
+		_track[part] = _many(Shapes.piece(part), _lying, 16, STANDING)
 	var plain := Shapes.painted()
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_marks = _many(Shapes.mark(), plain, 32, STANDING)
@@ -261,14 +267,14 @@ func show_toys(boxes: Boxes) -> void:
 
 ## A toy that is made to fit into this room, with its middle, as it is seen, on the middle of the tray.
 func _add_toy(kind: String, room: Vector2) -> MeshInstance3D:
-	var toy := _flat(_track[kind].multimesh.mesh)
+	var toy := _flat(_track[IN_BOX.get(kind, kind)].multimesh.mesh)
 	var size: Vector3 = PRESSED.get(kind, Vector3.ONE)
 	var bounds := toy.mesh.get_aabb()
 	var seen := Vector2(bounds.size.x * size.x, bounds.size.z * size.z * cos(TableCamera.TILT) + bounds.size.y * size.y * sin(TableCamera.TILT))
 	size *= minf(1, minf(room.x / seen.x, room.y / seen.y))
 	var middle := bounds.get_center() * size
 	toy.scale = size
-	toy.position = Vector3(-middle.x, 0.1, middle.y * tan(TableCamera.TILT) - middle.z)
+	toy.position = Vector3(-middle.x, 0.115, middle.y * tan(TableCamera.TILT) - middle.z)
 	toy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_tray.add_child(toy)
 	return toy
@@ -383,7 +389,7 @@ func _show_track(hands: Hands) -> void:
 		if hands.layout.pieces.has(id) and not leaving.has(id):
 			leaving[id] = true
 			coming.append(_lies(hands, id))
-	var now := [hands.layout.get_instance_id(), hands.layout.version, hands.layout.ways_version, leaving, coming]
+	var now := [hands.layout.get_instance_id(), hands.layout.version, hands.layout.ways_version, leaving, coming, hands.layout.moves.duplicate()]
 	if now == _shown:
 		return
 	_shown = now
@@ -391,6 +397,11 @@ func _show_track(hands: Hands) -> void:
 	for id in hands.layout.pieces:
 		if not leaving.has(id) and not hands.layout.walkers.has(id):
 			var piece: Dictionary = hands.layout.pieces[id]
+			if piece.kind in Kinds.MOVING:
+				var pose := _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
+				for part in Shapes.parts(piece.kind, piece.way, hands.layout.left_to_move(id)):
+					lying.append([part[0], piece.cell, piece.turn, pose * part[1]])
+				continue
 			var across := hands.layout.across(id)
 			if across == 0 or leaving.has(across):
 				lying.append([_shape_of(piece), piece.cell, piece.turn])
@@ -428,7 +439,7 @@ static func _lies(hands: Hands, id: int) -> Array:
 	var piece: Dictionary = hands.layout.pieces[id]
 	var found := [_shape_of(piece), piece.cell, piece.turn]
 	if hands.layout.walkers.has(id):
-		found.append(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at))
+		found.append(_pose(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at)))
 	return found
 
 static func _shape_of(piece: Dictionary) -> String:
@@ -463,11 +474,11 @@ func _show_marks(hands: Hands) -> void:
 		_marks.multimesh.set_instance_transform(i, _pose(Transform2D(0, Kinds.place_of(joins[i])), 0.12))
 	_marks.multimesh.visible_instance_count = joins.size()
 
-## Each piece is [shape, cell, turn], and for one that has left its cell also where it stands.
+## Each piece is [shape, cell, turn], and for one that has left its cell or moves also its pose.
 func _fill(shapes: Dictionary, pieces: Array) -> void:
 	var poses := {}
 	for piece in pieces:
-		poses.get_or_add(piece[0], []).append(_pose(piece[3] if piece.size() > 3 else Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + _origin(piece[0], piece[2]))))
+		poses.get_or_add(piece[0], []).append(piece[3] if piece.size() > 3 else _pose(Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + _origin(piece[0], piece[2]))))
 	_set_poses(shapes, poses)
 
 func _set_poses(shapes: Dictionary, poses: Dictionary) -> void:

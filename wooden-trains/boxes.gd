@@ -9,7 +9,7 @@ const PLACES: Array[Rect2] = [Rect2(128, 300, 112, 480), Rect2(1680, 300, 112, 4
 const TRACKS: Array[Rect2] = [Rect2(128, 188, 112, 104), Rect2(1680, 188, 112, 104)]
 ## The first toy of a group is also the picture on its tab.
 const GROUPS := [
-	["switch_left", "switch_right", "cross", "bridge", "tunnel", "station", "switch_y", "switch_three", "road", "end_stop"],
+	["switch_left", "switch_right", "cross", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "station", "switch_y", "switch_three", "road", "end_stop"],
 	["tree", "house", "cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl", "car", "barn", "windmill", "pond", "fence", "round_tree", "bush"],
 ]
 const TAB_HEIGHT := 72.0

@@ -18,7 +18,7 @@ const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
-const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "tunnel", "road", "station", "end_stop"]
+const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "end_stop"]
 static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
 
 var check := preload("res://tests/check.gd").new()
@@ -214,7 +214,7 @@ func _bridge_places() -> void:
 	_drop(hands, "bridge", Vector2(6.6, 5.4))
 	check.same(_kinds(hands)[0], ["bridge", Vector2i(4, 5), 0], "a bridge lands across a line")
 	var id := hands.layout.owner_of(Vector2i(6, 5))
-	check.same([hands.layout.pieces[id].kind, hands.layout.pieces[hands.layout.below(id)].cell], ["bridge", Vector2i(6, 5)], "with one straight below its deck")
+	check.same([hands.layout.pieces[id].kind, hands.layout.below(id).map(func(under): return hands.layout.pieces[under].cell)], ["bridge", [Vector2i(6, 5)]], "with one straight below its deck")
 	var fits := func(kind, cell, turn): return hands.layout.fits(kind, cell, turn)
 	check.same([fits.call("straight", Vector2i(6, 5), 0), fits.call("bridge", Vector2i(6, 3), 1), fits.call("straight", Vector2i(5, 5), 1)], [false, false, false], "and no more fits there")
 	hands = Hands.new()
@@ -224,7 +224,7 @@ func _bridge_places() -> void:
 	hands.down(1, Vector2(6.5, 2.5))
 	hands.move(1, Vector2(6.5, 9.5))
 	hands.up(1, Vector2(6.5, 9.5))
-	check.same(hands.layout.below(1) > 0, true, "a line can be drawn through below a bridge")
+	check.same(hands.layout.below(1).size(), 1, "a line can be drawn through below a bridge")
 	hands = Hands.new()
 	hands.layout.put("curve", Vector2i(6, 5), 0)
 	_line(hands, Vector2i(0, 5), Vector2i(5, 5))
@@ -287,7 +287,7 @@ func _bridge_lifted() -> void:
 		var below := _train(hands, Vector2(8.5, 4.6))
 		check.yes(below != null, "and another train fits below")
 		if is_loose:
-			hands.trains.free_piece(hands.layout.below(hands.layout.owner_of(Vector2i(8, 5))))
+			hands.trains.free_piece(hands.layout.below(hands.layout.owner_of(Vector2i(8, 5)))[0])
 			check.same(hands.trains.loose.size(), 2, "that is loose too")
 		var bridge := hands.layout.owner_of(Vector2i(8, 5))
 		hands.trains.free_piece(bridge)
@@ -399,7 +399,7 @@ func _fingers() -> void:
 	for turn in 4:
 		var hands := Hands.new()
 		hands.layout.put("bridge", Vector2i.ZERO, turn)
-		var flat: Vector2i = hands.layout.cells_of(1)[Kinds.FLAT]
+		var flat: Vector2i = hands.layout.deck_cells_of(1)[0]
 		hands.layout.put("straight", flat, turn + 1 & 3)
 		for part in 26:
 			var along := part / 5.0
@@ -611,8 +611,8 @@ func _random_table() -> Hands:
 		if not id or hands.layout.pieces[id].kind != "straight":
 			continue
 		var piece: Dictionary = hands.layout.pieces[id].duplicate()
-		var kind: String = ["switch_right", "switch_left", "cross", "bridge", "bridge"].pick_random()
-		var row := range(5 if kind == "bridge" else 1 if kind == "cross" else 2).map(func(step): return hands.layout.owner(Vector3i(piece.cell.x, piece.cell.y, piece.turn % 2) + Vector3i(Kinds.STEPS[piece.turn].x, Kinds.STEPS[piece.turn].y, 0) * step))
+		var kind: String = ["switch_right", "switch_left", "cross", "bridge", "long_bridge", "drawbridge", "turntable"].pick_random()
+		var row := range({"bridge": 5, "long_bridge": 7, "drawbridge": 3, "turntable": 3, "cross": 1}.get(kind, 2)).map(func(step): return hands.layout.owner(Vector3i(piece.cell.x, piece.cell.y, piece.turn % 2) + Vector3i(Kinds.STEPS[piece.turn].x, Kinds.STEPS[piece.turn].y, 0) * step))
 		if not row.all(func(other): return hands.layout.pieces.has(other) and hands.layout.pieces[other].kind == "straight"):
 			continue
 		for other in row:
@@ -620,8 +620,8 @@ func _random_table() -> Hands:
 		if not hands.layout.put(kind, piece.cell, piece.turn, hands.layout._last_id + 1, randi_range(0, 1)):
 			for other in row.size():
 				hands.layout.put("straight", piece.cell + Kinds.STEPS[piece.turn] * other, piece.turn)
-	for piece in hands.layout.pieces.values().filter(func(piece): return piece.kind == "bridge"):
-		var flat := Vector2(Kinds.cells("bridge", piece.cell, piece.turn)[Kinds.FLAT]) + Vector2(0.5, 0.5)
+	for piece in hands.layout.pieces.values().filter(func(piece): return Kinds.DECKS.has(piece.kind)):
+		var flat := Vector2(Kinds.cells(piece.kind, piece.cell, piece.turn)[Kinds.DECKS[piece.kind].pick_random()]) + Vector2(0.5, 0.5)
 		var across := Vector2(Kinds.STEPS[(piece.turn + 1) % 4])
 		_drawn(hands, [flat - across * 3, flat + across * 3])
 	for end in hands.layout.loose_ends().slice(0, 6):
@@ -631,7 +631,7 @@ func _random_table() -> Hands:
 			_drawn(hands, [start, start + Vector2(Kinds.STEPS[end.z]) * 2, Kinds.place_of(others.pick_random())])
 	for i in 12:
 		_drop(hands, TRACK.pick_random(), hands.layout.spot(_track_of(hands), 0.5).origin)
-	for i in 6:
+	for i in 9:
 		_drop(hands, (["tree", "house"] + Scenery.ALL.keys()).pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
 	for attempt in 200:
 		if hands.has_train_in_box() and hands.layout.pieces:
@@ -688,8 +688,8 @@ func _sorted(seen: Array) -> Array:
 
 func _has_free_way(hands: Hands, train: Trains.Train) -> bool:
 	return [hands.layout.far_joint(train.track[0]), hands.trains._near(train.track.back())].any(func(joint):
-		var id := hands.layout.next(joint).x
-		return id > 0 and not hands.trains._is_taken(id, train))
+		var entry := hands.layout.next(joint)
+		return entry.x > 0 and not hands.trains._is_taken(entry.x, train) and not hands.layout.is_closed(entry))
 
 func _traffic() -> void:
 	seed(38)
@@ -722,7 +722,10 @@ func _traffic() -> void:
 						hands._tap(id)
 						taps += int(hands.layout.pieces[id].get("way") != before)
 			if frame % 170 == 169 and hands.trains.all:
-				hands.trains.reverse(hands.trains.all[people.randi() % hands.trains.all.size()])
+				var sent: Trains.Train = hands.trains.all[people.randi() % hands.trains.all.size()]
+				hands.trains.reverse(sent)
+				# Sent to a closed way again, it waits there anew.
+				rest_places.erase(sent)
 				turned += 1
 			hands.trains.advance(STEP)
 			wrong[0] += _shared(hands)
@@ -736,8 +739,7 @@ func _traffic() -> void:
 					rests[train] = 0.0
 				rests[train] += STEP
 				longest = maxf(longest, rests[train])
-				var decks := train.track.filter(func(entry): return hands.layout.below(entry.x))
-				if decks and hands.layout.busy.get(hands.layout.below(decks[0].x), train) != train:
+				if train.track.any(func(entry): return hands.layout.below(entry.x).any(func(under): return hands.layout.busy.get(under, train) != train)):
 					seen["train above another"] += 1
 		sets += hands.layout.ways_version - ways
 	print("%d layouts for %d minutes, %d of them with eight trains: %s; trains set switches %d times and people %d times, and people sent %d trains back; the longest wait with a free way was %.1f s" % [LAYOUTS, MINUTES, full, seen, sets, taps, turned, longest])

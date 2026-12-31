@@ -44,6 +44,10 @@ var ways_version := 0
 var taps_version := 0
 ## By layer of a cell, as Kinds.layers gives it.
 var _owners := {}
+## The moving pieces that someone tapped. Trains.advance() moves each as soon as no train is in the way.
+var wishes := {}
+## By id, the seconds until a moving piece lies still in its new way.
+var moves := {}
 ## From a joint that points out of a piece to Vector2i(id, number of the end).
 var _ends := {}
 var _last_id := 0
@@ -136,12 +140,14 @@ func across(id: int) -> int:
 	var other := owner(Vector3i(piece.cell.x, piece.cell.y, 1 - piece.turn % 2))
 	return other if pieces.has(other) and pieces[other].kind == "straight" else 0
 
-## The straight under a bridge, or 0.
-func below(id: int) -> int:
-	if pieces[id].kind != "bridge":
-		return 0
-	var cell := cells_of(id)[Kinds.FLAT]
-	var found := owner(Vector3i(cell.x, cell.y, 1 - pieces[id].turn % 2))
+## The straights under a bridge.
+func below(id: int) -> Array:
+	return Kinds.DECKS.get(pieces[id].kind, []).map(func(number): return _under_deck(cells_of(id)[number])).filter(func(under): return under > 0)
+
+## The straight under the deck in this cell, or 0.
+func _under_deck(cell: Vector2i) -> int:
+	var bridge: Dictionary = pieces[owner(Vector3i(cell.x, cell.y, Kinds.DECK))]
+	var found := owner(Vector3i(cell.x, cell.y, 1 - bridge.turn % 2))
 	return found if pieces.has(found) else 0
 
 ## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them. On bare floor, a finger beside an
@@ -153,7 +159,7 @@ func piece_at(at: Vector2) -> int:
 		return _walker_beside(at)
 	if raised or not lean:
 		return id
-	var under := below(id) if is_bridged(Vector2i(at.floor())) else 0
+	var under := _under_deck(Vector2i(at.floor())) if is_bridged(Vector2i(at.floor())) else 0
 	return under if under else id
 
 ## The piece whose raised part a finger covers, or 0.
@@ -274,6 +280,8 @@ func lift(id: int) -> Dictionary:
 		walkers.erase(id)
 	for end in ends(id):
 		_ends.erase(end)
+	wishes.erase(id)
+	moves.erase(id)
 	pieces.erase(id)
 	version += 1
 	return piece
@@ -290,6 +298,22 @@ func change_way(id: int) -> void:
 	pieces[id].way = (pieces[id].way + 1) % Kinds.ways(pieces[id].kind)
 	version += 1
 	taps_version += 1
+
+## Turns the deck of a turntable by a quarter, or raises or lowers a drawbridge. One that still moves goes back from where it is.
+func start_move(id: int) -> void:
+	moves[id] = Feel.MOVE_TIMES[pieces[id].kind] - moves.get(id, 0.0)
+	change_way(id)
+
+## The part of its way that a moving piece still has to go, from 1 to 0, slow at both ends.
+func left_to_move(id: int) -> float:
+	return smoothstep(0, 1, moves[id] / Feel.MOVE_TIMES[pieces[id].kind]) if moves.has(id) else 0.0
+
+## Whether no train can go this way now, although the piece is joined: across the deck of a turntable, or over an open drawbridge.
+func is_closed(entry: Vector2i) -> bool:
+	if not entry.x or pieces[entry.x].kind not in Kinds.MOVING:
+		return false
+	var open_way := absi(entry.y) - 1 if pieces[entry.x].kind == "turntable" else 0
+	return moves.has(entry.x) or pieces[entry.x].way != open_way
 
 ## A train that comes from a branch sets the switch.
 func set_way(entry: Vector2i) -> void:
@@ -354,7 +378,7 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 		for cell in cells:
 			var is_free := fits(kind, cell, turn, own)
 			# A bridge that lies across a line goes over it, and into one that runs its own way.
-			var may_replace: bool = not is_free and pose.ends and (i == 0 or kind != "bridge")
+			var may_replace: bool = not is_free and pose.ends and (i == 0 or not Kinds.DECKS.has(kind))
 			var take := replaced(kind, cell, turn, own) if may_replace else []
 			var is_near: bool = corner.distance_to(cell) <= (Feel.REACH_PLACE if is_free else Feel.REACH_ONTO)
 			if is_free and (is_near or cell in at_ends) or take and (is_near or is_on_curve):
@@ -364,10 +388,19 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 				if take and place.has("way") and joints.size() > 1:
 					# Two far ends have no path between them.
 					place.way = maxi(0, _path_between(kind, Kinds.ends(kind, cell, turn), joints, joints[0]))
+				if kind == "turntable" and joints:
+					place.way = _way_of_deck(place, joints)
 				# A piece that joins nothing has nothing to turn for, except to fit at all. Only a straight turns to cross another.
 				var distance := corner.distance_to(cell) + (0.0 if joints or kind == "straight" else 10.0 * i)
 				found.append({"place": place, "joints": joints, "distance": distance, "middle": middle, "take": take, "is_near": is_near})
 	return found
+
+## The deck of a turntable points to a joint, and stays as it is if it does already.
+static func _way_of_deck(place: Dictionary, joints: Array) -> int:
+	var ends := Kinds.ends(place.kind, place.cell, place.turn)
+	var ways := joints.map(func(joint): return ends.find(joint) / 2)
+	return place.way if place.way in ways else ways[0]
+
 func clear() -> void:
 	busy.clear()
 	for id in pieces.keys():
@@ -390,12 +423,13 @@ func ends(id: int) -> Array[Vector3i]:
 func cells_of(id: int) -> Array[Vector2i]:
 	return Kinds.cells(pieces[id].kind, pieces[id].cell, pieces[id].turn)
 
-## Without the cell below a deck.
+## Without the cells below a deck.
 func ground_cells_of(id: int) -> Array[Vector2i]:
-	var found := cells_of(id)
-	if pieces[id].kind == "bridge":
-		found.remove_at(Kinds.FLAT)
-	return found
+	var decks := deck_cells_of(id)
+	return cells_of(id).filter(func(cell): return cell not in decks)
+
+func deck_cells_of(id: int) -> Array:
+	return Kinds.DECKS.get(pieces[id].kind, []).map(func(number): return cells_of(id)[number])
 
 func length(id: int, path := 0) -> float:
 	return Kinds.paths[pieces[id].kind][path][3]

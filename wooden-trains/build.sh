@@ -51,6 +51,7 @@ case "$mode" in
         run 'Saving passed' --headless --script res://tests/saving.gd
         run 'More passed' --headless --script res://tests/more.gd
         run 'Pieces passed' --headless --script res://tests/pieces.gd
+        run 'Moving passed' --headless --script res://tests/moving.gd
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000
         run 'Tool passed' --headless --script res://tests/tool.gd --quit-after 60000
         run 'Wood passed' --headless --script res://tests/wood.gd
@@ -68,6 +69,7 @@ case "$mode" in
         "$godot" --headless --import
         run 'Pictures saved' --script res://tests/pictures.gd -- "${2:?Name a folder}"
         run 'Wood pictures saved' --script res://tests/wood_pictures.gd -- "$2"
+        run 'Moving pictures saved' --script res://tests/moving_pictures.gd -- "$2"
         run 'Scenery pictures saved' --script res://tests/scenery_pictures.gd -- "$2"
         ;;
     apk)
