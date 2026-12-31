@@ -4,8 +4,6 @@ android {
         test.java.srcDir '../../tests'
     }
     testOptions.unitTests.all {
-        // Lets the tests send the Origin header that a browser sends.
-        systemProperty 'sun.net.http.allowRestrictedHeaders', 'true'
         testLogging.showStandardStreams = true
         maxParallelForks = 4
     }
@@ -21,6 +19,6 @@ dependencies {
 
 // The tests of the table run this same Kotlin beside Godot on the Mac.
 tasks.register('macTable') {
-    dependsOn 'compileStandardDebugUnitTestKotlin'
+    dependsOn { tasks.named('testStandardDebugUnitTest').get().classpath }
     doLast { file('../../build/mac-table.classpath').text = tasks.named('testStandardDebugUnitTest').get().classpath.asPath }
 }
