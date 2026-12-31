@@ -8,6 +8,9 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.io.readString
 
 const val PORT = 8767
@@ -19,7 +22,9 @@ class Server(val host: String, page: String, private val table: Table, port: Int
     val link get() = "http://$authority/${table.code}/"
     private val wholePage = page.replace("\"LAYOUT\"", Table.LAYOUT)
 
-    private val server = embeddedServer(CIO, host = host, port = port) {
+    /** Ktor also throws a failed start on a thread of its own, where it would close the app. `start` throws it as well. */
+    private val scope = CoroutineScope(SupervisorJob() + CoroutineExceptionHandler { _, _ -> })
+    private val server = scope.embeddedServer(CIO, host = host, port = port) {
         localRequests(authority)
         routing {
             get("/{code}/") {
