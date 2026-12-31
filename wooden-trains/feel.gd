@@ -130,7 +130,7 @@ const CARS_PER_CELL := 0.6
 ## On a road, an animal rests no longer than this, in seconds, and jumps aside if it has not come away after so many.
 const ROAD_REST := 1.0
 const ROAD_TIME := 5.0
-## A finger on a road takes a car that is this near.
+## A finger on a road takes a car or an animal that is this near.
 const REACH_CAR := 0.45
 
 ## The sails of a windmill go round once in this time.

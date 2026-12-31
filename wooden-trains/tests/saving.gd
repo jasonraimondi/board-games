@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Lanes := preload("res://lanes.gd")
 const Hands := preload("res://hands.gd")
 const Saved := preload("res://saved.gd")
 const Trains := preload("res://trains.gd")
@@ -26,6 +27,7 @@ func _init() -> void:
 	_table_before_the_moving_pieces()
 	_table_before_the_turns()
 	_table_before_the_roads()
+	_table_before_the_small_toys()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -274,6 +276,24 @@ func _table_before_the_roads() -> void:
 		if piece.has("heading"):
 			piece.heading = snappedf(piece.heading, 0.001)
 	check.same([again.pieces, again.trains], [written.pieces, written.trains], "and is saved as it was")
+
+## Written by the last game with large animals and people, with all of its toys in two turns, animals that had walked, and cars on roads.
+func _table_before_the_small_toys() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/full-table-f16b131.json")
+	var written: Dictionary = JSON.parse_string(text)
+	var hands := _read(text)
+	var layout := hands.layout
+	check.same([written.pieces.size(), layout.pieces.size(), layout.walkers.size(), layout.cars.size(), hands.trains.all.size()], [124, 124, 23, 5, 2], "a table of f16b131 loads with every toy")
+	check.same(written.pieces.filter(func(piece):
+		var id := int(piece.id)
+		var found: Dictionary = layout.pieces[id]
+		if piece.has("from"):
+			return not layout.cars[id].place().origin.is_equal_approx(Lanes.spot(Vector2i(piece.cell[0], piece.cell[1]), int(piece.from), int(piece.turn), piece.along).origin)
+		if piece.has("at"):
+			return found.kind != piece.kind or layout.walkers[id].at.distance_to(Vector2(piece.at[0], piece.at[1])) > 0.001
+		return [found.kind, found.cell, found.turn] != [piece.kind, Vector2i(piece.cell[0], piece.cell[1]), int(piece.turn)]), [], "and each stands or drives where it was")
+	hands.walkers.advance(0.0)
+	check.same(layout.walkers.values().filter(func(it): return it.jumps > 0).size(), 0, "nobody has to jump aside")
 
 func _random_tables() -> void:
 	seed(29)

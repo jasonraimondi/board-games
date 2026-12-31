@@ -44,6 +44,9 @@ func _run() -> void:
 	main.set_process(false)
 	for kind in Scenery.ALL:
 		_touch_it(kind)
+	_sizes()
+	_behind_a_cow()
+	_beside_the_small_ones()
 	_windmills()
 	_boxes_cover_all()
 	_save_all()
@@ -68,7 +71,8 @@ func _check_mesh(kind: String) -> void:
 	for cell in Kinds.ALL[kind].cells:
 		free = free.merge(Rect2(Vector2(cell) - Kinds.middle(kind, 0), Vector2.ONE))
 	check.yes(free.grow(0.001).encloses(Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)), "%s: it stays in its cells, found %s" % [kind, bounds])
-	var size: Vector3 = Kinds.TALL[kind]
+	var size := Kinds.tall(kind)
+	bounds = View._standing(kind, Vector2i.ZERO, 0) * bounds
 	check.yes(absf(size.y - bounds.size.y) < 0.12, "%s: a finger hits it as high as it is, %.2f and %.2f" % [kind, size.y, bounds.size.y])
 	if kind in ANIMALS:
 		var top: Vector3 = Array(places).reduce(func(best, place): return place if place.y > best.y else best)
@@ -79,7 +83,7 @@ func _touch_it(kind: String) -> void:
 	layout.put(kind, Vector2i(6, 5), 0)
 	_frame()
 	var middle := Vector2(6, 5) + Kinds.middle(kind, 0)
-	_tap(_seen(middle, Kinds.TALL[kind].y * 0.9))
+	_tap(_seen(middle, Kinds.tall(kind).y * 0.9))
 	check.same(layout.pieces.values().map(func(piece): return piece.turn), [1], "a tap near the top of a %s turns it" % kind)
 	var piece: Dictionary = layout.pieces.values()[0]
 	var finger := _down(_seen(Vector2(piece.cell) + Kinds.middle(kind, piece.turn)))
@@ -90,6 +94,55 @@ func _touch_it(kind: String) -> void:
 	var lying: Array = layout.pieces.values()
 	check.same(lying.map(func(it): return [it.kind, it.turn]), [[kind, 1]], "and puts it down, turned as it was")
 	check.yes((Vector2(lying[0].cell) + Kinds.middle(kind, 1)).distance_to(Vector2(11, 8)) <= 1.2, "a %s lies near the finger, found %s" % [kind, lying[0].cell])
+	main._press("clear")
+
+## As they are drawn, in cells. A car of a train is 0.82 long.
+func _sizes() -> void:
+	var layout: RefCounted = main.hands.layout
+	for wanted in [["car", 0.48], ["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["duck", 0.25], ["house", 1.76]]:
+		check.yes(absf(_drawn(wanted[0]).size.x - wanted[1]) < 0.005, "a %s is %.2f cells long" % wanted)
+	for wanted in [["farmer", 0.42], ["conductor", 0.43], ["girl", 0.34], ["house", 1.11], ["tree", 1.18]]:
+		check.yes(absf(_drawn(wanted[0]).size.y - wanted[1]) < 0.005, "a %s is %.2f cells high" % wanted)
+	check.same(snappedf(_drawn("fence").size.x, 0.001), 1.0, "fences in a row are one")
+	layout.put("street", Vector2i(3, 3), 0, 100, 5)
+	layout.put("car", Vector2i(3, 3), 0)
+	layout.put("cow", Vector2i(6, 6), 0)
+	_frame()
+	check.yes(absf((main.view._drivers_shown[0] * Shapes.piece("car").get_aabb()).size.x - 0.48) < 0.005, "a car on a road is as long as one beside it")
+	check.yes(absf((main.view._walkers_shown.cow[0] * Shapes.piece("cow").get_aabb()).size.x - 0.43) < 0.005, "and a cow on the table is shorter")
+	var group: int = range(Boxes.GROUPS.size()).filter(func(i): return "duck" in Boxes.GROUPS[i])[0]
+	var in_box: MeshInstance3D = main.view._toy_boxes[0][group].toys[Boxes.GROUPS[group].find("duck")][0]
+	check.yes((in_box.transform * in_box.mesh.get_aabb()).size.x > 0.55, "the duck in the toy box is large")
+	main._press("clear")
+
+func _drawn(kind: String) -> AABB:
+	return View._standing(kind, Vector2i.ZERO, 0) * Shapes.piece(kind).get_aabb()
+
+func _behind_a_cow() -> void:
+	var layout: RefCounted = main.hands.layout
+	for kind in ["cow", "horse"]:
+		var track: int = layout.put("straight", Vector2i(6, 4), 0)
+		var animal: int = layout.put(kind, Vector2i(6, 5), 0)
+		_tap(_seen(Vector2(6.5, 4.7)))
+		check.same([layout.pieces[track].turn, layout.pieces[animal].turn], [1, 0], "a tap on the track right behind a %s turns the track" % kind)
+		main._press("clear")
+
+func _beside_the_small_ones() -> void:
+	var layout: RefCounted = main.hands.layout
+	for kind in Scenery.WALKERS.keys() + ["car"]:
+		for x in range(4, 9):
+			layout.put("street", Vector2i(x, 5), 0, 100 + x, 5)
+		var id: int = layout.put(kind, Vector2i(6, 5), 0)
+		var at: Vector2 = layout.cars[id].place().origin if kind == "car" else layout.walkers[id].at
+		check.same([0.4, -0.4].map(func(aside): return layout.piece_at(at + Vector2(aside, 0))), [id, id], "on a road, a finger beside a %s takes it" % kind)
+		check.same(layout.pieces[layout.piece_at(at + Vector2(0.7, 0))].kind, "street", "and one further away takes the road")
+		main._press("clear")
+	for kind in Scenery.WALKERS:
+		var id: int = layout.put(kind, Vector2i(6, 5), 0)
+		check.same([layout.piece_at(Vector2(7.05, 5.5)), layout.piece_at(Vector2(7.2, 5.5))], [id, 0], "on the floor, a finger half a cell beside a %s takes it" % kind)
+		main._press("clear")
+	var car: int = layout.put("car", Vector2i(6, 5), 0)
+	check.same([layout.piece_at(Vector2(6.05, 5.05)), layout.piece_at(Vector2(7.2, 5.5))], [car, 0], "a finger takes a car on the floor anywhere in its cell")
 	main._press("clear")
 
 func _windmills() -> void:

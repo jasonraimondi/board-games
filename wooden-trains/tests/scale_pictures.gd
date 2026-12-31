@@ -1,6 +1,6 @@
 extends SceneTree
 
-## A study, which changes nothing in the game: opens a window and saves pictures of one table with the toys in other sizes to a folder.
+## Opens a window and saves pictures of a table that shows how large the toys are beside each other to a folder.
 
 const Kinds := preload("res://kinds.gd")
 const Lanes := preload("res://lanes.gd")
@@ -8,24 +8,8 @@ const Roads := preload("res://tests/roads.gd")
 const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
 
-const PEOPLE := ["farmer", "conductor", "girl"]
-## The length of each toy in cells, and the height of a person. One cell is 10 m if a train car of 0.82 cells is 8.2 m long. The rest
-## keeps its size.
-const SIZES := {
-	"now": {},
-	"strict": {"horse": 0.24, "cow": 0.25, "pig": 0.15, "sheep": 0.13, "dog": 0.1, "duck": 0.06, "farmer": 0.18, "conductor": 0.18, "girl": 0.13,
-		"car": 0.43, "house": 1.1, "bush": 0.25},
-	"toy-small": {"horse": 0.37, "cow": 0.36, "pig": 0.27, "sheep": 0.26, "dog": 0.22, "duck": 0.17, "farmer": 0.31, "conductor": 0.32, "girl": 0.24,
-		"car": 0.48, "house": 1.4, "bush": 0.45},
-	"toy-large": {"horse": 0.44, "cow": 0.43, "pig": 0.35, "sheep": 0.34, "dog": 0.3, "duck": 0.25, "farmer": 0.42, "conductor": 0.43, "girl": 0.34,
-		"car": 0.48, "bush": 0.6},
-}
-## Fences stay as long as their cell, so that they still join.
-const FENCES := {"now": Vector3.ONE, "strict": Vector3(1, 0.26, 0.5), "toy-small": Vector3(1, 0.45, 0.7), "toy-large": Vector3(1, 0.65, 0.85)}
-
 var folder := ""
 var main: Node2D
-var usual := {}
 
 func _init() -> void:
 	folder = OS.get_cmdline_user_args()[0]
@@ -42,48 +26,27 @@ func _run() -> void:
 	main.now = func(): return 1000
 	root.add_child(main)
 	main.set_process(false)
-	for kind in SIZES.strict.keys() + ["fence"]:
-		usual[kind] = main.view._track[kind].multimesh.mesh
 	_table()
-	for title in SIZES:
-		_resize(title)
-		main.view.camera.look_at_floor(Vector2(7, 5), 80)
-		await _picture("whole-" + title)
-		main.view.camera.look_at_floor(Vector2(4.55, 4.4), 156)
-		await _picture("close-" + title)
-		main.view.camera.look_at_floor(Vector2(7, 6), 40)
-		await _picture("far-" + title)
+	main.view.camera.look_at_floor(Vector2(7, 5), 80)
+	await _picture("scale-table")
+	main.view.camera.look_at_floor(Vector2(4.55, 4.4), 156)
+	await _picture("scale-close")
+	main.view.camera.look_at_floor(Vector2(7, 6), 40)
+	await _picture("scale-far")
 	main._press("clear")
 	_row()
-	for title in SIZES:
-		_resize(title)
-		main.view.camera.look_at_floor(Vector2(7.6, 5), 104)
-		await _picture("row-" + title)
+	main.view.camera.look_at_floor(Vector2(7.6, 5), 104)
+	await _picture("scale-row")
+	main._press("clear")
+	_neighbors()
+	main.view.camera.look_at_floor(Vector2(4.5, 4), 156)
+	await _picture("scale-neighbors")
+	await _picture("scale-frames", ["duck", "car", "cow", "girl"])
+	main.view.camera.look_at_floor(Vector2(4.5, 4), 40)
+	await _picture("scale-frames-far", ["duck", "car", "cow", "girl"])
 	DirAccess.remove_absolute(Saved.path)
 	print("Scale pictures saved")
 	quit()
-
-func _resize(title: String) -> void:
-	var sizes: Dictionary = SIZES[title]
-	for kind in usual:
-		var bounds: AABB = usual[kind].get_aabb()
-		var size: Vector3 = Vector3.ONE * (sizes[kind] / (bounds.end.y if kind in PEOPLE else bounds.size.x) if sizes.has(kind) else 1.0)
-		if kind == "fence":
-			size = FENCES[title]
-		main.view._track[kind].multimesh.mesh = _scaled(usual[kind], size)
-		if kind == "car":
-			# The game draws a car on a road smaller by itself.
-			main.view._drivers.multimesh.mesh = _scaled(usual[kind], size / Lanes.SCALE if sizes.has(kind) else size)
-
-static func _scaled(mesh: Mesh, size: Vector3) -> ArrayMesh:
-	var arrays := mesh.surface_get_arrays(0)
-	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for i in points.size():
-		points[i] *= size
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return made
 
 func _put(kind: String, x: int, y: int, turn := 0) -> void:
 	if not main.hands.layout.put(kind, Vector2i(x, y), turn):
@@ -131,8 +94,26 @@ func _row() -> void:
 		_put(toy[0], toy[1], 5, toy[2] if toy.size() > 2 else 0)
 	_train(Vector2(3, 4.5))
 
-func _picture(title: String) -> void:
+## A person beside a door, a cow beside a car, a car beside a wagon.
+func _neighbors() -> void:
+	for x in range(0, 10):
+		_put("straight", x, 2)
+	_train(Vector2(4, 2.5))
+	for toy in [["car", 3, 3], ["cow", 4, 3], ["house", 1, 4], ["farmer", 1, 5, 1], ["girl", 2, 5, 1], ["horse", 6, 4], ["conductor", 7, 4, 1], ["barn", 7, 5], ["dog", 5, 5],
+			["duck", 4, 6], ["sheep", 2, 6]]:
+		_put(toy[0], toy[1], toy[2], toy[3] if toy.size() > 3 else 0)
+
+## The eraser covers a toy that is about to go.
+func _fade(kinds: Array) -> void:
+	var pieces: Dictionary = main.hands.layout.pieces
+	for id in pieces:
+		if pieces[id].kind in kinds:
+			main.hands.fading[id] = true
+	main.view.present(main.hands)
+
+func _picture(title: String, fading := []) -> void:
 	main._process(0.0)
+	_fade(fading)
 	main.queue_redraw()
 	for i in 3:
 		await process_frame

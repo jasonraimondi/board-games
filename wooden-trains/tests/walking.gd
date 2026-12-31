@@ -312,7 +312,7 @@ func _grab() -> void:
 	for kind in KINDS:
 		var layout: Layout = main.hands.layout
 		var it := _walking(kind)
-		var head := _seen(it.at, Kinds.TALL[kind].y * 0.8)
+		var head := _seen(it.at, Kinds.tall(kind).y * 0.8)
 		var stood := it.at
 		var finger := _down(head)
 		_wait(100)

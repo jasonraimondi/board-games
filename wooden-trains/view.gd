@@ -12,6 +12,7 @@ const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
 const Paint := preload("res://paint.gd")
 const Shapes := preload("res://shapes.gd")
+const Sizes := preload("res://sizes.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const FLAT := 1
@@ -456,7 +457,7 @@ func _show_walkers(hands: Hands) -> void:
 	for id in hands.layout.walkers:
 		if not hands.fading.has(id):
 			var kind: String = hands.layout.pieces[id].kind
-			poses.get_or_add(kind, []).append(_walker_pose(hands.layout, hands.layout.walkers[id], kind in Scenery.FOUR_LEGS))
+			poses.get_or_add(kind, []).append(_walker_pose(hands.layout, hands.layout.walkers[id], kind))
 	for kind in Scenery.WALKERS:
 		var now: Array = poses.get(kind, [])
 		if now != _walkers_shown.get(kind, []):
@@ -488,12 +489,12 @@ static func _floor_height(layout: Layout, at: Vector2) -> float:
 	return Shapes.STREET_HEIGHT if layout.street_at(Vector2i(at.floor())) else 0.0
 
 ## Four legs rock forward and back, and two waddle from side to side.
-static func _walker_pose(layout: Layout, it: Layout.Walker, has_four_legs: bool) -> Transform3D:
+static func _walker_pose(layout: Layout, it: Layout.Walker, kind: String) -> Transform3D:
 	var swing := sin(it.gone / Feel.WALK_STEP * PI)
 	var part := it.jumps / Feel.JUMP_TIME
-	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + absf(swing) * SWING_HOP + 4 * part * (1 - part) * Feel.JUMP_HOP)
-	pose.basis *= Basis(Vector3.BACK if has_four_legs else Vector3.RIGHT, swing * SWING)
-	return pose
+	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + absf(swing) * SWING_HOP * Sizes.of(kind).y + 4 * part * (1 - part) * Feel.JUMP_HOP)
+	pose.basis *= Basis(Vector3.BACK if kind in Scenery.FOUR_LEGS else Vector3.RIGHT, swing * SWING)
+	return _sized(pose, kind)
 
 ## A piece as _fill() takes it.
 static func _lies(hands: Hands, id: int) -> Array:
@@ -505,7 +506,7 @@ static func _lies(hands: Hands, id: int) -> Array:
 	if hands.layout.cars.has(id):
 		found.append(driver_pose(hands.layout, hands.layout.cars[id].place()))
 	if hands.layout.walkers.has(id):
-		found.append(_pose(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at), _floor_height(hands.layout, hands.layout.walkers[id].at)))
+		found.append(_sized(_pose(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at), _floor_height(hands.layout, hands.layout.walkers[id].at)), piece.kind))
 	return found
 
 ## Whether track and a road cross in this cell, and none of the two is about to go.
@@ -525,7 +526,7 @@ func _show_held(hands: Hands) -> void:
 		var middle := hands.middle_in_hand(finger, shown.turn)
 		var pose := _pose(Transform2D(shown.turn * PI / 2, middle + (_origin(shown.kind, shown.turn) - Kinds.middle(shown.kind, shown.turn)) * LIFTED_SIZE), LIFTED)
 		pose.basis = pose.basis.scaled(Vector3.ONE * LIFTED_SIZE)
-		lifted.get_or_add(_shape_of(shown), []).append(pose)
+		lifted.get_or_add(_shape_of(shown), []).append(_sized(pose, shown.kind))
 		if shown.kind == "windmill":
 			_sails_shown.append(pose * Scenery.sails(hands.mills.angle(it.id)))
 		# In a box the piece is put away.
@@ -555,7 +556,7 @@ func _fill(shapes: Dictionary, pieces: Array) -> void:
 	_set_poses(shapes, poses)
 
 static func _pose_of(piece: Array) -> Transform3D:
-	return piece[3] if piece.size() > 3 else _pose(Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + _origin(piece[0], piece[2])))
+	return piece[3] if piece.size() > 3 else _standing(piece[0], piece[1], piece[2])
 
 ## What a piece covers of the screen.
 func rect_of(hands: Hands, id: int) -> Rect2:
@@ -565,6 +566,13 @@ func rect_of(hands: Hands, id: int) -> Rect2:
 	for corner in 8:
 		rect = rect.expand(camera.unproject_position(room.get_endpoint(corner)))
 	return rect
+
+## A piece that stands in its cell.
+static func _standing(shape: String, cell: Vector2i, turn: int) -> Transform3D:
+	return _sized(_pose(Transform2D(turn * PI / 2, Vector2(cell) + _origin(shape, turn))), shape)
+
+static func _sized(pose: Transform3D, kind: String) -> Transform3D:
+	return pose * Transform3D(Basis.from_scale(Sizes.of(kind)), Vector3.ZERO)
 
 func _set_poses(shapes: Dictionary, poses: Dictionary) -> void:
 	for shape in shapes:

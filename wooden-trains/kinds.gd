@@ -17,6 +17,7 @@ extends RefCounted
 ## streets out. The road crossing leaves only the ground across it free, which nothing but a street can use alone.
 
 const Scenery := preload("res://scenery.gd")
+const Sizes := preload("res://sizes.gd")
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
 const TIGHT_RADIUS := 0.5
@@ -42,7 +43,8 @@ const RAMP := 2.0
 const RAMP_ROUNDING := 0.4
 ## The upper side of track above the ground that it lies on.
 const TRACK_HEIGHT := 0.1
-## Where a finger hits a raised piece: this far to the side of a bridge's track, and on others half of this size.
+## Where a finger hits a raised piece: this far to the side of a bridge's track, and on others half of the size that tall() gives. This
+## is the size of the models.
 const BRIDGE_SIDE := 0.35
 static var TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "drawbridge": Vector3(2, 0.95, 0.5), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8)}.merged(Scenery.sizes())
 ## From the middle of a piece to that of its raised part.
@@ -321,11 +323,14 @@ static func height(kind: String, along: float) -> float:
 		return BRIDGE_HEIGHT - maxf(0, RAMP - up) ** 2 * steepness / 2 / RAMP_ROUNDING
 	return (up - RAMP_ROUNDING / 2) * steepness
 
+static func tall(kind: String) -> Vector3:
+	return TALL[kind] * Sizes.of(kind)
+
 ## Whether a raised part of a piece is at this place and height.
 static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
 	var from_middle := (place - Vector2(piece.cell) - middle(piece.kind, piece.turn)).rotated(-piece.turn * PI / 2)
 	if TALL.has(piece.kind) and (piece.kind != "drawbridge" or piece.way):
-		var size: Vector3 = TALL[piece.kind]
+		var size := tall(piece.kind)
 		from_middle -= TALL_ASIDE.get(piece.kind, Vector2.ZERO)
 		return absf(from_middle.x) <= size.x / 2 and absf(from_middle.y) <= size.z / 2 and up <= size.y
 	if not DECKS.has(piece.kind) or absf(from_middle.y) > BRIDGE_SIDE:

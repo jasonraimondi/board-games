@@ -78,6 +78,7 @@ case "$mode" in
         run 'Turn pictures saved' --script res://tests/turn_pictures.gd -- "$2"
         run 'Speed pictures saved' --script res://tests/speed_pictures.gd -- "$2"
         run 'Road pictures saved' --script res://tests/road_pictures.gd -- "$2"
+        run 'Scale pictures saved' --script res://tests/scale_pictures.gd -- "$2"
         run 'Scenery pictures saved' --script res://tests/scenery_pictures.gd -- "$2"
         ;;
     apk)

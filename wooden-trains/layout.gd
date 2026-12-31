@@ -220,17 +220,19 @@ func _under_deck(cell: Vector2i) -> int:
 	var found := owner(Vector3i(cell.x, cell.y, 1 - bridge.turn % 2))
 	return found if pieces.has(found) else 0
 
-## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them. On bare floor, a finger beside an
-## animal takes it too.
+## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them. On bare floor or a road, a
+## finger beside an animal takes it too.
 func piece_at(at: Vector2) -> int:
 	var raised := raised_at(at)
 	var id := raised if raised else _owner_at(at)
 	if not raised and (not id or street_at(Vector2i(at.floor()))):
-		var car := _car_beside(at)
-		if car:
-			return car
+		var toy := _car_beside(at)
+		if not toy and id:
+			toy = _walker_beside(at, Feel.REACH_CAR)
+		if toy:
+			return toy
 	if not id:
-		return _walker_beside(at)
+		return _walker_beside(at, Feel.REACH_WALKER)
 	if raised or not lean:
 		return id
 	var under := _under_deck(Vector2i(at.floor())) if is_bridged(Vector2i(at.floor())) else 0
@@ -257,7 +259,7 @@ func raised_at(at: Vector2) -> int:
 				if from_car.x <= Lanes.CAR.x / 2 and from_car.y <= Lanes.CAR.y / 2:
 					return car
 		for walker in near:
-			var size: Vector3 = Kinds.TALL[pieces[walker].kind]
+			var size := Kinds.tall(pieces[walker].kind)
 			var aside: Vector2 = (place - walkers[walker].at).rotated(-walkers[walker].heading).abs()
 			if aside.x <= size.x / 2 and aside.y <= size.z / 2 and step / 10.0 <= size.y:
 				return walker
@@ -276,11 +278,10 @@ func _car_beside(at: Vector2) -> int:
 			found = id
 	return found
 
-func _walker_beside(at: Vector2) -> int:
-	var nearest := Feel.REACH_WALKER
+func _walker_beside(at: Vector2, nearest: float) -> int:
 	var found := 0
 	for id in walkers:
-		var top: Vector2 = at + lean * Kinds.TALL[pieces[id].kind].y
+		var top: Vector2 = at + lean * Kinds.tall(pieces[id].kind).y
 		var distance: float = walkers[id].at.distance_to(Geometry2D.get_closest_point_to_segment(walkers[id].at, at, top))
 		if distance <= nearest:
 			nearest = distance
