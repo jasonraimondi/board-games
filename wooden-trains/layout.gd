@@ -3,6 +3,8 @@ extends RefCounted
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 const Scenery := preload("res://scenery.gd")
+## Whatever lies on the ground in a cell has one of these layers.
+const GROUND := [0, 1, Kinds.RIM]
 
 ## An animal or a person on the table. It takes no cell, so that it never keeps anything from lying there. In `pieces`, its cell is
 ## its home, near which it stays.
@@ -83,7 +85,7 @@ func is_open(kind: String, from: Vector2, to := from) -> bool:
 	return true
 
 func _keeps_out(kind: String, cell: Vector2i) -> bool:
-	for layer in 2:
+	for layer in GROUND:
 		var id := owner(Vector3i(cell.x, cell.y, layer))
 		if id and not (kind == "duck" and pieces.has(id) and pieces[id].kind == "pond"):
 			return true
@@ -112,7 +114,7 @@ func is_crowded(reach: float, from: Vector2, to: Vector2, own := 0) -> bool:
 ## The pieces in a cell, one below the other or across.
 func owners_of(cell: Vector2i) -> Array:
 	var found := []
-	for layer in 3:
+	for layer in GROUND + [Kinds.DECK]:
 		var id := owner(Vector3i(cell.x, cell.y, layer))
 		if pieces.has(id) and id not in found:
 			found.append(id)
@@ -122,7 +124,7 @@ func is_bridged(cell: Vector2i) -> bool:
 	return pieces.has(owner(Vector3i(cell.x, cell.y, Kinds.DECK)))
 
 func is_free(cell: Vector2i) -> bool:
-	return not _owners.has(Vector3i(cell.x, cell.y, 0)) and not _owners.has(Vector3i(cell.x, cell.y, 1))
+	return not GROUND.any(func(layer): return _owners.has(Vector3i(cell.x, cell.y, layer)))
 
 func cells() -> Array:
 	var found := {}
@@ -154,13 +156,23 @@ func _under_deck(cell: Vector2i) -> int:
 ## animal takes it too.
 func piece_at(at: Vector2) -> int:
 	var raised := raised_at(at)
-	var id := raised if raised else owner_of(Vector2i(at.floor()))
+	var id := raised if raised else _owner_at(at)
 	if not id:
 		return _walker_beside(at)
 	if raised or not lean:
 		return id
 	var under := _under_deck(Vector2i(at.floor())) if is_bridged(Vector2i(at.floor())) else 0
 	return under if under else id
+
+## Like owner_of, but where a curve and the wide curve around it share a cell, the nearer one.
+func _owner_at(at: Vector2) -> int:
+	var cell := Vector2i(at.floor())
+	var wide := owner(Vector3i(cell.x, cell.y, Kinds.RIM))
+	if not pieces.has(wide) or pieces[wide].kind != "wide_curve":
+		return owner_of(cell)
+	var center := Vector2(pieces[wide].cell) + Vector2(0.5, 0.5) + Vector2(-0.5, Kinds.WIDE_RADIUS).rotated(pieces[wide].turn * PI / 2)
+	var inner := owner(Vector3i(cell.x, cell.y, 0))
+	return inner if pieces.has(inner) and at.distance_to(center) < (Kinds.CURVE_RADIUS + Kinds.WIDE_RADIUS) / 2 else wide
 
 ## The piece whose raised part a finger covers, or 0.
 func raised_at(at: Vector2) -> int:
@@ -359,7 +371,7 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 		var middle := at + grip.rotated(i * PI / 2)
 		var corner: Vector2 = middle - pose.middle
 		var below := owner_of(Vector2i(middle.floor()))
-		var is_on_curve: bool = pieces.has(below) and pieces[below].kind in ["curve", "bend_right", "bend_left"]
+		var is_on_curve: bool = pieces.has(below) and Kinds.RADII.has(pieces[below].kind)
 		var reach := Feel.REACH_BESIDE_CURVE if is_on_curve else Feel.REACH_PLACE
 		var from := Vector2i((corner - Vector2.ONE * reach).ceil())
 		var to := Vector2i((corner + Vector2.ONE * reach).floor())

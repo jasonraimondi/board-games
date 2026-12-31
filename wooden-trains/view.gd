@@ -98,7 +98,7 @@ func _ready() -> void:
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind in Kinds.ALL:
-			_outline[kind] = _many(Shapes.outline(kind) if is_line or Kinds.DECKS.has(kind) else Shapes.frame(kind), _pale, 16, STANDING)
+			_outline[kind] = _many(Shapes.outline(kind) if Kinds.ALL[kind].has("length") else Shapes.frame(kind), _pale, 16, STANDING)
 			_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind != "crossing":
 			_held[kind] = _many(mesh, _painted, 16, STANDING)

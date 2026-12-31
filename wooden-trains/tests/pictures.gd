@@ -182,8 +182,8 @@ func _full_table() -> void:
 ## Track pieces of every kind among scenery of every kind.
 func _village() -> void:
 	for box in 2:
-		main._press("tab %d 1" % box)
-	main.boxes.slid[1] = 9.0 * main.Boxes.TOY_HEIGHT
+		main._press("tab %d %d" % [box, box + 2])
+	main.boxes.slid[1] = 5.0 * main.Boxes.TOY_HEIGHT
 	_touch(main.view.camera.screen_to_ground(main.Boxes.list(0).position + Vector2(56, 2.5 * main.Boxes.TOY_HEIGHT)), true)
 	_drag(Vector2(5.5, 5))
 	await _picture("scenery-box", [Vector2(5.5, 5)])

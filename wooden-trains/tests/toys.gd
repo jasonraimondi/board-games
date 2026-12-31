@@ -100,9 +100,18 @@ func _boxes() -> void:
 	for box in main.TOY_BOXES + Boxes.TRACKS:
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(box) and not others.any(func(other): return box.intersects(other)), "%s covers no button and no other box" % box)
 	check.yes(Boxes.TOY_HEIGHT >= 110 and Boxes.TAB_HEIGHT >= 70, "each toy has a place of 31 mm, and the tabs 20 mm")
-	check.same(Boxes.GROUPS[0].slice(0, 2), ["switch_left", "switch_right"], "the two switches lie side by side")
-	var all: Array = Boxes.GROUPS[0] + Boxes.GROUPS[1]
-	check.same(Kinds.ALL.keys().filter(func(kind): return all.count(kind) != (0 if kind in Kinds.LINES else 1)), [], "every piece that nobody can draw lies in the boxes once")
+	for box in 2:
+		var tabs := range(Boxes.GROUPS.size()).map(func(group): return Boxes.tab(box, group))
+		check.yes(tabs.all(func(tab): return tab.size.x >= 56 and Boxes.PLACES[box].encloses(tab) and tab.end.y <= Boxes.list(box).position.y), "the tabs are 15 mm wide and lie above the list")
+	check.yes(Boxes.GROUPS.all(func(group): return group.size() <= 9), "no list is longer than nine toys")
+	for pair in [["switch_left", "switch_right"], ["short_left", "short_right"]]:
+		check.yes(Boxes.GROUPS[0].find(pair[1]) == Boxes.GROUPS[0].find(pair[0]) + 1 and pair[0] in Boxes.GROUPS[0], "%s and %s lie side by side" % pair)
+	var all := _all_toys()
+	var drawn_only := ["straight", "curve", "bend_right", "bend_left"]
+	check.same(Kinds.ALL.keys().filter(func(kind): return all.count(kind) != (0 if kind in drawn_only else 1)), [], "every piece that nobody can draw, and the tight curve, lies in the boxes once")
+
+static func _all_toys() -> Array:
+	return Boxes.GROUPS.reduce(func(all, group): return all + group, [])
 
 ## What a finger in the list does: up and down slides it, and out at the side takes a toy.
 func _slide() -> void:
@@ -137,16 +146,17 @@ func _tabs() -> void:
 	for box in 2:
 		_tap(Boxes.tab(box, 1).get_center())
 		check.same([main.boxes.shown[box], main.boxes.shown[1 - box]], [1, 0], "a tap on a tab shows its group, in this box alone")
-		check.same(main.view._toy_boxes[box].map(func(group): return group.toys.any(func(toy): return toy[0].visible)), [false, true], "and hides the other")
-		_tap(Boxes.tab(box, 1).get_center())
-		check.same(main.boxes.shown[box], 0, "a second tap brings back the first group")
+		check.same(main.view._toy_boxes[box].map(func(group): return group.toys.any(func(toy): return toy[0].visible)), [false, true, false, false], "and hides the others")
+		for group in [2, 3, 0]:
+			_tap(Boxes.tab(box, main.boxes.shown[box]).get_center())
+			check.same(main.boxes.shown[box], group, "a tap on the tab of the group that is shown brings the next one, and after the last the first")
 
 ## The longest list, slid by finger from its first toy to its last.
 func _whole_list() -> void:
 	for box in 2:
 		var list := Boxes.list(box)
 		var inward := 200 if box == 0 else -200
-		main.boxes.press("tab %d 1" % box)
+		main.boxes.press("tab %d 2" % box)
 		_frame()
 		var found := []
 		for stroke in 12:
@@ -161,19 +171,19 @@ func _whole_list() -> void:
 				_touch(MOVED, finger, low - Vector2(0, step * Boxes.TOY_HEIGHT * 2 / 8))
 			check.same(main.hands.held, {}, "a finger that slides the list takes nothing")
 			_touch(ENDED, finger, low - Vector2(0, Boxes.TOY_HEIGHT * 2))
-		var toys: Array = Boxes.GROUPS[1]
-		check.same(found.slice(0, 7), range(0, 14, 2).map(func(i): return toys[i]), "after each slide by two places a finger takes the toy that is two further")
+		var toys: Array = Boxes.GROUPS[2]
+		check.same(found.slice(0, 3), range(0, 6, 2).map(func(i): return toys[i]), "after each slide by two places a finger takes the toy that is two further")
 		var end := list.end - Vector2(56, 30)
 		var last := _down(end)
 		_touch(MOVED, last, end + Vector2(inward, 0))
 		check.same(main.hands.held.values().map(func(held): return held.piece.kind), [toys.back()], "and the last toy can be taken")
 		_touch(CANCELED, last, Vector2.ZERO)
-		check.same([_lying(), main.view._toy_boxes[box][1].toys.back()[0].visible, main.view._toy_boxes[box][1].toys[0][0].visible], [[], true, false], "which is seen in the box")
+		check.same([_lying(), main.view._toy_boxes[box][2].toys.back()[0].visible, main.view._toy_boxes[box][2].toys[0][0].visible], [[], true, false], "which is seen in the box")
 		main.boxes.press("tab %d 0" % box)
 
 func _bring_each() -> void:
 	for side in 2:
-		for kind in Boxes.GROUPS[0] + Boxes.GROUPS[1]:
+		for kind in _all_toys():
 			var finger := _down(_slot(kind, side))
 			_touch(MOVED, finger, _slot(kind, side) + Vector2(20, 0))
 			check.same([main.hands.held.size(), main.hands.landing(main.hands.held.keys()[0]).get("kind"), main.view._outline.values().all(func(many): return many.multimesh.visible_instance_count == 0)], [1, kind, true], "a finger that pulls in the box takes a %s, with no landing place there" % kind)
@@ -198,13 +208,13 @@ func _four_at_once() -> void:
 	var fingers := range(4).map(func(i): return next_id + 1 + i)
 	next_id += 4
 	var goals := [Vector2(4.5, 2.5), Vector2(11.5, 2.5), Vector2(4.5, 8.5), Vector2(11, 8.5)]
-	var starts := [_slot("cross", 0), _slot("tree", 1), _slot("switch_left", 0), _slot("house", 1)]
-	starts[0] = starts[2] + Vector2(0, 2 * Boxes.TOY_HEIGHT)
+	var starts := [_slot("cross", 0), _slot("tree", 1), _slot("cross", 0), _slot("house", 1)]
+	starts[2] -= Vector2(0, 2 * Boxes.TOY_HEIGHT)
 	for step in [[BEGAN, starts], [MOVED, goals.map(_seen)], [ENDED, goals.map(_seen)]]:
 		_frame(range(4).map(func(i): return [fingers[i], step[0], step[1][i].x, step[1][i].y]))
 	var kinds := _lying().map(func(piece): return piece.kind)
 	kinds.sort()
-	check.same(kinds, ["cross", "house", "switch_left", "tree"], "four people bring four pieces at once")
+	check.same(kinds, ["cross", "house", "switch_y", "tree"], "four people bring four pieces at once")
 	_clear()
 	_bring("house", Vector2(11, 8.5))
 	var before: int = _lying()[0].turn

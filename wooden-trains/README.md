@@ -20,12 +20,15 @@ Two fingers slide and zoom the floor in both cases. A line that someone draws go
 
 ## Pieces
 
-The boxes beside the trains hold all pieces that a finger does not draw. The two tabs at the top choose between track toys and what stands beside the track. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box.
+The boxes beside the trains hold all pieces that a finger does not draw. The four tabs at the top choose between turns with switches, other track, buildings with plants, and animals with people, at most nine toys each. A tap on the tab that is shown goes on to the next. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box.
 
 **To take a piece away**, drag the eraser from its place below a toy box onto the table. The piece at its pink tip becomes pale, in a frame, and goes after 0.3 seconds. The tip lies beside the finger, toward the middle of the table, so that the hand does not hide it. An eraser that only passes over a piece takes nothing. On a bridge or a crossing the upper piece goes first, and the one below it only after another second. A piece with a train on it stays, and trains are never erased. When the finger lifts, the eraser is back in its place. The arrow at the lower left brings erased pieces back, the last one first, as long as their places are free; after a restart it no longer can. While an eraser is on the table, the floor stands still. The code is in `eraser.gd`, and the times are in `feel.gd`.
 
 **Into track that is already there:** drop a toy, or a piece that you lifted, onto the track. If its ends fit, it takes the place of the pieces below it and the line stays joined. Before the finger lifts, a frame shows where the piece will lie, the pieces that will go are pale, and yellow rings mark the joints. A piece with a train on it stays. Where nothing fits, the toy lands on the floor beside the track.
 
+- **Tight curve:** a corner in one cell, for places where the usual curve, which takes two by two, does not fit. A line that a finger draws gets one by itself, but only where neither a usual curve nor a turn one straight earlier fits. Where the game adds missing track, it uses one if there is no other way, or if that saves at least two cells of track (`TIGHT_SAVES` in `feel.gd`). Two of them lead back on the row beside, and four make a ring of two by two cells.
+- **Short S, left and right:** moves the track one cell aside over two cells. The bend that the game draws takes three.
+- **Wide curve:** fits around the usual curve, so that two tracks stay side by side through a corner. The two share a cell, in which nothing else fits; a finger there takes the nearer one.
 - **Left and right switch:** the green line lies on the way that a train will take. A tap changes it. A switch that is joined to nothing turns instead, like every loose piece. A train that comes from a branch sets the switch itself. The branch goes to the side of the track on which the finger is. So each of the two switches goes into a line in both directions: for a branch on the same side that leaves the other way, take the other switch.
 - **Y switch and switch with three ways:** a tap goes on to the next way. Along a line, half a cell further turns the one with three ways around. The Y has no straight way, so it goes onto a curve or an open end, not into a straight line.
 - **Cross:** one piece with four ends and red corners. Drop it onto a straight, and draw a new track out of its open sides, or draw a line over it. On a curve or a bend, where no other track can go through, it goes to the nearest straight.
@@ -36,7 +39,7 @@ The boxes beside the trains hold all pieces that a finger does not draw. The two
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the box, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the second tab. A tap turns one. The animals and people walk around.
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the two lower tabs. A tap turns one. The animals and people walk around.
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 

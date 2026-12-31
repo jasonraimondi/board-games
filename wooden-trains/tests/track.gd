@@ -314,15 +314,16 @@ func _train_on_a_loop() -> void:
 		time += 1 / 60.0
 		var cars := hands.trains.cars(train)
 		for car in 3:
-			worst = maxf(worst, _off_the_line(cars[car].origin))
+			for axle in [-Trains.AXLE, Trains.AXLE]:
+				worst = maxf(worst, _off_the_line(cars[car] * Vector2(axle, 0)))
 			jump = maxf(jump, cars[car].origin.distance_to(last[car].origin))
 		spacing = maxf(spacing, absf(cars[0].origin.distance_to(cars[1].origin) - 0.94))
 		turned += (last[0].origin - Vector2(6.5, 5)).angle_to(cars[0].origin - Vector2(6.5, 5)) * side
 		last = cars
 		laps_at = time
 	check.yes(turned >= 3 * TAU, "three laps")
-	print("Three laps in %.1f s, at most %.5f cell off the middle of the track" % [laps_at, worst])
-	check.yes(worst < 0.01, "every car stays within 0.01 cell of the middle of the track, found %.4f" % worst)
+	print("Three laps in %.1f s, no axle more than %.5f cell off the middle of the track" % [laps_at, worst])
+	check.yes(worst < 0.01, "every axle stays within 0.01 cell of the middle of the track, found %.4f" % worst)
 	check.yes(jump < 2.0 / 60 + 0.001, "no car jumps, found %.4f" % jump)
 	check.yes(spacing < 0.03, "the cars keep their distance, found %.4f" % spacing)
 	check.yes(absf(laps_at - (3 * length / 2 + 1.0 / 3)) < 0.3, "at two cells a second, found %.2f s" % laps_at)
@@ -416,9 +417,10 @@ func _random_tables() -> void:
 				var train: Trains.Train = trains[i_train]
 				train.goes = true
 				for entry in train.track:
-					if owners.has(entry.x) or not hands.layout.pieces.has(entry.x):
+					# On a small ring of tight curves, a train can reach its own last piece.
+					if owners.get(entry.x, train) != train or not hands.layout.pieces.has(entry.x):
 						wrong += 1
-					owners[entry.x] = true
+					owners[entry.x] = train
 				var before: Array = places[i_train]
 				var cars := hands.trains.cars(train)
 				rides += 1
@@ -427,7 +429,7 @@ func _random_tables() -> void:
 						wrong += 1
 			var cells := 0
 			for id in hands.layout.pieces:
-				cells += 1 if hands.layout.pieces[id].kind == "straight" else 2 * Kinds.ALL[hands.layout.pieces[id].kind].cells.size()
+				cells += Kinds.layers(hands.layout.pieces[id].kind, hands.layout.pieces[id].cell, hands.layout.pieces[id].turn).size()
 			if cells != hands.layout._owners.size() or hands.layout._ends.size() != hands.layout.pieces.size() * 2:
 				wrong += 1
 	check.yes(rides > 100000 and most == Trains.MOST, "up to %d trains made %d steps" % [most, rides])

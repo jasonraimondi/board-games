@@ -13,6 +13,8 @@ const BEND_ASIDE := 1.3
 ## A line turns if the finger, this far ahead on its course, would be that far beside it.
 const CURVE_AHEAD := 2.0
 const CURVE_ASIDE := 2.2
+## Where track is missing, the game lays a tight curve only if that saves at least this many cells over a way without one.
+const TIGHT_SAVES := 2.0
 ## A line that is blocked this far behind the finger looks for another way.
 const LEFT_BEHIND := 2.0
 ## A finger must travel this far before track or a tap is decided.
@@ -27,7 +29,7 @@ const REACH_CLOSE := 4.0
 ## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
 const REACH_JOIN := 2.0
 ## The middle of these is so much further from their ends than that of a straight.
-const REACH_JOIN_MORE := {"bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "drawbridge": 1.0, "turntable": 1.0}
+const REACH_JOIN_MORE := {"bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "drawbridge": 1.0, "turntable": 1.0, "wide_curve": 1.0}
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
 ## No more track than this is added to close a gap.

@@ -4,15 +4,18 @@ extends RefCounted
 ## the box: a finger slides it up and down, and takes a toy out sideways. Places are pixels.
 
 const Feel := preload("res://feel.gd")
-const PLACES: Array[Rect2] = [Rect2(128, 300, 112, 480), Rect2(1680, 300, 112, 480)]
+const PLACES: Array[Rect2] = [Rect2(128, 228, 112, 552), Rect2(1680, 228, 112, 552)]
 ## Above them, the track piece that people pick to draw track. Board cannot tell whose finger it is, so the pick is for all.
-const TRACKS: Array[Rect2] = [Rect2(128, 188, 112, 104), Rect2(1680, 188, 112, 104)]
+const TRACKS: Array[Rect2] = [Rect2(128, 116, 112, 104), Rect2(1680, 116, 112, 104)]
 ## The first toy of a group is also the picture on its tab.
 const GROUPS := [
-	["switch_left", "switch_right", "cross", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "station", "switch_y", "switch_three", "road", "end_stop"],
-	["tree", "house", "cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl", "car", "barn", "windmill", "pond", "fence", "round_tree", "bush"],
+	["tight_curve", "short_left", "short_right", "wide_curve", "switch_left", "switch_right", "switch_y", "switch_three", "cross"],
+	["bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "station", "road", "end_stop"],
+	["tree", "house", "barn", "windmill", "pond", "fence", "round_tree", "bush", "car"],
+	["cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl"],
 ]
 const TAB_HEIGHT := 72.0
+const TABS_IN_ROW := 2
 ## The height of the place of one toy. The list ends within a place, so that a toy that is cut off shows that there are more.
 const TOY_HEIGHT := 112.0
 
@@ -24,11 +27,11 @@ var is_track_picked := false
 var _touches := {}
 
 static func list(box: int) -> Rect2:
-	return PLACES[box].grow_individual(0, -TAB_HEIGHT, 0, 0)
+	return PLACES[box].grow_individual(0, -TAB_HEIGHT * ceili(float(GROUPS.size()) / TABS_IN_ROW), 0, 0)
 
 static func tab(box: int, group: int) -> Rect2:
-	var size := Vector2(PLACES[box].size.x / GROUPS.size(), TAB_HEIGHT)
-	return Rect2(PLACES[box].position + Vector2(size.x * group, 0), size)
+	var size := Vector2(PLACES[box].size.x / TABS_IN_ROW, TAB_HEIGHT)
+	return Rect2(PLACES[box].position + size * Vector2(group % TABS_IN_ROW, group / TABS_IN_ROW), size)
 
 static func buttons() -> Dictionary:
 	var found := {}

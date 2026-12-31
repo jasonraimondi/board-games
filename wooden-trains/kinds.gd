@@ -6,18 +6,30 @@ extends RefCounted
 ## An end stop has one end. Its path leads to a second one that is no joint, since nothing goes on there.
 ## A path leads from one end to another. A switch has several, all from its first end, the stem. A cross has two that share no end.
 ## Trees, houses and the scenery have no ends.
-## Every cell has three layers, Vector3i(x, y, layer): the ground along x, the ground along y, and the deck of a bridge. A straight
-## takes only the layer along its track, so that another can cross it, or lie below a bridge that crosses it. Two straights that cross
+## Every cell has layers, Vector3i(x, y, layer): the ground along x, the ground along y, and the deck of a bridge. A straight
+## takes only the layers along its track, so that another can cross it, or lie below a bridge that crosses it. Two straights that cross
 ## are two pieces, which come and go one by one. A cross is one.
+## A curve and the wide curve around it also share a cell, and nothing else shares it with either. So the ground has two more layers,
+## RIM along x and RIM along y: a straight has both layers of its direction, a curve in the shared cell only the first two, the wide
+## curve only the last two, and all else has all four.
 
 const Scenery := preload("res://scenery.gd")
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
-## A bend is two arcs that move the track one cell sideways over three cells.
+const TIGHT_RADIUS := 0.5
+const WIDE_RADIUS := 2.5
+const CURVE_LENGTH := CURVE_RADIUS * PI / 2
+## A bend is two arcs that move the track one cell sideways over three cells, and a short one over two.
 const BEND_RADIUS := 2.5
 const BEND_LENGTH := 2 * BEND_RADIUS * 0.6435011088
-const CURVE_LENGTH := CURVE_RADIUS * PI / 2
+const SHORT_RADIUS := 1.25
+const SHORT_LENGTH := 2 * SHORT_RADIUS * 0.9272952180
+const RADII := {"curve": CURVE_RADIUS, "curve_left": CURVE_RADIUS, "tight_curve": TIGHT_RADIUS, "wide_curve": WIDE_RADIUS,
+	"bend_right": BEND_RADIUS, "bend_left": BEND_RADIUS, "short_right": SHORT_RADIUS, "short_left": SHORT_RADIUS}
 const DECK := 2
+const RIM := 3
+## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.
+const SHARED := {"curve": [Vector2i(1, 0), [0, 1]], "wide_curve": [Vector2i(1, 1), [RIM, RIM + 1]]}
 ## By kind of bridge, its cells that have a deck.
 const DECKS := {"bridge": [2], "long_bridge": [2, 3, 4]}
 ## The deck lets a train pass below. Its ramps are straight, with a rounding at both ends.
@@ -34,10 +46,10 @@ const TALL_ASIDE := {"station": Vector2(0, -0.5)}
 ## A tap moves a part of these, also while they are joined. The way of a turntable is the path along which its deck lies, and that of
 ## a drawbridge is 1 while it is open.
 const MOVING := ["turntable", "drawbridge"]
-## What a finger draws. All other pieces come from a box.
-const LINES := ["straight", "curve", "bend_right", "bend_left"]
+## What a finger draws. All other pieces come from a box, and the tight curve does too.
+const LINES := ["straight", "curve", "bend_right", "bend_left", "tight_curve"]
 ## These look the same after so many quarter turns.
-const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "road": 2}
+const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "road": 2, "short_right": 2, "short_left": 2}
 static var ALL := OWN.merged(Scenery.ALL)
 const OWN := {
 	"straight": {
@@ -63,6 +75,30 @@ const OWN := {
 		"ends": [Vector3i(0, 1, 2), Vector3i(6, -1, 0)],
 		"length": BEND_LENGTH,
 		"middle": Vector2(1, -0.5),
+	},
+	"tight_curve": {
+		"cells": [Vector2i(0, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(1, 2, 1)],
+		"length": TIGHT_RADIUS * PI / 2,
+		"middle": Vector2.ZERO,
+	},
+	"wide_curve": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 2)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(5, 6, 1)],
+		"length": WIDE_RADIUS * PI / 2,
+		"middle": Vector2(1.25, 0.75),
+	},
+	"short_right": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(4, 3, 0)],
+		"length": SHORT_LENGTH,
+		"middle": Vector2(0.5, 0.5),
+	},
+	"short_left": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(1, -1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(4, -1, 0)],
+		"length": SHORT_LENGTH,
+		"middle": Vector2(0.5, -0.5),
 	},
 	"switch_right": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
@@ -199,8 +235,10 @@ static func cells(kind: String, cell: Vector2i, turn: int) -> Array[Vector2i]:
 static func layers(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 	var found: Array[Vector3i] = []
 	var all := cells(kind, cell, turn)
+	var along := [turn % 2, RIM + turn % 2]
 	for i in all.size():
-		for layer in [turn % 2] if kind == "straight" else [turn % 2, DECK] if is_deck(kind, i) else [0, 1]:
+		var is_shared: bool = SHARED.has(kind) and ALL[kind].cells[i] == SHARED[kind][0]
+		for layer in along if kind == "straight" else along + [DECK] if is_deck(kind, i) else SHARED[kind][1] if is_shared else [0, 1, RIM, RIM + 1]:
 			found.append(Vector3i(all[i].x, all[i].y, layer))
 	return found
 
@@ -231,14 +269,17 @@ static func spot(kind: String, cell: Vector2i, turn: int, along: float, path := 
 	var side := -1 if shape.ends_with("left") else 1
 	var place := Vector2(along - 0.5, 0)
 	var angle := 0.0
-	if shape.begins_with("curve"):
-		angle = along / CURVE_RADIUS
-		place = Vector2(-0.5, CURVE_RADIUS) + Vector2(sin(angle), -cos(angle)) * CURVE_RADIUS
-	elif shape.begins_with("bend"):
-		var is_past := along > BEND_LENGTH / 2
-		angle = (BEND_LENGTH - along if is_past else along) / BEND_RADIUS
-		var gone := Vector2(sin(angle), 1 - cos(angle)) * BEND_RADIUS
-		place = Vector2(2.5, 1) - gone if is_past else gone - Vector2(0.5, 0)
+	if "curve" in shape:
+		var radius: float = RADII[shape]
+		angle = along / radius
+		place = Vector2(-0.5, radius) + Vector2(sin(angle), -cos(angle)) * radius
+	elif RADII.has(shape):
+		var radius: float = RADII[shape]
+		var length: float = paths[kind][path][3]
+		var is_past := along > length / 2
+		angle = (length - along if is_past else along) / radius
+		var gone := Vector2(sin(angle), 1 - cos(angle)) * radius
+		place = Vector2(ALL[kind].ends[1].x / 2.0 - 0.5, 1) - gone if is_past else gone - Vector2(0.5, 0)
 	elif shape == "across":
 		angle = PI / 2
 		place = Vector2(0, along - 0.5)

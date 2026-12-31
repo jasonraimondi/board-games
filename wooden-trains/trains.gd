@@ -214,14 +214,15 @@ func _height_at(train: Train, at: Vector2) -> float:
 			return Kinds.height(bridge.kind, (at - from).rotated(-bridge.turn * PI / 2).x)
 	return 0.0
 
-## The middle of each car, turned along the train.
+## The middle of each car, turned along the train. Both axles stand on the middle of the track, also in a tight curve.
 func cars(train: Train) -> Array[Transform2D]:
 	if train.stands:
 		return train.stands
 	var found: Array[Transform2D] = []
 	for middle in CARS:
-		var chord: Vector2 = _spot(train, middle - AXLE) - _spot(train, middle + AXLE)
-		found.append(Transform2D(chord.angle(), _spot(train, middle)))
+		var front := _spot(train, middle - AXLE)
+		var back := _spot(train, middle + AXLE)
+		found.append(Transform2D((front - back).angle(), (front + back) / 2))
 	var id := train.track[0].x
 	if layout.moves.has(id):
 		var middle := Vector2(layout.pieces[id].cell) + Kinds.middle("turntable", layout.pieces[id].turn)

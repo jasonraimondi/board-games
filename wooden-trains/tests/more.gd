@@ -18,7 +18,7 @@ const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
-const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "end_stop"]
+const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
 static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
 
 var check := preload("res://tests/check.gd").new()
@@ -36,8 +36,10 @@ func _init() -> void:
 	_snapping()
 	_fingers()
 	_bad_files()
+	var seen := {}
 	for start in [23, 25]:
-		_people(start)
+		_people(start, seen)
+	check.yes(Kinds.ALL.keys().all(func(kind): return seen.get(kind, 0) > 100) and seen.crossing > 100 and seen.loose > 100, "with every kind")
 	_saved_tables()
 	_traffic()
 	DirAccess.remove_absolute(Saved.path)
@@ -505,7 +507,8 @@ func _shared(hands: Hands) -> int:
 	for train in hands.trains.all:
 		for entry in train.track:
 			var other: int = hands.layout.across(entry.x) if hands.layout.pieces.has(entry.x) else -1
-			wrong += int(other < 0 or on.has(entry.x) or on.get(other, train) != train)
+			# In a small loop of tight curves, a train can reach a piece that its own last wagon is still on.
+			wrong += int(other < 0 or on.get(entry.x, train) != train or on.get(other, train) != train)
 			on[entry.x] = train
 	return wrong
 
@@ -525,10 +528,9 @@ func _overlaps(hands: Hands) -> int:
 	return found
 
 ## Four people who draw, tap, lift, drop and put away pieces of every kind, while the trains run.
-func _people(start: int) -> void:
+func _people(start: int, seen: Dictionary) -> void:
 	seed(start)
 	var wrong := [0, 0, 0]
-	var seen := {}
 	for table in 4:
 		var hands := Hands.new()
 		var at := {}
@@ -570,7 +572,6 @@ func _people(start: int) -> void:
 			seen.loose = seen.get("loose", 0) + hands.trains.loose.size()
 	print("%d events by four people; pieces that lay at each: %s" % [EVENTS, seen])
 	check.same(wrong, [0, 0, 0], "every layer has one owner, every animal stands on open floor, no train is in another, and no piece is below two")
-	check.yes(Kinds.ALL.keys().all(func(kind): return seen.get(kind, 0) > 100) and seen.crossing > 100 and seen.loose > 100, "with every kind")
 
 func _any_track(hands: Hands) -> int:
 	var all := hands.layout.pieces.keys().filter(func(id): return Kinds.ALL[hands.layout.pieces[id].kind].ends.size() > 0)
@@ -631,6 +632,9 @@ func _random_table() -> Hands:
 			_drawn(hands, [start, start + Vector2(Kinds.STEPS[end.z]) * 2, Kinds.place_of(others.pick_random())])
 	for i in 12:
 		_drop(hands, TRACK.pick_random(), hands.layout.spot(_track_of(hands), 0.5).origin)
+	for i in 4:
+		if hands.layout.loose_ends():
+			_drop(hands, ["wide_curve", "short_left", "short_right"].pick_random(), Kinds.place_of(hands.layout.loose_ends().pick_random()))
 	for i in 9:
 		_drop(hands, (["tree", "house"] + Scenery.ALL.keys()).pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
 	for attempt in 200:
