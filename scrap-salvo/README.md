@@ -1,6 +1,16 @@
 # Scrap Salvo
 
-A two-player artillery game for Board Arcade. Run the commands below from `scrap-salvo/`.
+An artillery game for two players and Board Arcade Pieces. Each player has two scrap robots, and shots blow holes in the ground.
+
+[![Three of the four robots on hilly ground with three craters. It is the turn of Rivet, a mint robot, whose player holds Fire at 60 percent. Each player has a row of controls below.](../docs/screenshots/scrap-salvo/2026-12-31-01-charging-a-shot.webp)](../docs/screenshots/scrap-salvo/2026-12-31-01-charging-a-shot.webp)
+
+[Date and version of this picture](../docs/screenshots/README.md#scrap-salvo)
+
+**How to play:** take turns. Walk, jump once and aim, then hold Fire to charge a shot and release it. The walk bar and the jump reset each turn. A shot or a fatal fall ends the turn once everyone lands. The last squad standing wins.
+
+## Browser
+
+Run these from `scrap-salvo/`:
 
 ```sh
 npm ci
@@ -8,7 +18,7 @@ npm test
 npm run dev
 ```
 
-In a browser, hold either end of Move, drag along Aim, tap Jump, and hold then release Fire. Only the lit side can act. The walk bar and one jump reset each turn. A shot or a fatal fall ends the turn once everyone lands. The last squad standing wins.
+In a browser, hold either end of Move, drag along Aim, tap Jump, and hold then release Fire. Only the lit side can act.
 
 ## Board package
 
