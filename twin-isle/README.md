@@ -1,6 +1,16 @@
 # Twin Isle
 
-A tile-drafting island game for two to four players on one screen. Tap a corner to sit there, choose the island size and the bonuses, then tap **Start**. Both long sides have the same controls. [`RULES.md`](RULES.md) has the full rules.
+A tile-drafting island game for two to four players on one screen. Pick land tiles from a shared row and join them on your own island: large areas of one landscape with many stars score most.
+
+[![Four islands with painted tiles, one in each corner, and the shared row of tiles between them. Indigo places a tile and then picks the next one.](../docs/screenshots/twin-isle/2026-12-29-11-painted-tiles.webp)](../docs/screenshots/twin-isle/2026-12-29-11-painted-tiles.webp)
+
+<p>
+  <a href="../docs/screenshots/twin-isle/2026-12-29-12-painted-end.webp"><img src="../docs/screenshots/twin-isle/2026-12-29-12-painted-end.webp" width="49%" alt="The end of a game: four finished islands, the points of all players, and Plum as the winner with 33."></a>
+</p>
+
+[More pictures, and how the game grew](../docs/screenshots/README.md#twin-isle)
+
+**How to play:** tap a corner to sit there, choose the island size and the bonuses, then tap **Start**. Both long sides have the same controls. [`RULES.md`](RULES.md) has the full rules.
 
 The banners on both long sides wear the active player's color and symbol. They name the player, the one next step, and who comes after.
 
