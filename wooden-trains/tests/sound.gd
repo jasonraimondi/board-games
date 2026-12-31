@@ -55,6 +55,7 @@ func _run() -> void:
 	_wanders()
 	_outside()
 	_followed()
+	_long_train()
 	_ends()
 	await _mix()
 	main.free()
@@ -369,6 +370,9 @@ func _look(place: Vector2, at: Vector2, cell := 104.0) -> void:
 func _middle(train: RefCounted) -> Vector2:
 	return main.hands.trains.cars(train)[1].origin
 
+func _engine(train: RefCounted) -> Vector2:
+	return main.hands.trains.cars(train)[0].origin
+
 func _near(found: float, wanted: float, what: String, within := 0.3) -> void:
 	check.yes(absf(found - wanted) <= within, "%s, found %.2f, wanted %.2f" % [what, found, wanted])
 
@@ -386,7 +390,7 @@ func _places() -> void:
 		check.same([heard, levels], [["whistle"], [0.0]], "a train that starts on the %s whistles at the full level" % name)
 		_near(sides[0], wanted, "and there")
 		_wait(500)
-		_look(_middle(train), Vector2(x, 540))
+		_look(_engine(train), Vector2(x, 540))
 		for sound in ["horn", "bell"]:
 			main.sound.play_signal(sound, train)
 			_near(_side(_ears(main.sound.players[sound])), wanted, "the %s of a train on the %s" % [sound, name])
@@ -472,8 +476,8 @@ func _walked_away() -> void:
 func _wanders() -> void:
 	_open_full()
 	var train: RefCounted = main.hands.trains.all[3]
-	_look(_middle(train), Vector2(100, 540))
-	var start: float = main.view.camera.ground_to_screen(_middle(train)).x
+	_look(_engine(train), Vector2(100, 540))
+	var start: float = main.view.camera.ground_to_screen(_engine(train)).x
 	train.goes = true
 	train.pace = 3
 	var player: AudioStreamPlayer2D = main.sound.rolls[3]
@@ -485,7 +489,7 @@ func _wanders() -> void:
 	var always_right := true
 	var both := true
 	var horn := _side(_ears(main.sound.players.horn))
-	while main.view.camera.ground_to_screen(_middle(train)).x < 1820:
+	while main.view.camera.ground_to_screen(_engine(train)).x < 1820:
 		clock += FRAME
 		main._process(FRAME / 1000.0)
 		var now := _ears(player)
@@ -497,12 +501,12 @@ func _wanders() -> void:
 	check.yes(always_right and step < 0.01, "steadily, found %.4f in a frame" % step)
 	check.yes(both, "with some in both speakers, and none above the level of one train")
 	check.yes(horn < -7 and _side(_ears(main.sound.players.horn)) > 7, "its horn goes along with it")
-	main.view.camera.look_at_floor(_middle(train) + Vector2(5, 0), 104)
+	main.view.camera.look_at_floor(_engine(train) + Vector2(5, 0), 104)
 	_settle()
 	step = 0.0
 	before = _ears(player)
 	_near(_side(before), -4.81, "it is on the left")
-	main.view.camera.look_at_floor(_middle(train) - Vector2(5, 0), 60)
+	main.view.camera.look_at_floor(_engine(train) - Vector2(5, 0), 60)
 	for i in 60:
 		clock += FRAME
 		main.sound.follow(main.hands, 0.016, true, null)
@@ -528,12 +532,12 @@ func _outside() -> void:
 	train.speed = 1.0
 	var player: AudioStreamPlayer2D = main.sound.rolls[3]
 	for wanted in [[Vector2(0, 540), 0.35, 0.1167], [Vector2(-600, 540), 0.175, 0.0583], [Vector2(-1800, 540), 0.0875, 0.0292], [Vector2(960, 540), 0.35, 0.35], [Vector2(960, 1680), 0.175, 0.175]]:
-		_look(_middle(train), wanted[0])
+		_look(_engine(train), wanted[0])
 		_settle()
 		var ears := _ears(player)
 		_near(ears.x, wanted[1], "a train at %s in the left speaker" % wanted[0], 0.001)
 		_near(ears.y, wanted[2], "and in the right one", 0.001)
-	_look(_middle(train), Vector2(2520, 540))
+	_look(_engine(train), Vector2(2520, 540))
 	_settle()
 	_near(_ears(player).y, 0.175, "one beyond the right edge is softer too", 0.001)
 	_near(_ears(player).x, 0.0583, "and comes from the right", 0.001)
@@ -550,12 +554,40 @@ func _followed() -> void:
 		var ears: Array = main.sound.rolls.map(func(player): return _ears(player))
 		check.same(main.follow.train, main.hands.trains.all[3], "a train is followed")
 		_near(ears[3].x, 0.35, "it is heard at its full level, controls hidden %s" % hides, 0.005)
-		_near(ears[3].y, 0.307, "and a bit softer on the right, as the middle of the train is left of its engine", 0.005)
+		_near(ears[3].y, 0.35, "on both sides", 0.005)
 		check.yes(range(8).all(func(color): return color == 3 or ears[color].x > 0.05 and ears[color].x < 0.18), "and the others are heard, but softer, found %s" % [ears])
 	main._press("show all")
 	_wait(500)
 	check.same(main.follow.train, null, "when nothing is followed")
 	_near(_ears(main.sound.rolls[3])[0] / _ears(main.sound.rolls[4])[0], 1.0, "all are alike again", 0.05)
+
+## The camera keeps the engine in the middle of the screen, and most of the wagons are outside.
+func _long_train() -> void:
+	_open_full()
+	var train: RefCounted = main.hands.trains.all[3]
+	while main.hands.trains.has_room_for_wagon(train):
+		main.hands.trains.add_wagon(train)
+	check.same(train.wagons, 15, "a train with all its wagons")
+	train.goes = true
+	main._press("follow 3")
+	for way in [1, -1]:
+		if way < 0:
+			main.hands.trains.reverse(train)
+		_wait(3000)
+		var name: String = {1: "pulls", -1: "pushes"}[way]
+		check.same([train.way, train.speed > 0, main.follow.train], [way, true, train], "its engine %s, and is followed" % name)
+		check.yes(main.view.camera.ground_to_screen(main.hands.trains.cars(train)[8].origin).x < 300, "the middle of the train is far to the left")
+		var roll := _ears(main.sound.rolls[3])
+		_near(roll.x, 0.35, "an engine that %s rolls at its full level on the left" % name, 0.005)
+		_near(roll.y, 0.35, "and on the right", 0.005)
+		for sound in ["horn", "bell"]:
+			var player: AudioStreamPlayer2D = main.sound.players[sound]
+			main.sound.play_signal(sound, train)
+			_near(_side(_ears(player)), 0, "its %s begins in the middle of the screen" % sound)
+			_wait_for_roll()
+			check.yes(player.playing, "its %s still sounds" % sound)
+			_near(_side(_ears(player)), 0, "and stays there")
+			player.stop()
 
 func _ends() -> void:
 	_open_full()
@@ -606,7 +638,7 @@ func _mix() -> void:
 	var trains: Array = main.hands.trains.all
 	trains[3].speed = 1.0
 	for wanted in [["left", Vector2(0, 540), -45.0, -54.5], ["middle", Vector2(960, 540), -45.0, -45.0], ["right", Vector2(1920, 540), -54.5, -45.0], ["left, outside", Vector2(-600, 540), -51.0, -60.6]]:
-		_look(_middle(trains[3]), wanted[1])
+		_look(_engine(trains[3]), wanted[1])
 		_settle()
 		var found: Dictionary = await _record()
 		var rms := Vector2(linear_to_db(found.rms.x), linear_to_db(found.rms.y))

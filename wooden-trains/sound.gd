@@ -113,12 +113,11 @@ func follow(hands: Hands, delta: float, is_heard: bool, followed: Trains.Train) 
 			_play(sound[0], sound[1])
 	for sound in _callers:
 		if players[sound].playing and _callers[sound] in hands.trains.all:
-			_aim(players[sound], _middle_of(_callers[sound]), 1, delta / Feel.HEARD_MOVES)
+			_aim(players[sound], _engine_of(_callers[sound]), 1, delta / Feel.HEARD_MOVES)
 	_roll(hands.trains.all.filter(func(train): return train.speed > 0), followed, delta)
 
-func _middle_of(train: Trains.Train) -> Vector2:
-	var cars := _table.trains.cars(train)
-	return cars[cars.size() / 2].origin
+func _engine_of(train: Trains.Train) -> Vector2:
+	return _table.trains.cars(train)[0].origin
 
 ## An animal can have walked away from its cell.
 static func _place_of(layout: Layout, id: int) -> Vector2:
@@ -184,7 +183,7 @@ func play_signal(sound: String, train: Trains.Train) -> void:
 		return
 	players[sound].pitch_scale = 2 ** (Feel.HORN_PITCHES[train.color] / 12.0)
 	_callers[sound] = train
-	_aim(players[sound], _middle_of(train), 1)
+	_aim(players[sound], _engine_of(train), 1)
 	players[sound].play()
 
 ## Many at once are one sound, and those that follow each other fast are softer.
@@ -211,7 +210,7 @@ func _roll(moving: Array, followed: Trains.Train, delta: float) -> void:
 		var player := rolls[color]
 		var train: Trains.Train = by_color.get(color)
 		if train:
-			var at := _middle_of(train)
+			var at := _engine_of(train)
 			var pitch: float = Feel.ROLL_PITCHES[train.pace]
 			if not player.playing:
 				_aim(player, at, 0)

@@ -184,7 +184,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | The shepherd sees another dog | a low, friendly woof or two, softer than the horn |
 | Trains drive | a quiet rolling for each train, higher for a fast one and lower for a slow one. Eight together are as loud as the file `roll.wav` by itself |
 
-**Left and right.** Every sound comes from where it happens on the screen. The rolling of a train wanders with it, and so do its horn and its bell. At the edge of the screen the near speaker gets three times (9.5 dB) as much as the far one, so people on every side hear all of it. In the middle both get the same. The louder speaker never gets more than it would without stereo, also with eight trains at one edge.
+**Left and right.** Every sound comes from where it happens on the screen. The rolling, the horn and the bell of a train come from its engine and wander with it, however long the train is and also when the engine pushes. At the edge of the screen the near speaker gets three times (9.5 dB) as much as the far one, so people on every side hear all of it. In the middle both get the same. The louder speaker never gets more than it would without stereo, also with eight trains at one edge.
 
 A train outside the picture is heard from the nearer edge, half as loud 600 pixels beyond it, and softer further away. When the camera jumps, the sound glides to its new place in 0.3 seconds. While the camera follows a train, the others roll half as loud.
 
