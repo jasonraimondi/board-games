@@ -335,6 +335,28 @@ func _close_in_tight_curves() -> void:
 			hands.trains.advance(STEP)
 			touched += int(_touch(hands, train, ahead))
 		check.same([touched, train.waits > 0 or train.way == -1], [0, true], "in %s a train stops before it touches the one ahead" % [kinds])
+	# The last wagon of the one ahead ends right where the curves meet, and either end of the other train comes toward it.
+	for way in [1, -1]:
+		var both := Hands.new()
+		var ids := _lay_line(both.layout, ["straight", "straight", "straight", "straight", "straight", "tight_curve", "tight_curve", "straight", "straight", "straight", "straight"])
+		var stands := Trains.Train.new()
+		stands.track = [Vector2i(ids[8], 1), Vector2i(ids[7], 1), Vector2i(ids[6], 1)]
+		stands.at = stands.length() - both.layout.length(ids[6]) - 1
+		stands.color = 1
+		both.trains.add(stands)
+		var comes := Trains.Train.new()
+		comes.track = [Vector2i(ids[3], 1), Vector2i(ids[2], 1), Vector2i(ids[1], 1), Vector2i(ids[0], 1)]
+		if way < 0:
+			comes.track = [Vector2i(ids[0], -1), Vector2i(ids[1], -1), Vector2i(ids[2], -1), Vector2i(ids[3], -1)]
+		comes.at = 0.5
+		comes.way = way
+		comes.goes = true
+		both.trains.add(comes)
+		var touched := 0
+		for i in 300:
+			both.trains.advance(STEP)
+			touched += int(_touch(both, comes, stands))
+		check.same([touched, comes.gone != 0], [0, true], "a train going %d stops before it touches a wagon in the next tight curve" % way)
 	var hands := _row(12)
 	_place(hands, Vector2(2.59, 0.5), 0, 0)
 	var train := _place(hands, Vector2(6, 0.5), 2, 0)

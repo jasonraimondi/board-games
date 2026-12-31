@@ -194,7 +194,7 @@ func _longer(train: Train) -> Array[Vector2i]:
 	longer.wagons = train.wagons + 1
 	_extend_back(longer)
 	var beyond := layout.next(_near(longer.track.back())).x
-	var is_close := beyond > 0 and _covered(longer) - longer.length() < Feel.KEEP_OFF and _is_taken(beyond, train)
+	var is_close := beyond > 0 and _covered(longer) - longer.length() < _keep_off(_near(longer.track.back())) and _is_taken(beyond, train)
 	if is_close or not _has_room(longer, train):
 		return []
 	return longer.track
@@ -549,7 +549,12 @@ func _room(train: Train, way: Dictionary) -> float:
 	if way.room < INF and not way.end.x:
 		# On a curve, a corner of a car that stands behind the end can reach over it.
 		keeps_off = loose.any(func(other): return other.cells.has(Kinds.cell_ahead(way.joint)))
-	return maxf(0, way.room - (Feel.KEEP_OFF if keeps_off else 0.0))
+	return maxf(0, way.room - (_keep_off(way.joint) if keeps_off else 0.0))
+
+## How far a train stays from this joint if another train has the piece beyond it.
+func _keep_off(joint: Vector3i) -> float:
+	var is_tight := [layout.next(joint).x, layout.next(Kinds.opposite(joint)).x].all(func(id): return id and layout.pieces[id].kind == "tight_curve")
+	return Feel.KEEP_OFF_TIGHT if is_tight else Feel.KEEP_OFF
 
 ## Whether a train that found this piece taken stands before a switch that alternates, or on one, or behind a train that waits at one.
 func _is_at_switch(train: Train, end: int) -> bool:
@@ -622,7 +627,7 @@ func _look_ahead(train: Train) -> Dictionary:
 	var joint := _joint_ahead(train)
 	# Not less far than at its full speed, so that no other train takes a piece that it could not brake for.
 	var speed := maxf(train.speed, Feel.SPEEDS[train.pace])
-	while room <= speed * speed / (2 * Feel.BRAKE) + Feel.KEEP_OFF:
+	while room <= speed * speed / (2 * Feel.BRAKE) + Feel.KEEP_OFF_TIGHT:
 		var entry := layout.next(joint)
 		if not entry.x or layout.is_closed(entry) or not crashes and _is_taken(entry.x, train) or _meets_itself(train, entry, under):
 			return {"pieces": pieces, "room": room, "end": entry, "joint": joint, "by": null}
@@ -683,7 +688,7 @@ func _beyond(train: Train, over: Vector2i) -> Dictionary:
 			if goes and layout.far_joint(goes) == layout.far_joint(entry):
 				before = other
 			if not other or not other.goes or other.speed == 0:
-				if room < needs:
+				if room < train.length() + _keep_off(joint):
 					return {"is_free": BLOCKED, "is_short": false, "by": other}
 				is_free = HAS_ROOM
 		if room >= needs and _alternates(entry.x):

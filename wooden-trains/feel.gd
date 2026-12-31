@@ -57,9 +57,10 @@ const BRAKE := 4.0
 ## The speed of the bump at the end of the track.
 const CREEP := 0.25
 const TURN_BACK_AFTER := 1.0
-## A train stops this far before a piece that another train has, and goes back after this time. With less, the corners of two cars
-## touch where two tight curves meet.
+## A train stops this far before a piece that another train has, and goes back after this time.
 const KEEP_OFF := 0.17
+## The same where two tight curves meet. With less, the corners of two cars touch there.
+const KEEP_OFF_TIGHT := 0.19
 const WAIT_FOR_TRAIN := 2.0
 ## At a switch that alternates, a train that waits for another one looks again after this time whether it can go on. If the switch is
 ## free but trains keep coming from beyond it, it goes back after the longer one.
