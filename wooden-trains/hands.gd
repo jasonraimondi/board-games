@@ -16,6 +16,11 @@ var carried := {}
 ## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from the box.
 ## `grip` leads along the piece from the finger to its middle, and turns with it, and `aside` across.
 var held := {}
+## The ids of the pieces at the tip of an eraser, which will go in a moment.
+var fading := {}
+## The pieces that an eraser took, the last one at the end, and how many it ever took.
+var erased := []
+var erases := 0
 var _taps := {}
 ## By finger, the id of the piece that it went down on.
 var _touched := {}
@@ -197,6 +202,30 @@ func _tap(id: int) -> void:
 	elif layout.pieces[id].has("way"):
 		layout.change_way(id)
 
+## A piece with a train on it, or one that a train is about to enter, stays.
+func may_erase(id: int) -> bool:
+	return layout.pieces.has(id) and not layout.is_in_use(id)
+
+func erase(id: int) -> void:
+	for stroke in strokes.values():
+		stroke.lose(id)
+	erased.append(layout.pieces[id])
+	layout.take(id)
+	erases += 1
+
+func can_take_back() -> bool:
+	return erased.any(_has_room)
+
+## Lays the piece again that was erased last, among those whose place is still free.
+func take_back() -> void:
+	for i in range(erased.size() - 1, -1, -1):
+		if _has_room(erased[i]):
+			layout.lay(erased.pop_at(i))
+			return
+
+func _has_room(piece: Dictionary) -> bool:
+	return layout.fits(piece.kind, piece.cell, piece.turn)
+
 func has_toy(finger: int) -> bool:
 	return carried.has(finger) or held.has(finger)
 
@@ -226,3 +255,4 @@ func clear() -> void:
 	drop()
 	trains.clear()
 	layout.clear()
+	erased.clear()

@@ -1,6 +1,7 @@
 extends Node2D
 
 const Boxes := preload("res://boxes.gd")
+const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Follow := preload("res://follow.gd")
 const Hands := preload("res://hands.gd")
@@ -35,6 +36,7 @@ const NO_TOUCH := ["Board cannot read touches.", "The game closes in 15 seconds.
 
 var hands := Hands.new()
 var boxes := Boxes.new()
+var eraser := Eraser.new()
 var view: View
 var speed: Speed
 var follow := Follow.new()
@@ -136,7 +138,7 @@ func _seen_floor() -> Array:
 	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
 		var from := view.camera.screen_to_ground(rect.position, from_height)
 		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
-	var covers: Array = BOXES + TOY_BOXES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + follow.horn().values()
+	var covers: Array = BOXES + TOY_BOXES + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + follow.horn().values()
 	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), covers.map(func(cover): return on_floor.call(cover))]
 
 ## All that has something on it, also a loose train far from the track.
@@ -176,6 +178,7 @@ func _drop_touches() -> void:
 func _drop_fingers() -> void:
 	hands.drop()
 	boxes.drop()
+	eraser.drop()
 	places.clear()
 	landed.clear()
 	resting.clear()
@@ -241,9 +244,11 @@ func _down(finger: int, at: Vector2) -> void:
 			view_before_pair = [view.camera.middle, view.camera.cell]
 
 func _is_in_box(at: Vector2) -> bool:
-	return (BOXES + TOY_BOXES).any(func(box): return box.has_point(at))
+	return (BOXES + TOY_BOXES + Eraser.PLACES).any(func(box): return box.has_point(at))
 
 func _take_toy(finger: int, at: Vector2) -> void:
+	if eraser.down(finger, at):
+		return
 	boxes.down(finger, at)
 	if not boxes.has(finger):
 		hands.carry(finger, view.camera.screen_to_ground(at))
@@ -276,7 +281,7 @@ func _ignore(touch: int) -> void:
 	places.erase(touch)
 	if touch in pair:
 		pair.clear()
-		if not hands.is_drawing() and not follow.train:
+		if not _is_floor_in_use() and not follow.train:
 			view.camera.look_at_floor(view_before_pair[0], view_before_pair[1])
 			_floor_moved()
 
@@ -294,13 +299,19 @@ func _move(finger: int, at: Vector2) -> void:
 		return
 	var before: Vector2 = places[finger]
 	places[finger] = at
+	if eraser.has(finger):
+		eraser.move(finger, at)
+		# On a floor that moves, pieces would come to the tip by themselves.
+		if eraser.is_out():
+			_stop_following()
+		return
 	if _slide_toys(finger, at):
 		return
 	if resting.has(finger) and at.distance_to(landed[finger].at) > Feel.REST_WIDTH:
 		resting.erase(finger)
 	if finger in pair:
 		var other: Vector2 = places[pair[1] if finger == pair[0] else pair[0]]
-		if not hands.is_drawing() and not follow.train:
+		if not _is_floor_in_use() and not follow.train:
 			view.camera.pull((before + other) / 2, (at + other) / 2, at.distance_to(other) / maxf(1, before.distance_to(other)))
 			_floor_moved()
 	else:
@@ -315,6 +326,10 @@ func _point(finger: int) -> void:
 		_stop_following_a_line()
 	if age >= Feel.HOLD_TIME and resting.erase(finger):
 		hands.hold(finger, at)
+
+## The floor must not move away under a line or an eraser.
+func _is_floor_in_use() -> bool:
+	return hands.is_drawing() or eraser.is_out()
 
 func _floor_moved() -> void:
 	for finger in places:
@@ -348,7 +363,7 @@ func _press_follow(color: int) -> void:
 	var train: RefCounted = hands.trains.all.filter(func(on_track): return on_track.color == color)[0]
 	if train == follow.train:
 		_stop_following()
-	elif not hands.is_drawing():
+	elif not _is_floor_in_use():
 		follow.start(train, hands.trains, view.camera)
 
 func _follow(delta: float) -> void:
@@ -390,6 +405,7 @@ static func _room(at: Vector2, ahead: Vector2) -> float:
 func _let_go(finger: int) -> void:
 	places.erase(finger)
 	boxes.let_go(finger)
+	eraser.let_go(finger)
 	landed.erase(finger)
 	resting.erase(finger)
 	palm.erase(finger)
@@ -422,12 +438,15 @@ func _button_at(at: Vector2) -> String:
 		all.merge(Follow.buttons(hands.trains))
 		all.merge(follow.horn())
 		all.merge(Boxes.buttons())
-	if cleared and not speed:
+	if _can_take_back() and not speed:
 		all["take back"] = TAKE_BACK
 	for button in all:
 		if all[button].has_point(at):
 			return button
 	return ""
+
+func _can_take_back() -> bool:
+	return cleared != "" or hands.can_take_back()
 
 func _press(button: String) -> void:
 	match button:
@@ -443,12 +462,15 @@ func _press(button: String) -> void:
 			hands.clear()
 			view.camera.show_all([])
 		"take back":
-			_drop_fingers()
-			var crashes := hands.trains.crashes
-			hands = Saved.from_text(cleared)
-			cleared = ""
-			view.camera.show_all(_cells())
-			_let_crash(crashes)
+			if cleared:
+				_drop_fingers()
+				var crashes := hands.trains.crashes
+				hands = Saved.from_text(cleared)
+				cleared = ""
+				view.camera.show_all(_cells())
+				_let_crash(crashes)
+			else:
+				hands.take_back()
 		"sound":
 			sound.toggle()
 			menu_offered = false
@@ -460,7 +482,7 @@ func _press(button: String) -> void:
 			settings.save(Sound.path)
 			menu_offered = false
 		"show all":
-			if not hands.is_drawing():
+			if not _is_floor_in_use():
 				_stop_following()
 				view.camera.show_all(_cells())
 				_floor_moved()
@@ -495,6 +517,7 @@ func _process(delta: float) -> void:
 		_glide(delta)
 		for finger in places:
 			_point(finger)
+		eraser.advance(hands, view.camera, now.call(), func(at): return _is_in_box(at) or _button_at(at) != "")
 	var active := speed.hands if speed else hands
 	# A long frame must not throw a train across the table.
 	active.trains.advance(minf(delta, 0.05))
@@ -502,6 +525,7 @@ func _process(delta: float) -> void:
 		_follow(minf(delta, 0.05))
 	sound.follow(active, delta, speed == null)
 	view.show_toys(boxes)
+	view.show_erasers(eraser)
 	view.present(active, speed == null)
 
 func _draw() -> void:
@@ -511,7 +535,7 @@ func _draw() -> void:
 	else:
 		Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
 		follow.draw(self, hands.trains, pressed.values())
-		if cleared:
+		if _can_take_back():
 			Paint.take_back_button(self, TAKE_BACK, "take back" in pressed.values())
 	for line in trouble.size():
 		Paint.text(self, Vector2(960, 500 + line * 70), trouble[line], 56, 700, Paint.CHALK)

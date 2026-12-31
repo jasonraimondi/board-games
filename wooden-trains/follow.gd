@@ -11,9 +11,10 @@ const SIZE := Vector2(112, 88)
 ## By color. None is beside Exit or Board's settings button, where a miss would end or cover the game.
 const PLACES: Array[Vector2] = [Vector2(8, 304), Vector2(8, 208), Vector2(8, 112), Vector2(8, 16),
 	Vector2(1800, 304), Vector2(1800, 208), Vector2(1800, 688), Vector2(1800, 784)]
-## By color, the place of the horn while that train is followed: beside its button, but above or below the toy box there.
+## By color, the place of the horn while that train is followed: beside its button, but above the toy box there, or on the other side
+## of the eraser.
 const HORNS: Array[Vector2] = [Vector2(128, 184), Vector2(128, 184), Vector2(128, 104), Vector2(128, 16),
-	Vector2(1648, 184), Vector2(1648, 184), Vector2(1648, 792), Vector2(1648, 792)]
+	Vector2(1648, 184), Vector2(1648, 184), Vector2(1528, 784), Vector2(1528, 784)]
 const HORN_SIZE := Vector2(144, 104)
 
 ## The train in the middle of the screen, or null.

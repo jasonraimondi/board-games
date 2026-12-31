@@ -371,4 +371,4 @@ func _horn() -> void:
 		main.follow.train.color = color
 		var rect: Rect2 = main.follow.horn().horn
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(rect) and not kept.any(func(other): return other.intersects(rect)), "the horn of train %d covers nothing" % color)
-		check.yes(rect.get_center().distance_to(main.Follow.buttons(main.hands.trains)["follow %d" % color].get_center()) < 200 and rect.size.x >= 110 and rect.size.y >= 100, "is near its button, and at least 30 by 28 mm")
+		check.yes(rect.get_center().distance_to(main.Follow.buttons(main.hands.trains)["follow %d" % color].get_center()) < 280 and rect.size.x >= 110 and rect.size.y >= 100, "is near its button, and at least 30 by 28 mm")

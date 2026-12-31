@@ -6,7 +6,9 @@ It is a Godot game in GDScript alone, for fingers only.
 
 ## Pieces
 
-The boxes beside the trains hold all pieces that a finger does not draw. The two tabs at the top choose between track toys and what stands beside the track. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. To put a piece away, hold it until it lifts and drag it back into any box.
+The boxes beside the trains hold all pieces that a finger does not draw. The two tabs at the top choose between track toys and what stands beside the track. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box.
+
+**To take a piece away**, drag the eraser from its place below a toy box onto the table. The piece at its pink tip becomes pale, in a frame, and goes after 0.3 seconds. The tip lies beside the finger, toward the middle of the table, so that the hand does not hide it. An eraser that only passes over a piece takes nothing. On a bridge or a crossing the upper piece goes first, and the one below it only after another second. A piece with a train on it stays, and trains are never erased. When the finger lifts, the eraser is back in its place. The arrow at the lower left brings erased pieces back, the last one first, as long as their places are free; after a restart it no longer can. While an eraser is on the table, the floor stands still. The code is in `eraser.gd`, and the times are in `feel.gd`.
 
 **Into track that is already there:** drop a toy, or a piece that you lifted, onto the track. If its ends fit, it takes the place of the pieces below it and the line stays joined. Before the finger lifts, a frame shows where the piece will lie, the pieces that will go are pale, and yellow rings mark the joints. A piece with a train on it stays. Where nothing fits, the toy lands on the floor beside the track.
 
@@ -39,7 +41,7 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 ## Following a train
 
-Every train on the track has a button in its color at the side of the screen. A tap on it keeps that train in the middle, and a pinch zooms. It ends with a second tap, when two fingers slide the floor, when someone draws, and when the train loses its track. The code is in `follow.gd`.
+Every train on the track has a button in its color at the side of the screen. A tap on it keeps that train in the middle, and a pinch zooms. It ends with a second tap, when two fingers slide the floor, when someone draws or erases, and when the train loses its track. The code is in `follow.gd`.
 
 **Horn:** while a train is followed, a button with a horn in its color is beside its button. It toots at once when a finger comes down on it. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. Fast taps give a toot each: a new one cuts off the last, so many taps never get louder. With the sound turned off in Board's menu it is silent. The pitches are in `feel.gd`.
 
@@ -52,7 +54,7 @@ Every train on the track has a button in its color at the side of the screen. A 
 | What happens | Sound |
 |---|---|
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns a piece | a soft wooden click |
-| A piece or a train is put down or put away | a knock |
+| A piece or a train is put down or put away, or a piece is erased | a knock |
 | A tap starts a train | a short wooden whistle |
 | A finger comes down on the horn button | a toot, an octave below the whistle and louder |
 | A train hits the end of the track | a bump |

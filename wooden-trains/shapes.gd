@@ -6,6 +6,7 @@ const Kinds := preload("res://kinds.gd")
 const Scenery := preload("res://scenery.gd")
 
 const WOOD := Color("d6ab7e")
+const ERASER := Color("ee7f8b")
 const GROOVE := Color("966c43")
 const SEAM := Color("7d5a35")
 const DARK := Color("2b2624")
@@ -524,6 +525,16 @@ func _window(middle: Vector3, facing: Basis) -> void:
 	for x in [-0.055, 0.055]:
 		for y in [-0.055, 0.055]:
 			_box(middle + facing * Vector3(x, y, 0.015), Vector3(0.09, 0.09, 0.006), GLASS, 0, facing)
+
+## Its tip is at the origin, and points along +x.
+static func eraser() -> ArrayMesh:
+	var shape := new()
+	shape._coat = PAINT
+	shape._box(Vector3(-0.17, 0.13, 0), Vector3(0.34, 0.22, 0.34), ERASER, 0.07)
+	shape._box(Vector3(-0.36, 0.14, 0), Vector3(0.1, 0.27, 0.4), WAY, 0.02)
+	shape._coat = BARE
+	shape._box(Vector3(-0.7, 0.14, 0), Vector3(0.64, 0.25, 0.37), WOOD, 0.05)
+	return shape._finish()
 
 static func box(size: Vector3, color: Color) -> ArrayMesh:
 	var shape := new()

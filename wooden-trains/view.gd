@@ -3,6 +3,7 @@ extends Node3D
 ## Draws the table from the state of the game. It decides nothing.
 
 const Boxes := preload("res://boxes.gd")
+const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -57,6 +58,7 @@ var _boxes: Array[Rect2] = []
 ## By box and group: {shade, toys}, where each toy is its node and the place of that on the middle of the tray.
 var _toy_boxes := []
 var _toys_shown := []
+var _erasers: Array[MeshInstance3D] = []
 var _shown := []
 var _picture := SubViewport.new()
 var _picture_eye := TableCamera.new()
@@ -78,7 +80,7 @@ func _ready() -> void:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in Kinds.LINES
 		_track[kind] = _many(mesh, _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
-		if kind != "crossing" and Kinds.paths[kind.get_slice(" ", 0)]:
+		if kind != "crossing":
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind in Kinds.ALL:
@@ -209,6 +211,21 @@ func add_toy_boxes() -> void:
 				return [toy, toy.position])
 			groups.append({"shade": _add_plate(tab.grow_individual(-6, -6, -6, 0), BOX_FLOOR.darkened(0.45)), "toys": toys})
 		_toy_boxes.append(groups)
+
+	for box in Eraser.PLACES.size():
+		_add_box(Eraser.PLACES[box])
+		var eraser := _flat(Shapes.eraser())
+		var ahead := _on_tray(Eraser.TIPS[box]) - _on_tray(Vector2.ZERO)
+		eraser.rotation.y = atan2(-ahead.z, ahead.x)
+		eraser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tray.add_child(eraser)
+		_erasers.append(eraser)
+
+func show_erasers(eraser: Eraser) -> void:
+	for box in _erasers.size():
+		# In a hand it is above all toys in the boxes.
+		var height := 0.8 if eraser.is_in_hand(box) else 0.11
+		_erasers[box].position = _on_tray(eraser.tip(box)) + Vector3(0, height, height * tan(TableCamera.TILT))
 
 func show_toys(boxes: Boxes) -> void:
 	var now := [boxes.shown, boxes.slid]
@@ -345,6 +362,11 @@ func _show_track(hands: Hands) -> void:
 			var piece: Dictionary = hands.layout.pieces[id]
 			leaving[id] = true
 			coming.append([_shape_of(piece), piece.cell, piece.turn])
+	for id in hands.fading:
+		if hands.layout.pieces.has(id) and not leaving.has(id):
+			var piece: Dictionary = hands.layout.pieces[id]
+			leaving[id] = true
+			coming.append([_shape_of(piece), piece.cell, piece.turn])
 	var now := [hands.layout.get_instance_id(), hands.layout.version, hands.layout.ways_version, leaving, coming]
 	if now == _shown:
 		return
@@ -381,6 +403,11 @@ func _show_held(hands: Hands) -> void:
 		# In a box the piece is put away.
 		if place and not _boxes.any(func(box): return box.has_point(camera.ground_to_screen(it.at))):
 			places.append([place.kind, place.cell, place.turn])
+	# The eraser covers half of a small piece, so a frame shows which one it is.
+	for id in hands.fading:
+		if hands.layout.pieces.has(id):
+			var piece: Dictionary = hands.layout.pieces[id]
+			places.append([piece.kind, piece.cell, piece.turn])
 	_set_poses(_held, lifted)
 	_fill(_outline, places)
 

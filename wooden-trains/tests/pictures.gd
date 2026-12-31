@@ -189,12 +189,24 @@ func _village() -> void:
 		if not main.hands.layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3]):
 			push_error("No room for a %s" % piece[0])
 	main._press("show all")
-	for place in [Vector2(5, 0.5), Vector2(12.5, 8.5), Vector2(10.5, 3)]:
+	for place in [Vector2(5, 0.5), Vector2(4, 8.5), Vector2(10.5, 3)]:
 		_place_train(place)
 		main.hands.trains.all.back().goes = false
 	main.boxes.slid[1] = 0.0
 	main.boxes.slid[0] = 3.0 * main.Boxes.TOY_HEIGHT
 	await _picture("village")
+	var finger: Vector2 = main.view.camera.screen_to_ground(main.view.camera.ground_to_screen(Vector2(11.5, 8.5)) - main.Eraser.TIPS[0])
+	_touch(main.view.camera.screen_to_ground(main.Eraser.PLACES[0].get_center()), true)
+	for x in [9.5, 10.5]:
+		_drag(finger + Vector2(x - 11.5, 0))
+		main._process(0.0)
+		clock += 400
+		main._process(0.0)
+	_drag(finger)
+	await _picture("eraser", [finger])
+	_touch(finger, false)
+	for i in 2:
+		main._press("take back")
 	main.view.camera.look_at_floor(Vector2(8, 4), 130)
 	await _picture("village-near")
 	main.hands.trains.all[0].goes = true
