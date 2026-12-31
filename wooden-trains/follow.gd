@@ -9,9 +9,10 @@ const Stock := preload("res://stock.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const SIZE := Vector2(112, 88)
-## By color. None is beside Exit or Board's settings button, where a miss would end or cover the game.
-const PLACES: Array[Vector2] = [Vector2(8, 304), Vector2(8, 208), Vector2(8, 688), Vector2(8, 16),
-	Vector2(1800, 304), Vector2(1800, 208), Vector2(1800, 688), Vector2(1800, 784)]
+## By color. None is beside Exit or Board's settings button, where a miss would end or cover the game,
+## and those below the boxes of the trains keep away from the arrow there, which a finger can miss too.
+const PLACES: Array[Vector2] = [Vector2(8, 304), Vector2(8, 208), Vector2(8, 720), Vector2(8, 8),
+	Vector2(1800, 304), Vector2(1800, 208), Vector2(1800, 720), Vector2(1800, 816)]
 ## The menu of the selected train, in the middle below the table, and its buttons.
 const MENU := Rect2(163, 916, 1594, 152)
 ## The part of the screen in which a whole layout is shown above the menu.

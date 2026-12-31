@@ -13,8 +13,6 @@ const MOVED := 2
 const ENDED := 3
 const CANCELED := 4
 const FRAME := 16
-## The buttons that follow a train stand here, one for each color.
-const FOLLOW: Array[Rect2] = [Rect2(8, 16, 112, 376), Rect2(1800, 208, 112, 184), Rect2(1800, 688, 112, 184)]
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
@@ -96,7 +94,7 @@ func _clear() -> void:
 	main._press("clear")
 
 func _boxes() -> void:
-	var others: Array = main.BOXES + [main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.KEPT] + FOLLOW
+	var others: Array = main.BOXES + [main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.KEPT] + Boxes.WATERS + main.Follow.PLACES.map(func(place): return Rect2(place, main.Follow.SIZE))
 	for box in main.TOY_BOXES + Boxes.TRACKS:
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(box) and not others.any(func(other): return box.intersects(other)), "%s covers no button and no other box" % box)
 	check.yes(Boxes.TOY_HEIGHT >= 110 and Boxes.TAB_HEIGHT >= 70, "each toy has a place of 31 mm, and the tabs 20 mm")

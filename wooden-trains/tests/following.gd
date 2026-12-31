@@ -134,8 +134,8 @@ func _stays_still(what: String) -> void:
 func _buttons() -> void:
 	var buttons := func(): return main.Follow.buttons(main.hands.trains)
 	check.same(buttons.call().keys(), ["follow 0", "follow 1"], "there is a button for each train on the track, and none for the train in the box")
-	check.same([main._button_at(RED), main._button_at(BLUE), main._button_at(Vector2(64, 732))], ["follow 0", "follow 1", ""], "in the place of its color")
-	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL] + main.BOXES
+	check.same([main._button_at(RED), main._button_at(BLUE), main._button_at(Vector2(64, 764))], ["follow 0", "follow 1", ""], "in the place of its color")
+	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Boxes.ROADS + main.Boxes.WATERS + main.Eraser.PLACES
 	var places: Array = main.Follow.PLACES.map(func(place): return Rect2(place, main.Follow.SIZE))
 	check.same(places.size(), main.hands.Trains.MOST, "every color has a place")
 	for i in places.size():
@@ -428,7 +428,7 @@ func _other_buttons() -> void:
 func _menu() -> void:
 	var menu: Rect2 = main.Follow.MENU
 	var buttons: Dictionary = main.Follow.MENU_BUTTONS
-	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE)) + main.Follow.EYES
+	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Boxes.ROADS + main.Boxes.WATERS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE)) + main.Follow.EYES
 	check.yes(Rect2(0, 0, 1920, 1080).encloses(menu) and not kept.any(func(other): return other.intersects(menu)), "the menu covers no box, eraser or button")
 	for button in buttons:
 		var others: Array = buttons.keys().filter(func(other): return other != button).map(func(other): return buttons[other])
@@ -534,7 +534,7 @@ const LEFT_EYE := Vector2(300, 832)
 const RIGHT_EYE := Vector2(1620, 248)
 
 func _covers() -> Array:
-	return [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.Follow.MENU] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Boxes.ROADS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
+	return [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.Follow.MENU] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Boxes.ROADS + main.Boxes.WATERS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
 
 func _eyes() -> void:
 	check.same([main._button_at(LEFT_EYE), main._button_at(RIGHT_EYE)], ["", ""], "without a train in the middle there is no eye")
