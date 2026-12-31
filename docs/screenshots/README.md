@@ -77,6 +77,7 @@ To add one: save `<game>/<YYYY-MM-DD>-<nn>-<what>.webp` at the size of the sourc
 | 2026-12-30 | [<img src="wooden-trains/2026-12-30-16-pieces-and-scenery.webp" width="320" alt="pieces and scenery">](wooden-trains/2026-12-30-16-pieces-and-scenery.webp) | Animals, people, a barn, a windmill, a pond and more stand among the new track pieces. | [`fe961dd`](https://github.com/jasonraimondi/board-games/commit/fe961dd) |
 | 2026-12-30 | [<img src="wooden-trains/2026-12-30-17-scenery-box.webp" width="320" alt="scenery box">](wooden-trains/2026-12-30-17-scenery-box.webp) | All sixteen new toys lie behind the second tab of the toy boxes. The white disc stands for the finger that takes out a cow. | [`fe961dd`](https://github.com/jasonraimondi/board-games/commit/fe961dd) |
 | 2026-12-30 | [<img src="wooden-trains/2026-12-30-18-horn.webp" width="320" alt="horn">](wooden-trains/2026-12-30-18-horn.webp) | While the screen follows a train, a button in its color toots its horn. Each train has its own pitch. | [`d47454f`](https://github.com/jasonraimondi/board-games/commit/d47454f) |
+| 2026-12-30 | [<img src="wooden-trains/2026-12-30-19-eraser.webp" width="320" alt="eraser">](wooden-trains/2026-12-30-19-eraser.webp) | An eraser lies below each toy box. The piece at its tip gets a frame, turns pale and goes, and the arrow brings it back. The white disc stands for the finger. | [`c58a1a4`](https://github.com/jasonraimondi/board-games/commit/c58a1a4) |
 
 ## Hex Isle
 
