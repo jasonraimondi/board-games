@@ -7,6 +7,8 @@ The Board part of a driving game from 1997, for one player. It puts an open-sour
 - a checkout of the engine's Android port, version 0.7.1. It is other people's work under GPL-3.0.
 - the game file from your own copy of the game. It is copyrighted: never share, commit or upload it, or an APK that contains it.
 
+There is no picture of it here, because its screen shows that commercial game, which belongs to somebody else.
+
 Deliberately not here: the engine's source, the game file or anything from it, a built APK, screenshots, and the names and addresses that you put in the local configuration.
 
 ## Build on this Mac
