@@ -2,7 +2,7 @@
 
 **Source:** the printed rulebook *The Settlers of Catan*, "Game Rules & Almanac", English edition of 2007 by Mayfair Games, pages 2 to 16, compared on 2026-12-30. The words and names here are our own. Marked with † is what those pages do not say.
 
-**Hex Isle differs on purpose:** the starting player is drawn instead of rolled for, numbers are placed at random instead of along the spiral, and trading and building always mix after the roll. A player who robs a tile with one neighbor robs that one without a choice. Action cards, Largest Guard and the beginners' island are not in the game yet.
+**Hex Isle differs on purpose:** the starting player is drawn instead of rolled for, numbers are placed at random instead of along the spiral, and trading and building always mix after the roll. A player who robs a tile with one neighbor robs that one without a choice. Hidden Points show themselves as soon as they win, and at the end those of all players do. The beginners' island is not in the game yet.
 
 ## Overview
 
@@ -125,12 +125,21 @@ These are bought face down and kept hidden. You may play **one per turn**, at an
 | Seizure | 2 | Name a resource. All opponents give you every card they have of it. |
 | Hidden Point | 5 | Worth 1 point. Kept secret until it wins you the game. |
 
+**Buying:** in the own turn after the roll, the top card of the shuffled stack, as many as you can pay for. Action cards are never traded or given away, and none goes back to the stack.
+
+**Playing:** the card is carried out at once, and then the turn goes on where it was. After a card before the roll, the roll still comes. A Guard moves the bandit and robs as after a 7, but nobody puts cards back. Free Paths follow the usual rules for paths. The cards of a Bounty can be spent in the same turn. A player who has none of the resource that a Seizure names gives nothing. A card can win the game, also before the roll, and then the rest of it is not carried out.
+
+**Our own choice, because the book does not say†:**
+
+- With fewer than 2 paths or places left, Free Paths place as many as possible. With fewer than 2 cards in the supply, a Bounty takes what is there.
+- A card that could do nothing at all cannot be played and stays in the hand: Free Paths without a path or a place, and a Bounty from an empty supply. A Seizure can always be played, because nobody knows whether the others have the resource.
+
 Hidden Point cards do not count towards the one card per turn. They are shown only in your own turn when they bring you to 10 points, any number at once and even on the turn you bought them, or after somebody else has won. Cards that were used leave the game, but Guards stay in front of the player.
 
 ## Bonus tiles
 
 - **Longest Route (2 points):** Goes to the first player with a continuous route of at least 5 paths. Only the longest single line counts, not side branches. An opponent can break your route by building an outpost on an open corner along it.
-- **Largest Guard (2 points):** Goes to the first player to have played 3 Guard cards.
+- **Largest Guard (2 points):** Goes to the first player to have played 3 Guard cards. Guards stay open, so this tile is never set aside.
 
 Another player takes either tile by **exceeding** the holder's total; a tie leaves it where it is. An unbroken holder therefore keeps Longest Route in a tie. If a route is broken and several players then tie for longest, the old holder included, or nobody has at least 5 paths, the tile is set aside until one player qualifies alone.
 

@@ -17,15 +17,26 @@ Godot draws the table and takes its touches. The rules and the server for the ph
 5. To trade with the supply, tap the card to give, then the card to get, then **Trade**. Each card shows its rate; ports make it better.
 6. To trade with players, tap **Offer**, the cards to give, **Next**, the cards to get, then **Offer it**. The others say yes or no, or make another offer. The player whose turn it is taps one answer twice to trade with that player.
 7. After a 7, each player with more than 7 cards taps the cards to put back. All of them can do so at once.
-8. The strips along all four sides say whose turn it is and the next step, in that player's color. Ten points in the own turn win. The final island stays in view until someone taps New game twice.
+8. For 1 wool, 1 grain and 1 ore you can buy an action card: see below.
+9. The strips along all four sides say whose turn it is and the next step, in that player's color. Ten points in the own turn win. The final island stays in view until someone taps New game twice.
 
 Each resource has a color and a symbol, the same on tiles, cards, costs and ports. Numbers and port rates stand twice, head to foot, so both long sides read them upright.
 
 The game in progress survives closing the app. **Menu** at the lower left has New game and Exit.
 
+## Action cards
+
+One card can be played in each own turn, also before the roll, but not in the turn it was bought. A Hidden Point is never played: it counts for its owner and shows itself when it wins, or at the end.
+
+- **On a phone:** tap **Action cards**. There you see your cards, buy one, and tap **Play** twice. Then follow the card on the phone: tap a tile, two places for paths, two cards, or a resource.
+- **On the table with open cards:** tap **Cards** at your place, then **Buy**, or a card with a gold frame, each twice. **Back** leads to the resources. For a Bounty, tap two cards and then **Take**. For a Seizure, tap a resource twice.
+- **On the table with a phone:** **Buy card** works there too, and the new card shows on the phone alone. The bandit, the free paths and the resource of a Seizure can also be tapped on the table.
+
+The table names the card that was played, for the whole turn, and shows a shield with the open Guards of each player. The shield with a gold frame has Largest Guard.
+
 ## Phones
 
-A player with a phone can do everything for their own seat there or on the table, and the first tap counts. Four things are on the phone alone, because they would show the hand: putting cards back, trading with the supply, making an offer or another offer, and saying yes. The table shows how many cards a secret hand has, and nothing about which.
+A player with a phone can do everything for their own seat there or on the table, and the first tap counts. Six things are on the phone alone, because they would show the hand: putting cards back, trading with the supply, making an offer or another offer, saying yes, playing an action card, and choosing the cards of a Bounty. The table shows how many cards a secret hand has, and nothing about which.
 
 Phones need the same Wi-Fi as Board. The code stands on the start screen and in **Menu**. A phone that was locked or reloaded comes back by itself, also after the app was closed.
 
@@ -33,7 +44,7 @@ A phone that lost its place, or a new one, scans the code and chooses the place.
 
 ## Left out for now
 
-Action cards, Largest Guard, and the island for beginners.
+The island for beginners.
 
 ## Build on this Mac
 
@@ -53,7 +64,7 @@ bash build.sh apk                # build/hex-isle-debug.apk, and checks its sign
 
 ## Install
 
-Only after approval: `scripts/board-install hex-isle/build/hex-isle-debug.apk fun.boardtable.hexisle` from the repository's folder. The version without phones has run on Board; this one has not. Its saved game stays on Board, unread, and this version starts with a new table.
+Only after approval: `scripts/board-install hex-isle/build/hex-isle-debug.apk fun.boardtable.hexisle` from the repository's folder. The version without phones has run on Board; this one has not. Its saved game stays on Board, unread, and this version starts with a new table. A game of the version with phones and without action cards goes on, with a full stack of cards.
 
 ## Files
 

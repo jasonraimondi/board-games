@@ -18,7 +18,7 @@ Board is the server. The Kotlin plugin inside the APK runs Ktor on Board's priva
 
 ## Commands
 
-A phone and the table send the same words, such as `path:<step>:<edge>`, `back:<seven>:0,2,0,1,0` or `yes:<offer>`.
+A phone and the table send the same words, such as `path:<step>:<edge>`, `buy:<step>`, `action:<step>:<kind>`, `back:<seven>:0,2,0,1,0` or `yes:<offer>`.
 
 - Every step of the turn has a number, and so has every offer, every answer and every 7. A command names the one it was made for. So several players can put cards back or answer at the same time, and of two taps for one step the first counts. The other gets 409.
 - Every tap on a phone has a random name. The server remembers the last eight of a place, so a phone may send a tap again when no answer came.
@@ -31,11 +31,18 @@ A phone and the table send the same words, such as `path:<step>:<edge>`, `back:<
 | Number of cards | yes | yes | yes |
 | Which cards | only an open hand | no | yes |
 | Where to build | where the island has room, paid for or not | no | what the hand can pay |
+| Number of action cards, open Guards | yes | yes | yes |
+| Which action cards, and points with Hidden Points | only of an open hand | no | yes |
+| Played card, resource of a Seizure | yes | yes | yes |
+| Cards of a Bounty | only for an open hand | no | yes |
+| Hidden Points after the end | yes | yes | yes |
 | Stolen card | only between two open hands | no | thief and victim |
 | Offer of the player in turn | if a player has open cards | yes | yes |
 | Another offer | if one of the two has open cards | no | its author and the player in turn |
 
 `Table.boardView` and `Table.phoneView` write these texts, and nothing else leaves the plugin. `tests/SecretTest.kt` plays whole games. At every step it changes everything a viewer may not know, and fails if that viewer's text changes.
+
+The order of the stack leaves the plugin in no text. A Bounty that asks for two of a resource when only one is left is refused, which tells its player so, as a look at the supply would.
 
 What everybody at a real table can work out stays possible, such as what a harvest gave or that somebody who said yes has the cards.
 
