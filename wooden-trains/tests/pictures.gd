@@ -141,7 +141,7 @@ func _all_pieces() -> void:
 	_touch(Vector2(9.5, 1.8), true, 1)
 	_step(500)
 	_drag(Vector2(9.5, 4.2), 1)
-	var slot: Vector2 = main.TOY_BOXES[0].position + Vector2(56, 60)
+	var slot: Vector2 = main.Boxes.list(0).position + Vector2(56, 60)
 	_touch(main.view.camera.screen_to_ground(slot), true, 2)
 	_drag(Vector2(6.8, 5.2), 2)
 	await _picture("in-the-hand", [Vector2(9.5, 4.2), Vector2(6.8, 5.2)])

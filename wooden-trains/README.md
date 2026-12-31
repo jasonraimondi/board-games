@@ -6,13 +6,21 @@ It is a Godot game in GDScript alone, for fingers only.
 
 ## Pieces
 
-The boxes beside the trains hold a switch, a bridge, a tree and a house. Drag one onto the table; to put it away, hold it until it lifts and drag it back.
+The boxes beside the trains hold all pieces that a finger does not draw. The two tabs at the top choose between track toys and what stands beside the track. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. To put a piece away, hold it until it lifts and drag it back into any box.
 
-- **Switch:** the green arrow shows the way that a train will take. A tap changes it. A switch that is joined to nothing turns instead, like every loose piece. A train that comes from a branch sets the switch itself.
-- **Bridge:** another track, and a train on it, can pass below the deck.
-- **Crossing:** draw a straight line across a straight piece. Only one train at a time goes over it, unless crashes are on.
+**Into track that is already there:** drop a toy, or a piece that you lifted, onto the track. If its ends fit, it takes the place of the pieces below it and the line stays joined. Before the finger lifts, a frame shows where the piece will lie, the pieces that will go are pale, and yellow rings mark the joints. A piece with a train on it stays. Where nothing fits, the toy lands on the floor beside the track.
 
-`kinds.gd` has the shape of every piece, and `layout.gd` what lies where.
+- **Left and right switch:** the green arrow shows the way that a train will take. A tap changes it. A switch that is joined to nothing turns instead, like every loose piece. A train that comes from a branch sets the switch itself. The branch goes to the side of the track on which the finger is. So each of the two switches goes into a line in both directions: for a branch on the same side that leaves the other way, take the other switch.
+- **Y switch and switch with three ways:** a tap goes on to the next way. Along a line, half a cell further turns the one with three ways around. The Y has no straight way, so it goes onto a curve or an open end, not into a straight line.
+- **Cross:** one piece with four ends and red corners. Drop it onto a straight, and draw a new track out of its open sides, or draw a line over it. On a curve or a bend, where no other track can go through, it goes to the nearest straight.
+- **Crossing:** a line that is drawn across a straight also crosses it, without a cross. These are two straights, and a finger lifts one at a time.
+- **Bridge:** another track, and a train on it, can pass below the deck. Dropped onto a line, it goes into one that runs its own way, and over one that runs across. A tap turns a loose bridge.
+- **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
+- **End stop:** a train stops at its beam and goes back.
+
+Only one train at a time goes over a cross or a crossing, unless crashes are on.
+
+`kinds.gd` has the shape of every piece, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.ALL`, its mesh to `Shapes.piece()`, and its name to a group.
 
 ## Trains that meet
 

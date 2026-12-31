@@ -2,6 +2,7 @@ extends Node3D
 
 ## Draws the table from the state of the game. It decides nothing.
 
+const Boxes := preload("res://boxes.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -14,8 +15,12 @@ const PICTURE := 4
 const RAISED := ["bridge", "end_stop", "tunnel", "road", "station", "tree", "house"]
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2"]
-## How large a piece is in a toy box. A bridge is pressed together, so that its shape can still be seen.
-const TOY_SIZES := {"cross": Vector3.ONE * 0.8, "switch_right": Vector3.ONE * 0.44, "bridge": Vector3(0.185, 0.5, 0.5), "tree": Vector3.ONE, "house": Vector3.ONE * 0.55}
+## The most of a toy box that a toy fills, in cells of the first zoom, and how it is on a tab.
+const TOY_ROOM := Vector2(0.92, 0.98)
+const TAB_ROOM := Vector2(0.42, 0.5)
+## So long that it is pressed together in a box, or its shape could not be seen.
+const PRESSED := {"bridge": Vector3(0.4, 1, 1)}
+const BOX_FLOOR := Color("7c5429")
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
 ## A piece in the hand is drawn this much larger, and so is its shadow.
@@ -46,6 +51,9 @@ var _ground: MeshInstance3D
 var _tray := Node3D.new()
 var _box_places: Array[Vector2] = []
 var _boxes: Array[Rect2] = []
+## By box and group: {shade, toys}, where each toy is its node and the place of that on the middle of the tray.
+var _toy_boxes := []
+var _toys_shown := []
 var _shown := []
 var _picture := SubViewport.new()
 var _picture_eye := TableCamera.new()
@@ -179,26 +187,73 @@ func add_boxes(on_screen: Array[Rect2]) -> void:
 	for place in on_screen:
 		_box_places.append(_add_box(place))
 
-## Boxes with a picture of each of these kinds, one below the other.
-func add_toy_boxes(on_screen: Array[Rect2], kinds: Array) -> void:
-	for place in on_screen:
-		_add_box(place)
-		for i in kinds.size():
-			var toy := _flat(Shapes.piece(kinds[i]))
-			var slot := place.position + place.size * Vector2(0.5, (i + 0.5) / kinds.size())
-			var size: Vector3 = TOY_SIZES[kinds[i]]
-			# The middle of the piece, and not of its first cell, belongs in the middle of its place.
-			var middle: Vector2 = camera.screen_to_ground(slot) - camera.middle + (_origin(kinds[i], 0) - Kinds.middle(kinds[i], 0)) * Vector2(size.x, size.z)
-			toy.position = Vector3(middle.x, 0.1, middle.y)
-			toy.scale = size
-			toy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_tray.add_child(toy)
+## Each has all toys of all groups. show_toys() decides which are seen.
+func add_toy_boxes() -> void:
+	var list := Boxes.list(0)
+	var in_list := Shapes.wood()
+	in_list.shader = Shapes.clipped(in_list.shader)
+	in_list.set_shader_parameter("list", Vector2(1 - (list.end.y - 6) / TableCamera.SCREEN.y * 2, 1 - (list.position.y + 3) / TableCamera.SCREEN.y * 2))
+	for box in Boxes.PLACES.size():
+		_add_box(Boxes.PLACES[box])
+		_add_plate(Rect2(Boxes.list(box).position - Vector2(0, 3), Vector2(Boxes.list(box).size.x, 6)), Shapes.GROOVE)
+		var groups := []
+		for group in Boxes.GROUPS.size():
+			var tab := Boxes.tab(box, group)
+			_add_toy(Boxes.GROUPS[group][0], TAB_ROOM).position += _on_tray(tab.get_center()) + Vector3(0, 0.05, 0)
+			var toys: Array = Boxes.GROUPS[group].map(func(kind):
+				var toy := _add_toy(kind, TOY_ROOM)
+				toy.material_override = in_list
+				return [toy, toy.position])
+			groups.append({"shade": _add_plate(tab.grow_individual(-6, -6, -6, 0), BOX_FLOOR.darkened(0.45)), "toys": toys})
+		_toy_boxes.append(groups)
+
+func show_toys(boxes: Boxes) -> void:
+	var now := [boxes.shown, boxes.slid]
+	if now == _toys_shown:
+		return
+	_toys_shown = now.duplicate(true)
+	for box in _toy_boxes.size():
+		var list := Boxes.list(box)
+		for group in _toy_boxes[box].size():
+			var is_shown: bool = boxes.shown[box] == group
+			_toy_boxes[box][group].shade.visible = not is_shown
+			var toys: Array = _toy_boxes[box][group].toys
+			for i in toys.size():
+				var middle := Vector2(list.get_center().x, list.position.y + (i + 0.5) * Boxes.TOY_HEIGHT - boxes.slid[box])
+				toys[i][0].visible = is_shown and absf(middle.y - list.get_center().y) < (list.size.y + Boxes.TOY_HEIGHT) / 2
+				toys[i][0].position = toys[i][1] + _on_tray(middle)
+
+## A toy that is made to fit into this room, with its middle, as it is seen, on the middle of the tray.
+func _add_toy(kind: String, room: Vector2) -> MeshInstance3D:
+	var toy := _flat(Shapes.piece(kind))
+	var size: Vector3 = PRESSED.get(kind, Vector3.ONE)
+	var bounds := toy.mesh.get_aabb()
+	var seen := Vector2(bounds.size.x * size.x, bounds.size.z * size.z * cos(TableCamera.TILT) + bounds.size.y * size.y * sin(TableCamera.TILT))
+	size *= minf(1, minf(room.x / seen.x, room.y / seen.y))
+	var middle := bounds.get_center() * size
+	toy.scale = size
+	toy.position = Vector3(-middle.x, 0.1, middle.y * tan(TableCamera.TILT) - middle.z)
+	toy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tray.add_child(toy)
+	return toy
+
+func _on_tray(on_screen: Vector2) -> Vector3:
+	var place := (camera.screen_to_ground(on_screen) - camera.middle) / camera.zoomed_out()
+	return Vector3(place.x, 0, place.y)
+
+func _add_plate(place: Rect2, color: Color) -> MeshInstance3D:
+	var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
+	var node := _flat(Shapes.box(Vector3(size.x, 0.01, size.y), color))
+	node.position = _on_tray(place.get_center()) + Vector3(0, 0.105, 0)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tray.add_child(node)
+	return node
 
 func _add_box(place: Rect2) -> Vector2:
 	_boxes.append(place)
 	var middle := camera.screen_to_ground(place.get_center()) - camera.middle
 	var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
-	for part in [[Vector3(size.x, 0.12, size.y), Shapes.GROOVE, -0.02], [Vector3(size.x - 0.12, 0.01, size.y - 0.12), Color("7c5429"), 0.1]]:
+	for part in [[Vector3(size.x, 0.12, size.y), Shapes.GROOVE, -0.02], [Vector3(size.x - 0.12, 0.01, size.y - 0.12), BOX_FLOOR, 0.1]]:
 		var node := _flat(Shapes.box(part[0], part[1]))
 		node.position = Vector3(middle.x, part[2], middle.y)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -348,10 +403,12 @@ func _set_poses(shapes: Dictionary, poses: Dictionary) -> void:
 		for i in shown.size():
 			many.set_instance_transform(i, shown[i])
 		many.visible_instance_count = shown.size()
+		# An empty one still costs time.
+		shapes[shape].visible = shown.size() > 0
 
 ## From the corner of a piece's first cell to the origin of its mesh.
 static func _origin(shape: String, turn: int) -> Vector2:
-	return Kinds.middle(shape, turn) if shape == "house" else Vector2(0.5, 0.5)
+	return Kinds.middle(shape, turn) if Kinds.ALL.has(shape) and Kinds.ALL[shape].ends.is_empty() else Vector2(0.5, 0.5)
 
 static func _lone_train(middle: Vector2) -> Array[Transform2D]:
 	var cars: Array[Transform2D] = []

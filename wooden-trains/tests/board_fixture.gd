@@ -35,6 +35,18 @@ func subscribe_touch() -> void:
 func terminate_application() -> void:
 	quits += 1
 
+## Slides and turns a toy box until this toy is in the middle of its list, or as near as it goes, and returns its place there.
+static func slot(boxes: RefCounted, kind: String, box := 0) -> Vector2:
+	var list: Rect2 = boxes.list(box)
+	for group in boxes.GROUPS.size():
+		var number: int = boxes.GROUPS[group].find(kind)
+		if number >= 0:
+			var place: float = (number + 0.5) * boxes.TOY_HEIGHT
+			boxes.shown[box] = group
+			boxes.slid[box] = clampf(place - list.size.y / 2, 0, maxf(0, boxes.GROUPS[group].size() * boxes.TOY_HEIGHT - list.size.y))
+			return Vector2(list.get_center().x, list.position.y + place - boxes.slid[box])
+	return Vector2.INF
+
 ## Each contact is [id, phase, x, y], and the glyph of a Piece. Board also reports a finger as type 1.
 func report(contacts: Array) -> void:
 	on_contacts.emit(contacts.map(func(contact): return {"contact_id": contact[0], "phase_id": contact[1], "x": float(contact[2]),

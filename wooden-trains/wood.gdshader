@@ -12,15 +12,29 @@ uniform float is_varied = 0.0;
 
 varying float tint;
 
+#ifdef IN_BOX
+// From where to where the list of a toy box is seen. The screen goes from -1 at the bottom to 1 at the top.
+uniform vec2 list;
+varying float on_screen;
+#endif
+
 void vertex() {
 	vec3 mixed = fract(MODEL_MATRIX[3].xzx * vec3(0.1031, 0.1030, 0.0973));
 	mixed += dot(mixed, mixed.yzx + 33.33);
 	vec2 chance = fract((mixed.xx + mixed.yz) * mixed.zy) * is_varied;
 	UV = UV / GRAIN_SIZE + chance;
 	tint = 1.0 + (chance.x - 0.5 * is_varied) * 0.14;
+#ifdef IN_BOX
+	on_screen = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).y * abs(PROJECTION_MATRIX[1][1]);
+#endif
 }
 
 void fragment() {
+#ifdef IN_BOX
+	if (on_screen < list.x || on_screen > list.y) {
+		discard;
+	}
+#endif
 	vec3 wood = texture(grain, UV).rgb;
 	float depth = 0.55 * wood.r + 0.25 * wood.b + 0.3 * wood.g;
 	float paint = UV2.x * (1.0 - smoothstep(0.82, 0.92, UV2.y * 0.6 + wood.r * 0.8));

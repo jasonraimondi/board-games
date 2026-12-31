@@ -1,5 +1,6 @@
 extends Node2D
 
+const Boxes := preload("res://boxes.gd")
 const Feel := preload("res://feel.gd")
 const Follow := preload("res://follow.gd")
 const Hands := preload("res://hands.gd")
@@ -15,9 +16,8 @@ const View := preload("res://view.gd")
 ## Board draws its settings button here.
 const KEPT := Rect2(1824, 16, 80, 80)
 const BOXES: Array[Rect2] = [Rect2(8, 400, 112, 280), Rect2(1800, 400, 112, 280)]
-## Beside the boxes of the trains. Each holds the pieces below, from top to bottom.
-const TOY_BOXES: Array[Rect2] = [Rect2(128, 300, 112, 480), Rect2(1680, 300, 112, 480)]
-const TOYS := ["cross", "switch_right", "bridge", "tree", "house"]
+## Beside the boxes of the trains.
+const TOY_BOXES := Boxes.PLACES
 const EXIT := Rect2(1800, 976, 112, 88)
 const SHOW_ALL := Rect2(8, 976, 112, 88)
 const TAKE_BACK := Rect2(8, 872, 112, 88)
@@ -34,6 +34,7 @@ const MENU := {
 const NO_TOUCH := ["Board cannot read touches.", "The game closes in 15 seconds."]
 
 var hands := Hands.new()
+var boxes := Boxes.new()
 var view: View
 var speed: Speed
 var follow := Follow.new()
@@ -79,7 +80,7 @@ func _ready() -> void:
 	view = View.new()
 	add_child(view)
 	view.add_boxes(BOXES)
-	view.add_toy_boxes(TOY_BOXES, TOYS)
+	view.add_toy_boxes()
 	view.camera.show_all(_cells())
 	var settings := ConfigFile.new()
 	settings.load(Sound.path)
@@ -174,6 +175,7 @@ func _drop_touches() -> void:
 
 func _drop_fingers() -> void:
 	hands.drop()
+	boxes.drop()
 	places.clear()
 	landed.clear()
 	resting.clear()
@@ -239,12 +241,17 @@ func _is_in_box(at: Vector2) -> bool:
 	return (BOXES + TOY_BOXES).any(func(box): return box.has_point(at))
 
 func _take_toy(finger: int, at: Vector2) -> void:
-	var ground := view.camera.screen_to_ground(at)
-	for box in TOY_BOXES:
-		if box.has_point(at):
-			hands.bring(finger, TOYS[int((at.y - box.position.y) / box.size.y * TOYS.size())], ground)
-			return
-	hands.carry(finger, ground)
+	boxes.down(finger, at)
+	if not boxes.has(finger):
+		hands.carry(finger, view.camera.screen_to_ground(at))
+
+## Returns whether the finger is still busy in a toy box.
+func _slide_toys(finger: int, at: Vector2) -> bool:
+	if boxes.has(finger):
+		var kind := boxes.move(finger, at)
+		if kind:
+			hands.bring(finger, kind, view.camera.screen_to_ground(at))
+	return boxes.has(finger)
 
 ## The touches that are one palm with a new touch at this place, or nothing.
 func _palm_with(at: Vector2) -> Array:
@@ -284,6 +291,8 @@ func _move(finger: int, at: Vector2) -> void:
 		return
 	var before: Vector2 = places[finger]
 	places[finger] = at
+	if _slide_toys(finger, at):
+		return
 	if resting.has(finger) and at.distance_to(landed[finger].at) > Feel.REST_WIDTH:
 		resting.erase(finger)
 	if finger in pair:
@@ -377,6 +386,7 @@ static func _room(at: Vector2, ahead: Vector2) -> float:
 
 func _let_go(finger: int) -> void:
 	places.erase(finger)
+	boxes.let_go(finger)
 	landed.erase(finger)
 	resting.erase(finger)
 	palm.erase(finger)
@@ -386,6 +396,7 @@ func _let_go(finger: int) -> void:
 func _up(finger: int, at: Vector2) -> void:
 	if places.has(finger):
 		places[finger] = at
+		_slide_toys(finger, at)
 		if _rests_while_following(finger):
 			hands.floor_moved(finger, view.camera.screen_to_ground(at))
 		hands.move(finger, view.camera.screen_to_ground(at))
@@ -406,6 +417,7 @@ func _button_at(at: Vector2) -> String:
 	all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
 	if not speed:
 		all.merge(Follow.buttons(hands.trains))
+		all.merge(Boxes.buttons())
 	if cleared and not speed:
 		all["take back"] = TAKE_BACK
 	for button in all:
@@ -459,6 +471,8 @@ func _press(button: String) -> void:
 		_:
 			if speed and button.begins_with("setting "):
 				speed.choose(int(button.trim_prefix("setting ")))
+			elif button.begins_with("tab "):
+				boxes.press(button)
 			elif button.begins_with("follow "):
 				_press_follow(int(button.trim_prefix("follow ")))
 	queue_redraw()
@@ -483,6 +497,7 @@ func _process(delta: float) -> void:
 	if not speed:
 		_follow(minf(delta, 0.05))
 	sound.follow(active, delta, speed == null)
+	view.show_toys(boxes)
 	view.present(active, speed == null)
 
 func _draw() -> void:

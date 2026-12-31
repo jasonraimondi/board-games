@@ -74,6 +74,12 @@ static func wood(is_varied := false) -> ShaderMaterial:
 	material.set_shader_parameter("is_varied", 1.0 if is_varied else 0.0)
 	return material
 
+## The shader of the toys for those in a toy box, of which only the part in the list is seen.
+static func clipped(shader: Shader) -> Shader:
+	var found := Shader.new()
+	found.code = shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define IN_BOX")
+	return found
+
 static func floorboards() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://floor.gdshader")
@@ -403,7 +409,7 @@ static func frame(kind: String) -> ArrayMesh:
 	var shape := new()
 	var cells: Array = Kinds.ALL[kind].cells
 	for cell in cells:
-		var middle: Vector2 = Vector2(cell) - (Kinds.ALL[kind].middle if kind == "house" else Vector2.ZERO)
+		var middle: Vector2 = Vector2(cell) - (Kinds.ALL[kind].middle if Kinds.ALL[kind].ends.is_empty() else Vector2.ZERO)
 		for step in Kinds.STEPS:
 			if cell + step not in cells:
 				var out := Vector2(step)

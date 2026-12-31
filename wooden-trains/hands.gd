@@ -66,7 +66,12 @@ func drop_of(finger: int) -> Dictionary:
 	var it: Dictionary = held[finger]
 	if it.at.distance_to(it.from) < Feel.START:
 		return {"place": it.piece, "take": [], "put": [], "joins": []}
-	return Laying.drop(layout, it.piece, it.at + it.aside, it.known, it.id, it.grip)
+	# Asked several times in every frame, and a finger often rests.
+	var asked := [it.at, layout.version, layout.busy.keys(), layout.loose_trains.duplicate()]
+	if it.get("asked") != asked:
+		it.asked = asked
+		it.drop = Laying.drop(layout, it.piece, it.at + it.aside, it.known, it.id, it.grip)
+	return it.drop
 
 ## Where the middle of a held piece is when it is turned this way.
 func middle_in_hand(finger: int, turn: int) -> Vector2:

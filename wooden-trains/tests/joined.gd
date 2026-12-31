@@ -156,17 +156,16 @@ func _lift_the_bridge() -> void:
 	_touch(ENDED, finger, _seen(Vector2(7.0, 0.5)))
 
 func _slot(kind: String) -> Vector2:
-	var box: Rect2 = main.TOY_BOXES[0]
-	return box.position + box.size * Vector2(0.5, (main.TOYS.find(kind) + 0.5) / main.TOYS.size())
+	return Fixture.slot(main.boxes, kind)
 
 func _sounds() -> void:
 	var layout: RefCounted = main.hands.layout
 	var x := 500
-	for kind in main.TOYS:
+	for kind in ["switch_left", "bridge", "station", "tree", "house"]:
 		x += 200
 		check.same(_hear(_drag.bind(_slot(kind), Vector2(x, 300))), ["click", "knock"], "a %s from the box sounds like other pieces" % kind)
-	check.same(layout.pieces.size(), main.TOYS.size(), "and lies on the table")
-	check.same(_hear(_drag.bind(_slot("house"), _slot("tree"))), ["knock"], "one that is put back knocks")
+	check.same(layout.pieces.size(), 5, "and lies on the table")
+	check.same(_hear(_drag.bind(_slot("house"), main.BOXES[0].get_center())), ["knock"], "one that is put back knocks")
 	main.hands.clear()
 	var id: int = layout.put("switch_right", Vector2i(6, 5), 0)
 	check.same([_hear(func(): _tap(_seen(Vector2(6.5, 5.5)))), layout.pieces[id].turn], [["click"], 1], "a tap that turns a switch clicks")

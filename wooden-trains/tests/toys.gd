@@ -1,7 +1,8 @@
 extends SceneTree
 
-## The boxes of switches, bridges, trees and houses on the screen, with Board's touches, and what the table shows of them.
+## The boxes of track toys and of what stands beside the track on the screen, with Board's touches, and what the table shows of them.
 
+const Boxes := preload("res://boxes.gd")
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Kinds := preload("res://kinds.gd")
@@ -36,10 +37,13 @@ func _run() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	_boxes()
+	_slide()
+	_tabs()
 	_bring_each()
 	_four_at_once()
 	_ways_are_seen()
 	_crossing_is_seen()
+	_what_goes_is_seen()
 	_bridge_is_found()
 	DirAccess.remove_absolute(Saved.path)
 	check.finish(self, "Toys")
@@ -72,8 +76,7 @@ func _seen(place: Vector2, height := 0.0) -> Vector2:
 	return main.view.camera.unproject_position(Vector3(place.x, height, place.y))
 
 func _slot(kind: String, side := 0) -> Vector2:
-	var box: Rect2 = main.TOY_BOXES[side]
-	return box.position + box.size * Vector2(0.5, (main.TOYS.find(kind) + 0.5) / main.TOYS.size())
+	return Fixture.slot(main.boxes, kind, side)
 
 func _bring(kind: String, to: Vector2, side := 0) -> void:
 	var finger := _down(_slot(kind, side))
@@ -93,13 +96,60 @@ func _boxes() -> void:
 	var others: Array = main.BOXES + [main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.KEPT] + FOLLOW
 	for box in main.TOY_BOXES:
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(box) and not others.any(func(other): return box.intersects(other)), "%s covers no button and no other box" % box)
-	check.yes(main.TOY_BOXES[0].size.y / main.TOYS.size() >= 96, "each piece has a place of 26 mm")
+	check.yes(Boxes.TOY_HEIGHT >= 110 and Boxes.TAB_HEIGHT >= 70, "each toy has a place of 31 mm, and the tabs 20 mm")
+	check.same(Boxes.GROUPS[0].slice(0, 2), ["switch_left", "switch_right"], "the two switches lie side by side")
+	var all: Array = Boxes.GROUPS[0] + Boxes.GROUPS[1]
+	check.same(Kinds.ALL.keys().filter(func(kind): return all.count(kind) != (0 if kind in Kinds.LINES else 1)), [], "every piece that nobody can draw lies in the boxes once")
+
+## What a finger in the list does: up and down slides it, and out at the side takes a toy.
+func _slide() -> void:
+	var list := Boxes.list(0)
+	var from := list.position + Vector2(56, 300)
+	var finger := _down(from)
+	_wait(500)
+	check.same([main.hands.held, main.boxes.slid], [{}, [0.0, 0.0]], "a finger that rests in a box takes nothing")
+	for i in 11:
+		_touch(MOVED, finger, from - Vector2(0, i * 20))
+	check.same([main.hands.held, main.boxes.slid], [{}, [200.0, 0.0]], "a finger that goes up slides its own list along")
+	_touch(MOVED, finger, from - Vector2(0, 9000))
+	var end: float = Boxes.GROUPS[0].size() * Boxes.TOY_HEIGHT - list.size.y
+	check.same([main.boxes.slid[0], main.hands.held], [end, {}], "and no further than the last toy, also if the finger leaves the box above it")
+	_touch(ENDED, finger, from)
+	main.boxes.slid[0] = end
+	finger = _down(Vector2(from.x, list.end.y - 30))
+	for step in [Vector2(3, 40), Vector2(10, 80), Vector2(90, 90)]:
+		_touch(MOVED, finger, Vector2(from.x, list.end.y - 30) + step)
+	check.same(main.hands.held.values().map(func(held): return held.piece.kind), [Boxes.GROUPS[0].back()], "one that leaves at the side takes the toy that it came down on, although it slid the list before")
+	_touch(CANCELED, finger, Vector2.ZERO)
+	main.boxes.slid[0] = 0.0
+	finger = _down(from)
+	_touch(MOVED, finger, from + Vector2(20, 6))
+	check.same(main.hands.held.values().map(func(held): return held.piece.kind), [Boxes.GROUPS[0][2]], "one that starts to the side takes it at once")
+	_touch(ENDED, finger, from + Vector2(20, 6))
+	check.same(_lying(), [], "and puts it back inside the box")
+	var seen: Array = main.view._toy_boxes[0][0].toys.map(func(toy): return toy[0].visible)
+	check.same(seen, range(10).map(func(i): return i < 4), "only the toys in the list are drawn, and one is cut off to show that there are more")
+
+func _tabs() -> void:
+	for box in 2:
+		_tap(Boxes.tab(box, 1).get_center())
+		check.same([main.boxes.shown[box], main.boxes.shown[1 - box]], [1, 0], "a tap on a tab shows its group, in this box alone")
+		check.same(main.view._toy_boxes[box].map(func(group): return group.toys.any(func(toy): return toy[0].visible)), [false, true], "and hides the other")
+		_tap(Boxes.tab(box, 1).get_center())
+		check.same(main.boxes.shown[box], 0, "a second tap brings back the first group")
+	main.boxes.press("tab 0 1")
+	var finger := _down(Boxes.list(0).end - Vector2(56, 20))
+	_touch(MOVED, finger, _seen(Vector2(8, 5)))
+	_touch(ENDED, finger, _seen(Vector2(8, 5)))
+	check.same(_lying(), [], "an empty place in a box gives nothing")
+	main.boxes.press("tab 0 0")
 
 func _bring_each() -> void:
 	for side in 2:
-		for kind in main.TOYS:
+		for kind in Boxes.GROUPS[0] + Boxes.GROUPS[1]:
 			var finger := _down(_slot(kind, side))
-			check.same([main.hands.held.size(), main.hands.landing(main.hands.held.keys()[0]).get("kind"), main.view._outline.values().all(func(many): return many.multimesh.visible_instance_count == 0)], [1, kind, true], "a touch in the box takes a %s, with no landing place there" % kind)
+			_touch(MOVED, finger, _slot(kind, side) + Vector2(20, 0))
+			check.same([main.hands.held.size(), main.hands.landing(main.hands.held.keys()[0]).get("kind"), main.view._outline.values().all(func(many): return many.multimesh.visible_instance_count == 0)], [1, kind, true], "a finger that pulls in the box takes a %s, with no landing place there" % kind)
 			_touch(MOVED, finger, _seen(Vector2(8.2, 5.4)))
 			check.same([_count(main.view._held, kind), _count(main.view._outline, kind)], [1, 1], "it is seen in the hand, with an outline where it lands")
 			_touch(ENDED, finger, _seen(Vector2(8.2, 5.4)))
@@ -121,12 +171,13 @@ func _four_at_once() -> void:
 	var fingers := range(4).map(func(i): return next_id + 1 + i)
 	next_id += 4
 	var goals := [Vector2(4.5, 2.5), Vector2(11.5, 2.5), Vector2(4.5, 8.5), Vector2(11, 8.5)]
-	var starts := range(4).map(func(i): return _slot(main.TOYS[i], i % 2))
+	var starts := [_slot("cross", 0), _slot("tree", 1), _slot("switch_left", 0), _slot("house", 1)]
+	starts[0] = starts[2] + Vector2(0, 2 * Boxes.TOY_HEIGHT)
 	for step in [[BEGAN, starts], [MOVED, goals.map(_seen)], [ENDED, goals.map(_seen)]]:
 		_frame(range(4).map(func(i): return [fingers[i], step[0], step[1][i].x, step[1][i].y]))
 	var kinds := _lying().map(func(piece): return piece.kind)
 	kinds.sort()
-	check.same(kinds, ["bridge", "cross", "switch_right", "tree"], "four people bring four pieces at once")
+	check.same(kinds, ["cross", "house", "switch_left", "tree"], "four people bring four pieces at once")
 	_clear()
 	_bring("house", Vector2(11, 8.5))
 	var before: int = _lying()[0].turn
@@ -171,6 +222,16 @@ func _crossing_is_seen() -> void:
 	_wait(Feel.HOLD_TIME + 2 * FRAME)
 	check.same([_count(main.view._track, "crossing"), _count(main.view._track, "straight"), _count(main.view._held, "straight")], [0, 9, 1], "and as a straight once the other is in the hand")
 	_touch(CANCELED, finger, Vector2.ZERO)
+	_clear()
+
+func _what_goes_is_seen() -> void:
+	for x in range(3, 13):
+		main.hands.layout.put("straight", Vector2i(x, 5), 0)
+	var finger := _down(_slot("switch_left"))
+	_touch(MOVED, finger, _seen(Vector2(8, 5.3)))
+	check.same([_count(main.view._track, "straight"), _count(main.view._preview, "straight"), _count(main.view._outline, "switch_left"), main.view._marks.multimesh.visible_instance_count], [8, 2, 1, 2], "below a switch in the hand, the two straights that will go are pale, in an outline with a ring at both joints")
+	_touch(ENDED, finger, _seen(Vector2(8, 5.3)))
+	check.same([_count(main.view._track, "straight"), _count(main.view._preview, "straight"), _count(main.view._track, "switch_left")], [8, 0, 1], "and then the switch lies there")
 	_clear()
 
 func _bridge_is_found() -> void:
