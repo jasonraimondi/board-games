@@ -45,6 +45,8 @@ class Train:
 	var decks := {}
 	## Only after a crash: the seconds until it lies still, and where its cars were and how high.
 	var tumbles := 0.0
+	## How far it has driven, less after it went back, for the picture alone.
+	var gone := 0.0
 	var fell_from: Array[Transform2D] = []
 	var fell_heights: Array[Vector2] = []
 
@@ -466,6 +468,7 @@ func _drive(train: Train, delta: float) -> void:
 	var room := minf(maxf(0, way.room - (Feel.KEEP_OFF if keeps_off else 0.0)), to_middle)
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
+	train.gone += step * train.way
 	if train.way > 0:
 		_forward(train, step)
 	else:

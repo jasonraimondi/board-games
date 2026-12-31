@@ -637,6 +637,7 @@ func _process(delta: float) -> void:
 	active.walkers.advance(minf(delta, 0.05), _pointers())
 	active.cars.advance(minf(delta, 0.05), active.waiting())
 	active.mills.advance(minf(delta, 0.05))
+	active.motion.advance(minf(delta, 0.05))
 	if not speed:
 		_follow(minf(delta, 0.05))
 	if speed or follow.hides:

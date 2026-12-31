@@ -165,6 +165,7 @@ func _is_taken(cell: Vector2i, by: Layout.Car) -> bool:
 func _drive(car: Layout.Car, delta: float) -> void:
 	if car.turned > 0:
 		car.turned += Feel.CAR_SPEED * delta / (PI * Lanes.ASIDE)
+		car.gone += Feel.CAR_SPEED * delta
 		if car.turned >= 1:
 			_come_back(car)
 		return
@@ -182,7 +183,9 @@ func _drive(car: Layout.Car, delta: float) -> void:
 				_turn_round(car)
 		return
 	car.waits = 0
-	car.at += minf(room, car.speed * delta)
+	var step := minf(room, car.speed * delta)
+	car.at += step
+	car.gone += step
 	var length := Lanes.length(car.from, car.to)
 	if car.at > length:
 		car.behind = car.cell

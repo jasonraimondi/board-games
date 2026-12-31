@@ -10,6 +10,7 @@ const Kinds := preload("res://kinds.gd")
 const Lanes := preload("res://lanes.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
+const Motion := preload("res://motion.gd")
 const Paint := preload("res://paint.gd")
 const Shapes := preload("res://shapes.gd")
 const Sizes := preload("res://sizes.gd")
@@ -35,6 +36,10 @@ const IN_BOX := {"drawbridge": "drawbridge 1"}
 const BOX_FLOOR := Color("7c5429")
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
+## These have lamps that blink while they are closed.
+const CROSSINGS := ["road", "level"]
+## In cells, so that the wagons of a train do not rock in step.
+const WAGONS_APART := 0.6
 ## How far a toy that walks leans with each step, and how high it hops.
 const SWING := 0.1
 const SWING_HOP := 0.05
@@ -52,8 +57,11 @@ var camera := TableCamera.new()
 var sun := DirectionalLight3D.new()
 ## 0 to 4. Each keeps the savings of the ones before it.
 var setting := 0
+## Holds still, in a hand and in a box. The other two have the clock.
 var _painted := Shapes.wood()
+var _alive := Shapes.wood()
 var _lying := Shapes.wood(true)
+var _smoky := ShaderMaterial.new()
 var _pale := Shapes.pale()
 var _track := {}
 var _preview := {}
@@ -91,6 +99,12 @@ var _sails: MultiMeshInstance3D
 var _mills := {}
 ## The poses of all sails, on the table and in a hand, that were drawn last.
 var _sails_shown := []
+## By shape of a level crossing, the ids of those that are drawn, and the ids of all that were closed when they were drawn last.
+var _crossings := {}
+var _closed := []
+var _smoke: MultiMeshInstance3D
+var _smoke_of: Motion
+var _puffs_shown := 0
 var _picture := SubViewport.new()
 var _picture_eye := TableCamera.new()
 var _backdrop := MeshInstance3D.new()
@@ -111,7 +125,7 @@ func _ready() -> void:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in Kinds.LINES or kind.begins_with("street")
 		# The grain comes from the place, so it would run over a toy that walks.
-		_track[kind] = _many(Shapes.piece("tower") if kind == "windmill" else mesh, _painted if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED + ["level"] else FLAT)
+		_track[kind] = _many(Shapes.piece("tower") if kind == "windmill" else mesh, _alive if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED + ["level"] else FLAT, kind in Scenery.WALKERS or kind in CROSSINGS)
 		if kind != "crossing":
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -122,8 +136,12 @@ func _ready() -> void:
 			_held[kind] = _many(_track[kind].multimesh.mesh, _painted, 16, STANDING)
 	for part in PARTS:
 		_track[part] = _many(Shapes.piece(part), _lying, 16, STANDING)
-	_drivers = _many(Shapes.piece("car"), _painted, 16, STANDING)
+	_drivers = _many(Shapes.piece("car"), _alive, 16, STANDING, true)
 	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
+	_smoky.shader = preload("res://smoke.gdshader")
+	_smoke = _many(QuadMesh.new(), _smoky, Motion.PUFFS, STANDING)
+	_smoke.multimesh.mesh.size = Vector2(2, 2)
+	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var plain := Shapes.painted()
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_marks = _many(Shapes.mark(), plain, 32, STANDING)
@@ -163,10 +181,11 @@ func _flat(mesh: Mesh) -> MeshInstance3D:
 	node.layers = FLAT
 	return node
 
-func _many(mesh: Mesh, material: Material, most: int, layer: int) -> MultiMeshInstance3D:
+func _many(mesh: Mesh, material: Material, most: int, layer: int, has_extra := false) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = MultiMesh.new()
 	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	node.multimesh.use_colors = has_extra
 	node.multimesh.mesh = mesh
 	node.multimesh.instance_count = most
 	node.multimesh.visible_instance_count = 0
@@ -340,7 +359,7 @@ func _follow_camera() -> void:
 	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(TRAY_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_drivers, _sails, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_drivers, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -361,6 +380,7 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_show_track(hands)
 	_show_walkers(hands)
 	_show_drivers(hands)
+	_show_motion(hands.motion)
 	_sails_shown = _mills.keys().map(func(id): return _mills[id] * Scenery.sails(hands.mills.angle(id)))
 	_show_held(hands)
 	_set_poses({"sails": _sails}, {"sails": _sails_shown})
@@ -370,7 +390,7 @@ func present(hands: Hands, with_boxes := true) -> void:
 		if train.tumbles > 0:
 			_show_tumble(train)
 			continue
-		_show_train(hands.trains.cars(train), train.color, 0.0, _painted, Transform3D.IDENTITY, hands.trains.heights(train))
+		_show_train(hands.trains.cars(train), train.color, 0.0, _alive, Transform3D.IDENTITY, hands.trains.heights(train), 0.0, train.gone)
 	for finger in hands.carried:
 		var held: Dictionary = hands.carried[finger]
 		_show_train(_lone_train(held.at, held.get("train", Trains.Train.new())), held.color, LIFTED, _painted)
@@ -425,6 +445,8 @@ func _show_track(hands: Hands) -> void:
 	_shown = now
 	var lying := []
 	_mills.clear()
+	_crossings.clear()
+	_closed = [-1]
 	for id in hands.layout.pieces:
 		if not leaving.has(id) and not hands.layout.walkers.has(id) and not hands.layout.cars.has(id):
 			var piece: Dictionary = hands.layout.pieces[id]
@@ -440,8 +462,11 @@ func _show_track(hands: Hands) -> void:
 					lying.append(_lies(hands, id))
 				continue
 			if piece.kind in ["straight", "road"] and _is_level(hands.layout, piece.cell, leaving):
+				_crossings.get_or_add("level", []).append(id)
 				lying.append(["level", piece.cell, piece.turn])
 				continue
+			if piece.kind == "road":
+				_crossings.get_or_add("road", []).append(id)
 			var across := hands.layout.across(id)
 			if across == 0 or leaving.has(across):
 				lying.append([_shape_of(piece), piece.cell, piece.turn])
@@ -456,21 +481,57 @@ func _show_track(hands: Hands) -> void:
 
 func _show_walkers(hands: Hands) -> void:
 	var poses := {}
+	var steps := {}
 	for id in hands.layout.walkers:
 		if not hands.fading.has(id):
 			var kind: String = hands.layout.pieces[id].kind
 			poses.get_or_add(kind, []).append(_walker_pose(hands.layout, hands.layout.walkers[id], kind))
+			steps.get_or_add(kind, []).append(_step_of(hands.layout.walkers[id]))
 	for kind in Scenery.WALKERS:
 		var now: Array = poses.get(kind, [])
 		if now != _walkers_shown.get(kind, []):
 			_walkers_shown[kind] = now
 			_set_poses({kind: _track[kind]}, poses)
+			_set_extras(_track[kind], steps.get(kind, []))
 
 func _show_drivers(hands: Hands) -> void:
-	var now := hands.layout.cars.keys().filter(func(id): return not hands.fading.has(id)).map(func(id): return driver_pose(hands.layout, hands.layout.cars[id].place()))
+	var ids := hands.layout.cars.keys().filter(func(id): return not hands.fading.has(id))
+	var now := ids.map(func(id): return driver_pose(hands.layout, hands.layout.cars[id].place()))
 	if now != _drivers_shown:
 		_drivers_shown = now
 		_set_poses({"car": _drivers}, {"car": now})
+		_set_extras(_drivers, ids.map(func(id): return _wheel_angle(hands.layout.cars[id].gone, Scenery.CAR_WHEEL * Lanes.SCALE)))
+
+func _show_motion(motion: Motion) -> void:
+	for material in [_lying, _alive]:
+		material.set_shader_parameter("clock", motion.clock)
+		material.set_shader_parameter("knocks", motion.knocks)
+	if motion.closed.keys() != _closed:
+		_closed = motion.closed.keys()
+		for shape in _crossings:
+			_set_extras(_track[shape], _crossings[shape].map(func(id): return float(motion.closed.has(id))))
+	_smoky.set_shader_parameter("clock", motion.clock)
+	if motion != _smoke_of:
+		_smoke_of = motion
+		_puffs_shown = 0
+	for i in range(maxi(_puffs_shown, motion.puffed - Motion.PUFFS), motion.puffed):
+		var puff: Dictionary = motion.puffs[i % Motion.PUFFS]
+		_smoke.multimesh.set_instance_transform(i % Motion.PUFFS, Transform3D(Vector3(puff.clock, puff.size, 0), Vector3.ZERO, Vector3.ZERO, puff.at))
+	_puffs_shown = motion.puffed
+	_smoke.multimesh.visible_instance_count = motion.puffs.size()
+	_smoke.visible = motion.puffs.size() > 0
+
+## What the wood shader calls `gone`.
+static func _set_extras(many: MultiMeshInstance3D, values: Array) -> void:
+	for i in values.size():
+		many.multimesh.set_instance_color(i, Color(1, 1, 1, 1 + values[i]))
+
+## After eight turns, all that hangs on it is as at the start.
+static func _wheel_angle(gone: float, radius: float) -> float:
+	return fposmod(gone / radius, 8 * TAU)
+
+static func _step_of(it: Layout.Walker) -> float:
+	return it.gone / Feel.WALK_STEP * PI
 
 ## A car on a road, which goes up and down over the track in a level crossing.
 static func driver_pose(layout: Layout, at: Transform2D) -> Transform3D:
@@ -492,7 +553,7 @@ static func _floor_height(layout: Layout, at: Vector2) -> float:
 
 ## Four legs rock forward and back, and two waddle from side to side.
 static func _walker_pose(layout: Layout, it: Layout.Walker, kind: String) -> Transform3D:
-	var swing := sin(it.gone / Feel.WALK_STEP * PI)
+	var swing := sin(_step_of(it))
 	var part := it.jumps / Feel.JUMP_TIME
 	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + absf(swing) * SWING_HOP * Sizes.of(kind).y + 4 * part * (1 - part) * Feel.JUMP_HOP)
 	pose.basis *= Basis(Vector3.BACK if kind in Scenery.FOUR_LEGS else Vector3.RIGHT, swing * SWING)
@@ -600,7 +661,7 @@ static func _lone_train(middle: Vector2, train := Trains.Train.new()) -> Array[T
 	return cars
 
 func _show_train(cars: Array[Transform2D], color: int, height: float, material: Material, on := Transform3D.IDENTITY,
-		heights: Array[Vector2] = [], roll := 0.0) -> void:
+		heights: Array[Vector2] = [], roll := 0.0, gone := 0.0) -> void:
 	for i in cars.size():
 		if _car_count == _cars.size():
 			var made := MeshInstance3D.new()
@@ -617,6 +678,8 @@ func _show_train(cars: Array[Transform2D], color: int, height: float, material: 
 		var pose := _pose(cars[i], height + up)
 		pose.basis *= Basis(Vector3.BACK, atan2(below.x - below.y, 2 * Trains.AXLE)) * Basis(Vector3.RIGHT, roll)
 		node.transform = on * pose
+		if material == _alive:
+			node.set_instance_shader_parameter("gone", _wheel_angle(gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
 		_car_blobs.multimesh.set_instance_transform(_car_count, on * _blob_pose(cars[i], Vector2(1.15, 0.7), 0.11 + up))
 		_car_count += 1
 

@@ -67,6 +67,8 @@ const WAY_GAP := 0.08
 const BARE := Vector2(0, 0)
 const PAINT := Vector2(1, 0)
 const WORN := Vector2(1, 1)
+## How a part moves, which the wood shader reads from CUSTOM0 with the place about which it does. The numbers are those of the shader.
+enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM}
 const ROUND := 0.035
 const TURNED_PARTS := 20
 const SMOOTH_ANGLE := 1.0
@@ -75,6 +77,10 @@ const COUPLING_HEIGHT := 0.2
 const ALONG := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 ## The middle of a car's height, where a tap on it is judged.
 const CAR_MIDDLE := 0.33
+const WHEEL_RADIUS := 0.095
+## Where smoke comes out of an engine and of a house.
+const FUNNEL := Vector3(0.23, 0.71, 0)
+const CHIMNEY := Vector3(0.42, 1.1, -0.12)
 
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -84,6 +90,9 @@ var _places_on_wood := PackedVector2Array()
 var _coats := PackedVector2Array()
 ## The coat of what is added next.
 var _coat := BARE
+var _motions := PackedFloat32Array()
+## The motion of what is added next.
+var _motion := [0.0, 0.0, 0.0, 0.0]
 
 ## The material of all toys. `is_varied` is for pieces that lie still: each gets its own part of the grain.
 static func wood(is_varied := false) -> ShaderMaterial:
@@ -92,6 +101,7 @@ static func wood(is_varied := false) -> ShaderMaterial:
 	material.set_shader_parameter("grain", preload("res://grain.png"))
 	material.set_shader_parameter("bare", WOOD)
 	material.set_shader_parameter("is_varied", 1.0 if is_varied else 0.0)
+	material.set_shader_parameter("water", Vector3(WATER.r, WATER.g, WATER.b))
 	return material
 
 ## The shader of the toys for those in a toy box, of which only the part in the list is seen.
@@ -314,6 +324,7 @@ static func end_stop() -> ArrayMesh:
 	shape._box(Vector3(0.235, 0.34, 0), Vector3(0.07, 0.15, 0.62), RED, 0.02)
 	for z in [-0.18, 0.18]:
 		shape._box(Vector3(0.235, 0.34, z), Vector3(0.076, 0.156, 0.1), CREAM, 0.02)
+	shape._ball(Vector3(0.235, 0.45, 0), 0.05, SIGNAL_STOP, LAMP)
 	return shape._finish()
 
 ## Two cells of a green hill with a rim at both openings.
@@ -325,6 +336,12 @@ static func tunnel() -> ArrayMesh:
 	shape._vault(-0.38, 1.38, 0.43, 0.49, GREEN)
 	for x in [-0.49, 1.36]:
 		shape._vault(x, x + 0.13, 0.46, 0.5, CREAM.darkened(0.12))
+	for side in [-1, 1]:
+		var foot := Vector3(0.5 + side * 0.4, 0.88, side * 0.1)
+		shape._moves(SWAY, foot)
+		for tier in [[0.04, 0.13, 0.17], [0.15, 0.1, 0.17]]:
+			shape._turned([Vector2(0, tier[0] + tier[2]), Vector2(0.02, tier[0] + tier[2] - 0.01), Vector2(tier[1], tier[0] + 0.02), Vector2(tier[1] - 0.02, tier[0]), Vector2(0, tier[0])] as Array[Vector2],
+				Transform3D(Basis.IDENTITY, foot), GREEN.darkened(0.25), 12)
 	return shape._finish()
 
 ## A solid arch over the track, as wide as twice `half`. `up` is where it begins to bend.
@@ -431,6 +448,8 @@ static func road(wide := 0.34, low := 0.015) -> ArrayMesh:
 		shape._box(sign_at + Vector3(0, 0.27, 0), Vector3(0.045, 0.54, 0.045), CREAM, 0.01)
 		for lean in [-1, 1]:
 			shape._box(sign_at + Vector3(0, 0.5, side * 0.03), Vector3(0.25, 0.055, 0.03), RED, 0.01, Basis(Vector3.BACK, lean * PI / 4))
+		shape._ball(sign_at + Vector3(-0.065, 0.34, 0.03), 0.045, SIGNAL_STOP.darkened(0.4), ALARM)
+		shape._ball(sign_at + Vector3(0.065, 0.34, 0.03), 0.045, SIGNAL_STOP.darkened(0.4), OTHER_ALARM)
 	shape._level(PackedVector2Array([Vector2(0.47, 0.42), Vector2(0.53, 0.42), Vector2(0.53, 0.58), Vector2(0.47, 0.58)]), PAINT_ON_TOP + 0.002, CREAM)
 	return shape._finish()
 
@@ -460,8 +479,13 @@ static func station() -> ArrayMesh:
 	var clock := Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(1, 0.81, -0.88))
 	shape._turned([Vector2(0, 0.02), Vector2(0.1, 0.02), Vector2(0.1, 0)], clock, DARK)
 	shape._turned([Vector2(0, 0.026), Vector2(0.08, 0.026), Vector2(0.08, 0.02)], clock, Color.WHITE)
-	shape._box(Vector3(1, 0.838, -0.85), Vector3(0.018, 0.06, 0.006), DARK, 0)
 	shape._box(Vector3(1.022, 0.81, -0.85), Vector3(0.05, 0.018, 0.006), DARK, 0)
+	shape._moves(HAND, Vector3(1, 0.81, -0.85))
+	shape._box(Vector3(1, 0.838, -0.848), Vector3(0.018, 0.06, 0.006), DARK, 0)
+	shape._moves(STILL)
+	for x in [-0.36, 2.36]:
+		shape._box(Vector3(x, 0.34, -0.52), Vector3(0.04, 0.34, 0.04), DARK, 0.01)
+		shape._ball(Vector3(x, 0.55, -0.52), 0.06, GOLD, LAMP)
 	return shape._finish()
 
 ## The parts of a turntable or a drawbridge, each with its place on the piece. `left` is the part of its way that it still has to go.
@@ -511,6 +535,7 @@ func _add_deck() -> void:
 		_box(Vector3(0, 0.055, side * 0.33), Vector3(2.66, 0.09, 0.22), RED, 0.02)
 		for end in [-1, 1]:
 			_level_arrow(Vector2(end * 1.0, side * 0.33), end)
+		_ball(Vector3(side * 0.6, 0.12, side * 0.36), 0.05, GOLD, LAMP)
 
 func _level_arrow(at: Vector2, facing: int) -> void:
 	_level(PackedVector2Array([Vector2(0.16, 0), Vector2(-0.12, 0.085), Vector2(-0.12, -0.085)].map(func(corner): return at + corner * facing + Vector2(0.5, 0.5))), GROOVE_ON_TOP, CREAM)
@@ -519,8 +544,10 @@ func _level_arrow(at: Vector2, facing: int) -> void:
 func _add_banks(lamp: Color) -> void:
 	_coat = PAINT
 	_box(Vector3(1, 0.012, 0), Vector3(1.96, 0.024, 0.96), WATER, 0)
+	_moves(DRIFT)
 	for wave in [Vector2(0.3, 0.36), Vector2(0.75, -0.38), Vector2(1.2, 0.4), Vector2(1.65, -0.36), Vector2(0.5, 0.05), Vector2(1.4, -0.05), Vector2(0.95, 0.12)]:
 		_box(Vector3(wave.x, 0.026, wave.y), Vector3(0.22, 0.004, 0.03), FOAM, 0)
+	_moves(STILL)
 	for side in [-1, 1]:
 		var x: float = 1 + side * 1.24
 		_coat = BARE
@@ -531,10 +558,7 @@ func _add_banks(lamp: Color) -> void:
 		_coat = PAINT
 		for post in [[-0.36, 0.34], [0.36, 0.3]]:
 			_box(Vector3(1 + side * 1.2, post[1] / 2, -side * -post[0]), Vector3(0.1, post[1], 0.1), CREAM, 0.015)
-		var ball: Array[Vector2] = []
-		for i in 7:
-			ball.append(Vector2(0, 0.38) + Vector2.from_angle(PI / 2 - PI * i / 6) * 0.1)
-		_turned(ball, Transform3D(Basis.IDENTITY, Vector3(1 + side * 1.2, 0, -side * 0.36)), lamp)
+		_ball(Vector3(1 + side * 1.2, 0.38, -side * 0.36), 0.1, lamp, LAMP if lamp == SIGNAL_STOP else STILL, TURNED_PARTS)
 	_coat = BARE
 	_peg(Transform2D(0, Vector2(3 - JOINT_GAP, 0.5)))
 
@@ -575,7 +599,26 @@ static func bridge(kind: String) -> ArrayMesh:
 	for wall in [[Kinds.RAMP, Vector3.RIGHT], [length - Kinds.RAMP, Vector3.LEFT]]:
 		var x: float = wall[0] - 0.5
 		shape._quad([Vector3(x, 0, -half), Vector3(x, Kinds.BRIDGE_HEIGHT, -half), Vector3(x, Kinds.BRIDGE_HEIGHT, half), Vector3(x, 0, half)], wall[1], WOOD.darkened(0.25))
+	for end in [-1, 1]:
+		shape._pennant(Vector3((length - 1) / 2 + end * (length / 2 - Kinds.RAMP), Kinds.BRIDGE_HEIGHT, end * 0.24), 0.42, 0.26, end, RED)
 	return shape._finish()
+
+## A pennant on a pole. `out` is the way along x that it points.
+func _pennant(foot: Vector3, high: float, long: float, out: int, color: Color) -> void:
+	_coat = PAINT
+	_box(foot + Vector3(0, high / 2, 0), Vector3(0.03, high, 0.03), CREAM, 0)
+	_moves(FLAG, foot)
+	for i in 4:
+		_box(foot + Vector3(out * long * (i + 0.5) / 4, high - 0.07, 0), Vector3(long / 4, 0.13 * (1 - i / 5.0), 0.012), color, 0)
+	_moves(STILL)
+
+func _ball(middle: Vector3, radius: float, color: Color, motion := STILL, parts := 10) -> void:
+	_moves(motion, middle)
+	var line: Array[Vector2] = []
+	for i in 7:
+		line.append(Vector2.from_angle(PI / 2 - PI * i / 6) * radius)
+	_turned(line, Transform3D(Basis.IDENTITY, middle), color, parts)
+	_moves(STILL)
 
 ## Bends level track up to the heights of a bridge.
 func _climb(kind: String) -> void:
@@ -614,6 +657,7 @@ static func _on(spot: Transform2D, corner: Vector2) -> Vector3:
 static func engine(color: Color) -> ArrayMesh:
 	var shape := new()
 	shape._wheels()
+	shape._moves(ROCK, Vector3(0, 0.1, 0))
 	shape._holder(-0.415)
 	shape._coat = WORN
 	shape._box(Vector3(-0.02, 0.2, 0), Vector3(0.76, 0.1, 0.25), color.darkened(0.2))
@@ -635,6 +679,7 @@ static func engine(color: Color) -> ArrayMesh:
 static func wagon(color: Color) -> ArrayMesh:
 	var shape := new()
 	shape._wheels()
+	shape._moves(ROCK, Vector3(0, 0.1, 0))
 	shape._holder(-0.395)
 	shape._holder(0.395)
 	shape._turned([Vector2(0.016, 0.47), Vector2(0.016, 0.4)], Transform3D(ALONG, Vector3(0, COUPLING_HEIGHT, 0)), DARK)
@@ -651,6 +696,7 @@ static func wagon(color: Color) -> ArrayMesh:
 
 static func tree() -> ArrayMesh:
 	var shape := new()
+	shape._moves(SWAY)
 	shape._turned([Vector2(0.07, 0.32), Vector2(0.055, 0.2), Vector2(0.075, 0.12), Vector2(0.11, 0.07), Vector2(0.12, 0.03), Vector2(0.11, 0)],
 		Transform3D.IDENTITY, WOOD.darkened(0.2))
 	shape._coat = PAINT
@@ -720,9 +766,12 @@ func _wheels() -> void:
 	_coat = PAINT
 	for x in [-0.25, 0.25]:
 		for side in [-1, 1]:
-			var place := Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(x, RAIL_HEIGHT + 0.095, side * 0.15))
+			var place := Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(x, RAIL_HEIGHT + WHEEL_RADIUS, side * 0.15))
+			_moves(WHEEL, place.origin)
 			_turned([Vector2(0.03, 0.014), Vector2(0.06, 0.014), Vector2(0.068, 0.02), Vector2(0.086, 0.017), Vector2(0.095, 0.006), Vector2(0.095, -0.018)], place, DARK, 14)
 			_turned([Vector2(0, 0.032), Vector2(0.022, 0.028), Vector2(0.034, 0.014)], place, STEEL, 10)
+			_box(place * Vector3(0, 0.018, 0), Vector3(0.15, 0.01, 0.026), STEEL, 0, place.basis)
+	_moves(STILL)
 
 ## Holds the magnet of a coupling.
 func _holder(x: float) -> void:
@@ -800,12 +849,16 @@ static func _slopes(line: Array[Vector2]) -> Array:
 static func _on_wood(place: Vector3, normal: Vector3) -> Vector2:
 	return Vector2(place.y, place.z) if absf(normal.x) > 0.8 else Vector2(place.x, place.z + place.y * 0.7)
 
+func _moves(motion: int, about := Vector3.ZERO) -> void:
+	_motion = [float(motion), about.x, about.y, about.z]
+
 func _point(place: Vector3, normal: Vector3, color: Color, on_wood: Vector2) -> int:
 	_vertices.append(place)
 	_normals.append(normal)
 	_colors.append(color)
 	_places_on_wood.append(on_wood)
 	_coats.append(_coat)
+	_motions.append_array(_motion)
 	return _vertices.size() - 1
 
 func _four(at: Array) -> void:
@@ -833,5 +886,9 @@ func _finish() -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV2] = _coats
 	arrays[Mesh.ARRAY_INDEX] = _indices
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# Without it, the shader reads a 0, which is a part that stays still.
+	var has_motion := range(0, _motions.size(), 4).any(func(i): return _motions[i])
+	if has_motion:
+		arrays[Mesh.ARRAY_CUSTOM0] = _motions
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if has_motion else 0)
 	return mesh

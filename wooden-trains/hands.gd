@@ -8,6 +8,7 @@ const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
 const Mills := preload("res://mills.gd")
+const Motion := preload("res://motion.gd")
 const Paving := preload("res://paving.gd")
 const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
@@ -18,6 +19,7 @@ var trains := Trains.new(layout)
 var walkers := Walkers.new(layout)
 var cars := Cars.new(layout, trains)
 var mills := Mills.new(layout)
+var motion := Motion.new(layout, trains)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
@@ -226,6 +228,7 @@ func up(finger: int, at: Vector2) -> void:
 		if train:
 			train.color = carried[finger].color
 			trains.add(train)
+			motion.knock(at)
 	elif held.has(finger):
 		var drop := drop_of(finger)
 		for id in drop.take:
@@ -233,6 +236,8 @@ func up(finger: int, at: Vector2) -> void:
 				stroke.lose(id)
 			layout.take(id)
 		_lay(finger, drop.place)
+		if drop.place:
+			motion.knock(Vector2(drop.place.cell) + Kinds.middle(drop.place.kind, drop.place.turn))
 		for piece in drop.put:
 			layout.put(piece[0], piece[1], piece[2])
 	elif _taps.has(finger) and _taps[finger][0] in trains.all:

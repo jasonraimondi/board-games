@@ -59,6 +59,7 @@ case "$mode" in
         run 'Wood passed' --headless --script res://tests/wood.gd
         run 'Scenery passed' --headless --script res://tests/scenery.gd --quit-after 60000
         run 'Sizes passed' --headless --script res://tests/sizes.gd --quit-after 60000
+        run 'Motion passed' --headless --script res://tests/motion.gd --quit-after 60000
         run 'Eraser passed' --headless --script res://tests/eraser.gd --quit-after 60000
         run 'Walking passed' --headless --script res://tests/walking.gd --quit-after 60000
         run 'Sound passed' --headless --script res://tests/sound.gd

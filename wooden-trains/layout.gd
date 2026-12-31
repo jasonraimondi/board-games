@@ -36,6 +36,8 @@ class Car:
 	var to := 0
 	var at := 0.0
 	var speed := 0.0
+	## How far it has driven, for the picture alone.
+	var gone := 0.0
 	## How much of a turn it has done to go back on the other lane, or 0.
 	var turned := 0.0
 	## Its steps through the zones ahead and to the lane behind them: [cell, from, to].

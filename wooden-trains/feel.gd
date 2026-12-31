@@ -136,6 +136,15 @@ const REACH_CAR := 0.45
 ## The sails of a windmill go round once in this time.
 const SAILS_TIME := 7.0
 
+## An engine gives a puff of smoke each time it has gone this far, and a house one in this time. The sizes are half of their width.
+const PUFF_STEP := 0.5
+const PUFF_SIZE := 0.17
+const CHIMNEY_TIME := 0.8
+const CHIMNEY_SIZE := 0.13
+## The lamps of a level crossing blink if a train will be there within this time, looked up this often.
+const CROSSING_AHEAD := 2.5
+const CROSSING_LOOKS := 0.2
+
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150
 const HAND_WIDTH := 400.0
