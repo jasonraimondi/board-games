@@ -85,6 +85,30 @@ The sizes are in `sizes.gd`, and only what is seen and touched has them. Each to
 
 `kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. A piece with parts that move has them in `Shapes.parts()`. One that should walk also needs its reach in `Scenery.WALKERS`.
 
+## Small motions
+
+Every toy on the table has some small motion. It is only in the picture: no toy leaves its place, and no rule, no touch and no saved table knows of it. It has the clock of the game, so it stops when the game does. A toy in a hand, in a box or below an eraser holds still.
+
+| Toy | What moves |
+|---|---|
+| Trees, bushes, and the two small trees on a tunnel | sway, in waves that go over the table |
+| Trains | puffs of smoke for each half cell that the engine goes, so more when it is fast and none when it stands, but not in a tunnel or below a bridge. The wheels turn and the wagons rock. |
+| House | thin smoke from the chimney |
+| Animals | move the head and the tail, and step with their legs while they walk |
+| People | look around, and swing their arms while they walk |
+| Cars | the wheels turn, the body rocks, and a pennant waves, also on one that is parked |
+| Pond, and the water of a drawbridge | rings run outward, and waves drift |
+| Station | two lamps glow, and the long hand of the clock goes round once in a minute |
+| Level crossing and road crossing piece | two red lamps on each sign blink by turns while a train is on it or comes within 2.5 seconds |
+| Drawbridge | its red lamps glow while it is open |
+| End stop and turntable | lamps glow |
+| Bridges | two pennants wave |
+| Barn, windmill | a weathercock turns with the wind, and the sails go round |
+
+When a piece or a train is put down, all that lies within about two cells hops a little, as wood does. Track, switches, roads and fences have only this motion.
+
+The parts move in the vertex shader `wood.gdshader`, so the game does no work for each of them. `Shapes._moves()` says how the next part of a mesh moves, and about which place. `motion.gd` has what depends on the game: when smoke comes, which crossings are closed, and where a piece was put down. `smoke.gdshader` lets the puffs rise and fade. The numbers are in `feel.gd` and in the shaders.
+
 ## Trains that meet
 
 At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, it does not go back, but follows. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
@@ -154,7 +178,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, four fingers that draw, switches, crossings, bridges, trees and houses. The last row follows a train, so that the whole floor moves in every frame.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these came, its numbers are not to be compared with older ones. The last row follows a train, so that the whole floor moves in every frame.
 
 ## Build on this Mac
 
