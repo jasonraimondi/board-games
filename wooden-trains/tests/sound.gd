@@ -255,7 +255,7 @@ func _horn() -> void:
 		_toot()
 		pitches.append(main.sound.players.horn.pitch_scale)
 	check.yes(range(1, 8).all(func(i): return pitches[i] / pitches[i - 1] > 1.05), "each train has a pitch of its own, found %s" % [pitches])
-	check.yes(absf(pitches[7] / pitches[0] - 2) < 0.001, "over one octave")
+	check.yes(absf(pitches[0] - 0.7492) < 0.0001 and absf(pitches[7] - 1.4983) < 0.0001, "over one octave, from red to gray")
 	main.follow.train.color = 1
 	_wait(100)
 	_press_sound()
@@ -349,9 +349,12 @@ func _waves() -> void:
 		check.yes(absf(sum / samples.size()) < 0.002, "%s has no offset" % sound)
 		if sound != "roll":
 			check.yes(absf(samples[0]) < 0.003 and absf(samples[-1]) < 0.003, "%s begins and ends at zero" % sound)
-			check.yes(stream.get_length() > 0.04 and stream.get_length() < 0.6, "%s is short" % sound)
+			check.yes(stream.get_length() > 0.04 and stream.get_length() < 0.8, "%s is short" % sound)
 			check.yes(peaks[sound] >= peaks.get("roll", 0.0), "%s is not below the rolling" % sound)
 	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn < 1, "all sounds at once without the horn, with two whistles, do not clip")
+	var level := func(from: float, to: float) -> float:
+		return Array(waves.horn.slice(int(from * 24000), int(to * 24000))).reduce(func(most, value): return maxf(most, absf(value)), 0.0)
+	check.yes(level.call(0.05, 0.15) > 0.1 and level.call(0.242, 0.318) == 0 and level.call(0.4, 0.6) > 0.1, "the horn hoots twice, with a pause between")
 	check.yes(peaks.click < peaks.knock and peaks.click < peaks.bump, "the click is the softest wood")
 	check.yes(loudest.roll < loudest.whistle / 2 and loudest.roll < loudest.knock / 2, "the rolling is quiet")
 	var roll: PackedFloat32Array = waves.roll

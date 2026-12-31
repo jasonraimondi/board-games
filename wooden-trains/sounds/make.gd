@@ -4,7 +4,7 @@ extends SceneTree
 
 const RATE := 24000
 ## By sound, its peak. All sounds at once without the horn, but with two whistles, must stay below 1.
-const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "horn": 0.24, "roll": 0.075}
+const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "roll": 0.075}
 ## Wood rings at a few pitches that fade fast. Each is [start in seconds, pitch in Hz, fade to a third in seconds, strength].
 const WOOD := {
 	"click": [[0, 880, 0.011, 1.0], [0, 2050, 0.006, 0.5], [0, 3300, 0.003, 0.2]],
@@ -14,10 +14,14 @@ const WOOD := {
 const RINGS_FOR := 6
 const WHISTLE := [[659, 1.0], [831, 0.8], [988, 0.6]]
 const WHISTLE_OVERTONES := {1: 1.0, 3: 0.12}
-## An octave lower, and brighter.
-const HORN := [[330, 1.0], [415, 0.8], [494, 0.7]]
-const HORN_OVERTONES := {1: 1.0, 2: 0.6, 3: 0.4, 4: 0.25, 5: 0.15, 6: 0.1}
 const BLOW_TIME := 0.5
+## Two soft hoots on a hollow wooden pipe, each [start in seconds, length]. The air rings longer the nearer PIPE is to 1.
+const HORN := [[440, 1.0], [554, 0.8]]
+const HORN_OVERTONES := {1: 1.0, 3: 0.08}
+const HOOTS := [[0.0, 0.24], [0.32, 0.46]]
+const PIPE := 0.985
+## The level of the loudest 50 milliseconds. The breath makes single peaks, which say little about how loud it is.
+const HORN_LEVEL := 0.0891
 const ROLL_TIME := 4.0
 ## Two axles cross a joint, this often in one loop.
 const JOINTS := 8
@@ -37,7 +41,7 @@ func _init() -> void:
 		_save(sound, samples)
 	_save("whistle", _blow(WHISTLE, WHISTLE_OVERTONES, 0.25))
 	_save("roll", _roll())
-	_save("horn", _blow(HORN, HORN_OVERTONES, 0.1))
+	_save("horn", _hoot())
 	print("Sounds made")
 	quit()
 
@@ -69,6 +73,41 @@ func _blow(tones: Array, overtones: Dictionary, breath_strength: float) -> Packe
 		samples[i] = value * smoothstep(0, 0.04, time) * smoothstep(0, 0.14, left)
 	return samples
 
+func _hoot() -> PackedFloat32Array:
+	random.seed = 1
+	var samples := PackedFloat32Array()
+	samples.resize(int((HOOTS[-1][0] + HOOTS[-1][1]) * RATE) + 1)
+	for hoot in HOOTS:
+		var phase := 0.0
+		var rings := HORN.map(func(_tone): return [0.0, 0.0])
+		for i in int(hoot[1] * RATE):
+			var time := float(i) / RATE
+			var left: float = hoot[1] - time
+			phase += TAU / RATE * (1 - 0.05 * exp(-time / 0.035) - 0.03 * smoothstep(0.1, 0, left))
+			var noise := random.randf_range(-1, 1)
+			var value := 0.0
+			for t in HORN.size():
+				var tone: Array = HORN[t]
+				for overtone in HORN_OVERTONES:
+					value += tone[1] * HORN_OVERTONES[overtone] * sin(overtone * phase * tone[0])
+				# Air that rings in the pipe: noise through a resonance at the tone.
+				var last: Array = rings[t]
+				var ring: float = noise * 0.17 + 2 * PIPE * cos(TAU * tone[0] / RATE) * last[0] - PIPE * PIPE * last[1]
+				rings[t] = [ring, last[0]]
+				value += ring * tone[1] * 0.125
+			value += noise * (0.03 + 0.15 * exp(-time / 0.03))
+			samples[int(hoot[0] * RATE) + i] += value * smoothstep(0, 0.035, time) * smoothstep(0, 0.09, left)
+	var loudest := 0.0
+	var part := RATE / 20
+	for from in range(0, samples.size(), part):
+		var power := 0.0
+		for value in samples.slice(from, from + part):
+			power += value * value
+		loudest = maxf(loudest, sqrt(power / part))
+	for i in samples.size():
+		samples[i] *= HORN_LEVEL / loudest
+	return samples
+
 func _roll() -> PackedFloat32Array:
 	var samples := PackedFloat32Array()
 	samples.resize(int(ROLL_TIME * RATE))
@@ -94,13 +133,16 @@ func _roll() -> PackedFloat32Array:
 	return samples
 
 static func _save(sound: String, samples: PackedFloat32Array) -> void:
-	var peak := 0.0
-	for value in samples:
-		peak = maxf(peak, absf(value))
+	var strength := 1.0
+	if PEAKS.has(sound):
+		var peak := 0.0
+		for value in samples:
+			peak = maxf(peak, absf(value))
+		strength = PEAKS[sound] / peak
 	var bytes := PackedByteArray()
 	bytes.resize(samples.size() * 2)
 	for i in samples.size():
-		bytes.encode_s16(i * 2, roundi(samples[i] * PEAKS[sound] / peak * 32767))
+		bytes.encode_s16(i * 2, roundi(samples[i] * strength * 32767))
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = RATE
