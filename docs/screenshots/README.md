@@ -79,9 +79,11 @@ To add one: save `<game>/<YYYY-MM-DD>-<nn>-<what>.webp` at the size of the sourc
 
 | Date | Picture | What changed | Commit |
 | --- | --- | --- | --- |
-| 2026-12-30 | [<img src="hex-isle/2026-12-30-01-first-island.webp" width="320" alt="first island">](hex-isle/2026-12-30-01-first-island.webp) | The first playable version, in plain colors. Four players sit at the corners, and the start round begins. | [`812a34a`](https://github.com/jasonraimondi/board-games/commit/812a34a) |
-| 2026-12-30 | [<img src="hex-isle/2026-12-30-02-where-to-build.webp" width="320" alt="where to build">](hex-isle/2026-12-30-02-where-to-build.webp) | Gold marks show where Blue can build. White frames show which tiles paid out for the roll of 6. | [`812a34a`](https://github.com/jasonraimondi/board-games/commit/812a34a) |
-| 2026-12-30 | [<img src="hex-isle/2026-12-30-03-putting-cards-back.webp" width="320" alt="putting cards back">](hex-isle/2026-12-30-03-putting-cards-back.webp) | After a 7, two of three players choose cards to put back, both at once. | [`812a34a`](https://github.com/jasonraimondi/board-games/commit/812a34a) |
+| 2026-12-30 | [<img src="hex-isle/2026-12-30-01-first-island.webp" width="320" alt="first island">](hex-isle/2026-12-30-01-first-island.webp) | The first playable version, in plain colors. Four players sit at the corners, and the start round begins. | [`3e641b2`](https://github.com/jasonraimondi/board-games/commit/3e641b2) |
+| 2026-12-30 | [<img src="hex-isle/2026-12-30-02-where-to-build.webp" width="320" alt="where to build">](hex-isle/2026-12-30-02-where-to-build.webp) | Gold marks show where Blue can build. White frames show which tiles paid out for the roll of 6. | [`3e641b2`](https://github.com/jasonraimondi/board-games/commit/3e641b2) |
+| 2026-12-30 | [<img src="hex-isle/2026-12-30-03-putting-cards-back.webp" width="320" alt="putting cards back">](hex-isle/2026-12-30-03-putting-cards-back.webp) | After a 7, two of three players choose cards to put back, both at once. | [`3e641b2`](https://github.com/jasonraimondi/board-games/commit/3e641b2) |
+| 2026-12-30 | [<img src="hex-isle/2026-12-30-04-readable-from-both-sides.webp" width="320" alt="readable from both sides">](hex-isle/2026-12-30-04-readable-from-both-sides.webp) | After the first game on Board: numbers and port rates stand twice, head to foot, and each resource has a symbol that no piece can cover. | [`c873933`](https://github.com/jasonraimondi/board-games/commit/c873933) |
+| 2026-12-30 | [<img src="hex-isle/2026-12-30-05-winner.webp" width="320" alt="winner">](hex-isle/2026-12-30-05-winner.webp) | At the end the whole island stays in view, and the strips along all sides name the winner. | [`c873933`](https://github.com/jasonraimondi/board-games/commit/c873933) |
 
 ## Pixelorama
 
