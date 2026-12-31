@@ -33,7 +33,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://following-test.json"
-	for test in [_buttons, _start_and_stop, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons]:
+	for test in [_buttons, _start_and_stop, _pinch, _slide, _draw_track, _rest, _tap_trains, _train_leaves, _palm, _other_buttons, _horn]:
 		_open()
 		test.call()
 		main.free()
@@ -348,3 +348,27 @@ func _other_buttons() -> void:
 	board.pause_result_received.emit("CUSTOM_ACTION", "clear", [])
 	check.same([main.view.camera.middle, main.view.camera.cell], [TableCamera.START, TableCamera.CELL], "to clear the table brings the first view back")
 	_stays_still("and ends the following too")
+
+func _horn() -> void:
+	var horn: AudioStreamPlayer = main.sound.players.horn
+	var place := Vector2(200, 236)
+	check.same(main._button_at(place), "", "there is no horn while no train is followed")
+	_follow_red()
+	check.same(main._button_at(place), "horn", "beside the button of the followed train is one")
+	check.yes(main._seen_floor()[1].any(func(cover): return cover.has_point(main.view.camera.screen_to_ground(place))), "and no train that crashes lands below it")
+	var pieces := _lying()
+	var finger := _down(place)
+	check.same(horn.playing, true, "it toots when the finger comes down")
+	horn.stop()
+	_wait(600)
+	_up(finger, place)
+	check.same([horn.playing, _follows(), _train(0).goes, _lying()], [false, 0, true, pieces], "and not again when it lifts, and changes nothing else")
+	_tap(RED)
+	check.same(main._button_at(place), "", "it goes when the following ends")
+	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
+	_tap(RED)
+	for color in main.hands.Trains.MOST:
+		main.follow.train.color = color
+		var rect: Rect2 = main.follow.horn().horn
+		check.yes(Rect2(0, 0, 1920, 1080).encloses(rect) and not kept.any(func(other): return other.intersects(rect)), "the horn of train %d covers nothing" % color)
+		check.yes(rect.get_center().distance_to(main.Follow.buttons(main.hands.trains)["follow %d" % color].get_center()) < 200 and rect.size.x >= 110 and rect.size.y >= 100, "is near its button, and at least 30 by 28 mm")

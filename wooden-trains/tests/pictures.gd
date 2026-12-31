@@ -197,6 +197,14 @@ func _village() -> void:
 	await _picture("village")
 	main.view.camera.look_at_floor(Vector2(8, 4), 130)
 	await _picture("village-near")
+	main.hands.trains.all[0].goes = true
+	main._press("follow 0")
+	_step(1500)
+	await _picture("horn")
+	for color in [3, 4, 6]:
+		main.hands.trains.all[0].color = color
+		main.queue_redraw()
+		await _picture("horn-%d" % color)
 
 func _draw_loop(points: Array) -> void:
 	_touch(points[0], true)

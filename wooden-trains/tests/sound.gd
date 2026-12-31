@@ -5,7 +5,7 @@ const Feel := preload("res://feel.gd")
 const Saved := preload("res://saved.gd")
 const Sound := preload("res://sound.gd")
 const FRAME := 16
-const SHORT := ["click", "knock", "bump", "whistle"]
+const SHORT := ["click", "knock", "bump", "whistle", "horn"]
 ## A closed loop with the blue train, and a straight line of six pieces with the red one near its left end.
 const TABLE := """{"format": 1, "pieces": [
 	{"id": 1, "kind": "curve", "cell": [4, 2], "turn": 0}, {"id": 2, "kind": "curve", "cell": [5, 4], "turn": 1},
@@ -43,6 +43,7 @@ func _run() -> void:
 	_bursts()
 	_toys()
 	_trains()
+	_horn()
 	_rests()
 	_on_or_off()
 	main.free()
@@ -233,6 +234,39 @@ func _one_waits_for_another() -> void:
 	_wait(1900)
 	check.same(heard, ["whistle"], "and does not bump")
 
+func _toot() -> void:
+	_touch(main.follow.horn().horn.get_center())
+
+func _horn() -> void:
+	_open()
+	_wait(1000)
+	main._press("follow 1")
+	_wait(1000)
+	_toot()
+	check.same([_hear(), levels], [["horn"], [0.0]], "a tap on the horn toots")
+	for i in 6:
+		_toot()
+		_wait(64)
+	check.same([heard, levels], [["horn", "horn", "horn", "horn", "horn", "horn", "horn"], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], "each of six fast taps toots at the full level")
+	check.same(main.sound.players.horn.max_polyphony, 1, "and one toot cuts off the last")
+	var pitches := []
+	for color in 8:
+		main.follow.train.color = color
+		_toot()
+		pitches.append(main.sound.players.horn.pitch_scale)
+	check.yes(range(1, 8).all(func(i): return pitches[i] / pitches[i - 1] > 1.05), "each train has a pitch of its own, found %s" % [pitches])
+	check.yes(absf(pitches[7] / pitches[0] - 2) < 0.001, "over one octave")
+	main.follow.train.color = 1
+	_wait(100)
+	_press_sound()
+	_toot()
+	check.same(_hear(), [], "with the sound off it is silent")
+	_press_sound()
+	_wait(400)
+	_toot()
+	check.same(_hear(), ["horn"], "and with the sound on it toots again")
+	check.yes(range(AudioServer.get_bus_effect_count(0)).any(func(i): return AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter), "a limiter keeps the horn and all other sounds from clipping together")
+
 func _rests() -> void:
 	_open()
 	_wait(1000)
@@ -317,7 +351,7 @@ func _waves() -> void:
 			check.yes(absf(samples[0]) < 0.003 and absf(samples[-1]) < 0.003, "%s begins and ends at zero" % sound)
 			check.yes(stream.get_length() > 0.04 and stream.get_length() < 0.6, "%s is short" % sound)
 			check.yes(peaks[sound] >= peaks.get("roll", 0.0), "%s is not below the rolling" % sound)
-	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle < 1, "all sounds at once, with two whistles, do not clip")
+	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn < 1, "all sounds at once without the horn, with two whistles, do not clip")
 	check.yes(peaks.click < peaks.knock and peaks.click < peaks.bump, "the click is the softest wood")
 	check.yes(loudest.roll < loudest.whistle / 2 and loudest.roll < loudest.knock / 2, "the rolling is quiet")
 	var roll: PackedFloat32Array = waves.roll

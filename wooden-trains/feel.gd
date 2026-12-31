@@ -100,6 +100,9 @@ const AFTER_MENU := 300
 const SOUND_GAP := 0.1
 const SOUND_CALM := 0.5
 const SOUND_SOFTEST := -9.0
+## By color, the pitch of the horn of a train, in half tones from that of the file. The steps are those of a scale, so horns together
+## and one after the other sound like music.
+const HORN_PITCHES := [-5, -3, -1, 0, 2, 4, 6, 7]
 ## The rolling of the trains swells and fades in this time.
 const ROLL_FADE := 0.3
 

@@ -136,7 +136,7 @@ func _seen_floor() -> Array:
 	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
 		var from := view.camera.screen_to_ground(rect.position, from_height)
 		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
-	var covers: Array = BOXES + TOY_BOXES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE))
+	var covers: Array = BOXES + TOY_BOXES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + follow.horn().values()
 	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), covers.map(func(cover): return on_floor.call(cover))]
 
 ## All that has something on it, also a loose train far from the track.
@@ -224,6 +224,9 @@ func _down(finger: int, at: Vector2) -> void:
 			_ignore(touch)
 	elif button:
 		pressed[finger] = button
+		# The others act when the finger lifts.
+		if button == "horn":
+			sound.toot(follow.train.color)
 	elif speed:
 		return
 	else:
@@ -417,6 +420,7 @@ func _button_at(at: Vector2) -> String:
 	all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
 	if not speed:
 		all.merge(Follow.buttons(hands.trains))
+		all.merge(follow.horn())
 		all.merge(Boxes.buttons())
 	if cleared and not speed:
 		all["take back"] = TAKE_BACK

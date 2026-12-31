@@ -11,6 +11,10 @@ const SIZE := Vector2(112, 88)
 ## By color. None is beside Exit or Board's settings button, where a miss would end or cover the game.
 const PLACES: Array[Vector2] = [Vector2(8, 304), Vector2(8, 208), Vector2(8, 112), Vector2(8, 16),
 	Vector2(1800, 304), Vector2(1800, 208), Vector2(1800, 688), Vector2(1800, 784)]
+## By color, the place of the horn while that train is followed: beside its button, but above or below the toy box there.
+const HORNS: Array[Vector2] = [Vector2(128, 184), Vector2(128, 184), Vector2(128, 104), Vector2(128, 16),
+	Vector2(1648, 184), Vector2(1648, 184), Vector2(1648, 792), Vector2(1648, 792)]
+const HORN_SIZE := Vector2(144, 104)
 
 ## The train in the middle of the screen, or null.
 var train: Trains.Train
@@ -33,6 +37,10 @@ static func buttons(trains: Trains) -> Dictionary:
 	for on_track in trains.all:
 		found["follow %d" % on_track.color] = Rect2(PLACES[on_track.color], SIZE)
 	return found
+
+## By name, the button of the horn, if a train is followed.
+func horn() -> Dictionary:
+	return {"horn": Rect2(HORNS[train.color], HORN_SIZE)} if train else {}
 
 func start(new_train: Trains.Train, trains: Trains, camera: TableCamera) -> void:
 	if not train and not is_equal_approx(camera.cell, _left_at):
@@ -83,17 +91,36 @@ func draw(item: CanvasItem, trains: Trains, held: Array) -> void:
 	for on_track in trains.all:
 		var button := "follow %d" % on_track.color
 		var color := Shapes.in_light(Shapes.TRAIN_COLORS[on_track.color])
-		var is_pale := color.srgb_to_linear().get_luminance() > 0.5
-		var ink := Paint.DARK if is_pale else Paint.CHALK
+		var ink := _ink_on(color)
 		var rect: Rect2 = all[button].grow(-4 if button in held else 0)
 		Paint.box(item, rect, Paint.DARK)
 		if on_track == train:
 			Paint.box(item, rect.grow(-5), ink, 12)
 			_draw_engine(item, rect.get_center(), color)
-			_draw_corners(item, rect.grow(-13), Paint.CHALK if is_pale else Paint.DARK)
+			_draw_corners(item, rect.grow(-13), Paint.CHALK if ink == Paint.DARK else Paint.DARK)
 		else:
 			Paint.box(item, rect.grow(-5), color, 12)
 			_draw_engine(item, rect.get_center(), ink)
+	if train:
+		_draw_horn(item, horn().horn.grow(-4 if "horn" in held else 0), Shapes.in_light(Shapes.TRAIN_COLORS[train.color]))
+
+static func _ink_on(color: Color) -> Color:
+	return Paint.DARK if color.srgb_to_linear().get_luminance() > 0.5 else Paint.CHALK
+
+static func _draw_horn(item: CanvasItem, rect: Rect2, color: Color) -> void:
+	var ink := _ink_on(color)
+	Paint.box(item, rect, Paint.DARK)
+	Paint.box(item, rect.grow(-5), color, 12)
+	var middle := rect.get_center()
+	item.draw_set_transform(middle + Vector2(-22, 10), 0, Vector2(1, 0.65))
+	item.draw_arc(Vector2.ZERO, 20, 0, TAU, 32, ink, 7, true)
+	item.draw_set_transform(middle + Vector2(0, -3))
+	item.draw_rect(Rect2(-58, -9, 7, 18), ink)
+	item.draw_rect(Rect2(-52, -4, 56, 8), ink)
+	item.draw_colored_polygon([Vector2(0, -4), Vector2(12, -8), Vector2(20, -15), Vector2(26, -28), Vector2(26, 28), Vector2(20, 15), Vector2(12, 8), Vector2(0, 4)], ink)
+	for radius in [18, 32]:
+		item.draw_arc(Vector2(24, 0), radius, -0.7, 0.7, 16, ink, 6, true)
+	item.draw_set_transform(Vector2.ZERO)
 
 static func _draw_engine(item: CanvasItem, middle: Vector2, color: Color) -> void:
 	for part in [Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)]:

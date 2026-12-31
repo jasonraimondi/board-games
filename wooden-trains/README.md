@@ -41,6 +41,8 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 Every train on the track has a button in its color at the side of the screen. A tap on it keeps that train in the middle, and a pinch zooms. It ends with a second tap, when two fingers slide the floor, when someone draws, and when the train loses its track. The code is in `follow.gd`.
 
+**Horn:** while a train is followed, a button with a horn in its color is beside its button. It toots at once when a finger comes down on it. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. Fast taps give a toot each: a new one cuts off the last, so many taps never get louder. With the sound turned off in Board's menu it is silent. The pitches are in `feel.gd`.
+
 ## The wooden look
 
 `shapes.gd` makes all meshes in code, and `wood.gdshader` and `floor.gdshader` draw them with the one grain picture `grain.png`, which `make_grain.gd` makes. The train that a saved table calls `orange` is yellow.
@@ -52,6 +54,7 @@ Every train on the track has a button in its color at the side of the screen. A 
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away | a knock |
 | A tap starts a train | a short wooden whistle |
+| A finger comes down on the horn button | a toot, an octave below the whistle and louder |
 | A train hits the end of the track | a bump |
 | Trains crash | a knock |
 | Trains drive | one quiet rolling for the whole table, fuller with more trains, silent when all stand |
@@ -62,7 +65,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 **Under Board's menu** the sound rests. Board tells a game when the menu closes, but not when it opens. So the sound stops when a finger touches the settings button, and comes back when the menu closes or at the next touch on the table. The speed test is silent too.
 
-`sound.gd` watches the table and decides what is heard; nothing else in the game calls for a sound. The files in `sounds/` are made by `sounds/make.gd`. To change one, change its numbers there and run `bash build.sh sounds`.
+`sound.gd` watches the table and decides what is heard; only the button of the horn calls for a sound itself. The files in `sounds/` are made by `sounds/make.gd`. To change one, change its numbers there and run `bash build.sh sounds`.
 
 ## Speed test
 
