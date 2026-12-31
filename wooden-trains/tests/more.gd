@@ -692,7 +692,7 @@ func _has_free_way(hands: Hands, train: Trains.Train) -> bool:
 		return id > 0 and not hands.trains._is_taken(id, train))
 
 func _traffic() -> void:
-	seed(37)
+	seed(38)
 	var people := RandomNumberGenerator.new()
 	people.seed = 37
 	var wrong := [0, 0]
