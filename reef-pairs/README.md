@@ -1,6 +1,12 @@
 # Reef Pairs
 
-Find 10 matching sea creatures in as few moves as possible, or play head-to-head on one screen. In two-player mode the highlighted player takes the turn. A match earns a point and another turn; a miss passes play.
+A memory game with sea creatures, for one or two players on one screen.
+
+[![A game for two players: twenty cards, ten of them matched, two just turned over, and the rest face down with a shell. Player 1 has 2 pairs and the turn, Player 2 has 3.](../docs/screenshots/reef-pairs/2026-12-31-01-two-players.webp)](../docs/screenshots/reef-pairs/2026-12-31-01-two-players.webp)
+
+[Date and version of this picture](../docs/screenshots/README.md#reef-pairs)
+
+**How to play:** turn over two cards at a time and find the 10 pairs. One player tries to need as few moves as possible. With two players, the highlighted one takes the turn: a match earns a point and another turn, and a miss passes play. **Settings** sets how long two cards that do not match stay open.
 
 ## Browser
 
