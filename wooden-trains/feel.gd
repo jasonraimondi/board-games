@@ -105,6 +105,9 @@ const REACH_WALKER := 0.6
 const JUMP_TIME := 0.4
 const JUMP_HOP := 0.5
 
+## The sails of a windmill go round once in this time.
+const SAILS_TIME := 7.0
+
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150
 const HAND_WIDTH := 400.0

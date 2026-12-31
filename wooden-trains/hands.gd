@@ -6,6 +6,7 @@ const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
+const Mills := preload("res://mills.gd")
 const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
 const Walkers := preload("res://walkers.gd")
@@ -13,6 +14,7 @@ const Walkers := preload("res://walkers.gd")
 var layout := Layout.new()
 var trains := Trains.new(layout)
 var walkers := Walkers.new(layout)
+var mills := Mills.new(layout)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
@@ -103,9 +105,10 @@ func landing(finger: int) -> Dictionary:
 	return drop_of(finger).place
 
 func _lay(finger: int, place: Dictionary) -> void:
+	var id: int = held[finger].id
 	_forget_held(finger)
 	if place:
-		layout.lay(place)
+		mills.go_on(id, layout.lay(place))
 
 func _forget_held(finger: int) -> void:
 	if held[finger].id:

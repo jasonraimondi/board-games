@@ -73,6 +73,11 @@ var _erasers: Array[MeshInstance3D] = []
 var _shown := []
 ## By kind, the poses of the animals and people that were drawn last.
 var _walkers_shown := {}
+var _sails: MultiMeshInstance3D
+## By id, the poses of the windmills on the table.
+var _mills := {}
+## The poses of all sails, on the table and in a hand, that were drawn last.
+var _sails_shown := []
 var _picture := SubViewport.new()
 var _picture_eye := TableCamera.new()
 var _backdrop := MeshInstance3D.new()
@@ -93,7 +98,7 @@ func _ready() -> void:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in Kinds.LINES
 		# The grain comes from the place, so it would run over a toy that walks.
-		_track[kind] = _many(mesh, _painted if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
+		_track[kind] = _many(Shapes.piece("tower") if kind == "windmill" else mesh, _painted if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
 		if kind != "crossing":
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -101,9 +106,10 @@ func _ready() -> void:
 			_outline[kind] = _many(Shapes.outline(kind) if Kinds.ALL[kind].has("length") else Shapes.frame(kind), _pale, 16, STANDING)
 			_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind != "crossing":
-			_held[kind] = _many(mesh, _painted, 16, STANDING)
+			_held[kind] = _many(_track[kind].multimesh.mesh, _painted, 16, STANDING)
 	for part in PARTS:
 		_track[part] = _many(Shapes.piece(part), _lying, 16, STANDING)
+	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
 	var plain := Shapes.painted()
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_marks = _many(Shapes.mark(), plain, 32, STANDING)
@@ -267,7 +273,7 @@ func show_toys(boxes: Boxes) -> void:
 
 ## A toy that is made to fit into this room, with its middle, as it is seen, on the middle of the tray.
 func _add_toy(kind: String, room: Vector2) -> MeshInstance3D:
-	var toy := _flat(_track[IN_BOX.get(kind, kind)].multimesh.mesh)
+	var toy := _flat(_preview[IN_BOX.get(kind, kind)].multimesh.mesh)
 	var size: Vector3 = PRESSED.get(kind, Vector3.ONE)
 	var bounds := toy.mesh.get_aabb()
 	var seen := Vector2(bounds.size.x * size.x, bounds.size.z * size.z * cos(TableCamera.TILT) + bounds.size.y * size.y * sin(TableCamera.TILT))
@@ -314,7 +320,7 @@ func _follow_camera() -> void:
 	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(TRAY_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_sails, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -333,7 +339,9 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_follow_camera()
 	_show_track(hands)
 	_show_walkers(hands)
+	_sails_shown = _mills.keys().map(func(id): return _mills[id] * Scenery.sails(hands.mills.angle(id)))
 	_show_held(hands)
+	_set_poses({"sails": _sails}, {"sails": _sails_shown})
 	_show_marks(hands)
 	_car_count = 0
 	for train in hands.trains.all + hands.trains.loose:
@@ -394,6 +402,7 @@ func _show_track(hands: Hands) -> void:
 		return
 	_shown = now
 	var lying := []
+	_mills.clear()
 	for id in hands.layout.pieces:
 		if not leaving.has(id) and not hands.layout.walkers.has(id):
 			var piece: Dictionary = hands.layout.pieces[id]
@@ -402,6 +411,8 @@ func _show_track(hands: Hands) -> void:
 				for part in Shapes.parts(piece.kind, piece.way, hands.layout.left_to_move(id)):
 					lying.append([part[0], piece.cell, piece.turn, pose * part[1]])
 				continue
+			if piece.kind == "windmill":
+				_mills[id] = _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
 			var across := hands.layout.across(id)
 			if across == 0 or leaving.has(across):
 				lying.append([_shape_of(piece), piece.cell, piece.turn])
@@ -456,6 +467,8 @@ func _show_held(hands: Hands) -> void:
 		var pose := _pose(Transform2D(shown.turn * PI / 2, middle + (_origin(shown.kind, shown.turn) - Kinds.middle(shown.kind, shown.turn)) * LIFTED_SIZE), LIFTED)
 		pose.basis = pose.basis.scaled(Vector3.ONE * LIFTED_SIZE)
 		lifted.get_or_add(_shape_of(shown), []).append(pose)
+		if shown.kind == "windmill":
+			_sails_shown.append(pose * Scenery.sails(hands.mills.angle(it.id)))
 		# In a box the piece is put away.
 		if place and not _boxes.any(func(box): return box.has_point(camera.ground_to_screen(it.at))):
 			places.append([place.kind, place.cell, place.turn])

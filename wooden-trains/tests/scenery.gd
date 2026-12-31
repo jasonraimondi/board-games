@@ -2,6 +2,7 @@ extends SceneTree
 
 ## The meshes of the scenery, and how it is touched, drawn and saved in the game.
 
+const Boxes := preload("res://boxes.gd")
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Kinds := preload("res://kinds.gd")
@@ -43,6 +44,7 @@ func _run() -> void:
 	main.set_process(false)
 	for kind in Scenery.ALL:
 		_touch_it(kind)
+	_windmills()
 	_boxes_cover_all()
 	_save_all()
 	DirAccess.remove_absolute(Saved.path)
@@ -89,6 +91,49 @@ func _touch_it(kind: String) -> void:
 	check.same(lying.map(func(it): return [it.kind, it.turn]), [[kind, 1]], "and puts it down, turned as it was")
 	check.yes((Vector2(lying[0].cell) + Kinds.middle(kind, 1)).distance_to(Vector2(11, 8)) <= 1.2, "a %s lies near the finger, found %s" % [kind, lying[0].cell])
 	main._press("clear")
+
+func _windmills() -> void:
+	var group: int = range(Boxes.GROUPS.size()).filter(func(i): return "windmill" in Boxes.GROUPS[i])[0]
+	var in_box: MeshInstance3D = main.view._toy_boxes[0][group].toys[Boxes.GROUPS[group].find("windmill")][0]
+	check.yes(in_box.mesh.get_aabb().size.y > 1.4, "the windmill in the toy box has its sails")
+	var layout: RefCounted = main.hands.layout
+	layout.put("windmill", Vector2i(4, 5), 0)
+	layout.put("windmill", Vector2i(8, 5), 1)
+	_frame()
+	var before := _sails()
+	check.same(before.size(), 2, "both windmills have sails")
+	check.yes(absf(angle_difference(_sail_angle(before[0]) * 4, _sail_angle(before[1]) * 4)) > 0.4, "their sails do not turn in step")
+	check.yes(before[0].basis.z.rotated(Vector3.UP, -PI / 2).is_equal_approx(before[1].basis.z), "a turned windmill has turned sails")
+	_wait(1008)
+	var after := _sails()
+	for i in 2:
+		var turned := angle_difference(_sail_angle(before[i]), _sail_angle(after[i]))
+		check.yes(turned > TAU / 8 and turned < TAU / 6, "sails go round once in six to eight seconds, found %.3f in one" % turned)
+		check.yes(before[i].origin.is_equal_approx(after[i].origin) and before[i].basis.z.is_equal_approx(after[i].basis.z), "round the hub, in the plane they stand in")
+	var finger := _down(_seen(Vector2(4.5, 5.5)))
+	_wait(Feel.HOLD_TIME + 2 * FRAME)
+	_touch(MOVED, finger, _seen(Vector2(11, 8)))
+	var lifted := _sails()
+	check.same([_count(main.view._held, "windmill"), lifted.size()], [1, 2], "the sails go up with their windmill")
+	_wait(1008)
+	check.yes(_sails()[1].is_equal_approx(lifted[1]), "the sails of a windmill in a hand stand still")
+	check.yes(not _sails()[0].is_equal_approx(lifted[0]), "and those on the table turn")
+	_touch(ENDED, finger, _seen(Vector2(11, 8)))
+	var down := _sails()
+	check.yes(absf(angle_difference(_sail_angle(down[1]), _sail_angle(lifted[1]))) < 0.05, "put down, they go on from where they stood")
+	_wait(1008)
+	check.yes(absf(angle_difference(_sail_angle(down[1]), _sail_angle(_sails()[1]))) > TAU / 8, "and turn again")
+	main._press("clear")
+	_frame()
+	check.same([_sails().size(), main.view._sails.visible], [0, false], "no sails stay without a windmill")
+
+## Those on the table come first. Without a window, Godot does not give back what a MultiMesh got.
+func _sails() -> Array:
+	return main.view._sails_shown.duplicate()
+
+## How far they have turned in their plane.
+func _sail_angle(pose: Transform3D) -> float:
+	return Vector3.UP.slide(pose.basis.z.normalized()).signed_angle_to(pose.basis.y, pose.basis.z)
 
 func _boxes_cover_all() -> void:
 	var tallest: float = Kinds.ALL.keys().map(func(kind): return Shapes.piece(kind).get_aabb().end.y).max()

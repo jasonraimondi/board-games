@@ -194,7 +194,7 @@ static func outline(kind: String) -> ArrayMesh:
 ## The mesh of a piece by its name: a kind, a switch that is set to another way than its first, as in "switch_left 1", or "crossing".
 static func piece(name: String) -> ArrayMesh:
 	var kind := name.get_slice(" ", 0)
-	if Scenery.ALL.has(kind):
+	if Scenery.ALL.has(kind) or kind in Scenery.PARTS:
 		var toy := new()
 		Scenery.add(toy, kind)
 		return toy._finish()

@@ -57,7 +57,20 @@ const ALL := {
 ## These walk around, and take this much room around their middle whichever way they are turned: as far as the nose or the tail
 ## reaches, and less than half a cell, so that they can stand in one.
 const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25}
+## Of a windmill. They turn, so a windmill on the table is drawn as these.
+const PARTS := ["tower", "sails"]
 const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog"]
+
+## Where the sails of a windmill turn. They look between two sides of the cell, so they are never seen from their edge.
+static var hub := _hub()
+
+static func _hub() -> Transform3D:
+	var ahead := Basis(Vector3.UP, PI / 4) * Basis(Vector3.RIGHT, -0.2)
+	return Transform3D(ahead, Vector3(0, 1.05, 0) + ahead * Vector3(0, 0, 0.23))
+
+## The place of the sails on their windmill.
+static func sails(angle: float) -> Transform3D:
+	return hub * Transform3D(Basis(Vector3.BACK, angle), Vector3.ZERO)
 
 static func sizes() -> Dictionary:
 	var found := {}
@@ -95,7 +108,12 @@ static func add(shape: RefCounted, kind: String) -> void:
 		"car":
 			_car(shape)
 		"windmill":
-			_windmill(shape)
+			_tower(shape)
+			_sails(shape, hub)
+		"tower":
+			_tower(shape)
+		"sails":
+			_sails(shape, Transform3D.IDENTITY)
 		"pond":
 			_pond(shape)
 		"barn":
@@ -261,7 +279,7 @@ static func _car(shape: RefCounted) -> void:
 	_pair(shape, Vector3(0.41, 0.22, 0.13), Vector3(0.03, 0.04, 0.04), STRAW, 8)
 	_pair(shape, Vector3(-0.41, 0.22, 0.14), Vector3(0.02, 0.03, 0.03), RED, 8)
 
-static func _windmill(shape: RefCounted) -> void:
+static func _tower(shape: RefCounted) -> void:
 	shape._coat = shape.BARE
 	shape._turned([Vector2(0.3, 0.12), Vector2(0.33, 0.1), Vector2(0.33, 0)] as Array[Vector2], Transform3D.IDENTITY, shape.WOOD.darkened(0.2))
 	shape._coat = shape.PAINT
@@ -270,17 +288,16 @@ static func _windmill(shape: RefCounted) -> void:
 	for turn in 4:
 		var facing := Basis(Vector3.UP, turn * PI / 2)
 		shape._box(facing * Vector3(0, 0.62, 0.238), Vector3(0.1, 0.13, 0.04), BLUE, 0, facing)
-	# The sails look between two sides of the cell, so they are never seen from their edge.
-	var ahead := Basis(Vector3.UP, PI / 4) * Basis(Vector3.RIGHT, -0.2)
-	var hub := Vector3(0, 1.05, 0) + ahead * Vector3(0, 0, 0.23)
+
+static func _sails(shape: RefCounted, place: Transform3D) -> void:
 	for blade in 4:
-		var turn := ahead * Basis(Vector3.BACK, blade * PI / 2 + 0.5)
+		var turn := place.basis * Basis(Vector3.BACK, blade * PI / 2 + 0.5)
 		shape._coat = shape.BARE
-		shape._box(hub + turn * Vector3(0, 0.22, 0), Vector3(0.04, 0.44, 0.035), shape.WOOD, 0, turn)
+		shape._box(place.origin + turn * Vector3(0, 0.22, 0), Vector3(0.04, 0.44, 0.035), shape.WOOD, 0, turn)
 		shape._coat = shape.WORN
-		shape._box(hub + turn * Vector3(0.075, 0.275, 0), Vector3(0.16, 0.33, 0.024), WHITE, 0.008, turn)
+		shape._box(place.origin + turn * Vector3(0.075, 0.275, 0), Vector3(0.16, 0.33, 0.024), WHITE, 0.008, turn)
 	shape._coat = shape.PAINT
-	_egg(shape, hub, Vector3.ONE * 0.05, GOLD)
+	_egg(shape, place.origin, Vector3.ONE * 0.05, GOLD)
 
 static func _pond(shape: RefCounted) -> void:
 	var first: int = shape._vertices.size()
