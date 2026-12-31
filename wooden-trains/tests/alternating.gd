@@ -322,6 +322,10 @@ func _in_a_crowd() -> void:
 	hands.layout.put("tree", usual, 0)
 	var other: Vector2i = Alternating.places(hands.layout)[SWITCH]
 	check.same([other != usual, hands.layout.owners_of(other)], [true, []], "beside a tree the button goes to another free place")
+	var cow := hands.layout.put("cow", other, 0)
+	var third: Vector2i = Alternating.places(hands.layout)[SWITCH]
+	check.same([third not in [usual, other], hands.layout.owners_of(third)], [true, []], "and it goes away from the home of a cow")
+	hands.layout.release(hands.layout.lift(cow), cow)
 	for x in range(-4, 5):
 		for y in range(-4, 5):
 			hands.layout.put("bush" if (x + y) % 2 else "street", Vector2i(x, y), 0 if (x + y) % 2 else 2)

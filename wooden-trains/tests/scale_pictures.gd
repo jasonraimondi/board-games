@@ -2,10 +2,12 @@ extends SceneTree
 
 ## Opens a window and saves pictures of a table that shows how large the toys are beside each other to a folder.
 
+const Eraser := preload("res://eraser.gd")
 const Kinds := preload("res://kinds.gd")
 const Lanes := preload("res://lanes.gd")
 const Roads := preload("res://tests/roads.gd")
 const Saved := preload("res://saved.gd")
+const Trains := preload("res://trains.gd")
 const Sizes := preload("res://sizes.gd")
 
 var folder := ""
@@ -48,6 +50,10 @@ func _run() -> void:
 	await _picture("scale-frames", ["duck", "car", "cow", "girl"])
 	main.view.camera.look_at_floor(Vector2(4.5, 4), 40)
 	await _picture("scale-frames-far", ["duck", "car", "cow", "girl"])
+	main._press("clear")
+	_joined()
+	main.view.camera.look_at_floor(Vector2(7.5, 5), 92)
+	await _picture("scale-joined")
 	DirAccess.remove_absolute(Saved.path)
 	print("Scale pictures saved")
 	quit()
@@ -106,6 +112,31 @@ func _neighbors() -> void:
 	for toy in [["car", 3, 3], ["cow", 4, 3], ["house", 1, 4], ["farmer", 1, 5, 1], ["girl", 2, 5, 1], ["horse", 6, 4], ["conductor", 7, 4, 1], ["barn", 7, 5], ["dog", 5, 5],
 			["duck", 4, 6], ["sheep", 2, 6]]:
 		_put(toy[0], toy[1], toy[2], toy[3] if toy.size() > 3 else 0)
+
+## A long train on a ring with switches, small toys beside them, and the eraser on a cow.
+func _joined() -> void:
+	for piece in [["curve", 13, 0, 0], ["curve", 14, 8, 1], ["curve", 1, 9, 2], ["curve", 0, 1, 3], ["switch_right", 4, 0, 0], ["switch_left", 9, 9, 0]]:
+		_put(piece[0], piece[1], piece[2], piece[3])
+	for x in range(2, 13):
+		for y in [0, 9]:
+			if main.hands.layout.is_free(Vector2i(x, y)):
+				_put("straight", x, y)
+	for y in range(2, 8):
+		_put("straight", 0, y, 1)
+		_put("straight", 14, y, 1)
+	for toy in [["house", 4, 4], ["girl", 6, 4, 1], ["car", 6, 5], ["tree", 3, 6], ["barn", 10, 4], ["farmer", 9, 5, 1], ["horse", 10, 7], ["cow", 8, 6], ["sheep", 7, 7], ["duck", 3, 1],
+			["dog", 5, 6], ["bush", 12, 6]]:
+		_put(toy[0], toy[1], toy[2], toy[3] if toy.size() > 3 else 0)
+	var like := Trains.Train.new()
+	like.wagons = 15
+	var train: RefCounted = main.hands.trains.landing(Vector2(14.5, 5.5), like)
+	main.hands.trains.add(train)
+	for id in main.hands.layout.pieces:
+		if main.hands.layout.pieces[id].kind == "switch_right":
+			main.hands.layout.let_alternate(id, true)
+	main.view.camera.look_at_floor(Vector2(7.5, 5), 92)
+	main._down(5, Eraser.PLACES[0].get_center())
+	main._move(5, main.view.camera.ground_to_screen(Vector2(8.5, 6.5)))
 
 ## The eraser covers a toy that is about to go.
 func _fade(kinds: Array) -> void:

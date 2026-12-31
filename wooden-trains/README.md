@@ -48,7 +48,7 @@ The boxes beside the trains hold all pieces that a finger does not draw. The fou
   - A train that comes out of a branch still sets the switch to that branch, and once it is gone the switch goes on from there. So one train that goes back and forth visits one branch after the other.
   - A train that turns back on the switch leaves it as it is.
   - A tap on the switch sets it by hand as before, and it goes on from there.
-  - The button lies on the nearest free cell, and only if there is none within three cells, on a road or a toy. With track all around, a switch has no button. Only a tap is for the button: a finger that goes on from there draws or slides the floor. It is saved with the table.
+  - The button lies on the nearest free cell that is not the home of an animal or a person, and only if there is none within three cells, on a road or a toy. One that walks can pass below it. With track all around, a switch has no button. Only a tap is for the button: a finger that goes on from there draws or slides the floor. It is saved with the table.
 - **Cross:** one piece with four ends and red corners. Drop it onto a straight, and draw a new track out of its open sides, or draw a line over it. On a curve or a bend, where no other track can go through, it goes to the nearest straight.
 - **Crossing:** a line that is drawn across a straight also crosses it, without a cross. These are two straights, and a finger lifts one at a time.
 - **Bridge:** another track, and a train on it, can pass below the deck. Dropped onto a line, it goes into one that runs its own way, and over one that runs across. A tap turns a loose bridge.

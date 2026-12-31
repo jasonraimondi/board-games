@@ -26,6 +26,8 @@ var _shown_for := []
 ## By id of a switch, the cell of its button. A switch with track all around it has none.
 static func places(layout: Layout) -> Dictionary:
 	var found := {}
+	# A small animal would be hidden below a button.
+	var homes := layout.walkers.keys().map(func(id): return layout.pieces[id].cell)
 	for id in layout.pieces:
 		var piece: Dictionary = layout.pieces[id]
 		if not Kinds.is_switch(piece.kind) or not layout.is_joined(id):
@@ -34,18 +36,18 @@ static func places(layout: Layout) -> Dictionary:
 		var least := INF
 		for away in range(1, REACH + 1):
 			for cell in Layout.ring(piece.cell, away):
-				var cost := _cost(layout, cell) + middle.distance_to(Vector2(cell) + Vector2(0.5, 0.5))
+				var cost := _cost(layout, cell, cell in homes) + middle.distance_to(Vector2(cell) + Vector2(0.5, 0.5))
 				if cost < least - 0.001 and cell not in found.values():
 					least = cost
 					found[id] = cell
 	return found
 
-static func _cost(layout: Layout, cell: Vector2i) -> float:
+static func _cost(layout: Layout, cell: Vector2i, is_home: bool) -> float:
 	var below := layout.owners_of(cell)
 	if below.any(func(id): return not layout.ends(id).is_empty()):
 		return INF
 	var is_below_tall := layout.owners_of(cell + Vector2i(0, 1)).any(func(id): return Kinds.TALL.has(layout.pieces[id].kind))
-	return (COVERS_COST if below else 0.0) + (BELOW_TALL_COST if is_below_tall else 0.0)
+	return (COVERS_COST if below or is_home else 0.0) + (BELOW_TALL_COST if is_below_tall else 0.0)
 
 ## Must be called once in every frame. None is shown where one of `covers` lies on the screen.
 func show_over(layout: Layout, camera: TableCamera, covers: Array) -> void:
