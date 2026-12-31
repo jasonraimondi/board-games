@@ -93,8 +93,6 @@ const WALK_TURN := 5.0
 ## One walk leads at least this far, and at most this far from home.
 const WALK_LEAST := 0.6
 const WALK_HOME := 1.8
-## Two that are further apart than this do not cross each other's way.
-const WALK_FAR := 9.0
 ## They rest between two walks for a time between these, and never more than this part of them, and one, walk at a time.
 const WALK_SHARE := 0.5
 const REST_LEAST := 1.0
@@ -113,15 +111,39 @@ const JUMP_HOP := 0.5
 ## A boat finds no other water further away than this, in cells, and lies on the floor then.
 const JUMP_FAR := 30.0
 
-## The shepherd woofs once or twice at a dog that is this near, in cells, and then not again for a time between these, in seconds.
-const WOOF_NEAR := 3.0
-const WOOF_PAUSE_LEAST := 6.0
-const WOOF_PAUSE_MOST := 12.0
-## From one woof to a second one, and how long she stands still for them.
-const WOOF_NEXT := 0.45
+## The shepherd woofs once after each time between these, in seconds, and stands still for this long before and after it.
+const WOOF_LEAST := 31.0
+const WOOF_MOST := 59.0
 const WOOF_STANDS := 1.0
-## On a new table she is quiet for this time.
-const WOOF_FIRST := 1.0
+## The animals that are this near, in cells, then walk this far away, or only aside if there is no room.
+const WOOF_NEAR := 4.0
+const WOOF_AWAY := 3.0
+const WOOF_ASIDE := 1.5
+
+## The shepherd runs this fast to people and dogs that are this near, in cells.
+const RUN := 2.0
+const VISIT_NEAR := 5.0
+## She looks for someone this often, but not so soon after she was put down, after a visit, or after one that was disturbed.
+const VISIT_LOOKS := 0.5
+const VISIT_FIRST := 1.5
+const VISIT_NEXT := 0.8
+const VISIT_AGAIN := 2.0
+## She visits the same person again after a time between these, and one to whom no way leads is looked at again after this time.
+const VISIT_LEAST := 20.0
+const VISIT_MOST := 40.0
+const VISIT_BLOCKED := 8.0
+## Whoever is visited goes on after this time.
+const VISIT_WAITS := 0.5
+## She plays with a dog for the first time after a time between the first two, and again after one between the others.
+const PLAY_FIRST_LEAST := 8.0
+const PLAY_FIRST_MOST := 25.0
+const PLAY_LEAST := 45.0
+const PLAY_MOST := 90.0
+## She stretches down in BOW_TIME and gets up after BOW_LASTS. Her body leans by BOW, and the heart is there for this long.
+const BOW_TIME := 0.35
+const BOW_LASTS := 3.2
+const BOW := 0.65
+const HEART_TIME := 2.6
 
 ## Cars on a road drive this fast, and keep this far apart. With much less, two would touch in a right turn.
 const CAR_SPEED := 1.2

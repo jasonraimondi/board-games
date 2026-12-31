@@ -14,6 +14,7 @@ const Motion := preload("res://motion.gd")
 const Paving := preload("res://paving.gd")
 const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
+const Visits := preload("res://visits.gd")
 const Walkers := preload("res://walkers.gd")
 const Woofs := preload("res://woofs.gd")
 
@@ -24,7 +25,8 @@ var cars := Cars.new(layout, trains)
 var boats := Boats.new(layout, trains)
 var mills := Mills.new(layout)
 var motion := Motion.new(layout, trains)
-var woofs := Woofs.new(layout)
+var visits := Visits.new(layout, walkers)
+var woofs := Woofs.new(layout, walkers, visits)
 var strokes := {}
 ## By box of the trains, the engine that it offers.
 var offered := [0, 0]

@@ -62,6 +62,16 @@ void vertex() {
 			// The angle of the wheels, or for an animal of its steps, or 1 for a level crossing that is closed. It comes with the color of
 			// an instance, because Godot's Compatibility renderer draws some black that have custom data and no color.
 			float way = COLOR.a - 1.0;
+			// Below 0, the body leans down to play by this angle: the front legs stretch forward, the hind legs stay upright, the head
+			// looks up, and the tail stands up and wags fast.
+			float bow = max(0.0, -way);
+			if (bow > 0.0) {
+				float lift = motion == NOD ? 1.1 : motion == WAG ? -2.2 : middle.x < 0.0 ? 1.0 : 3.0;
+				from = turned(from, vec3(0.0, 0.0, 1.0), bow * lift);
+				NORMAL = turned(NORMAL, vec3(0.0, 0.0, 1.0), bow * lift);
+				VERTEX = middle + from;
+				way = 0.0;
+			}
 			vec3 axis = vec3(1.0, 0.0, 0.0);
 			float angle = 0.0;
 			if (motion == SWAY) {
@@ -76,6 +86,7 @@ void vertex() {
 				angle = 0.4 * sin(clock * 1.9 + phase);
 			} else if (motion == WAG) {
 				angle = 0.45 * sin(clock * 7.0 + phase) * smoothstep(-0.2, 0.5, sin(clock * 0.9 + phase));
+				angle = mix(angle, 0.6 * sin(clock * 16.0), min(1.0, bow * 3.0));
 			} else if (motion == LEG || motion == OTHER_LEG) {
 				axis = vec3(0.0, 0.0, 1.0);
 				angle = (motion == LEG ? 0.5 : -0.5) * sin(way);

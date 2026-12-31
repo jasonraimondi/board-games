@@ -67,6 +67,7 @@ static func halt(it: Layout.Walker, rest: float) -> void:
 	it.goal = it.at
 	it.gone = 0
 	it.rest = rest
+	it.pace = Feel.WALK
 
 func _stop(id: int, it: Layout.Walker, rest: float) -> void:
 	halt(it, rest)
@@ -79,28 +80,48 @@ func _walk(id: int, it: Layout.Walker, delta: float) -> void:
 	it.heading = rotate_toward(it.heading, ahead, Feel.WALK_TURN * delta)
 	if absf(angle_difference(it.heading, ahead)) > 0.01:
 		return
-	it.at = it.at.move_toward(it.goal, Feel.WALK * delta)
-	it.gone += Feel.WALK * delta
+	it.at = it.at.move_toward(it.goal, it.pace * delta)
+	it.gone += it.pace * delta
 	if it.at == it.goal:
 		_stop(id, it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
 
 func _choose(id: int, it: Layout.Walker) -> void:
 	it.is_new = false
-	var kind: String = layout.pieces[id].kind
+	it.pace = Feel.WALK
 	for i in TRIES:
 		var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
 		var way := home + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, Feel.WALK_HOME) - it.at
 		# Whole steps, so that it ends upright.
 		var goal := it.at + way.normalized() * floorf(way.length() / Feel.WALK_STEP) * Feel.WALK_STEP
-		if it.at.distance_to(goal) >= Feel.WALK_LEAST and _is_way_open(id, it.at, goal) and not layout.is_on_road(kind, goal) and layout.is_safe(kind, it.at, goal):
+		if it.at.distance_to(goal) >= Feel.WALK_LEAST and may_go(id, it.at, goal):
 			it.goal = goal
 			it.is_on_road = false
 			return
+	# One that went far away and finds no way back lives here from now on.
+	if it.at.distance_to(Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)) > Feel.WALK_HOME + 1:
+		layout.pieces[id].cell = Vector2i(it.at.floor())
 	var turned := it.at + Vector2.from_angle(it.heading + randf_range(1, TAU - 1)) * TURN_STEP
 	if _is_way_open(id, it.at, turned):
 		it.goal = turned
 		return
 	_stop(id, it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
+
+## Whether a walk from one place to another is open, safe from cars, and ends beside all roads.
+func may_go(id: int, from: Vector2, to: Vector2) -> bool:
+	var kind: String = layout.pieces[id].kind
+	return _is_way_open(id, from, to) and not layout.is_on_road(kind, to) and layout.is_safe(kind, from, to)
+
+## Makes one walk there now, whatever it does, if it may.
+func send(id: int, goal: Vector2, pace: float) -> bool:
+	var it: Layout.Walker = layout.walkers[id]
+	if not may_go(id, it.at, goal):
+		return false
+	halt(it, 0)
+	it.goal = goal
+	it.pace = pace
+	it.is_new = false
+	it.is_on_road = false
+	return true
 
 func _is_way_open(id: int, from: Vector2, to: Vector2) -> bool:
 	var kind: String = layout.pieces[id].kind

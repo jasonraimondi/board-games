@@ -6,6 +6,7 @@ const Boxes := preload("res://boxes.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
+const Heart := preload("res://heart.gd")
 const Kinds := preload("res://kinds.gd")
 const Lanes := preload("res://lanes.gd")
 const Layout := preload("res://layout.gd")
@@ -118,6 +119,7 @@ var _sails_shown := []
 ## By shape of a level crossing, the ids of those that are drawn, and the ids of all that were closed when they were drawn last.
 var _crossings := {}
 var _closed := []
+var _heart := Heart.new()
 var _smoke: MultiMeshInstance3D
 var _smoke_of: Motion
 var _puffs_shown := 0
@@ -168,6 +170,8 @@ func _ready() -> void:
 	_smoke = _many(QuadMesh.new(), _smoky, Motion.PUFFS, STANDING)
 	_smoke.multimesh.mesh.size = Vector2(2, 2)
 	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_heart.layers = STANDING
+	add_child(_heart)
 	var plain := Shapes.painted()
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_marks = _many(Shapes.mark(), plain, 32, STANDING)
@@ -415,6 +419,7 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_tray.visible = with_boxes
 	_show_track(hands)
 	_show_walkers(hands)
+	_heart.present(hands, camera.basis)
 	_show_drivers(hands)
 	_show_boats(hands)
 	_show_bridges(hands.layout)
@@ -643,8 +648,12 @@ static func _set_extras(many: MultiMeshInstance3D, values: Array) -> void:
 static func _wheel_angle(gone: float, radius: float) -> float:
 	return fposmod(gone / radius, 8 * TAU)
 
+## Or, below 0, how far the body leans down to play.
 static func _step_of(it: Layout.Walker) -> float:
-	return it.gone / Feel.WALK_STEP * PI
+	return -_lean(it) if it.bow > 0 else it.gone / Feel.WALK_STEP * PI
+
+static func _lean(it: Layout.Walker) -> float:
+	return smoothstep(0, 1, it.bow) * Feel.BOW
 
 ## A car on a road, which goes up and down over the track in a level crossing.
 static func driver_pose(layout: Layout, at: Transform2D) -> Transform3D:
@@ -666,10 +675,13 @@ static func _floor_height(layout: Layout, at: Vector2) -> float:
 
 ## Four legs rock forward and back, and two waddle from side to side.
 static func _walker_pose(layout: Layout, it: Layout.Walker, kind: String) -> Transform3D:
-	var swing := sin(_step_of(it))
+	var swing := sin(_step_of(it)) if it.bow == 0 else 0.0
 	var part := it.jumps / Feel.JUMP_TIME
 	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + absf(swing) * SWING_HOP * Sizes.of(kind).y + 4 * part * (1 - part) * Feel.JUMP_HOP)
 	pose.basis *= Basis(Vector3.BACK if kind in Scenery.FOUR_LEGS else Vector3.RIGHT, swing * SWING)
+	if it.bow > 0:
+		var hip := Scenery.HIP * Sizes.of(kind)
+		pose *= Transform3D(Basis.IDENTITY, hip) * Transform3D(Basis(Vector3.BACK, -_lean(it)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -hip)
 	return _sized(pose, kind)
 
 ## A piece as _fill() takes it.

@@ -17,8 +17,11 @@ class Walker:
 	var rest := randf_range(Feel.REST_LEAST, Feel.REST_MOST)
 	## Whether it was just put down and has not moved since.
 	var is_new := false
-	## How far it has gone on this walk.
+	## How far it has gone on this walk, and how fast it goes.
 	var gone := 0.0
+	var pace := Feel.WALK
+	## How far it is stretched down to play, from 0 to 1. Only the shepherd does.
+	var bow := 0.0
 	## Whether it was put down too near to another one.
 	var crowds := false
 	## Whether it rests on a road, and for how many seconds it has not come away from there.
@@ -223,7 +226,7 @@ static func _distance_to_cell(corner: Vector2, from: Vector2, to: Vector2) -> fl
 func is_crowded(reach: float, from: Vector2, to: Vector2, own := 0) -> bool:
 	for id in walkers:
 		var other: Walker = walkers[id]
-		if id != own and other.at.distance_squared_to(from) < Feel.WALK_FAR ** 2:
+		if id != own and other.at.distance_to(from) < from.distance_to(to) + other.at.distance_to(other.goal) + 1:
 			var nearest := Geometry2D.get_closest_points_between_segments(from, to, other.at, other.goal)
 			if nearest[0].distance_to(nearest[1]) < reach + Scenery.WALKERS[pieces[id].kind] - 0.001:
 				return true

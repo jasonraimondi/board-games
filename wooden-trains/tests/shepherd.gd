@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The shepherd: that there is only one, that a second one shows the first, and when she woofs.
+## The shepherd: that there is only one, that a second one shows the first, and when she woofs, and who walks away then.
 
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
@@ -28,10 +28,11 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(3)
-	_near_and_far()
 	_pauses()
+	_animals_walk_away()
+	_stays_on_the_floor()
 	_turns_to_the_dog()
-	_never_on_a_road()
+	_never_stops_on_a_road()
 	_saved()
 	await process_frame
 	root.size = Vector2i(1920, 1080)
@@ -107,90 +108,145 @@ func _pin(it: Layout.Walker, at: Vector2) -> void:
 	it.rest = 1000.0
 	it.is_new = false
 
-## The seconds at which she woofs in this time.
-func _listen(hands: Hands, seconds: float) -> Array:
+## The seconds at which she woofs in this time. With `all`, everything moves as in the game.
+func _listen(hands: Hands, seconds: float, all := false) -> Array:
 	var found := []
 	for i in roundi(seconds / STEP):
 		var before: int = hands.woofs.count
-		for it in hands.layout.walkers.values():
-			_pin(it, it.at)
-		hands.walkers.advance(STEP)
-		hands.woofs.advance(STEP)
+		_step(hands, all)
 		if hands.woofs.count > before:
+			check.same(hands.woofs.count, before + 1, "one woof at a time")
 			found.append(i * STEP)
 	return found
 
-func _near_and_far() -> void:
-	for wanted in [["dog", 2.9, true], ["dog", 1.0, true], ["dog", 3.2, false], ["cow", 1.0, false], ["girl", 1.0, false]]:
-		var hands := Hands.new()
-		_stand(hands, "shepherd", Vector2(5.5, 5.5))
-		_stand(hands, wanted[0], Vector2(5.5 + wanted[1], 5.5))
-		check.same(_listen(hands, 30).size() > 0, wanted[2], "whether she woofs at a %s %.1f cells away" % [wanted[0], wanted[1]])
-	var alone := Hands.new()
-	_stand(alone, "dog", Vector2(5.5, 5.5))
-	_stand(alone, "dog", Vector2(6.5, 5.5))
-	check.same(_listen(alone, 30), [], "two dogs without her are silent")
+func _step(hands: Hands, all := false) -> void:
+	hands.walkers.advance(STEP)
+	if all:
+		hands.visits.advance(STEP)
+	hands.woofs.advance(STEP)
 
+func _gaps(times: Array) -> Array:
+	return range(1, times.size()).map(func(i): return times[i] - times[i - 1])
+
+## Alone, and among people and animals that keep her busy.
 func _pauses() -> void:
+	for toys in [[], [["girl", 8, 5], ["farmer", 3, 6], ["dog", 6, 8], ["cow", 5, 3]]]:
+		var hands := Hands.new()
+		hands.layout.put("shepherd", Vector2i(5, 5), 0)
+		for toy in toys:
+			hands.layout.put(toy[0], Vector2i(toy[1], toy[2]), 0)
+		var woofs := _listen(hands, 3600, true)
+		var gaps := _gaps(woofs)
+		check.yes(woofs[0] >= 30 and woofs[0] <= 60, "with %d others, she woofs for the first time after 30 to 60 seconds, found %.1f" % [toys.size(), woofs[0]])
+		check.yes(gaps.min() >= 30 and gaps.max() <= 60, "and then every 30 to 60 seconds in an hour, found %.1f to %.1f" % [gaps.min(), gaps.max()])
+		check.yes(gaps.max() - gaps.min() > 15 and gaps.filter(func(gap): return gap < 45).size() in range(gaps.size() / 5, gaps.size() * 4 / 5), "not always after the same time")
+	var none := Hands.new()
+	none.layout.put("dog", Vector2i(5, 5), 0)
+	check.same(_listen(none, 120), [], "a dog without her is silent")
+
+## Two of each animal, one near her and one far away, then all of them around her.
+func _animals_walk_away() -> void:
+	for kind in ["cow", "horse", "sheep", "pig", "dog", "duck"]:
+		var hands := Hands.new()
+		var her := _stand(hands, "shepherd", Vector2(5.5, 5.5))
+		var near := _stand(hands, kind, Vector2(7.5, 5.5))
+		var far := _stand(hands, kind, Vector2(11.5, 5.5))
+		var person := _stand(hands, "girl", Vector2(5.5, 7.5))
+		while hands.woofs.count == 0:
+			_step(hands)
+		var from := her.at.distance_to(near.at)
+		var fastest := 0.0
+		for i in 60 * 5:
+			var before := near.at
+			_step(hands)
+			fastest = maxf(fastest, before.distance_to(near.at) / STEP)
+		check.yes(her.at.distance_to(near.at) > from + 2, "five seconds after a woof a %s near her is further away, found %.1f and %.1f cells" % [kind, from, her.at.distance_to(near.at)])
+		check.yes(fastest > 0.7 and fastest < 0.9, "it walked and did not run, found %.2f" % fastest)
+		check.same([far.at, person.at], [Vector2(11.5, 5.5), Vector2(5.5, 7.5)], "one far away does not care, and nor does a girl")
 	var hands := Hands.new()
 	_stand(hands, "shepherd", Vector2(5.5, 5.5))
-	var dog := _stand(hands, "dog", Vector2(7.5, 5.5))
-	var woofs := _listen(hands, 600)
-	var groups := [1]
-	var pauses := []
-	for i in range(1, woofs.size()):
-		if woofs[i] - woofs[i - 1] < 1:
-			groups[-1] += 1
-		else:
-			groups.append(1)
-			pauses.append(woofs[i] - woofs[i - 1])
-	check.same([groups.min(), groups.max()], [1, 2], "she woofs once or twice")
-	check.yes(groups.size() > 45 and groups.size() < 105, "and again as long as the dog stays, found %d times in ten minutes" % groups.size())
-	check.yes(pauses.min() >= 5.9 and pauses.max() <= 12.5 and pauses.max() - pauses.min() > 3, "after 6 to 12 seconds, not always the same, found %.1f to %.1f" % [pauses.min(), pauses.max()])
-	# A dog that comes and goes gives no reason to woof more often.
-	woofs.clear()
-	for i in 200:
-		dog.at = Vector2(7.5 if i % 2 else 12.5, 5.5)
-		for time in _listen(hands, 0.5):
-			woofs.append(i * 0.5 + time)
-	var gaps := range(1, woofs.size()).map(func(i): return woofs[i] - woofs[i - 1])
-	check.yes(gaps.size() >= 5 and gaps.all(func(gap): return gap < 0.6 or gap > 5.9), "a dog that comes and goes all the time does not make her woof sooner, found %s" % [gaps])
+	var all := []
+	for i in 6:
+		all.append(_stand(hands, ["cow", "horse", "sheep", "pig", "dog", "duck"][i], Vector2(5.5, 5.5) + Vector2.from_angle(i * TAU / 6) * 2))
+	while hands.woofs.count == 0:
+		_step(hands)
+	for i in 60 * 5:
+		_step(hands)
+	check.yes(all.all(func(it): return it.at.distance_to(Vector2(5.5, 5.5)) > 3), "all six around her walk away at once")
+
+func _stays_on_the_floor() -> void:
+	# In a pen of fences.
+	var hands := Hands.new()
+	_stand(hands, "shepherd", Vector2(5.5, 7.5))
+	var pig := _stand(hands, "pig", Vector2(5.5, 5.5))
+	for cell in [[4, 4], [5, 4], [6, 4], [4, 5], [6, 5], [4, 6], [5, 6], [6, 6]]:
+		hands.layout.put("fence", Vector2i(cell[0], cell[1]), 0)
+	while hands.woofs.count == 0:
+		_step(hands)
+	for i in 60 * 5:
+		_step(hands)
+	check.same(pig.at, Vector2(5.5, 5.5), "a pig in a pen has no way out and stays")
+	# Between her and track, with a road on one side.
+	var wrong := [0, 0]
+	var moved := 0
+	for i in 40:
+		hands = Hands.new()
+		for x in range(-2, 14):
+			hands.layout.put("straight", Vector2i(x, 3), 0)
+		for y in range(4, 12):
+			hands.layout.put("street", Vector2i(8, y), 1, 300 + y, 10)
+		_stand(hands, "shepherd", Vector2(5.5, 7.5))
+		var cow := _stand(hands, "cow", Vector2(randf_range(4, 7), randf_range(4.6, 6)))
+		var from := cow.at
+		while hands.woofs.count == 0:
+			_step(hands)
+		for frame in 60 * 5:
+			_step(hands)
+			wrong[0] += int(cow.at.y < 4.48)
+		wrong[1] += int(absf(cow.at.x - 8.5) < 0.98)
+		moved += int(cow.at.distance_to(Vector2(5.5, 7.5)) > from.distance_to(Vector2(5.5, 7.5)) + 0.5)
+	check.same(wrong, [0, 0], "a cow never walks onto track, nor stops on a road")
+	check.yes(moved >= 36, "and mostly finds another way, found %d of 40" % moved)
 
 func _turns_to_the_dog() -> void:
 	var hands := Hands.new()
 	var her := _stand(hands, "shepherd", Vector2(5.5, 5.5))
 	_stand(hands, "dog", Vector2(3.5, 5.5))
+	hands.woofs._rest = 2.0
 	her.goal = Vector2(6.7, 5.5)
 	her.rest = 0
 	var most := 0.0
 	for i in 600:
 		var before := her.heading
-		hands.walkers.advance(STEP)
-		hands.woofs.advance(STEP)
+		_step(hands)
 		most = maxf(most, absf(angle_difference(before, her.heading)))
 		if hands.woofs.count:
 			break
 	check.same([hands.woofs.count, hands.woofs.at], [1, her.at], "she stops on her walk and woofs where she is")
 	check.yes(absf(angle_difference(her.heading, PI)) < 0.02, "and looks at the dog")
 	check.yes(most < 0.1, "to which she has turned smoothly")
-	for i in 60 * 5:
-		hands.walkers.advance(STEP)
-		hands.woofs.advance(STEP)
 	var stood := her.at
-	for i in 60 * 30:
-		hands.walkers.advance(STEP)
-		hands.woofs.advance(STEP)
+	for i in 60 * 15:
+		_step(hands)
 		if her.at != stood:
 			break
 	check.yes(her.at != stood, "afterwards she walks on")
 
-func _never_on_a_road() -> void:
+func _never_stops_on_a_road() -> void:
 	var hands := Hands.new()
-	for x in range(2, 9):
-		hands.layout.put("street", Vector2i(x, 5), 0, 100 + x, 5)
-	_stand(hands, "shepherd", Vector2(5.5, 5.5))
-	_stand(hands, "dog", Vector2(5.5, 7.5))
-	check.same(_listen(hands, 20), [], "on a road, where cars wait for her, she does not stop for a dog")
+	for y in range(2, 9):
+		hands.layout.put("street", Vector2i(5, y), 1, 100 + y, 10)
+	var her := _stand(hands, "shepherd", Vector2(3.5, 5.5))
+	_stand(hands, "dog", Vector2(3.5, 7.5))
+	hands.woofs._rest = 2.5
+	her.goal = Vector2(7.7, 5.5)
+	her.rest = 0
+	var stops := 0
+	while hands.woofs.count == 0:
+		var before := her.at
+		_step(hands)
+		stops += int(her.at == before and hands.layout.is_on_road("shepherd", her.at))
+	check.yes(stops == 0 and hands.layout.is_on_road("shepherd", her.at), "on a road, where cars wait for her, she woofs without a stop")
 
 func _saved() -> void:
 	var one := '{"id": %d, "kind": "shepherd", "cell": [%d, 3], "turn": 0}'
@@ -369,8 +425,8 @@ func _heard() -> void:
 	var player: AudioStreamPlayer2D = main.sound.players.woof
 	for x in [0, 1920]:
 		main._press("clear")
-		main.hands.woofs._rest = 0.3
 		var her := _stand(main.hands, "shepherd", Vector2(8.5, 5.5))
+		main.hands.woofs._rest = 0.3
 		# Away from her cell.
 		_pin(her, Vector2(10.1, 5.5))
 		_stand(main.hands, "dog", Vector2(10.1, 7.5))
@@ -391,19 +447,18 @@ func _heard() -> void:
 	check.same([main.hands.woofs.count > before, player.playing], [true, false], "with the sound off she is silent")
 
 func _held_is_silent() -> void:
-	for kind in ["shepherd", "dog"]:
-		main._press("clear")
-		main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
-		main.hands.woofs._rest = 1.0
-		_stand(main.hands, "shepherd", Vector2(6.5, 5.5))
-		_stand(main.hands, "dog", Vector2(8.5, 5.5))
-		var finger := _down(_seen(Vector2(6.5 if kind == "shepherd" else 8.5, 5.5)))
-		_wait(Feel.HOLD_TIME + 100)
-		check.same(main.hands.held.size(), 1, "a finger holds the %s" % kind)
-		var before: int = main.hands.woofs.count
-		_touch(MOVED, finger, _seen(Vector2(7.5, 6.5)))
-		_wait(15000)
-		check.same(main.hands.woofs.count, before, "then there is no woof")
-		_touch(ENDED, finger, _seen(Vector2(7.5, 6.5)))
-		_wait(3000)
-		check.yes(main.hands.woofs.count > before, "and after it there is")
+	main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
+	_stand(main.hands, "shepherd", Vector2(6.5, 5.5))
+	main.hands.woofs._rest = 5.0
+	var finger := _down(_seen(Vector2(6.5, 5.5)))
+	_wait(Feel.HOLD_TIME + 100)
+	check.same(main.hands.held.size(), 1, "a finger holds her")
+	var before: int = main.hands.woofs.count
+	_touch(MOVED, finger, _seen(Vector2(7.5, 6.5)))
+	_wait(70000)
+	check.same(main.hands.woofs.count, before, "then there is no woof, however long")
+	_touch(ENDED, finger, _seen(Vector2(7.5, 6.5)))
+	_wait(3000)
+	check.same(main.hands.woofs.count, before, "nor one right when she is put down")
+	_wait(3000)
+	check.same(main.hands.woofs.count, before + 1, "but after the rest of the time")

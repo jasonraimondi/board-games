@@ -101,11 +101,15 @@ Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
 A train of up to two wagons that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
 
-**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. Only the shepherd and the animals that she woofs at go further, and come back later. At most about half of them set out by themselves at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. One that is far from home and finds no way back also stays where it is. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
 **There is only one shepherd**, a black German shepherd with a white chest, a white tip on her tail and a red collar. While she is on the table, a tap on her in a toy box or a drag out of it brings no second one. The picture moves to where she is now, and she hops. That ends the following of a train. If someone draws or erases at that moment, the floor stays and she only hops, and if someone holds her, nothing moves, since she is on the screen already. After the eraser she can come out of the box again. A table with two of her loads with the first.
 
-She woofs once or twice at another dog within three cells, and first turns to it. Then she is quiet for 6 to 12 seconds, also if the dog stays. While she or the dog is in a hand, or she is on a road, she is silent. `woofs.gd` decides when, `seek.gd` moves the picture, and the numbers are in `feel.gd`.
+**She runs to people.** Any person within five cells gets a visit, a new one after a second or two: she runs there at 2 cells in a second, against 0.8 for a walk, around things if she must, and stops beside them. The person waits and turns to her. She stretches her front legs forward with her chest low and her bottom and wagging tail up, and a red heart pops up over her for 2.6 seconds. Then she goes on to the next person. The same one gets another visit after 20 to 40 seconds, and until then she strolls around near her home. To someone behind track, where no way leads, she does not go. Now and then, with 45 to 90 seconds or more in between, she plays like this in front of the other dog, without a heart. A visit ends when someone lifts one of the two, or when track or a road is laid where they stand. The heart is as large in every size of the toys.
+
+**She woofs once** after each 30 to 60 seconds, by chance, whatever she does at that moment. If she is not busy with someone, she first stops and turns to the nearest animal, but never on a road. Cows, horses, sheep, pigs, dogs and ducks within four cells then walk up to three cells away from her, by the same rules as on any walk. One that has no way out stays. People do not mind. In a hand she is silent, and the time stands still.
+
+`visits.gd` decides whom she visits, `woofs.gd` when she woofs and who walks away, `heart.gd` draws the heart, `seek.gd` moves the picture, and the numbers are in `feel.gd`. Nothing of this is saved with the table.
 
 `alternating.gd` finds the places of the buttons beside the switches and draws them, and `trains.gd` decides when a switch goes on.
 
@@ -126,7 +130,7 @@ Every toy on the table has some small motion. It is only in the picture: no toy 
 | Trees, bushes, and the two small trees on a tunnel | sway, in waves that go over the table |
 | Trains | puffs of smoke for each half cell that the engine goes, so more when it is fast and none when it stands, but not in a tunnel or below a bridge. The wheels turn and the wagons rock. |
 | House | thin smoke from the chimney |
-| Animals | move the head and the tail, and step with their legs while they walk |
+| Animals | move the head and the tail, and step with their legs while they walk. The shepherd also stretches down to play, and wags fast. |
 | People | look around, and swing their arms while they walk |
 | Cars | the wheels turn, the body rocks, and a pennant waves, also on one that is parked |
 | Pond, and the water of a drawbridge | rings run outward, and waves drift |
@@ -218,7 +222,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
 | A train hits the end of the track | a bump |
 | Trains crash | a knock |
-| The shepherd sees another dog | a low, friendly woof or two, softer than the horn |
+| The shepherd woofs, every 30 to 60 seconds | one low, friendly woof, softer than the horn |
 | Trains drive | a quiet rolling for each train, higher for a fast one and lower for a slow one. Eight together are as loud as the file `roll.wav` by itself |
 
 **Left and right.** Every sound comes from where it happens on the screen. The rolling, the horn and the bell of a train come from its engine and wander with it, however long the train is and also when the engine pushes. At the edge of the screen the near speaker gets three times (9.5 dB) as much as the far one, so people on every side hear all of it. In the middle both get the same. The louder speaker never gets more than it would without stereo, also with eight trains at one edge.

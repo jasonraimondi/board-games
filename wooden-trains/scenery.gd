@@ -67,6 +67,8 @@ const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog":
 ## Of a windmill. They turn, so a windmill on the table is drawn as these.
 const PARTS := ["tower", "sails"]
 const CAR_WHEEL := 0.1
+## Where the hind legs of the shepherd meet her body, about which it leans.
+const HIP := Vector3(-0.2, 0.31, 0)
 const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog", "shepherd"]
 ## The table never has a second one of these.
 const ONLY_ONE := ["shepherd"]
@@ -235,6 +237,8 @@ static func _shepherd(shape: RefCounted) -> void:
 	shape._coat = shape.WORN
 	_limb(shape, [[Vector3(-0.2, 0.31, 0), Vector2(0.095, 0.1)], [Vector3(-0.03, 0.335, 0), Vector2(0.11, 0.105)], [Vector3(0.12, 0.355, 0), Vector2(0.135, 0.12)]], COAT)
 	shape._coat = shape.PAINT
+	# No wood shows through behind, where the tail does not hide it when she plays.
+	_egg(shape, Vector3(-0.265, 0.31, 0), Vector3(0.045, 0.08, 0.085), COAT)
 	_limb(shape, [[Vector3(0.16, 0.42, 0), Vector2(0.095, 0.09)], [Vector3(0.21, 0.51, 0), Vector2(0.08, 0.08)]], COAT)
 	_egg(shape, Vector3(0.195, 0.345, 0), Vector3(0.1, 0.135, 0.1), WHITE)
 	shape._turned([Vector2(0.09, 0.034), Vector2(0.108, 0.02), Vector2(0.108, -0.02), Vector2(0.09, -0.034)] as Array[Vector2],
