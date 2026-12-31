@@ -456,7 +456,12 @@ func _seen_walking() -> void:
 		_frame()
 		tilts.append(main.view._walkers_shown.farmer[0].basis.y.angle_to(Vector3.UP))
 	check.yes(tilts.max() > 0.08 and tilts.min() < 0.03, "and waddles")
-	_wait(4000)
+	# Not for a fixed time, because after a short rest he walks on.
+	for i in 250:
+		if it.at == it.goal:
+			break
+		_frame()
+	_frame()
 	drawn = main.view._walkers_shown.farmer[0]
 	check.yes(it.at.distance_to(Vector2(9.1, 5.5)) < 0.001 and drawn.basis.y.angle_to(Vector3.UP) < 0.001 and absf(drawn.origin.y) < 0.001, "until he arrives and stands upright")
 

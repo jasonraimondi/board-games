@@ -270,8 +270,9 @@ func _wrong_trains(hands: Hands) -> int:
 	var owners := {}
 	for train in hands.trains.all:
 		for entry in train.track:
-			wrong += int(owners.has(entry.x) or not hands.layout.pieces.has(entry.x))
-			owners[entry.x] = true
+			# On the smallest ring, the front of a train follows its own end onto a piece.
+			wrong += int(owners.get(entry.x, train) != train or not hands.layout.pieces.has(entry.x))
+			owners[entry.x] = train
 	var all := hands.trains.all + hands.trains.loose
 	var cars := all.map(hands.trains.cars)
 	for i in all.size():
