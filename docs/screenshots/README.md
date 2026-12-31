@@ -4,6 +4,8 @@ How each game grew, oldest first. Click a picture for its full size.
 
 To add one: save `<game>/<YYYY-MM-DD>-<nn>-<what>.webp` at the size of the source, 60 to 150 KB (`cwebp -q 70 -m 6 -sharp_yuv`), and add a row at the end of the game's table. Look at each picture first: the repository is public, so it must show no join code, network address, person's name or photo of a home.
 
+Pokémon TCG and City Driver have no pictures here, because their screens show copyrighted work of other people.
+
 ## Twin Isle
 
 | Date | Picture | What changed | Commit |
@@ -119,3 +121,30 @@ To add one: save `<game>/<YYYY-MM-DD>-<nn>-<what>.webp` at the size of the sourc
 | Date | Picture | What changed | Commit |
 | --- | --- | --- | --- |
 | 2026-12-30 | [<img src="pixelorama/2026-12-30-01-drawing.webp" width="320" alt="drawing">](pixelorama/2026-12-30-01-drawing.webp) | The pixel art editor runs with larger controls, and the corner for Board's settings button stays free. The picture is from an Android emulator. | [`f73215b`](https://github.com/jasonraimondi/board-games/commit/f73215b) |
+
+## Reef Pairs
+
+| Date | Picture | What changed | Commit |
+| --- | --- | --- | --- |
+| 2026-12-31 | [<img src="reef-pairs/2026-12-31-01-two-players.webp" width="320" alt="two players">](reef-pairs/2026-12-31-01-two-players.webp) | Two players look for pairs. The highlighted player has the turn, and matched cards stay open with a check mark. | [`c58cc91`](https://github.com/jasonraimondi/board-games/commit/c58cc91) |
+
+## Rune & Rook
+
+| Date | Picture | What changed | Commit |
+| --- | --- | --- | --- |
+| 2026-12-31 | [<img src="rune-rook/2026-12-31-01-chess.webp" width="320" alt="chess">](rune-rook/2026-12-31-01-chess.webp) | Chess in the middle of a game. Glowing dots show where the chosen bishop can go, and the captured statues stand at the right. | [`115952b`](https://github.com/jasonraimondi/board-games/commit/115952b) |
+| 2026-12-31 | [<img src="rune-rook/2026-12-31-02-checkers.webp" width="320" alt="checkers">](rune-rook/2026-12-31-02-checkers.webp) | Checkers on the same board, with stones in place of statues. | [`115952b`](https://github.com/jasonraimondi/board-games/commit/115952b) |
+
+## Scrap Salvo
+
+| Date | Picture | What changed | Commit |
+| --- | --- | --- | --- |
+| 2026-12-31 | [<img src="scrap-salvo/2026-12-31-01-charging-a-shot.webp" width="320" alt="charging a shot">](scrap-salvo/2026-12-31-01-charging-a-shot.webp) | The player of the mint robots charges a shot. Earlier shots left three craters. The picture is from a browser, so Aim is a slider. | [`dea7440`](https://github.com/jasonraimondi/board-games/commit/dea7440) |
+
+## Texas Hold'em
+
+| Date | Picture | What changed | Commit |
+| --- | --- | --- | --- |
+| 2026-12-31 | [<img src="texas-holdem/2026-12-31-01-betting.webp" width="320" alt="betting">](texas-holdem/2026-12-31-01-betting.webp) | Six seats after the fourth shared card. The frame has the color of the seat whose turn it is. | [`4b458a3`](https://github.com/jasonraimondi/board-games/commit/4b458a3) |
+| 2026-12-31 | [<img src="texas-holdem/2026-12-31-02-hand-on-the-phone.webp" width="148" alt="hand on the phone">](texas-holdem/2026-12-31-02-hand-on-the-phone.webp) | A phone shows the two private cards only while the player holds the button. The player can also bet there. | [`4b458a3`](https://github.com/jasonraimondi/board-games/commit/4b458a3) |
+| 2026-12-31 | [<img src="texas-holdem/2026-12-31-03-winner.webp" width="320" alt="winner">](texas-holdem/2026-12-31-03-winner.webp) | The end of a hand names the winner on all four sides and marks the five cards that count. | [`4b458a3`](https://github.com/jasonraimondi/board-games/commit/4b458a3) |
