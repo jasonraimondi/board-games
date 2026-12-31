@@ -2,20 +2,18 @@
 
 Two to six people share Board and use their phones to peek and bet. Play no-limit Texas Hold’em with play chips only. Every bet can be made on the player’s own phone or on Board. No internet, companion app, computer or physical pieces are needed during play.
 
+[![The table with six seats, four shared cards and a pot of 260. A pink frame around the screen and four buttons show that it is the turn of Seat 3.](../docs/screenshots/texas-holdem/2026-12-31-01-betting.webp)](../docs/screenshots/texas-holdem/2026-12-31-01-betting.webp)
+
+<p>
+  <a href="../docs/screenshots/texas-holdem/2026-12-31-03-winner.webp"><img src="../docs/screenshots/texas-holdem/2026-12-31-03-winner.webp" width="72%" alt="The end of a hand: Seat 1 wins 3050 with a pair of aces, in large text on all four sides."></a>
+  <a href="../docs/screenshots/texas-holdem/2026-12-31-02-hand-on-the-phone.webp"><img src="../docs/screenshots/texas-holdem/2026-12-31-02-hand-on-the-phone.webp" width="18.7%" alt="The phone of Seat 1 while its player peeks at two kings, with buttons to fold, call, raise or go all-in."></a>
+</p>
+
+[Date and version of these pictures](../docs/screenshots/README.md#texas-holdem)
+
+**How to play:** scan the code on Board with a phone, start the table, and tap **Deal**. On the phone, hold **Hold to peek** to see your two cards. Bet there or on Board. [All steps](#playing-a-hand) are below.
+
 **Trusted family Wi-Fi only.** This private debug build uses unencrypted HTTP on Board’s private IPv4 address, port 8766. Someone on the network could read cards, copy a seat cookie and bet for that seat, or change traffic. Use only a network and people you trust. Never expose the port to the internet or distribute the APK. See [the family-only exception](docs/adr/0001-serve-phones-from-board.md).
-
-## Build on this Mac
-
-Use Godot 4.6.3 and its matching Android export templates, Temurin 17, and the Android SDK paths in `build.sh`. The Gradle template compiles against installed API 36 and Build Tools 36.1.0; the exporter also uses Build Tools 35.0.1. `prepare.sh` pins the installed NDK 28.1.13356709 and copies the private Board Godot SDK 1.0.0-beta.1 from `../sdk/` and Arcade 1.4.2 from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The SDK zip is committed. Keep the Arcade model, the extracted addon, and generated files out of git.
-
-From `texas-holdem/`:
-
-```sh
-bash build.sh family-test
-bash build.sh family
-```
-
-The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v15-debug.apk` (version 15). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. An APK build stops if that key is missing or is another one, and prints how to copy it into a worktree. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
 
 ## Playing a hand
 
@@ -46,6 +44,19 @@ In simulated six-player nights with the default settings, half ended within abou
 Cards, bets and winnings move between the seats and the pot, and each action has a short sound. A bet from a phone looks and sounds the same as one from Board. Motion only shows a change that already happened: a tap ends it. Board ignores taps for just under half a second after each change, so that a late tap cannot act for the next player. A result waits until the last chips or card arrive, less than half a second for one card. Nothing is replayed after a pause, when Board misses part of a hand, or when a new table opens.
 
 The speaker button beside **Join · Players** turns sound off and on. Board remembers the choice. `sound.gd` makes the sounds when the app starts, so there are no audio files. `motion.gd` decides what moves and when; `family.gd` draws it.
+
+## Build on this Mac
+
+Use Godot 4.6.3 and its matching Android export templates, Temurin 17, and the Android SDK paths in `build.sh`. The Gradle template compiles against installed API 36 and Build Tools 36.1.0; the exporter also uses Build Tools 35.0.1. `prepare.sh` pins the installed NDK 28.1.13356709 and copies the private Board Godot SDK 1.0.0-beta.1 from `../sdk/` and Arcade 1.4.2 from `scrap-salvo/public/model.tflite` in the main checkout, also when run in a worktree. The SDK zip is committed. Keep the Arcade model, the extracted addon, and generated files out of git.
+
+From `texas-holdem/`:
+
+```sh
+bash build.sh family-test
+bash build.sh family
+```
+
+The first build needs internet for Gradle dependencies. Tests use `agent-browser` with two isolated Chromium sessions on loopback. The family APK is `build/family-v15-debug.apk` (version 15). It updates the private test package in place but uses a separate table code, cookie and hand state. The debug signing key stays in the ignored `build/home/` directory; keep it for updates. An APK build stops if that key is missing or is another one, and prints how to copy it into a worktree. `android/build/` is a generated copy of the template, not the source of the server. Ktor CIO and ZXing run inside the APK.
 
 ## Family hardware check
 
