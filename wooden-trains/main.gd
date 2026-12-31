@@ -523,7 +523,7 @@ func _press(button: String) -> void:
 		"show all":
 			if not _is_floor_in_use():
 				_stop_following()
-				view.camera.show_all(_cells())
+				view.camera.show_all(_cells(), Follow.CLEAR if follow.selected else TableCamera.CLEAR)
 				_floor_moved()
 		"speed":
 			if not speed:

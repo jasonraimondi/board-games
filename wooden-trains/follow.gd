@@ -13,6 +13,8 @@ const PLACES: Array[Vector2] = [Vector2(8, 304), Vector2(8, 208), Vector2(8, 112
 	Vector2(1800, 304), Vector2(1800, 208), Vector2(1800, 688), Vector2(1800, 784)]
 ## The menu of the selected train, in the middle below the table, and its buttons.
 const MENU := Rect2(546, 916, 828, 152)
+## The part of the screen in which a whole layout is shown above the menu.
+const CLEAR := Rect2(260, 40, 1400, 866)
 const MENU_BUTTONS := {
 	"turn": Rect2(562, 932, 300, 120),
 	"horn": Rect2(878, 932, 160, 120),

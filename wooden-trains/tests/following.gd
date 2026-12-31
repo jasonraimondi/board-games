@@ -348,6 +348,16 @@ func _other_buttons() -> void:
 	_tap(main.SHOW_ALL.get_center())
 	check.yes(main.hands.layout.cells().all(func(place): return Rect2(128, 0, 1664, 1080).has_point(_seen(Vector2(place) + Vector2(0.5, 0.5)))), "the button for all track shows it")
 	_stays_still("and ends the following")
+	for y in range(9, 14):
+		main.hands.layout.put("straight", Vector2i(8, y), 1)
+	for is_open in [true, false]:
+		if not is_open:
+			main._deselect()
+		_tap(main.SHOW_ALL.get_center())
+		var hidden: Array = main.hands.layout.cells().filter(func(cell):
+			var place := Rect2(_seen(cell), Vector2.ZERO).expand(_seen(cell + Vector2i.ONE))
+			return not Rect2(0, 0, 1920, 1080).encloses(place) or is_open and place.intersects(main.Follow.MENU))
+		check.same([_selected(), hidden], [0 if is_open else -1, []], "all of a high layout is seen, and above the menu of a train if that is open")
 	_follow_red()
 	board.pause_result_received.emit("CUSTOM_ACTION", "clear", [])
 	check.same([main.view.camera.middle, main.view.camera.cell], [TableCamera.START, TableCamera.CELL], "to clear the table brings the first view back")

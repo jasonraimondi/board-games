@@ -12,7 +12,7 @@ const CELL_NEAR := 156.0
 const START := Vector2(8, 5.5)
 const AWAY := 9.0
 ## The part of the screen between the toy boxes, in which a whole layout is shown.
-const CLEAR := Vector2(1400, 1000)
+const CLEAR := Rect2(260, 40, 1400, 1000)
 
 ## The place on the floor in the middle of the screen.
 var middle := START
@@ -42,7 +42,7 @@ func pull(from: Vector2, to: Vector2, closer := 1.0) -> void:
 	look_at_floor(middle + held - screen_to_ground(to), cell)
 
 ## Shows all of these cells. If they are too many, it shows the place on the track that is nearest to the present view.
-func show_all(cells: Array) -> void:
+func show_all(cells: Array, clear := CLEAR) -> void:
 	if cells.is_empty():
 		look_at_floor(START, CELL)
 		return
@@ -53,8 +53,9 @@ func show_all(cells: Array) -> void:
 		var center := Vector2(place) + Vector2(0.5, 0.5)
 		if center.distance_squared_to(middle) < nearest.distance_squared_to(middle):
 			nearest = center
-	var fitting := minf(CLEAR.x / bounds.size.x, CLEAR.y / bounds.size.y / cos(TILT))
+	var fitting := minf(clear.size.x / bounds.size.x, clear.size.y / bounds.size.y / cos(TILT))
 	look_at_floor(bounds.get_center() if fitting >= CELL_FAR else nearest, minf(fitting, CELL))
+	pull(SCREEN / 2, clear.get_center())
 
 ## Where the ray through a point of the screen meets the plane at this height.
 func screen_to_ground(point: Vector2, height := 0.0) -> Vector2:
