@@ -147,7 +147,7 @@ func _answer_buttons() -> Dictionary:
 	return found
 
 func _add_answers(found: Dictionary) -> void:
-	found["withdraw"] = [_button(0, 1), "Take back the offer", false]
+	found["withdraw"] = [_button(0, 1), "Take back", false]
 	for index in game.offer.answers.size():
 		var answer: Dictionary = game.offer.answers[index]
 		if answer.says == "yes" or answer.says == "counter" and not _has_phone() and answer.id in _own().agreeable:
@@ -352,12 +352,12 @@ func _draw_cost(index: int, y: float) -> void:
 	Paint.text(self, Vector2(380, y), "%d left" % left, 27, 700, Paint.CHALK * shade, HORIZONTAL_ALIGNMENT_RIGHT)
 
 ## A number and a symbol for each kind of card, and where they end.
-func _draw_counts(cards: Array, x: float, y: float) -> float:
+func _draw_counts(cards: Array, x: float, y: float, step := 60.0) -> float:
 	for resource in 5:
 		if cards[resource] > 0:
 			Paint.text(self, Vector2(x, y), str(cards[resource]), 31, 800, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
-			_draw_symbol(resource, Vector2(x + 36, y))
-			x += 60
+			_draw_symbol(resource, Vector2(x + step * 0.6, y))
+			x += step
 	return x
 
 func _draw_cards(label: String, cards: Array, y: float) -> void:
@@ -379,15 +379,17 @@ func _draw_answers() -> void:
 			Paint.box(self, row, Paint.GOLD.darkened(0.5) if chosen != id else Paint.INK, 12, Paint.GOLD)
 		var words := "..."
 		if is_there:
-			words = {"yes": "yes", "no": "no", "counter": "offers"}[answers[index].says]
+			words = {"yes": "yes", "no": "no", "counter": "" if answers[index].has("give") else "offers"}[answers[index].says]
 			if chosen == id:
 				words = "tap again"
 		Paint.text(self, Vector2(24, y), "%s: %s" % [_name(player), words], 28, 700, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
 		if is_there and answers[index].says == "counter" and chosen != id:
 			if answers[index].has("give"):
-				var x := _draw_counts(answers[index].give, 186, y)
+				var kinds: int = 10 - answers[index].give.count(0) - answers[index].get.count(0)
+				var step := minf(60, 216.0 / kinds)
+				var x := _draw_counts(answers[index].give, 118, y, step)
 				Paint.text(self, Vector2(x + 2, y), "for", 24, 600, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
-				_draw_counts(answers[index].get, x + 40, y)
+				_draw_counts(answers[index].get, x + 40, y, step)
 			else:
 				Paint.text(self, Vector2(372, y), "on phone", 26, 600, Paint.CHALK, HORIZONTAL_ALIGNMENT_RIGHT)
 

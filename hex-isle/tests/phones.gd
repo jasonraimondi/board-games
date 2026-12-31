@@ -6,7 +6,12 @@ const Fixture := preload("res://tests/board_fixture.gd")
 const Island := preload("res://island.gd")
 const MacTable := preload("res://tests/mac_table.gd")
 const MIDDLE := Vector2(960, 540)
+const ISLAND := Vector2(918, 540)
 const START := Vector2(790, 906)
+const NEW_GAME := Vector2(960, 906)
+const Seat := preload("res://seat.gd")
+## Each kind of step is made this often on a phone before the table makes it too, which is faster.
+const ON_PHONE := 4
 const NAMES := ["red", "blue", "white", "purple"]
 
 var check := preload("res://tests/check.gd").new()
@@ -37,6 +42,9 @@ func _run() -> void:
 	root.add_child(main)
 	await _join()
 	await _put_back()
+	await _new_phone()
+	await _restart()
+	await _whole_game()
 	for phone in NAMES:
 		_browser(phone, ["close"])
 	main.free()
@@ -60,6 +68,7 @@ func _tap(at: Vector2) -> void:
 
 func _picture(title: String) -> Image:
 	main.look()
+	main.refresh()
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
@@ -127,3 +136,151 @@ func _put_back() -> void:
 	_wait("white", "[...document.querySelectorAll('#hand b')].map(b => b.textContent).join() === '0,2,0,1,1'")
 	main.look()
 	check.same([main.game.phase, main.message()], ["bandit", "White: move the bandit"], "both put their cards back, and the bandit moves")
+
+## Blue's phone has lost its cookie, as it does when Board gets another address.
+func _new_phone() -> void:
+	_browser("blue", ["cookies", "clear"])
+	_browser("blue", ["reload"])
+	_wait("blue", "!!document.querySelector('#places')")
+	OS.delay_msec(400)
+	_browser("blue", ["click", "[data-do='sit:1']"])
+	_wait("blue", "document.querySelector('#turn').textContent.includes('Let in')")
+	await _together("let-in", NAMES)
+	await _press(1, "let in")
+	_wait("blue", "!!view.own && view.own.hand.join() === '1,1,1,1,1'")
+
+func _restart() -> void:
+	var before := table.ask("state")
+	main.free()
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	check.same(table.ask("state"), before, "the game is still there after a restart")
+	var patience := 100
+	main.look()
+	while main.game.away and patience > 0:
+		patience -= 1
+		OS.delay_msec(50)
+		main.look()
+	check.same([main.game.phones, main.game.away], [[0, 1, 2, 3], []], "every phone is back by itself")
+
+func _whole_game() -> void:
+	await _tap(main.MENU.get_center())
+	for time in 2:
+		await _tap(NEW_GAME)
+	check.same([main.game.is_playing, main.game.phones], [false, [0, 1, 2, 3]], "a new game keeps the places and the phones")
+	await _tap(START)
+	check.same([main.game.phase, main.game.outposts], ["outpost", {}], "it begins with the start round")
+	var started := Time.get_ticks_msec()
+	var done := {}
+	var pictures := {}
+	var steps := 0
+	while main.game.phase != "over" and steps < 5000:
+		steps += 1
+		var title := _moment()
+		if title and not pictures.has(title):
+			pictures[title] = true
+			for index in 4:
+				_ready_for_step(index)
+			await _together(title, NAMES)
+		var before := table.ask("state")
+		var next := table.ask("bot").split(" ")
+		var place := next[0].to_int()
+		var words := next[1].split(":")
+		var kind := words[0]
+		var is_counter: bool = kind == "choose" and main.game.offer.answers.any(func(answer): return answer.id == words[1].to_int() and answer.says == "counter")
+		done[kind] = done.get(kind, 0) + 1
+		if done[kind] <= ON_PHONE or is_counter or kind in ["back", "trade", "offer", "yes", "counter"]:
+			_on_phone(place, words)
+		else:
+			await _on_table(place, words)
+		var patience := 200
+		while table.ask("state") == before and patience > 0:
+			patience -= 1
+			OS.delay_msec(20)
+		if patience == 0:
+			check.yes(false, "%s does nothing in %s" % [next, main.game.phase])
+			break
+		main.look()
+		if main.game.phase != "over":
+			check.same(main.game.open, [null, null, null, null], "the table knows no hand")
+	check.same(main.game.phase, "over", "the game ends")
+	var winner: int = main.game.turn
+	check.yes(main.message().begins_with("%s wins with 1" % NAMES[winner].capitalize()), "the table shows the winner")
+	for index in 4:
+		_wait(NAMES[index], "document.querySelector('#turn').textContent.startsWith('%s')" % ("You win" if index == winner else NAMES[winner].capitalize() + " wins"))
+	await _together("end", NAMES)
+	print("%d steps in %d seconds: %s" % [steps, (Time.get_ticks_msec() - started) / 1000, done])
+
+## A moment worth a picture, or "".
+func _moment() -> String:
+	var game = main.game
+	if game.offer:
+		return "asked" if game.waiting != [game.turn] else "answers" if game.offer.answers.any(func(answer): return answer.says == "counter") else ""
+	if game.phase == "build" and game.paths.size() > 16:
+		return "build"
+	return game.phase if game.phase in ["roll", "bandit", "steal"] else ""
+
+## Waits until this phone shows the step that the table shows, and takes taps.
+func _ready_for_step(place: int) -> void:
+	_wait(NAMES[place], "view.step === %d && (view.offer ? view.offer.answers.length : -1) === %d && !pending && performance.now() > guardUntil" %
+		[main.game.step, main.game.offer.answers.size() if main.game.offer else -1])
+
+func _click(place: int, id: String, is_whole := true) -> void:
+	_browser(NAMES[place], ["click", "[data-do%s='%s']" % ["" if is_whole else "^", id]])
+
+func _on_phone(place: int, words: PackedStringArray) -> void:
+	_ready_for_step(place)
+	match words[0]:
+		"path", "outpost", "town", "tile":
+			if main.game.phase == "build":
+				_click(place, words[0])
+			var point := _browser(NAMES[place], ["eval", "(() => { const [x, y] = spot(['%s', %s]); const at = new DOMPoint(x, y).matrixTransform(byId('map').getScreenCTM()); return Math.round(at.x) + ' ' + Math.round(at.y); })()" % [words[0], words[2]]])
+			var at := point.replace("\"", "").split(" ")
+			_browser(NAMES[place], ["mouse", "move", at[0], at[1]])
+			_browser(NAMES[place], ["mouse", "down"])
+			_browser(NAMES[place], ["mouse", "up"])
+			_browser(NAMES[place], ["click", "#actions .main"])
+		"steal", "choose", "end":
+			var id := ":".join(words)
+			_click(place, id)
+			_click(place, id)
+		"trade":
+			_click(place, "trade")
+			for time in main.game.people[place].rates[words[2].to_int()]:
+				_click(place, "give:" + words[2])
+			_click(place, "get:" + words[3])
+			_click(place, "trade:", false)
+		"offer", "counter":
+			_click(place, "trade" if words[0] == "offer" else "counter")
+			_click_cards(place, "give", words[2])
+			_click_cards(place, "get", words[3])
+			_click(place, words[0] + ":", false)
+		"back":
+			_click_cards(place, "put", words[2])
+			_browser(NAMES[place], ["click", "#actions .main"])
+		_: _click(place, words[0] + ":", false)
+
+func _click_cards(place: int, id: String, cards: String) -> void:
+	var counts := cards.split(",")
+	for resource in 5:
+		for time in counts[resource].to_int():
+			_click(place, "%s:%d" % [id, resource])
+
+func _on_table(place: int, words: PackedStringArray) -> void:
+	match words[0]:
+		"path", "outpost", "town", "tile":
+			for time in 2:
+				await _tap(ISLAND + Island.spot_of([words[0], words[2].to_int()]))
+		"steal": await _press(place, "steal " + words[2])
+		"choose": await _press(place, "answer " + words[1])
+		_: await _press(place, words[0])
+
+func _press(place: int, id: String) -> void:
+	main.look()
+	var all: Dictionary = main.seats[place].buttons()
+	if not all.has(id):
+		check.yes(false, "%s has no button %s" % [NAMES[place], id])
+		return
+	var at: Vector2 = main.seats[place].transform * all[id][0].get_center()
+	for time in 2 if Seat.needs_second_tap(id) else 1:
+		await _tap(at)
