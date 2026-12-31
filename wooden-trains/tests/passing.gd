@@ -5,6 +5,9 @@ extends SceneTree
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Lanes := preload("res://lanes.gd")
+const Pictures := preload("res://tests/water_pictures.gd")
+const Roads := preload("res://tests/roads.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 60.0
 const EAST := Vector2.RIGHT
@@ -12,9 +15,13 @@ const WEST := Vector2.LEFT
 ## A passing loop has its switches here: the first one, and the second one at the other end.
 const FIRST := 900001
 const SECOND := 900002
+## A bridge that is up less than this looks closed.
+const SHUT := 0.2
 
 var check := preload("res://tests/check.gd").new()
 var next_id := 10
+## Trains that wait for each other keep each other in memory until their table is cleared.
+var tables: Array[Hands] = []
 
 ## What an eye would see while trains run.
 class Watch:
@@ -25,6 +32,12 @@ class Watch:
 	var longest_still := 0.0
 	var overlaps := 0
 	var moved_below := 0
+	## Frames with a train on a bridge that is up or a turntable that lies across, and with a train and a car in one place.
+	var on_open := 0
+	var hits := 0
+	## How often a boat or a car got to the other side of the upper track.
+	var crossed := 0
+	var _sides := {}
 	var _signs := {}
 
 	func _init(on: Hands) -> void:
@@ -41,6 +54,8 @@ class Watch:
 		var ways := switches.map(func(id): return hands.layout.pieces[id].way)
 		var covered := switches.map(_is_covered)
 		trains.advance(STEP)
+		hands.cars.advance(STEP)
+		hands.boats.advance(STEP)
 		for i in switches.size():
 			moved_below += int(hands.layout.pieces[switches[i]].way != ways[i] and covered[i] and _is_covered(switches[i]))
 		for i in trains.all.size():
@@ -56,6 +71,33 @@ class Watch:
 		for i in cars.size():
 			for j in i:
 				overlaps += int(_touch(cars[i], cars[j]))
+		on_open += int(trains.all.any(func(train): return train.track.any(_is_open.bind(train))))
+		for car in hands.layout.cars.values():
+			hits += int(cars.any(func(places): return places.any(func(place): return _outlines_meet(place, Trains.CAR_SIZE, car.place(), Lanes.CAR))))
+			_note_side(car, car.place().origin.y)
+		for boat in hands.layout.boats.values():
+			if boat.jumps == 0:
+				_note_side(boat, boat.at.y)
+
+	func _note_side(what: RefCounted, y: float) -> void:
+		var side := int(y > 0.5)
+		crossed += int(_sides.get(what, side) != side)
+		_sides[what] = side
+
+	func _is_open(entry: Vector2i, train: Trains.Train) -> bool:
+		var layout := hands.layout
+		var piece: Dictionary = layout.pieces[entry.x]
+		if piece.kind == "drawbridge":
+			return piece.way == 1 or layout.moves.has(entry.x)
+		if piece.kind == "turntable":
+			return train.track.size() > 1 and layout.is_closed(entry)
+		return layout.lifts.get(piece.cell, 0.0) > SHUT
+
+	static func _outlines_meet(one: Transform2D, size: Vector2, other: Transform2D, other_size: Vector2) -> bool:
+		if one.origin.distance_to(other.origin) > (size.length() + other_size.length()) / 2:
+			return false
+		var corners := func(at: Transform2D, of: Vector2): return at * PackedVector2Array([-of / 2, of * Vector2(0.5, -0.5), of / 2, of * Vector2(-0.5, 0.5)])
+		return not Geometry2D.intersect_polygons(corners.call(one, size), corners.call(other, other_size)).is_empty()
 
 	func _is_covered(id: int) -> bool:
 		return hands.trains.all.any(func(train): return train.track.any(func(entry): return entry.x == id))
@@ -78,7 +120,15 @@ func _init() -> void:
 	_no_way_is_free()
 	_nothing_else_changes()
 	_many_trains()
+	_trains_keep_coming()
+	_beside_other_pieces()
+	_nothing_is_kept()
+	tables.map(func(hands): hands.trains.clear())
 	check.finish(self, "Passing")
+
+func _new_table() -> Hands:
+	tables.append(Hands.new())
+	return tables.back()
 
 ## Lays a piece so that its end of this number joins, and returns its id.
 func _lay(hands: Hands, from: Vector3i, kind: String, by := 0, id := 0) -> int:
@@ -89,9 +139,13 @@ func _lay(hands: Hands, from: Vector3i, kind: String, by := 0, id := 0) -> int:
 			return hands.layout.put(kind, Vector2i(from.x - at.x, from.y - at.y) / 2, turn, id if id else next_id)
 	return 0
 
-## Lays pieces one after the other: "s5" is five straights, "l" and "r" are curves to the left and to the right.
+## Lays pieces one after the other: "s5" is five straights, "l" and "r" are curves to the left and to the right, and others have their
+## names.
 func _line(hands: Hands, from: Vector3i, plan: String) -> Vector3i:
 	for part in plan.split(" ", false):
+		if Kinds.ALL.has(part):
+			from = hands.layout.ends(_lay(hands, from, part))[1]
+			continue
 		var is_straight := part.begins_with("s")
 		for i in int(part.substr(1)) if is_straight else 1:
 			var by := int(part == "l")
@@ -110,7 +164,7 @@ func _loop(hands: Hands, from: Vector3i, straights: int, first := FIRST, second 
 
 ## A line from west to east through a loop. The first switch begins at x = `stem`.
 func _table(straights: int, stem := 40) -> Hands:
-	var hands := Hands.new()
+	var hands := _new_table()
 	hands.layout.put("straight", Vector2i.ZERO, 0, 1)
 	var from := _line(hands, hands.layout.ends(1)[1], "s%d" % (stem - 1))
 	_line(hands, _loop(hands, from, straights), "s%d" % stem)
@@ -118,7 +172,7 @@ func _table(straights: int, stem := 40) -> Hands:
 
 ## A switch with a long line at each of its ends.
 func _star(kind: String, length: int) -> Hands:
-	var hands := Hands.new()
+	var hands := _new_table()
 	hands.layout.put(kind, Vector2i.ZERO, 0, FIRST)
 	for end in hands.layout.ends(FIRST):
 		_line(hands, end, "s%d" % length)
@@ -225,7 +279,7 @@ func _three_ways() -> void:
 
 ## A loop whose two outer ends are joined, with `more` straights on each of two sides.
 func _ring(straights: int, more: int) -> Hands:
-	var hands := Hands.new()
+	var hands := _new_table()
 	hands.layout.put("straight", Vector2i.ZERO, 0, 1)
 	var from := _loop(hands, hands.layout.ends(1)[1], straights)
 	_line(hands, from, "l s%d l s%d l s%d l" % [more, straights + 7, more])
@@ -329,7 +383,7 @@ func _many_trains() -> void:
 	var worst := 0.0
 	for is_ring in [true, false]:
 		for table in 3:
-			var hands := Hands.new()
+			var hands := _new_table()
 			hands.layout.put("straight", Vector2i.ZERO, 0, 1)
 			var straights: int = [5, 8, 12][table % 3]
 			var from := _line(hands, hands.layout.ends(1)[1], "s8")
@@ -351,3 +405,92 @@ func _many_trains() -> void:
 			check.same([watch.overlaps, watch.moved_below, watch.longest_still < 60, watch.gone.values().min() > 150], [0, 0, true, true],
 				"%d trains for ten minutes, ring %s, loops with %d straights: turns %s, still %.1f, gone %s" % [count, is_ring, straights, watch.turns.values(), watch.longest_still, watch.gone.values().map(roundi)])
 	print("Two loops: %d turns in all, and the longest stop was %.1f s" % [turns, worst])
+
+## A ring through a loop, with this piece right beside both switches at each of their ends. The upper track lies in row 0.
+func _ring_beside(piece: String) -> Hands:
+	var hands := _new_table()
+	var width: int = Kinds.ALL[piece].cells.map(func(cell): return cell.x).max() + 1
+	hands.layout.put("straight", Vector2i.ZERO, 0, 1)
+	var ends := hands.layout.ends(_lay(hands, _line(hands, hands.layout.ends(1)[1], "s2 " + piece), "switch_right", 0, FIRST))
+	var below := _line(hands, ends[2], "l %s s%d %s l" % [piece, 12 - 2 * width, piece])
+	_lay(hands, _line(hands, ends[1], "%s s%d %s" % [piece, 14 - 2 * width, piece]), "switch_left", 1, SECOND)
+	check.same(hands.layout.next(below).x, SECOND, "the loop with a %s is closed" % piece)
+	var end := _line(hands, hands.layout.ends(SECOND)[0], "%s s2 l s6 l s%d l s6 l" % [piece, 23 + 2 * width])
+	check.same(hands.layout.next(end).x, 1, "and so is its ring")
+	for id in [FIRST, SECOND]:
+		hands.layout.let_alternate(id, true)
+	return hands
+
+## What can stop a train or lie across its track right beside such switches, with trains that meet there for ten minutes.
+func _beside_other_pieces() -> void:
+	for what in ["low bridges", "drawbridges", "turntables", "level crossings"]:
+		for table in 2:
+			var hands := _ring_beside({"drawbridges": "drawbridge", "turntables": "turntable"}.get(what, "straight"))
+			var layout := hands.layout
+			# Across the track before the loop, both of its ways at each end, and the track after it.
+			var across := [[3, 3], [7, 7], [18, 18], [22, 22]] if what != "drawbridges" else [[4, 4], [9, 10], [20, 19], [25, 25]]
+			for x in across if what != "turntables" else []:
+				var cells := [Vector2i(x[0], -4), Vector2i(x[0], 1), Vector2i(x[1], 1), Vector2i(x[1], 7)]
+				if what == "level crossings":
+					Roads.draw(hands, cells)
+					layout.put("car", Vector2i(x[0], -3), 1)
+				else:
+					Pictures.flood(hands, cells)
+					layout.put("boat", Vector2i(x[0], -4), 1)
+			check.same(layout.cars.size() + layout.boats.size(), 0 if what == "turntables" else 4, "%s: a car or a boat is on each of its ways" % what)
+			for attempt in 400:
+				if hands.trains.all.size() < 4:
+					_on_ring(hands, layout.spot(layout.pieces.keys().filter(func(id): return Kinds.paths[layout.pieces[id].kind]).pick_random(), 0.5).origin, hands.trains.all.size() + 1, [EAST, WEST].pick_random(), randi_range(1, 3))
+			var gates := layout.pieces.keys().filter(func(id): return layout.pieces[id].kind in Kinds.MOVING)
+			var watch := Watch.new(hands)
+			var tapped := 0
+			for second in 600:
+				if gates and second % 20 == 0:
+					tapped = gates.pick_random()
+					layout.wishes[tapped] = true
+				elif gates and second % 20 == 8:
+					layout.wishes[tapped] = true
+				_run(watch, 1)
+			var found := [watch.overlaps, watch.moved_below, watch.on_open, watch.hits]
+			check.same(found, [0, 0, 0, 0], "%s beside the switches: no train touches another or a car, is on an open bridge, or has a switch move below it" % what)
+			check.yes(watch.gone.values().min() > 150 and watch.longest_still < 90, "%s: no train is stuck" % what)
+			# A boat gets through a drawbridge only in the few seconds after a tap.
+			var least: int = {"turntables": -1, "drawbridges": 3}.get(what, 30)
+			check.yes(watch.crossed > least, "%s: boats and cars get across, found %d times" % [what, watch.crossed])
+
+## Two fast trains go round and round past one that wants out of a branch, so near to each other that it always sees one of them.
+func _trains_keep_coming() -> void:
+	var still := []
+	for i in 8:
+		var hands := _ring_beside("straight")
+		var waiting := _send(hands, _end(hands, SECOND, 1), 0.5 + i * 0.1, 1, 3)
+		for x in [2, 23]:
+			_on_ring(hands, Vector2(x, -8.5), 1, EAST, 3)
+		var watch := Watch.new(hands)
+		_run(watch, 120)
+		check.same(_is_clean(watch), [0, 0], "no train touches another")
+		still.append(snappedf(watch.longest_still, 0.1))
+		check.yes(watch.gone[waiting] > 20, "a train that waits while others keep coming goes back after a while, found %.1f cells" % watch.gone[waiting])
+	check.yes(still.max() < Feel.SWITCH_PATIENCE + 10, "and none waits much longer than its patience, found %s" % [still])
+
+## Forty minutes of play, in which someone takes a train away every five seconds and puts another down.
+func _nothing_is_kept() -> void:
+	var hands := _ring_beside("straight")
+	var counts := []
+	var waits := 0
+	for round in 4:
+		for second in 600:
+			if second % 5 == 0:
+				if hands.trains.all.size() == 6:
+					hands.trains.remove(hands.trains.all.pick_random())
+				for attempt in 100:
+					if hands.trains.all.size() < 6:
+						_on_ring(hands, hands.layout.spot(hands.layout.pieces.keys().pick_random(), 0.5).origin, randi_range(0, 3), [EAST, WEST].pick_random(), randi_range(1, 3))
+			for i in 60:
+				hands.trains.advance(STEP)
+			waits += hands.trains.all.filter(func(train): return train.held_by and train.held_by.held_by == train).size()
+		while hands.trains.all:
+			hands.trains.remove(hands.trains.all[0])
+		counts.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
+	check.yes(waits > 20, "trains wait for each other (%d)" % waits)
+	check.same(counts, [counts[0], counts[0], counts[0], counts[0]], "and no object is left of those that were taken away")

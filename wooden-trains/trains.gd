@@ -527,7 +527,8 @@ func _drive(train: Train, delta: float) -> void:
 		_forward(train, step)
 	else:
 		_backward(train, step)
-	if step > 0:
+	# Rounding can leave a tiny step to one that stands, and it would never lose its patience.
+	if step > 0.0001:
 		_forget_wait(train)
 	if room - step < 0.0001:
 		train.speed = 0
