@@ -339,10 +339,13 @@ func _drive(train: Train, delta: float) -> void:
 	_turn_if_still(train)
 	if train.speed == 0:
 		return
-	var ahead := layout.next(_joint_ahead(train)).x
+	var joint := _joint_ahead(train)
+	var ahead := layout.next(joint).x
 	var room := INF
 	if not ahead:
-		room = _to_joint(train)
+		# On a curve, a corner of a car that stands behind the end can reach over it.
+		var is_blocked := loose.any(func(other): return other.cells.has(Kinds.cell_ahead(joint)))
+		room = maxf(0, _to_joint(train) - (Feel.KEEP_OFF if is_blocked else 0.0))
 	elif not crashes and _is_taken(ahead, train):
 		room = maxf(0, _to_joint(train) - Feel.KEEP_OFF)
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)

@@ -36,7 +36,8 @@ func _init() -> void:
 	_snapping()
 	_fingers()
 	_bad_files()
-	_people()
+	for start in [23, 25]:
+		_people(start)
 	_saved_tables()
 	_traffic()
 	DirAccess.remove_absolute(Saved.path)
@@ -524,8 +525,8 @@ func _overlaps(hands: Hands) -> int:
 	return found
 
 ## Four people who draw, tap, lift, drop and put away pieces of every kind, while the trains run.
-func _people() -> void:
-	seed(25)
+func _people(start: int) -> void:
+	seed(start)
 	var wrong := [0, 0, 0]
 	var seen := {}
 	for table in 4:

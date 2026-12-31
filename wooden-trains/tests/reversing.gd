@@ -27,6 +27,7 @@ func _init() -> void:
 	_blocked()
 	_into_another()
 	_everywhere()
+	_beside_a_loose_train()
 	check.finish(self, "Reversing")
 
 func _line(length: int) -> Hands:
@@ -185,3 +186,24 @@ func _everywhere() -> void:
 			check.same(train.way, -heads, "it goes the other way after turn %d" % turn)
 		check.same([jumps, off, lost, train.track.size() <= 5], [0, 0, 0, true], "no car jumps, leaves the track or loses its piece")
 		check.yes(["bridge", "switch_right", "cross", "curve"].all(func(kind): return seen.has(kind)), "on a bridge, a switch, a cross and curves")
+
+func _beside_a_loose_train() -> void:
+	var hands := Hands.new()
+	var curve := hands.layout.put("curve", Vector2i(15, 3), 1)
+	hands.layout.put("straight", Vector2i(13, 4), 0)
+	var lies := _place(hands, Vector2(15.5, 3))
+	hands.trains.free_piece(curve)
+	hands.layout.take(curve)
+	for y in range(-1, 3):
+		hands.layout.put("straight", Vector2i(15, y), 3)
+	check.same(hands.trains.loose, [lies] as Array[Trains.Train], "a train lies where the curve was")
+	var train := _place(hands, Vector2(15.5, 0.5), true)
+	var overlaps := 0
+	var bumps := 0
+	for i in 60 * 20:
+		var waited := train.waits > 0
+		_drive(hands, STEP)
+		bumps += int(train.waits > 0 and not waited)
+		overlaps += int(Traffic._touch(hands.trains.cars(lies), hands.trains.cars(train)))
+	check.yes(bumps >= 4, "another one comes to the end of the track there")
+	check.same(overlaps, 0, "and does not touch it")
