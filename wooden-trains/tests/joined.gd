@@ -1,13 +1,17 @@
 extends SceneTree
 
-## Where the parts of the game meet: following a train over a bridge and through a switch, the sounds of the new pieces, and what the
-## toy boxes hide.
+## Where the parts of the game meet: following a train over a bridge and through a switch, the sounds of the new pieces, what the
+## toy boxes hide, and trains of all kinds on water with boats.
 
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Kinds := preload("res://kinds.gd")
 const Saved := preload("res://saved.gd")
+const Shapes := preload("res://shapes.gd")
 const Sound := preload("res://sound.gd")
+const Stock := preload("res://stock.gd")
+const Trains := preload("res://trains.gd")
+const Pictures := preload("res://tests/water_pictures.gd")
 const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
@@ -33,7 +37,7 @@ func _run() -> void:
 	await process_frame
 	Saved.path = "user://joined-test.json"
 	Sound.path = "user://joined-test.cfg"
-	for test in [_follow_around, _tap_while_following, _lift_the_bridge, _sounds, _show_all, _glide_beside_boxes]:
+	for test in [_follow_around, _tap_while_following, _lift_the_bridge, _sounds, _show_all, _glide_beside_boxes, _arrows_and_buttons, _water_after_restart]:
 		DirAccess.remove_absolute(Saved.path)
 		main = load("res://main.tscn").instantiate()
 		main.now = func(): return clock
@@ -43,6 +47,8 @@ func _run() -> void:
 		test.call()
 		main.free()
 	DirAccess.remove_absolute(Saved.path)
+	_all_kinds_on_water()
+	_tables_of_the_parts()
 	check.finish(self, "Joined")
 
 func _frame(contacts := []) -> void:
@@ -212,3 +218,184 @@ func _glide_beside_boxes() -> void:
 			_wait(1000)
 			check.same(signi(roundi((main.view.camera.middle.x - before) * 10)), goal[1], "a line at x %d moves the floor by %d" % [goal[0], goal[1]])
 		_touch(ENDED, finger, Vector2(side[0], 540))
+
+## A finger that misses the arrow in a box of trains by 12 mm must not follow a train.
+func _arrows_and_buttons() -> void:
+	for y in 4:
+		for x in range(2, 15):
+			main.hands.layout.put("straight", Vector2i(x, y * 2 + 1), 0)
+	for i in 7:
+		var train: Trains.Train = main.hands.trains.landing(Vector2([5, 11][i % 2], i / 2 * 2 + 1.5))
+		train.color = [0, 1, 2, 3, 4, 6, 7][i]
+		main.hands.trains.add(train)
+	var view := [main.view.camera.middle, main.view.camera.cell]
+	var arrows: Array = main.BOXES.map(func(box): return Vector2(box.get_center().x, box.end.y - 24))
+	var wrong := []
+	for away in [0, 20, 44]:
+		for eighth in 8:
+			var ats := arrows.map(func(arrow): return arrow + Vector2.from_angle(eighth * PI / 4) * away)
+			var before: Array = main.hands.offered.duplicate()
+			next_id += 2
+			_frame(range(2).map(func(i): return [next_id + i, BEGAN, ats[i].x, ats[i].y]))
+			_wait(100)
+			_frame(range(2).map(func(i): return [next_id + i, ENDED, ats[i].x, ats[i].y]))
+			next_id += 1
+			_wait(300)
+			var offers: Array = before if ats[0].y >= main.BOXES[0].end.y else before.map(func(engine): return (engine + 1) % Stock.ENGINES)
+			if main.follow.selected or main.hands.offered != offers or main.hands.trains.all.size() != 7 or [main.view.camera.middle, main.view.camera.cell] != view:
+				wrong.append([away, eighth])
+				main._deselect()
+	check.same(wrong, [], "two people tap on the arrows at once, or beside them, and at most the boxes change")
+	for color in [2, 6]:
+		_tap(main.Follow.buttons(main.hands.trains)["follow %d" % color].get_center())
+		check.same([main.follow.selected.color, main.hands.offered], [color, main.hands.offered], "the button below the box selects train %d" % color)
+
+## A ring with low track, a drawbridge and a high bridge over water, each on a river of its own that ends in a lake.
+func _water_ring(hands: RefCounted) -> void:
+	var layout: RefCounted = hands.layout
+	for piece in [["curve", 16, 0, 0], ["curve", 17, 10, 1], ["curve", 1, 11, 2], ["curve", 0, 1, 3], ["drawbridge", 10, 0, 0], ["bridge", 6, 11, 0]]:
+		layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3])
+	for x in range(2, 16):
+		for y in [0, 11]:
+			layout.put("straight", Vector2i(x, y), 0)
+	for y in range(2, 10):
+		for x in [0, 17]:
+			layout.put("straight", Vector2i(x, y), 1)
+	for y in range(3, 8):
+		Pictures.flood(hands, [Vector2i(3, y), Vector2i(14, y)])
+	var bridge := _find(layout, "bridge")
+	var below: Vector2i = layout.cells_of(bridge)[layout.cells_of(bridge).size() / 2]
+	for line in [[Vector2i(5, 3), Vector2i(5, -4)], [Vector2i(11, 3), Vector2i(11, -4)], [Vector2i(below.x, 7), Vector2i(below.x, 15)], [Vector2i(14, 5), Vector2i(21, 5)]]:
+		Pictures.flood(hands, line)
+
+static func _find(layout: RefCounted, kind: String) -> int:
+	return layout.pieces.keys().filter(func(id): return layout.pieces[id].kind == kind)[0]
+
+func _mixed(hands: RefCounted, at: Vector2, engine: int, wagons: int, color: int) -> Trains.Train:
+	var like := Trains.Train.new()
+	like.engine = engine
+	like.wagons = wagons
+	like.pace = 3
+	like.kinds.assign(range(wagons).map(func(i): return Stock.ENGINES + (i + engine) % (Stock.NAMES.size() - Stock.ENGINES)))
+	var train: Trains.Train = hands.trains.landing(at, like)
+	train.color = color
+	hands.trains.add(train)
+	train.goes = true
+	return train
+
+func _advance(hands: RefCounted, delta: float) -> void:
+	hands.trains.advance(delta)
+	hands.boats.advance(delta, hands.waiting())
+
+## With the outline of every engine and wagon as it is drawn, since the bridges only know the track that a train has.
+func _all_kinds_on_water() -> void:
+	seed(7)
+	var outlines := range(Stock.NAMES.size()).map(func(kind):
+		var box := Stock.mesh(kind, Color.RED).get_aabb()
+		return PackedVector2Array([Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.position.z), Vector2(box.end.x, box.end.z), Vector2(box.position.x, box.end.z)]))
+	for engine in Stock.ENGINES:
+		var hands: RefCounted = _new_hands()
+		_water_ring(hands)
+		var layout: RefCounted = hands.layout
+		for cell in [Vector2i(5, -3), Vector2i(11, -3), Vector2i(8, 14), Vector2i(20, 5), Vector2i(6, 5)]:
+			layout.put("boat", cell, 0)
+		var train := _mixed(hands, Vector2(17.5, 6), engine, 15, 0)
+		var drawbridge := _find(layout, "drawbridge")
+		var is_up := {}
+		var hit := []
+		var ridden := {}
+		var opened := {}
+		for frame in 12 * 1800:
+			if frame % 600 == 0:
+				layout.wishes[drawbridge] = true
+			_advance(hands, 1 / 30.0)
+			is_up.clear()
+			for cell in layout.lifts:
+				if layout.lifts[cell] > 0.2:
+					is_up[cell] = true
+			if layout.pieces[drawbridge].way == 1 or layout.moves.has(drawbridge):
+				is_up[Vector2i(11, 0)] = true
+			opened.merge(is_up)
+			for entry in train.track:
+				ridden[entry.x] = true
+			var cars: Array = hands.trains.cars(train)
+			for cell in is_up:
+				var place := Rect2(cell, Vector2.ONE).grow(-0.01)
+				var corners := PackedVector2Array([place.position, Vector2(place.end.x, place.position.y), place.end, Vector2(place.position.x, place.end.y)])
+				for i in cars.size():
+					if Geometry2D.intersect_polygons(cars[i] * outlines[train.kind(i)], corners):
+						hit.append([frame, cell, Stock.NAMES[train.kind(i)]])
+		var what := "a %s with 15 wagons of all kinds" % Stock.NAMES[engine]
+		check.same(hit.slice(0, 3), [], "%s: no car is on or over the edge of a bridge that is up" % what)
+		check.same([Vector2i(5, 0), Vector2i(17, 5), Vector2i(11, 0)].filter(func(cell): return not opened.has(cell)), [], "%s: each bridge opens when it is away" % what)
+		check.same([hands.trains.all, layout.boats.size(), train.wagons], [[train] as Array[Trains.Train], 5, 15], "%s: it stays on its track, and the boats on the water" % what)
+		check.same(layout.pieces.keys().filter(func(id): return Kinds.paths[layout.pieces[id].kind] and layout.pieces[id].kind != "crossing" and not ridden.has(id)), [], "%s: it goes over all of them" % what)
+
+static func _new_hands() -> RefCounted:
+	return load("res://hands.gd").new()
+
+## Boats that sail, trains of all kinds that drive, and one that lies beside its track.
+func _water_after_restart() -> void:
+	seed(3)
+	var hands: RefCounted = main.hands
+	_water_ring(hands)
+	for cell in [Vector2i(5, -3), Vector2i(11, -3), Vector2i(8, 14), Vector2i(20, 5), Vector2i(6, 5)]:
+		hands.layout.put("boat", cell, 0)
+	_mixed(hands, Vector2(17.5, 7), Stock.EXPRESS, 9, 0)
+	_mixed(hands, Vector2(0.5, 5), Stock.TANK_ENGINE, 6, 5)
+	for x in range(3, 9):
+		hands.layout.put("straight", Vector2i(x, 17), 0)
+	var loose := _mixed(hands, Vector2(7, 17.5), Stock.DIESEL, 3, 2)
+	hands.trains._throw_off([loose] as Array[Trains.Train])
+	for i in 2000:
+		_frame()
+	while hands.layout.lifts.is_empty() or hands.layout.boats.values().all(func(boat): return boat.speed == 0):
+		_frame()
+	var boats: Dictionary = hands.layout.boats
+	var before := _describe(hands)
+	var places := {}
+	for id in boats:
+		if hands.layout.is_sea(Vector2i(boats[id].at.floor())):
+			places[id] = [boats[id].at, boats[id].heading]
+	check.yes(places.size() >= 3, "boats are on open water")
+	main._save()
+	main.free()
+	main = load("res://main.tscn").instantiate()
+	main.now = func(): return clock
+	root.add_child(main)
+	main.set_process(false)
+	hands = main.hands
+	check.same(_describe(hands), before, "after a restart in the middle of play, all trains have their kinds, wagons and places")
+	check.same([hands.layout.boats.size(), hands.layout.lifts], [5, {}], "with all boats, and shut bridges")
+	check.same(places.keys().filter(func(id): return hands.layout.boats[id].at.distance_to(places[id][0]) > 0.001 or absf(angle_difference(hands.layout.boats[id].heading, places[id][1])) > 0.001), [], "which are where they were")
+	for train in hands.trains.all:
+		train.goes = true
+	var from: Array = hands.layout.boats.values().map(func(boat): return boat.at)
+	for i in 1500:
+		_frame()
+	check.yes(hands.trains.all.all(func(train): return absf(train.gone) > 5), "the trains drive on")
+	check.yes(hands.layout.boats.values().any(func(boat): return boat.at.distance_to(from[hands.layout.boats.values().find(boat)]) > 1), "and boats sail on")
+
+static func _describe(hands: RefCounted) -> Array:
+	return (hands.trains.all + hands.trains.loose).map(func(train): return [train.color, train.engine, train.pace, range(train.wagons + 1).map(train.kind), hands.trains.cars(train).map(func(car): return car.origin.snappedf(0.001))])
+
+## Written by the games before the join: one with engines and wagons, the other with water and boats.
+func _tables_of_the_parts() -> void:
+	for wanted in [["engines-a7e4d87", [[3, 2, 1, 0, 3], [15, 6, 3, 2, 0], 1, 0, 0]], ["water-48e76e8", [[0, 0], [3, 2], 0, 5, 64]]]:
+		var text := FileAccess.get_file_as_string("res://tests/%s.json" % wanted[0])
+		var hands: RefCounted = Saved.from_text(text)
+		check.yes(hands != null, "%s loads" % wanted[0])
+		if not hands:
+			continue
+		var layout: RefCounted = hands.layout
+		check.same([hands.trains.all.map(func(train): return train.engine), hands.trains.all.map(func(train): return train.wagons), hands.trains.loose.size(), layout.boats.size(), layout.pieces.values().filter(func(piece): return piece.kind == "water").size()], wanted[1], "%s has its trains, boats and water" % wanted[0])
+		check.same(_rounded(Saved.to_text(hands)), _rounded(text), "%s is written back as it was" % wanted[0])
+
+## Turning degrees into an angle and back changes the last digits. Boats and cars come after what they are on.
+static func _rounded(text: String) -> Dictionary:
+	var table: Dictionary = JSON.parse_string(text)
+	table.pieces.sort_custom(func(one, other): return one.id < other.id)
+	for piece in table.pieces:
+		if piece.has("heading"):
+			piece.heading = snappedf(piece.heading, 0.001)
+	return table
