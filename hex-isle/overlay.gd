@@ -7,15 +7,13 @@ const SIZE := Vector2(720, 520)
 
 var title := ""
 var hint := ""
-var face := Paint.INK
 ## Button id to label. The first of several is the main one.
 var choices := {}
 
-func open(new_title: String, new_hint: String, new_choices: Dictionary, new_face := Paint.INK) -> void:
+func open(new_title: String, new_hint: String, new_choices: Dictionary) -> void:
 	title = new_title
 	hint = new_hint
 	choices = new_choices
-	face = new_face
 	show()
 	queue_redraw()
 
@@ -30,13 +28,12 @@ func button_at(point: Vector2) -> String:
 	return ""
 
 func _draw() -> void:
-	Paint.box(self, Rect2(-SIZE / 2, SIZE), face, 32, Paint.CHALK)
-	var ink := Paint.ink_on(face)
+	Paint.box(self, Rect2(-SIZE / 2, SIZE), Paint.INK, 32, Paint.CHALK)
 	for angle in [0.0, PI]:
 		draw_set_transform(Vector2.ZERO, angle)
-		Paint.text(self, Vector2(0, 58), title, 84, 900, ink)
-		Paint.text(self, Vector2(0, 118), hint, 32, 700, ink)
+		Paint.text(self, Vector2(0, 58), title, 84, 900, Paint.CHALK)
+		Paint.text(self, Vector2(0, 118), hint, 37, 700, Paint.CHALK)
 		for index in choices.size():
-			Paint.button(self, _button(index), choices.values()[index], index == 0 and choices.size() > 1)
+			Paint.button(self, _button(index), choices.values()[index], index == 0 and choices.size() > 1, 34)
 	draw_set_transform(Vector2.ZERO)
-	draw_line(Vector2(-300, 0), Vector2(300, 0), Color(ink, 0.3), 3)
+	draw_line(Vector2(-300, 0), Vector2(300, 0), Color(Paint.CHALK, 0.3), 3)

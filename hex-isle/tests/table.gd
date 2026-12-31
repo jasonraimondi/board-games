@@ -55,6 +55,7 @@ func _run() -> void:
 	await _whole_game([0, 1, 3])
 	_broken_start()
 	_free_corner()
+	_nothing_covered()
 	Saved.clear()
 	check.finish(self, "Table")
 
@@ -319,11 +320,15 @@ func _whole_game(seated: Array) -> void:
 		await process_frame
 	check.same(main.game.phase, "over", "a game of %d ends by touch" % seated.size())
 	var name: String = main._name(main.game.turn)
-	check.same([main.message(), main.overlay.title, main.overlay.visible], [name + " wins!", name + " wins!", true], "the winner")
+	check.yes(main.message().begins_with(name + " wins with 1"), "the winner")
+	check.same(main.overlay.visible, false, "the final island stays in view")
 	_reopen()
-	check.same(main.message(), name + " wins!", "the winner is still there after a restart")
-	_tap(START)
-	check.same(main.is_playing, false, "New game after the end")
+	check.yes(main.message().begins_with(name + " wins with 1"), "the winner is still there after a restart")
+	var loser: int = seated[(main.game.turn + 1) % seated.size()]
+	_tap(_on_seat(loser, Vector2(246, 470)))
+	check.same(main.is_playing, true, "one tap on New game keeps the end in view")
+	_tap(_on_seat(loser, Vector2(246, 470)))
+	check.same([main.is_playing, main.seated], [false, seated], "any player can start a new game with a second tap")
 
 func _broken_start() -> void:
 	board.quits = 0
@@ -341,7 +346,7 @@ func _broken_start() -> void:
 
 func _free_corner() -> void:
 	var settings := Rect2(1824, 16, 80, 80)
-	for phase in ["roll", "discard", "steal", "build"]:
+	for phase in ["roll", "discard", "steal", "build", "over"]:
 		_deal(phase)
 		main.game.turn = 1
 		main.game.owed = [0, 4, 0, 0]
@@ -358,3 +363,25 @@ func _free_corner() -> void:
 		for button in main.seats[1].buttons().values():
 			var on_screen: Rect2 = main.seats[1].transform * button[0]
 			check.yes(not on_screen.intersects(settings), "%s keeps clear of the settings button" % phase)
+
+## The largest pieces on every corner and edge leave the numbers, symbols and port signs free, and the signs leave the strips free.
+func _nothing_covered() -> void:
+	var signs := []
+	for tile in Rules.tile_spots.size():
+		var middle := Island.tile_at(tile)
+		signs.append(["the number of tile %d" % tile, middle, Island.TOKEN])
+		for side in [-1, 1]:
+			signs.append(["a symbol of tile %d" % tile, middle + Vector2(side * Island.SYMBOL_AT, 0), Island.SYMBOL])
+	for step in Rules.PORT_STEPS:
+		var spot := Island.port_at(Rules.coast[step])
+		signs.append(["the port at coast edge %d" % step, spot, Island.PORT])
+		check.yes(Rect2(476, 82, 968, 916).encloses(Rect2(MIDDLE + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the strips" % step)
+		check.yes(not main.MENU.intersects(Rect2(MIDDLE + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the menu" % step)
+	for sign in signs:
+		for corner in Rules.corner_spots.size():
+			if Island.corner_at(corner).distance_to(sign[1]) < Island.TOWN + sign[2]:
+				check.yes(false, "a town on corner %d covers %s" % [corner, sign[0]])
+		for ends in Rules.edges:
+			var near := Geometry2D.get_closest_point_to_segment(sign[1], Island.corner_at(ends[0]), Island.corner_at(ends[1]))
+			if near.distance_to(sign[1]) < Island.PATH + sign[2] - 0.01:
+				check.yes(false, "a path on edge %s covers %s" % [ends, sign[0]])

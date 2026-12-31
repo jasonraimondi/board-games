@@ -45,7 +45,7 @@ func _game(seated: Array) -> void:
 	await _picture(count + "bandit")
 	_play_until(func(): return main.game.phase == "steal")
 	await _picture(count + "steal")
-	_play_until(func(): return main.game.phase == "build" and main.game.paths.size() > 14)
+	_play_until(func(): return main.game.phase == "build" and main.game.paths.size() > main.seated.size() * 7)
 	main.game.hands[main.game.turn] = [3, 2, 1, 4, 3]
 	main.refresh()
 	await _picture(count + "build")

@@ -1,6 +1,6 @@
 # Hex Isle
 
-An island settlement game for three or four people around Board. This is the first playable prototype: plain colors, no artwork, and every player's cards lie open on the table. Private hands on phones come later.
+An island settlement game for three or four people around Board. This is the first playable prototype: plain colors and simple shapes, no artwork, and every player's cards lie open on the table. Private hands on phones come later.
 
 - [Rules](RULES.md): the board, pieces, turn structure and scoring. They are not checked against a printed rulebook.
 - [Phone join by QR code](docs/phone-join.md): how Texas Hold'em does it, what to reuse and what must change
@@ -15,7 +15,9 @@ It is a Godot game in GDScript alone.
 4. Gold marks on the island show where the player can build and pay now. **Tap a mark to choose it, and tap it again to build.** A tap elsewhere chooses something else, so a wrong tap costs nothing. The bandit, robbing, a new game and End turn work the same way.
 5. To trade with the supply, tap the card to give, then the card to get, then **Trade**. Each card shows its rate; ports make it better.
 6. After a 7, each player with more than 7 cards taps the cards to put back. All of them can do so at once.
-7. The strips along all four sides say whose turn it is and the next step, in that player's color. Ten points in the own turn win.
+7. The strips along all four sides say whose turn it is and the next step, in that player's color. Ten points in the own turn win. The final island stays in view until someone taps New game twice.
+
+Each resource has a color and a symbol, the same on tiles, cards, costs and ports. Numbers and port rates stand twice, head to foot, so both long sides read them upright.
 
 The game in progress survives closing the app. **Menu** at the lower left has New game and Exit.
 
@@ -40,7 +42,7 @@ bash build.sh apk                # build/hex-isle-debug.apk, and checks its sign
 
 ## Install
 
-Only after approval: `scripts/board-install hex-isle/build/hex-isle-debug.apk fun.boardtable.hexisle` from the repository's folder. It has not run on Board yet.
+Only after approval: `scripts/board-install hex-isle/build/hex-isle-debug.apk fun.boardtable.hexisle` from the repository's folder. The first version, `play a first island`, has run on Board; the later look has not.
 
 ## Files
 
@@ -50,7 +52,7 @@ Only after approval: `scripts/board-install hex-isle/build/hex-isle-debug.apk fu
 | `main.gd` | Touches, the strips along the sides, the dice, Board's menu |
 | `island.gd` | The island, its pieces, and the places that can be tapped |
 | `seat.gd` | One player's place: cards, costs and buttons |
-| `overlay.gd` | The box for the start, the menu and the winner |
+| `overlay.gd` | The box for the start and the menu |
 | `saved.gd`, `paint.gd` | The saved game, and colors, text and boxes |
 | `tests/bot.gd` | A simple player that plays whole games in the tests |
 

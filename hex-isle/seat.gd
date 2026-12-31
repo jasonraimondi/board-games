@@ -40,12 +40,14 @@ func _can_trade() -> bool:
 	return game.phase == "build" and _is_waited_for()
 
 func _card(resource: int) -> Rect2:
-	return Rect2(12 + resource * 75, 146, 68, 124)
+	return Rect2(12 + resource * 75, 130, 68, 146)
 
 ## Every button here as [rectangle, label, whether it is the main one].
 func buttons() -> Dictionary:
 	if not is_playing:
 		return {"sit": [Rect2(Vector2.ZERO, SIZE), "", false]}
+	if game.phase == "over" and player >= 0:
+		return {"again": [_button(0, 1), "Tap again" if chosen == ["again", player] else "New game", true]}
 	if not _is_waited_for():
 		return {}
 	var found := {}
@@ -87,7 +89,7 @@ func button_at(point: Vector2) -> String:
 
 ## True for a button that acts only on a second tap.
 static func needs_second_tap(button: String) -> bool:
-	return button == "end" or button.begins_with("steal")
+	return button in ["end", "again"] or button.begins_with("steal")
 
 ## True when the game went on.
 func press(button: String) -> bool:
@@ -122,36 +124,39 @@ func _draw() -> void:
 		return
 	if player < 0:
 		return
-	var is_waited := _is_waited_for()
-	Paint.box(self, Rect2(Vector2.ZERO, SIZE), Paint.CELL, 24, color if is_waited else Color.TRANSPARENT)
-	Paint.box(self, Rect2(10, 10, 372, 78), color, 16)
+	var has_won := game.phase == "over" and player == game.turn
+	var is_marked := _is_waited_for() or has_won
+	Paint.box(self, Rect2(Vector2.ZERO, SIZE), Paint.CELL, 24, color if is_marked else Color.TRANSPARENT)
+	Paint.box(self, Rect2(10, 10, 372, 74), color, 16)
 	var ink := Paint.ink_on(color)
-	Paint.text(self, Vector2(28, 49), title, 46, 800, ink, HORIZONTAL_ALIGNMENT_LEFT)
+	Paint.text(self, Vector2(26, 47), title, 50, 800, ink, HORIZONTAL_ALIGNMENT_LEFT)
 	var points := game.points(player)
-	Paint.text(self, Vector2(366, 49), "%d point%s" % [points, "" if points == 1 else "s"], 40, 800, ink, HORIZONTAL_ALIGNMENT_RIGHT)
+	Paint.text(self, Vector2(368, 47), "%d point%s" % [points, "" if points == 1 else "s"], 40, 800, ink, HORIZONTAL_ALIGNMENT_RIGHT)
 	var holds := "Longest route +2" if game.route_holder == player else "Longest route %d" % game.route(player)
-	Paint.text(self, Vector2(18, 114), "%d cards" % game.hand_size(player), 24, 700, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
-	Paint.text(self, Vector2(374, 114), holds, 24, 700, Paint.GOLD if game.route_holder == player else Paint.CHALK, HORIZONTAL_ALIGNMENT_RIGHT)
+	Paint.text(self, Vector2(16, 107), "%d cards" % game.hand_size(player), 29, 700, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
+	Paint.text(self, Vector2(378, 107), holds, 29, 700, Paint.GOLD if game.route_holder == player else Paint.CHALK, HORIZONTAL_ALIGNMENT_RIGHT)
 	for resource in 5:
 		_draw_card(resource)
 	var lines := _lines()
-	if lines:
+	if has_won:
+		Paint.text(self, Vector2(196, 348), "Winner!", 84, 900, Paint.GOLD)
+	elif lines:
 		for index in lines.size():
-			Paint.text(self, Vector2(196, 318 + index * 40), lines[index], 28, 700, Paint.CHALK)
+			Paint.text(self, Vector2(196, 308 + index * 42), lines[index], 31, 700, Paint.CHALK)
 	else:
 		for index in 3:
-			_draw_cost(KINDS[index], 306 + index * 42)
+			_draw_cost(KINDS[index], 304 + index * 42)
 	var all := buttons()
 	for id in all:
 		if all[id][1]:
-			Paint.button(self, all[id][0], all[id][1], all[id][2], 26 if all[id][0].size.x < 100 else 30)
+			Paint.button(self, all[id][0], all[id][1], all[id][2], 26 if all[id][0].size.x < 100 else 31)
 
 func _draw_empty() -> void:
 	var is_taken := player >= 0
 	Paint.box(self, Rect2(Vector2.ZERO, SIZE), color if is_taken else Paint.CELL, 24, color)
 	var ink := Paint.ink_on(color) if is_taken else Paint.CHALK
-	Paint.text(self, Vector2(196, 210), title, 76, 800, ink)
-	Paint.text(self, Vector2(196, 300), "plays" if is_taken else "Tap to play", 44, 700, ink)
+	Paint.text(self, Vector2(196, 210), title, 90, 800, ink)
+	Paint.text(self, Vector2(196, 300), "plays" if is_taken else "Tap to play", 54, 700, ink)
 
 func _draw_card(resource: int) -> void:
 	var rect := _card(resource)
@@ -160,8 +165,9 @@ func _draw_card(resource: int) -> void:
 	var is_picked: bool = back[resource] > 0 or resource in [give, take]
 	Paint.box(self, rect, face if count > 0 or is_picked else Color(face, 0.35), 12, Color.WHITE if is_picked else Color.TRANSPARENT)
 	var ink := Paint.ink_on(face) if count > 0 else Paint.CHALK
-	Paint.text(self, rect.position + Vector2(34, 22), Rules.RESOURCES[resource], 22, 700, ink)
-	Paint.text(self, rect.position + Vector2(34, 60), str(count), 46, 800, ink)
+	Paint.text(self, rect.position + Vector2(34, 19), Rules.RESOURCES[resource], 25, 700, ink)
+	Paint.symbol(self, rect.position + Vector2(34, 48), resource, 13, ink)
+	Paint.text(self, rect.position + Vector2(34, 87), str(count), 48, 800, ink)
 	var change := ""
 	if back[resource] > 0:
 		change = "-%d" % back[resource]
@@ -172,22 +178,23 @@ func _draw_card(resource: int) -> void:
 	elif give < 0 and game.gained[player][resource] > 0:
 		change = "+%d" % game.gained[player][resource]
 	if change:
-		var note := Rect2(rect.position + Vector2(8, 86), Vector2(52, 32))
+		var note := Rect2(rect.position + Vector2(6, 109), Vector2(56, 33))
 		Paint.box(self, note, Paint.INK, 10)
-		Paint.text(self, note.get_center(), change, 26, 800, Paint.GOLD)
+		Paint.text(self, note.get_center(), change, 30, 800, Paint.GOLD)
 	elif _can_trade():
-		Paint.text(self, rect.position + Vector2(34, 102), "%d:1" % game.rate(player, resource), 24, 700, ink)
+		Paint.text(self, rect.position + Vector2(34, 126), "%d:1" % game.rate(player, resource), 30, 700, ink)
 
 func _draw_cost(kind: String, y: float) -> void:
 	var can_build := game.can_pay(player, kind) and game.left(player, kind) > 0
-	var shade := Color.WHITE if can_build else Color(Color.WHITE, 0.55)
-	Paint.text(self, Vector2(18, y), kind.capitalize(), 26, 700, Paint.CHALK * shade, HORIZONTAL_ALIGNMENT_LEFT)
-	var x := 136.0
+	var shade := Color.WHITE if can_build else Color(Color.WHITE, 0.75)
+	Paint.text(self, Vector2(16, y), kind.capitalize(), 29, 700, Paint.CHALK * shade, HORIZONTAL_ALIGNMENT_LEFT)
+	var x := 130.0
 	for resource in 5:
 		for card in Rules.COSTS[kind][resource]:
-			Paint.box(self, Rect2(x, y - 14, 28, 28), Paint.LAND[resource] * shade, 6)
+			Paint.box(self, Rect2(x, y - 16, 32, 32), Paint.LAND[resource] * shade, 6)
+			Paint.symbol(self, Vector2(x + 16, y), resource, 10, Paint.ink_on(Paint.LAND[resource]) * shade)
 			x += 34
-	Paint.text(self, Vector2(374, y), "%d left" % game.left(player, kind), 24, 500, Paint.CHALK * shade, HORIZONTAL_ALIGNMENT_RIGHT)
+	Paint.text(self, Vector2(380, y), "%d left" % game.left(player, kind), 27, 700, Paint.CHALK * shade, HORIZONTAL_ALIGNMENT_RIGHT)
 
 ## What this player can do now, in place of the costs.
 func _lines() -> Array:

@@ -128,6 +128,8 @@ func _tap(target: Array, was_chosen: bool) -> void:
 	elif target[1] >= 0:
 		if target[0] == "sit":
 			_sit(target[1])
+		elif target[0] == "again":
+			_press("new game")
 		else:
 			went_on = seats[target[1]].press(target[0])
 	else:
@@ -206,9 +208,6 @@ func _show_overlay() -> void:
 	elif is_menu_open:
 		overlay.open("Menu", "The game stays here when you exit.",
 			{"close": "Keep playing", "new game": "Tap again" if chosen else "New game", "exit": "Exit"})
-	elif game.phase == "over":
-		overlay.open(_name(game.turn) + " wins!", "%d points" % game.points(game.turn), {"new game": "New game", "exit": "Exit"},
-			island.colors[game.turn])
 	else:
 		overlay.hide()
 
@@ -223,7 +222,7 @@ func message() -> String:
 		return "Tap your place" if seated.size() < 3 else "Tap Start"
 	var who := " and ".join(game.waiting().map(_name))
 	match game.phase:
-		"over": return _name(game.turn) + " wins!"
+		"over": return "%s wins with %d points!" % [_name(game.turn), game.points(game.turn)]
 		"discard": return who + ": put cards back"
 		"roll": return who + ": roll the dice"
 		"steal": return who + ": choose whom to rob"
@@ -244,16 +243,16 @@ func _draw() -> void:
 		face = Paint.PLAYERS[seated[game.turn]]
 	var words := message()
 	# Each strip lies along one side of the table and is read from there.
-	for strip in [[Vector2(960, 1032), 0.0, 1112.0, 88.0], [Vector2(960, 48), PI, 1112.0, 88.0],
-			[Vector2(440, 540), PI / 2, 880.0, 72.0], [Vector2(1480, 540), -PI / 2, 880.0, 72.0]]:
+	for strip in [[Vector2(960, 1037), 0.0, 1112.0, 78.0], [Vector2(960, 43), PI, 1112.0, 78.0],
+			[Vector2(440, 540), PI / 2, 900.0, 72.0], [Vector2(1480, 540), -PI / 2, 900.0, 72.0]]:
 		draw_set_transform(strip[0], strip[1])
 		Paint.box(self, Rect2(-strip[2] / 2, -strip[3] / 2, strip[2], strip[3]), face, 20)
-		var size := 58 if strip[3] > 80 else 48
+		var size := 62 if strip[3] > 75 else 56
 		var width := Paint.font(800).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		Paint.text(self, Vector2.ZERO, words, floori(size * minf(1, (strip[2] - 40) / width)), 800, Paint.ink_on(face))
 	draw_set_transform(Vector2.ZERO)
 	if is_playing:
-		Paint.button(self, MENU, "Menu", false)
+		Paint.button(self, MENU, "Menu", false, 36)
 		_draw_dice(Vector2(1360, 910), 0.0)
 		_draw_dice(Vector2(560, 170), PI)
 

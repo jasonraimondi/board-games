@@ -45,6 +45,26 @@ static func text(item: CanvasItem, middle: Vector2, message: String, size: int, 
 	var left: float = middle.x - {HORIZONTAL_ALIGNMENT_CENTER: width / 2, HORIZONTAL_ALIGNMENT_RIGHT: width}.get(align, 0.0)
 	item.draw_string(font(weight), Vector2(left, middle.y + size * CAPITAL / 2).round(), message, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
+## A shape for each resource, for eyes that cannot tell the colors apart. Each looks the same from both long sides.
+static func symbol(item: CanvasItem, middle: Vector2, resource: int, radius: float, color: Color) -> void:
+	match resource:
+		0:
+			item.draw_arc(middle, radius * 0.85, 0, TAU, 32, color, radius * 0.3, true)
+			item.draw_circle(middle, radius * 0.35, color, true, -1, true)
+		1:
+			for side in [-1, 1]:
+				item.draw_rect(Rect2(middle + Vector2(side * radius * 0.2 - radius * 0.8, side * radius * 0.45 - radius * 0.35),
+					Vector2(1.6, 0.7) * radius), color)
+		2:
+			for step in 4:
+				item.draw_circle(middle + Vector2.from_angle(PI / 4 + step * PI / 2) * radius * 0.5, radius * 0.5, color, true, -1, true)
+		3:
+			for step in [-1, 0, 1]:
+				item.draw_line(middle + Vector2(step * 0.7, -1) * radius, middle + Vector2(step * 0.7, 1) * radius, color, radius * 0.38, true)
+		4:
+			item.draw_colored_polygon([middle + Vector2.UP * radius, middle + Vector2.RIGHT * radius, middle + Vector2.DOWN * radius,
+				middle + Vector2.LEFT * radius], color)
+
 static func button(item: CanvasItem, rect: Rect2, label: String, is_main: bool, size := 32) -> void:
 	box(item, rect, GOLD if is_main else CELL.lightened(0.15), 16)
 	text(item, rect.get_center(), label, size, 700, INK if is_main else CHALK)

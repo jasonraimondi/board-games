@@ -4,6 +4,15 @@ const Paint := preload("res://paint.gd")
 const Rules := preload("res://rules.gd")
 ## From the middle of a tile to its corners.
 const SIZE := 96.0
+## The pieces and signs share a tile without covering each other: the number in the middle, a resource's symbol on both sides of it.
+const TOKEN := 48.0
+const SYMBOL := 11.0
+const SYMBOL_AT := 60.0
+const PATH := 12.0
+const TOWN := 36.0
+const PORT := 41.0
+## From the middle of the coast's edge.
+const PORT_AT := 61.0
 const REACH := 56.0
 
 var game: Rules
@@ -25,6 +34,11 @@ static func tile_at(tile: int) -> Vector2:
 
 static func edge_at(edge: int) -> Vector2:
 	return (corner_at(Rules.edges[edge][0]) + corner_at(Rules.edges[edge][1])) / 2
+
+static func port_at(edge: int) -> Vector2:
+	var middle := edge_at(edge)
+	var tile: int = Rules.corner_tiles[Rules.edges[edge][0]].filter(func(near): return near in Rules.corner_tiles[Rules.edges[edge][1]])[0]
+	return middle + (middle - tile_at(tile)).normalized() * PORT_AT
 
 static func spot_of(option: Array) -> Vector2:
 	match option[0]:
@@ -76,16 +90,26 @@ func _outline(middle: Vector2, size: float, color: Color, width: float) -> void:
 	draw_polyline(line, color, width, true)
 
 func _port(edge: int) -> void:
-	var middle := edge_at(edge)
-	var tile: int = Rules.corner_tiles[Rules.edges[edge][0]].filter(func(near): return near in Rules.corner_tiles[Rules.edges[edge][1]])[0]
-	var spot := middle + (middle - tile_at(tile)).normalized() * 48
+	var spot := port_at(edge)
 	for corner in Rules.edges[edge]:
 		draw_line(corner_at(corner), spot, Paint.CHALK, 7, true)
 	var resource: int = game.ports[edge]
 	var face := Paint.CHALK if resource == Rules.ANY else Paint.LAND[resource]
-	draw_circle(spot, 31, Paint.CHALK, true, -1, true)
-	draw_circle(spot, 27, face, true, -1, true)
-	Paint.text(self, spot, "3:1" if resource == Rules.ANY else "2:1", 26, 800, Paint.ink_on(face))
+	draw_circle(spot, PORT, Paint.CHALK, true, -1, true)
+	draw_circle(spot, PORT - 4, face, true, -1, true)
+	_both_ways(spot, 22, "3:1" if resource == Rules.ANY else "2:1", 27, Paint.ink_on(face))
+	if resource == Rules.ANY:
+		for each in 5:
+			draw_circle(spot + Vector2((each - 2) * 12, 0), 5, Paint.LAND[each], true, -1, true)
+	else:
+		Paint.symbol(self, spot, resource, 10, Paint.ink_on(face))
+
+## Upright for one long side of the table above the middle, and for the other one below it.
+func _both_ways(middle: Vector2, distance: float, message: String, size: int, color: Color) -> void:
+	for angle in [0.0, PI]:
+		draw_set_transform(middle, angle)
+		Paint.text(self, Vector2(0, -distance), message, size, 800, color)
+	draw_set_transform(Vector2.ZERO)
 
 func _tile(tile: int) -> void:
 	var middle := tile_at(tile)
@@ -96,19 +120,17 @@ func _tile(tile: int) -> void:
 	if terrain == Rules.WASTELAND:
 		return
 	var ink := Paint.ink_on(Paint.LAND[terrain])
-	for turn in [Transform2D(0, middle), Transform2D(PI, middle)]:
-		draw_set_transform_matrix(turn)
-		Paint.text(self, Vector2(0, 58), Rules.RESOURCES[terrain], 24, 700, ink)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	for side in [-1, 1]:
+		Paint.symbol(self, middle + Vector2(side * SYMBOL_AT, 0), terrain, SYMBOL, ink)
 	var is_rolled: bool = game.dice.size() == 2 and game.dice[0] + game.dice[1] == number and tile != game.bandit
 	if is_rolled:
 		_outline(middle, SIZE - 9, Color.WHITE, 9)
-	draw_circle(middle, 36, Paint.GOLD if is_rolled else Paint.CHALK, true, -1, true)
+	draw_circle(middle, TOKEN, Paint.GOLD if is_rolled else Paint.CHALK, true, -1, true)
 	var color := Color("c01f2e") if number in [6, 8] else Paint.INK
-	Paint.text(self, middle + Vector2(0, -4), str(number), 42, 800, color)
+	_both_ways(middle, 24, str(number), 46, color)
 	var pips := 6 - absi(7 - number)
 	for pip in pips:
-		draw_circle(middle + Vector2((pip - (pips - 1) / 2.0) * 8, 22), 3, color, true, -1, true)
+		draw_circle(middle + Vector2((pip - (pips - 1) / 2.0) * 9, 0), 3.5, color, true, -1, true)
 
 func _option(option: Array) -> void:
 	var spot := spot_of(option)
@@ -129,7 +151,7 @@ func _option(option: Array) -> void:
 func _path(edge: int, color: Color) -> void:
 	var middle := edge_at(edge)
 	var reach := (corner_at(Rules.edges[edge][1]) - middle) * 0.72
-	draw_line(middle - reach * 1.08, middle + reach * 1.08, Paint.INK, 24, true)
+	draw_line(middle - reach * 1.08, middle + reach * 1.08, Paint.INK, PATH * 2, true)
 	draw_line(middle - reach, middle + reach, color, 16, true)
 
 func _outpost(spot: Vector2, color: Color) -> void:
@@ -137,17 +159,17 @@ func _outpost(spot: Vector2, color: Color) -> void:
 	draw_circle(spot, 18, color, true, -1, true)
 
 func _town(spot: Vector2, color: Color) -> void:
-	draw_colored_polygon(_hexagon(spot, 36), Paint.INK)
+	draw_colored_polygon(_hexagon(spot, TOWN), Paint.INK)
 	draw_colored_polygon(_hexagon(spot, 30), color)
 	draw_circle(spot, 11, Paint.INK, true, -1, true)
 
 func _bandit(middle: Vector2, strength: float) -> void:
 	if game.terrain[game.bandit] != Rules.WASTELAND or middle != tile_at(game.bandit):
-		middle.x -= 56
+		middle.x -= 60
 	var dark := Color(Color.BLACK, strength)
-	draw_circle(middle + Vector2(0, 14), 23, dark, true, -1, true)
-	draw_circle(middle + Vector2(0, -16), 15, dark, true, -1, true)
-	draw_circle(middle + Vector2(0, -16), 5, Color(Paint.CHALK, strength), true, -1, true)
+	draw_circle(middle + Vector2(0, 12), 19, dark, true, -1, true)
+	draw_circle(middle + Vector2(0, -14), 13, dark, true, -1, true)
+	draw_circle(middle + Vector2(0, -14), 5, Color(Paint.CHALK, strength), true, -1, true)
 
 func _chosen() -> void:
 	var spot := spot_of(chosen)
