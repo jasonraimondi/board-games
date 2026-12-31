@@ -65,6 +65,7 @@ case "$mode" in
         run 'Joined passed' --headless --script res://tests/joined.gd --quit-after 60000
         run 'Roads passed' --headless --script res://tests/roads.gd --quit-after 60000
         run 'Cars passed' --headless --script res://tests/cars.gd
+        run 'Alternating passed' --headless --script res://tests/alternating.gd --quit-after 60000
         run 'Table passed' --headless --script res://tests/table.gd --quit-after 60000
         ;;
     play) "$godot" --import --headless; exec "$godot" ;;

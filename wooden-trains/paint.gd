@@ -81,5 +81,26 @@ static func eye_button(item: CanvasItem, rect: Rect2, is_held: bool, is_alone: b
 	item.draw_polyline(PackedVector2Array((lid + under.slice(1)).map(func(corner): return rect.get_center() + corner)), ink, 6, true)
 	item.draw_circle(rect.get_center(), 10, ink, true, -1, true)
 
+## Two arrows that go back and forth, dark on yellow while the switch alternates, and pale and struck out while it does not. The tip of
+## the button points to its switch.
+static func alternate_button(item: CanvasItem, middle: Vector2, radius: float, to_switch: Vector2, is_on: bool) -> void:
+	var size := radius / 44
+	var back := Color(DARK, 1.0 if is_on else 0.6)
+	var ink := DARK if is_on else CHALK
+	var aside := to_switch.orthogonal() * 15 * size
+	item.draw_colored_polygon([middle + to_switch * 54 * size, middle + to_switch * 38 * size + aside, middle + to_switch * 38 * size - aside], back)
+	item.draw_circle(middle, 40 * size, back, true, -1, true)
+	if is_on:
+		item.draw_circle(middle, 34 * size, PICKED, true, -1, true)
+	for side in [-1, 1]:
+		var line := middle + Vector2(0, side * 11 * size)
+		item.draw_line(line - Vector2(22 * size, 0), line + Vector2(22 * size, 0), ink, 6 * size, true)
+		var tip := line - Vector2(side * 26 * size, 0)
+		item.draw_colored_polygon([tip, tip + Vector2(side * 14, -10) * size, tip + Vector2(side * 14, 10) * size], ink)
+	if not is_on:
+		# Between the tips of the two arrows, not over them.
+		item.draw_line(middle - Vector2(25, 25) * size, middle + Vector2(25, 25) * size, DARK, 11 * size, true)
+		item.draw_line(middle - Vector2(25, 25) * size, middle + Vector2(25, 25) * size, BAD, 6 * size, true)
+
 static func _key(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
 	box(item, rect.grow(-4) if is_held else rect, DARK.lightened(0.15) if is_held else DARK)

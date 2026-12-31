@@ -21,6 +21,8 @@ const CAR_SIZE := Vector2(CAR, 0.34)
 class Train:
 	## The pieces under the train, from the engine back. Each is Vector2i(id, way), as Layout.next gives it.
 	var track: Array[Vector2i] = []
+	## By id of a piece under it, the way in which it came onto it, 1 or -1. It has nothing for those on which it was put.
+	var came := {}
 	## How far the front of the engine is along the first piece.
 	var at := 0.0
 	var goes := false
@@ -120,6 +122,7 @@ func _has_room(train: Train, own: Train = null) -> bool:
 		and not range(train.track.size()).any(func(i): return _meets_itself(train, train.track[i], train.track.slice(i + 1)))
 
 func add(train: Train) -> void:
+	train.came.clear()
 	all.append(train)
 	_claim(train)
 
@@ -166,6 +169,8 @@ func has_room_for_wagon(train: Train) -> bool:
 func add_wagon(train: Train) -> void:
 	var track := _longer(train)
 	if track:
+		for entry in track.slice(train.track.size()):
+			train.came[entry.x] = -1
 		train.track = track
 		train.wagons += 1
 		_claim_track(train)
@@ -562,18 +567,27 @@ func _forward(train: Train, step: float) -> void:
 			break
 		train.at -= _length(train.track[0])
 		train.track.push_front(entry)
+		train.came[entry.x] = 1
 	_leave_behind(train)
 
 func _leave_behind(train: Train) -> void:
 	while train.track.size() > 1 and _covered(train) - _length(train.track.back()) >= train.length():
-		train.track.pop_back()
+		_come_off(train, train.track.pop_back().x, 1)
 
 func _backward(train: Train, step: float) -> void:
 	train.at -= step
 	_extend_back(train)
 	while train.at < 0:
-		train.track.pop_front()
+		_come_off(train, train.track.pop_front().x, -1)
 		train.at += _length(train.track[0])
+
+## Its last car has left a piece, on which it was going this way. A switch that alternates goes to its next way then, but not after a
+## train that turned back on it, and not while something is still on it.
+func _come_off(train: Train, id: int, way: int) -> void:
+	var came: int = train.came.get(id, way)
+	train.came.erase(id)
+	if came == way and layout.pieces[id].get("alternates", false) and not _stands_on(id) and not layout.has_loose_train(id):
+		layout.set_next_way(id)
 
 func _extend_back(train: Train) -> void:
 	while _covered(train) < train.length():
@@ -581,6 +595,7 @@ func _extend_back(train: Train) -> void:
 		if entry == Vector2i.ZERO:
 			return
 		train.track.push_back(_back(entry))
+		train.came[entry.x] = -1
 
 ## As Layout.next gives it, but nothing where the way is closed.
 func _next(joint: Vector3i) -> Vector2i:

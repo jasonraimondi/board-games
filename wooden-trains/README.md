@@ -43,6 +43,12 @@ The boxes beside the trains hold all pieces that a finger does not draw. The fou
 - **Wide curve:** fits around the usual curve, so that two tracks stay side by side through a corner. The two share a cell, in which nothing else fits; a finger there takes the nearer one.
 - **Left and right switch:** the green line lies on the way that a train will take. A tap changes it. A switch that is joined to nothing turns instead, like every loose piece. A train that comes from a branch sets the switch itself. The branch goes to the side of the track on which the finger is. So each of the two switches goes into a line in both directions: for a branch on the same side that leaves the other way, take the other switch.
 - **Y switch and switch with three ways:** a tap goes on to the next way. Along a line, half a cell further turns the one with three ways around. The Y has no straight way, so it goes onto a curve or an open end, not into a straight line.
+- **Switches that alternate:** beside every switch that is joined to other track lies a round button with two arrows. A tap turns alternating on, when the button is yellow, or off, when it is dark and struck out. While it is on, the switch goes to its next way each time a whole train has gone over it, so one train goes one way and the next the other, and one with three ways takes them in turn.
+  - It moves once for each train, however long, and never below one. If a second train is on it before the first is off, as can happen with crashes on, it moves after the second.
+  - A train that comes out of a branch still sets the switch to that branch, and once it is gone the switch goes on from there. So one train that goes back and forth visits one branch after the other.
+  - A train that turns back on the switch leaves it as it is.
+  - A tap on the switch sets it by hand as before, and it goes on from there.
+  - The button lies on the nearest free cell, and only if there is none within three cells, on a road or a toy. With track all around, a switch has no button. Only a tap is for the button: a finger that goes on from there draws or slides the floor. It is saved with the table.
 - **Cross:** one piece with four ends and red corners. Drop it onto a straight, and draw a new track out of its open sides, or draw a line over it. On a curve or a bend, where no other track can go through, it goes to the nearest straight.
 - **Crossing:** a line that is drawn across a straight also crosses it, without a cross. These are two straights, and a finger lifts one at a time.
 - **Bridge:** another track, and a train on it, can pass below the deck. Dropped onto a line, it goes into one that runs its own way, and over one that runs across. A tap turns a loose bridge.
@@ -68,6 +74,8 @@ Only one train at a time goes over a cross or a crossing, unless crashes are on.
 A train of up to two wagons that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
 
 **Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+
+`alternating.gd` finds the places of the buttons beside the switches and draws them, and `trains.gd` decides when a switch goes on.
 
 `kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. A piece with parts that move has them in `Shapes.parts()`. One that should walk also needs its reach in `Scenery.WALKERS`.
 
@@ -110,7 +118,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 **The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left, which shows all track, above the menu if that is open. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
-**The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the boxes, the buttons, the menu and Exit. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden box. Board's settings button and its menu work as always.
+**The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the boxes, the buttons, also those of the switches, the menu and Exit. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden box. Board's settings button and its menu work as always.
 
 ## The wooden look
 
@@ -120,7 +128,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 | What happens | Sound |
 |---|---|
-| A piece is laid, the game adds pieces to join two ends, or a tap sets a switch, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
+| A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns its button, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away, or a piece is erased | a knock |
 | A wagon is hung on, or taken off | a click, or a knock |
 | A tap or the lever starts a train | a short wooden whistle |

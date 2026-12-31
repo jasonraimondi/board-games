@@ -60,7 +60,8 @@ static var lean := Vector2.ZERO
 ## By kind and turn, for a piece in the cell (0, 0): {layers, ends, middle}.
 static var _poses := _all_poses()
 
-## By id: {kind, cell, turn}, and for a switch the number of the path that is set as its way.
+## By id: {kind, cell, turn}, and for a switch the number of the path that is set as its way, and `alternates` if it goes to the next
+## way after each train.
 var pieces := {}
 ## By id, the train that has the piece. It cannot be taken.
 var busy := {}
@@ -74,7 +75,7 @@ var cars := {}
 var crossed := {}
 ## Changes with every piece that comes or goes.
 var version := 0
-## Changes when a train sets a switch.
+## Changes when a train sets a switch, or one alternates.
 var ways_version := 0
 ## Changes when a tap sets a switch or turns a piece.
 var taps_version := 0
@@ -448,6 +449,8 @@ func lay(piece: Dictionary, id := _last_id + 1) -> int:
 		park(id)
 		return id
 	var laid := put(piece.kind, piece.cell, piece.turn, id, piece.get("way", 0))
+	if laid and piece.get("alternates", false):
+		pieces[laid].alternates = true
 	if laid and piece.kind == "street":
 		for heading in 4:
 			var other: Vector2i = piece.cell + Kinds.STEPS[heading]
@@ -607,6 +610,14 @@ func change_way(id: int) -> void:
 	version += 1
 	taps_version += 1
 
+func let_alternate(id: int, is_on: bool) -> void:
+	pieces[id].alternates = is_on
+	version += 1
+	taps_version += 1
+
+func set_next_way(id: int) -> void:
+	set_way(Vector2i(id, (pieces[id].way + 1) % Kinds.ways(pieces[id].kind) + 1))
+
 ## Turns the deck of a turntable by a quarter, or raises or lowers a drawbridge. One that still moves goes back from where it is.
 func start_move(id: int) -> void:
 	moves[id] = Feel.MOVE_TIMES[pieces[id].kind] - moves.get(id, 0.0)
@@ -651,7 +662,7 @@ func turn(id: int) -> void:
 			var cell: Vector2i = piece.cell + Kinds.turned(pivot, piece.turn) - Kinds.turned(pivot, turn)
 			if fits(piece.kind, cell, turn, id):
 				release(lift(id), id)
-				put(piece.kind, cell, turn, id, piece.get("way", 0))
+				lay(piece.merged({"cell": cell, "turn": turn}, true), id)
 				taps_version += 1
 				return
 

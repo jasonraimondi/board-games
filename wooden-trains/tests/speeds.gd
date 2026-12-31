@@ -694,6 +694,8 @@ func _random_tables() -> void:
 			hands.bring(1, kind, Vector2(40, 40))
 			hands.up(1, hands.layout.spot(hands.layout.pieces.keys().filter(func(id): return hands.layout.ends(id).size() > 0).pick_random(), 0.5).origin)
 		var movers := hands.layout.pieces.keys().filter(func(id): return hands.layout.pieces[id].has("way"))
+		for id in movers.filter(func(id): return Kinds.is_switch(hands.layout.pieces[id].kind) and randf() < 0.5):
+			hands.layout.let_alternate(id, true)
 		for attempt in 100:
 			if hands.has_train_in_box():
 				var id: int = hands.layout.pieces.keys().pick_random()

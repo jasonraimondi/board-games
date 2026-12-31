@@ -1,5 +1,6 @@
 extends Node2D
 
+const Alternating := preload("res://alternating.gd")
 const Boxes := preload("res://boxes.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
@@ -40,6 +41,7 @@ var eraser := Eraser.new()
 var view: View
 var speed: Speed
 var follow := Follow.new()
+var alternating := Alternating.new()
 ## What the menu of the selected train shows, as Follow.shown() gives it.
 var shown_menu := {}
 var sound := Sound.new()
@@ -81,6 +83,8 @@ func _ready() -> void:
 		_start_board()
 	Layout.lean = Vector2(0, tan(TableCamera.TILT))
 	add_child(sound)
+	alternating.show_behind_parent = true
+	add_child(alternating)
 	hands = Saved.read()
 	known = _toys()
 	view = View.new()
@@ -142,8 +146,11 @@ func _seen_floor() -> Array:
 	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
 		var from := view.camera.screen_to_ground(rect.position, from_height)
 		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
-	var covers: Array = BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + Follow.EYES + [Follow.MENU]
-	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), covers.map(func(cover): return on_floor.call(cover))]
+	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), (_covers() + Follow.EYES + [Follow.MENU]).map(func(cover): return on_floor.call(cover))]
+
+## The places on the screen of all boxes and buttons that can cover the table without a train that is selected.
+static func _covers() -> Array:
+	return BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE))
 
 ## All that has something on it, also a loose train far from the track.
 func _cells() -> Array:
@@ -247,12 +254,17 @@ func _down(finger: int, at: Vector2) -> void:
 		places[finger] = at
 		if partner < 0:
 			resting[finger] = true
+			# Only a tap is for the button of a switch, so that a finger can draw or slide the floor from there.
+			var switch := alternating.switch_at(at)
+			if switch:
+				pressed[finger] = "switch %d" % switch
 			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), boxes.is_track_picked or boxes.is_road_picked, boxes.is_road_picked)
 			if hands.is_on_floor(finger):
 				sliders[finger] = false
 		elif partner not in pair:
 			hands.cancel(partner)
 			sliders.erase(partner)
+			pressed.erase(partner)
 			pair = [partner, finger]
 			view_before_pair = [view.camera.middle, view.camera.cell]
 
@@ -331,6 +343,8 @@ func _move(finger: int, at: Vector2) -> void:
 		return
 	if resting.has(finger) and at.distance_to(landed[finger].at) > Feel.REST_WIDTH:
 		resting.erase(finger)
+		if pressed.erase(finger):
+			queue_redraw()
 	if finger in pair:
 		var other: Vector2 = places[pair[1] if finger == pair[0] else pair[0]]
 		if not _is_floor_in_use() and not follow.train:
@@ -359,7 +373,7 @@ func _point(finger: int) -> void:
 	if age >= Feel.HAND_TIME and not _rests_while_following(finger):
 		hands.move(finger, at)
 		_stop_following_a_line()
-	if age >= Feel.HOLD_TIME and resting.erase(finger):
+	if age >= Feel.HOLD_TIME and not pressed.has(finger) and resting.erase(finger):
 		hands.hold(finger, at)
 
 ## The floor must not move away under a line or an eraser.
@@ -468,6 +482,15 @@ func _let_go(finger: int) -> void:
 		pair.clear()
 
 func _up(finger: int, at: Vector2) -> void:
+	if places.has(finger) and pressed.has(finger):
+		var switch: String = pressed[finger]
+		pressed.erase(finger)
+		# While the floor follows a train, the button has gone on below the finger.
+		if at.distance_to(landed[finger].at) <= Feel.REST_WIDTH and not hands.has_toy(finger):
+			hands.cancel(finger)
+			_let_go(finger)
+			_press(switch)
+			return
 	if places.has(finger):
 		places[finger] = at
 		_slide_toys(finger, at)
@@ -568,6 +591,10 @@ func _press(button: String) -> void:
 				speed.choose(int(button.trim_prefix("setting ")))
 			elif button.begins_with("tab "):
 				boxes.press(button)
+			elif button.begins_with("switch "):
+				var id := int(button.trim_prefix("switch "))
+				if hands.layout.pieces.has(id):
+					hands.layout.let_alternate(id, not hands.layout.pieces[id].get("alternates", false))
 			elif button.begins_with("follow "):
 				_press_follow(int(button.trim_prefix("follow ")))
 	queue_redraw()
@@ -599,6 +626,10 @@ func _process(delta: float) -> void:
 	active.mills.advance(minf(delta, 0.05))
 	if not speed:
 		_follow(minf(delta, 0.05))
+	if speed or follow.hides:
+		alternating.hide_all()
+	else:
+		alternating.show_over(hands.layout, view.camera, _covers() + (Follow.EYES if follow.train else []) + ([Follow.MENU] if follow.selected else []))
 	sound.follow(active, delta, speed == null)
 	view.show_toys(boxes)
 	view.show_erasers(eraser)

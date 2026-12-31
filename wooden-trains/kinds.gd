@@ -280,6 +280,9 @@ static func place_of(joint: Vector3i) -> Vector2:
 static func cell_ahead(joint: Vector3i) -> Vector2i:
 	return (Vector2i(joint.x, joint.y) + STEPS[joint.z] - Vector2i.ONE) / 2
 
+static func is_switch(kind: String) -> bool:
+	return kind.begins_with("switch_")
+
 ## The point on a path at this distance from its first end, turned along the path.
 static func spot(kind: String, cell: Vector2i, turn: int, along: float, path := 0) -> Transform2D:
 	var shape: String = paths[kind][path][2]
