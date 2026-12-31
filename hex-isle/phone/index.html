@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17344a">
+<title>Hex Isle</title>
+<style>
+  :root { --ink: #14202b; --sea: #17344a; --cell: #22465f; --chalk: #f6f1e3; --gold: #ffc531; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { background: var(--sea); touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: var(--chalk); font: 600 17px/1.25 system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  main { display: flex; flex-direction: column; gap: 8px; height: 100vh; height: 100dvh; max-width: 480px; margin: auto;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; border: 0; border-radius: 14px; background: #44657b; min-height: 56px; padding: 6px 10px; touch-action: manipulation; }
+  button.main { background: var(--gold); color: var(--ink); }
+  button.sure { background: var(--ink); color: var(--gold); box-shadow: inset 0 0 0 4px var(--gold); }
+  button:disabled { opacity: .35; }
+  h1 { margin: 0; padding: 10px 14px; border-radius: 16px; font-size: 25px; font-weight: 800; line-height: 1.15; text-align: center; background: var(--cell); }
+  #people { display: flex; gap: 6px; }
+  .person { flex: 1; border-radius: 10px; padding: 4px 2px; text-align: center; font-size: 14px; line-height: 1.25; opacity: .85; }
+  .person b { display: block; font-size: 15px; }
+  .person.on { opacity: 1; box-shadow: 0 0 0 3px var(--gold); }
+  #hand { display: grid; grid-template-columns: repeat(5, 1fr) 54px; gap: 6px; }
+  .card { position: relative; min-height: 78px; padding: 4px 0; border-radius: 12px; text-align: center; font-size: 13px; line-height: 1.1; }
+  .card svg { display: block; width: 20px; height: 20px; margin: 3px auto 0; }
+  .card b { display: block; font-size: 25px; font-weight: 800; }
+  .card.none { opacity: .4; }
+  .card.picked { box-shadow: 0 0 0 4px #fff; }
+  .card:has(i) svg { margin-left: 5px; }
+  .card i { position: absolute; right: 4px; top: 21px; padding: 1px 5px; border-radius: 7px; background: var(--ink); color: var(--gold); font: 800 14px system-ui; }
+  #eye { padding: 0; font-size: 14px; min-height: 78px; }
+  #note { min-height: 21px; text-align: center; color: var(--gold); }
+  #middle { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+  /* The map uses the whole width of the phone, because players build on it. */
+  #map { width: calc(100% + 20px); height: 100%; min-height: 0; margin: 0 -10px; }
+  #map text { font: 800 21px system-ui; text-anchor: middle; dominant-baseline: central; }
+  .panel { overflow-y: auto; display: grid; gap: 8px; }
+  .panel p { margin: 0; text-align: center; font-size: 19px; }
+  .steppers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .steppers .card { min-height: 74px; width: 100%; }
+  .steppers .less { min-height: 44px; padding: 0; font-size: 26px; }
+  .deal { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 21px; }
+  .deal span { display: inline-flex; align-items: center; gap: 4px; }
+  .deal svg { width: 30px; height: 30px; padding: 5px; border-radius: 7px; }
+  .answer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px 10px; border-radius: 14px; background: var(--cell); }
+  .answer .deal { font-size: 17px; gap: 5px; }
+  .answer button { flex: none; }
+  #actions { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  #actions button { grid-column: span 2; min-height: 62px; font-size: 18px; }
+  #actions .half { grid-column: span 3; }
+  #actions .whole { grid-column: span 6; font-size: 22px; }
+  #places { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: center; }
+  #places button { min-height: 130px; font-size: 28px; font-weight: 800; }
+  #places small { display: block; font-size: 16px; font-weight: 600; }
+  #places button.gone { visibility: hidden; }
+  .off main { opacity: .55; }
+  #off { position: fixed; inset: auto 12px 12px; padding: 14px; border-radius: 14px; background: var(--ink); color: var(--gold); text-align: center; box-shadow: 0 0 0 3px var(--gold); }
+  #awake { position: fixed; top: 0; left: 0; width: 4px; height: 4px; opacity: .02; pointer-events: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="turn">Hex Isle</h1>
+  <div id="people"></div>
+  <div id="hand"></div>
+  <div id="note" role="status"></div>
+  <div id="middle"></div>
+  <div id="actions"></div>
+</main>
+<div id="off" hidden></div>
+<video id="awake" playsinline title="Hex Isle" src="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAeybW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAfQAABdwAAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAArR0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAABdwAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAACAAAAAgAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAXcAAAAAAAABAAAAAAIsbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAADAABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAAB121pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAZdzdGJsAAAAu3N0c2QAAAAAAAAAAQAAAKthdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAACAAIABIAAAASAAAAAAAAAABFExhdmM2My4xLjEwMiBsaWJ4MjY0AAAAAAAAAAAAAAAAGP//AAAAMWF2Y0MBQsAK/+EAGGdCwAqmESWwEQAAAwABAAADAAIPEiYRgAEABmjIQg8sgAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAH0AAAAAAAAABhzdHRzAAAAAAAAAAEAAAAMAABAAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAKHN0c2MAAAAAAAAAAgAAAAEAAAACAAAAAQAAAAIAAAABAAAAAQAAAERzdHN6AAAAAAAAAAAAAAAMAAACfAAAAAoAAAAKAAAACgAAAAoAAAAKAAAACgAAAAoAAAALAAAACwAAAAsAAAALAAAAPHN0Y28AAAAAAAAACwAACDEAAAq7AAAK5QAACw8AAAs5AAALXwAAC4kAAAuzAAAL3gAADAkAAAwwAAAEKXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAIAAAAAAAF3AAAAAAAAAAAAAAAAAQEAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAAAQABdwAAAAQAAAEAAAAAA6FtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAAB9AAAF7AFXEAAAAAAAtaGRscgAAAAAAAAAAc291bgAAAAAAAAAAAAAAAFNvdW5kSGFuZGxlcgAAAANMbWluZgAAABBzbWhkAAAAAAAAAAAAAAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAMQc3RibAAAAH5zdHNkAAAAAAAAAAEAAABubXA0YQAAAAAAAAABAAAAAAAAAAAAAQAQAAAAAB9AAAAAAAA2ZXNkcwAAAAADgICAJQACAASAgIAXQBUAAAAAAB9AAAABBAWAgIAFFYhW5QAGgICAAQIAAAAUYnRydAAAAAAAAB9AAAABBAAAACBzdHRzAAAAAAAAAAIAAABeAAAEAAAAAAEAAAMAAAAAZHN0c2MAAAAAAAAABwAAAAEAAAAQAAAAAQAAAAIAAAABAAAAAQAAAAMAAAAIAAAAAQAAAAYAAAAHAAAAAQAAAAcAAAAIAAAAAQAAAAsAAAAHAAAAAQAAAAwAAAAIAAAAAQAAAZBzdHN6AAAAAAAAAAAAAABfAAAAEwAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAABAc3RjbwAAAAAAAAAMAAAH4gAACrcAAArFAAAK7wAACxkAAAtDAAALaQAAC5MAAAu+AAAL6QAADBQAAAw7AAAAGnNncGQBAAAAcm9sbAAAAAIAAAAB//8AAAAcc2JncAAAAAByb2xsAAAAAQAAAF8AAAABAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2My4xLjEwMgAAAAhmcmVlAAAEgW1kYXTcAExhdmM2My4xLjEwMgACMEAOARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAACZAYF//9g3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0xNiBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MTMxIG1lPXVtaCBzdWJtZT0xMCBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTI0IGNocm9tYV9tZT0xIHRyZWxsaXM9MiA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTEgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49MSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTYwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAABBliIIC////h6KAAKvPk668AAAABkGaHAX8sAEYIAcAAAAGQZoqAX8sARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZo7AX8sARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpJAF/LARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAGQZpZQF/LARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwAAAAZBmmmAX8sBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwAAAAZBmnnAX8sBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwAAAAdBmoiAF/LAARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcAAAAHQZqYkBfywAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAAB0GaqKAW8sABGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHAAAAB0GauLAV8sABGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBw=="></video>
+<script>
+const LAYOUT = "LAYOUT";
+const NAMES = ['Red', 'Blue', 'White', 'Purple'];
+const COLORS = ['#d92b3a', '#2f6fed', '#f7f7f7', '#9a2fc4'];
+const RESOURCES = ['wood', 'brick', 'wool', 'grain', 'ore'];
+const LAND = ['#2f7d46', '#b8562f', '#9ccc52', '#e3b93c', '#8b95a1'];
+const DARK = [2, 3, 4], INK = '#14202b', CHALK = '#f6f1e3', GOLD = '#ffc531', SAND = '#d8c9a3';
+const KINDS = ['path', 'outpost', 'town'];
+const LOOK_EVERY = 500, RESEND_FOR = 6000, TAP_GUARD = 350;
+const none = () => [0, 0, 0, 0, 0];
+const sum = cards => cards.reduce((a, b) => a + b, 0);
+const byId = id => document.getElementById(id);
+
+let view, seen = '', pending, busy = false, timer, lastAnswer = performance.now(), guardUntil = 0, said = '', sayTimer;
+// What the player is about to do. A new step or offer drops it.
+let mode = '', chosen = '', give = none(), get = none(), back = none(), madeFor = '', isHidden = false;
+
+// Talking to Board
+
+async function post(command, tap) {
+  const stop = new AbortController();
+  const timeout = setTimeout(() => stop.abort(), 2500);
+  try {
+    const response = await fetch('play', { method: 'POST', body: command, headers: { 'X-Tap': tap }, cache: 'no-store', signal: stop.signal });
+    return [response.status, [200, 409, 422].includes(response.status) ? await response.text() : ''];
+  } finally { clearTimeout(timeout); }
+}
+
+async function talk() {
+  if (busy) return;
+  busy = true;
+  clearTimeout(timer);
+  const job = pending;
+  try {
+    const [status, text] = await post(job ? job.command : '', job ? job.tap : '');
+    if (!text) throw status;
+    lastAnswer = performance.now();
+    if (job) {
+      pending = null;
+      if (status !== 200) say(status === 409 ? 'Too late. The table went on.' : 'That is not possible now.');
+    }
+    if (text !== seen) {
+      seen = text;
+      show(JSON.parse(text));
+    } else if (job) render();
+  } catch {
+    if (job && performance.now() - job.since > RESEND_FOR) {
+      pending = null;
+      say('No answer. Look at the table before you try again.');
+      render();
+    }
+  }
+  const silent = performance.now() - lastAnswer;
+  document.body.classList.toggle('off', silent > 3000);
+  byId('off').hidden = silent < 3000;
+  byId('off').textContent = silent > 12000 ? 'No answer from Board. Is Hex Isle open there? If it is, tap Menu on Board and scan the code again.' : 'Reconnecting…';
+  busy = false;
+  timer = setTimeout(talk, pending ? 100 : LOOK_EVERY);
+}
+
+function send(command) {
+  if (pending) return;
+  // The same tap may be sent again, and Board counts it once.
+  const tap = Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('');
+  pending = { command, tap, since: performance.now() };
+  render();
+  talk();
+}
+
+function say(text) {
+  said = text;
+  clearTimeout(sayTimer);
+  sayTimer = setTimeout(() => { said = ''; render(); }, 5000);
+}
+
+function show(next) {
+  const now = [next.step, next.offer && next.offer.id, next.seven, next.isSeated].join();
+  if (now !== madeFor) {
+    if (madeFor) guardUntil = performance.now() + TAP_GUARD;
+    madeFor = now;
+    drop();
+  }
+  view = next;
+  render();
+}
+
+function drop() {
+  mode = chosen = '';
+  give = none();
+  get = none();
+  back = none();
+}
+
+// Pictures
+
+function mark(resource, color) {
+  return [
+    `<circle r="8.5" fill="none" stroke="${color}" stroke-width="3"/><circle r="3.5" fill="${color}"/>`,
+    `<rect x="-10" y="-8" width="16" height="7" fill="${color}"/><rect x="-6" y="1" width="16" height="7" fill="${color}"/>`,
+    `<g fill="${color}"><circle cx="-3.6" cy="-3.6" r="5"/><circle cx="3.6" cy="-3.6" r="5"/><circle cx="-3.6" cy="3.6" r="5"/><circle cx="3.6" cy="3.6" r="5"/></g>`,
+    `<path d="M-7-10V10M0-10V10M7-10V10" stroke="${color}" stroke-width="3.8"/>`,
+    `<path d="M0-10L10 0L0 10L-10 0Z" fill="${color}"/>`][resource];
+}
+const inkOn = resource => DARK.includes(resource) ? INK : '#fff';
+const icon = resource => `<svg viewBox="-11 -11 22 22" style="background:${LAND[resource]}">${mark(resource, inkOn(resource))}</svg>`;
+const deal = cards => cards.map((count, resource) => count ? `<span>${count} ${icon(resource)}</span>` : '').join('');
+
+function card(resource, count, { change = '', id = '', extra = '' } = {}) {
+  const tag = id ? 'button' : 'div';
+  return `<${tag} class="card${count || change ? '' : ' none'}${change ? ' picked' : ''}" ${id ? `data-do="${id}:${resource}"` : ''}
+    style="background:${LAND[resource]};color:${inkOn(resource)}">${RESOURCES[resource]}<svg viewBox="-11 -11 22 22">${mark(resource, inkOn(resource))}</svg><b>${count}</b>${change || extra ? `<i>${change || extra}</i>` : ''}</${tag}>`;
+}
+
+const at = ([x, y]) => [x * 43.3, y * 25];
+const corner = n => at(LAYOUT.corners[n]);
+const tile = n => at(LAYOUT.tiles[n]);
+const edge = n => { const [a, b] = LAYOUT.edges[n].map(corner); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+const spot = ([kind, n]) => kind === 'path' ? edge(n) : kind === 'tile' ? tile(n) : corner(n);
+const hexagon = ([x, y], size) => [0, 1, 2, 3, 4, 5].map(side => `${x + size * Math.sin(side * Math.PI / 3)},${y - size * Math.cos(side * Math.PI / 3)}`).join(' ');
+
+function line(n, color, width, part) {
+  const [x, y] = edge(n), [a, b] = corner(LAYOUT.edges[n][1]);
+  const dx = (a - x) * part, dy = (b - y) * part;
+  return `<path d="M${x - dx} ${y - dy}L${x + dx} ${y + dy}" stroke="${color}" stroke-width="${width}"/>`;
+}
+const piece = {
+  path: (n, color) => line(n, INK, 13, .8) + line(n, color, 9, .74),
+  outpost: (n, color) => { const [x, y] = corner(n); return `<circle cx="${x}" cy="${y}" r="12" fill="${INK}"/><circle cx="${x}" cy="${y}" r="9.5" fill="${color}"/>`; },
+  town: (n, color) => { const [x, y] = corner(n); return `<polygon points="${hexagon([x, y], 19)}" fill="${INK}"/><polygon points="${hexagon([x, y], 16)}" fill="${color}"/><circle cx="${x}" cy="${y}" r="6" fill="${INK}"/>`; },
+  tile: n => bandit(n, .6)
+};
+function bandit(n, strength = 1) {
+  const [x, y] = tile(n), at = view.terrain[n] < 0 ? x : x - 31;
+  return `<g opacity="${strength}"><circle cx="${at}" cy="${y + 6}" r="10"/><circle cx="${at}" cy="${y - 7}" r="7"/><circle cx="${at}" cy="${y - 7}" r="2.6" fill="${CHALK}"/></g>`;
+}
+
+function map() {
+  const color = player => COLORS[view.seated[player]];
+  const rolled = view.dice.length ? view.dice[0] + view.dice[1] : 0;
+  let left = Math.min(...LAYOUT.tiles.map((_, n) => tile(n)[0])) - 54, right = -left;
+  let out = LAYOUT.tiles.map((_, n) => `<polygon points="${hexagon(tile(n), 61)}" fill="#2a5876"/>`).join('');
+  for (const [n, resource, near] of view.ports) {
+    const [x, y] = edge(n), [a, b] = tile(near), far = Math.hypot(x - a, y - b);
+    const px = x + (x - a) / far * 26, py = y + (y - b) / far * 26;
+    left = Math.min(left, px - 20);
+    right = Math.max(right, px + 20);
+    for (const end of LAYOUT.edges[n]) { const [cx, cy] = corner(end); out += `<path d="M${cx} ${cy}L${px} ${py}" stroke="${CHALK}" stroke-width="4"/>`; }
+    out += `<circle cx="${px}" cy="${py}" r="18" fill="${resource < 0 ? CHALK : LAND[resource]}" stroke="${CHALK}" stroke-width="2.5"/>`;
+    const ink = resource < 0 ? INK : inkOn(resource);
+    out += `<text x="${px}" y="${py - (resource < 0 ? 0 : 8)}" fill="${ink}" style="font-size:15px">${resource < 0 ? '3:1' : '2:1'}</text>`;
+    if (resource >= 0) out += `<g transform="translate(${px} ${py + 8}) scale(.62)">${mark(resource, ink)}</g>`;
+  }
+  LAYOUT.tiles.forEach((_, n) => {
+    const [x, y] = tile(n), land = view.terrain[n], number = view.numbers[n], isPaid = number && number === rolled && n !== view.bandit;
+    out += `<polygon points="${hexagon([x, y], 48)}" fill="${land < 0 ? SAND : LAND[land]}" ${isPaid ? 'stroke="#fff" stroke-width="5"' : ''}/>`;
+    if (land < 0) return;
+    for (const side of [-31, 31]) out += `<g transform="translate(${x + side} ${y}) scale(.62)">${mark(land, inkOn(land))}</g>`;
+    out += `<circle cx="${x}" cy="${y}" r="22" fill="${isPaid ? GOLD : CHALK}"/><text x="${x}" y="${y - 3}" fill="${[6, 8].includes(number) ? '#c01f2e' : INK}">${number}</text>`;
+    const pips = 6 - Math.abs(7 - number);
+    for (let pip = 0; pip < pips; pip++) out += `<circle cx="${x + (pip - (pips - 1) / 2) * 5}" cy="${y + 12}" r="2" fill="${[6, 8].includes(number) ? '#c01f2e' : INK}"/>`;
+  });
+  for (const [n, player] of view.paths) out += piece.path(n, color(player));
+  for (const [n, player] of view.outposts) out += piece.outpost(n, color(player));
+  for (const [n, player] of view.towns) out += piece.town(n, color(player));
+  out += bandit(view.bandit);
+  for (const option of options()) {
+    const [x, y] = spot(option);
+    if (option[0] === 'tile') out += `<polygon points="${hexagon([x, y], 44)}" fill="none" stroke="${GOLD}" stroke-width="3"/>`;
+    else if (option[0] === 'path') out += line(option[1], INK, 13, .56) + line(option[1], GOLD, 8, .52);
+    else out += `<circle cx="${x}" cy="${y}" r="${option[0] === 'town' ? 22 : 12}" fill="${option[0] === 'town' ? 'none' : GOLD}" stroke="${option[0] === 'town' ? GOLD : INK}" stroke-width="4"/>`;
+  }
+  if (chosen.startsWith('at:')) {
+    const [, kind, n] = chosen.split(':'), [x, y] = spot([kind, Number(n)]);
+    out += kind === 'tile' ? `<polygon points="${hexagon([x, y], 44)}" fill="none" stroke="${GOLD}" stroke-width="8"/>` :
+      `<circle cx="${x}" cy="${y}" r="27" fill="${GOLD}" fill-opacity=".5" stroke="${GOLD}" stroke-width="4"/>`;
+    out += piece[kind](Number(n), color(view.me));
+  }
+  return `<svg id="map" viewBox="${left} -238 ${right - left} 476">${out}</svg>`;
+}
+
+// What this player can do
+
+const isMine = () => view.isPlaying && view.turn === view.me;
+const mustPutBack = () => view.isPlaying && view.phase === 'discard' && view.people[view.me].owed > 0;
+const isAsked = () => view.offer && !isMine();
+const name = player => NAMES[view.seated[player]];
+const list = names => names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+
+/** The places on the map that a tap can choose now. */
+function options() {
+  if (!isMine()) return [];
+  if (view.phase === 'bandit') return LAYOUT.tiles.map((_, n) => ['tile', n]).filter(([, n]) => n !== view.bandit);
+  const kind = ['outpost', 'path'].includes(view.phase) ? view.phase : mode;
+  return KINDS.includes(kind) ? view.own.places[kind].map(n => [kind, n]) : [];
+}
+
+function headline() {
+  if (!view.isPlaying) return `You play ${NAMES[view.place]}`;
+  if (view.phase === 'over') return isMine() ? 'You win!' : `${name(view.turn)} wins with ${view.people[view.turn].points} points!`;
+  if (mustPutBack()) return `Put back ${view.people[view.me].owed} cards`;
+  if (isAsked() && view.waiting.includes(view.me)) return `${name(view.turn)} offers a trade`;
+  if (isMine()) {
+    if (view.offer) return view.waiting.includes(view.me) ? 'Choose a trade' : `Wait for ${list(view.waiting.map(name))}`;
+    const step = { outpost: 'place an outpost', path: 'place a path', roll: 'roll the dice', bandit: 'move the bandit',
+      steal: 'choose whom to rob', build: 'build, trade or end' }[view.phase];
+    if (step) return `Your turn: ${step}`;
+  }
+  const who = list(view.waiting.map(name));
+  const step = { outpost: 'places an outpost', path: 'places a path', roll: 'rolls the dice', discard: 'must put cards back',
+    bandit: 'moves the bandit', steal: 'chooses whom to rob' }[view.phase];
+  return step && view.waiting.length === 1 ? `${who} ${step}` : view.phase === 'build' && !view.offer ? `${who} builds or trades` : `Wait for ${who}`;
+}
+
+/** The newest thing that happened to this hand. */
+function news() {
+  const change = view.own && view.own.change;
+  if (!change) return '';
+  const words = cards => cards.map((count, resource) => count ? `${count} ${RESOURCES[resource]}` : '').filter(Boolean).join(', ');
+  const given = words(change.give), got = words(change.get), who = name(change.with);
+  return given && got ? `You gave ${who} ${given} for ${got}.` : got ? `You took ${got} from ${who}.` : given ? `${who} took ${given} from you.` : '';
+}
+
+const button = (what, label, { kind = '', off = false, twice = false } = {}) => {
+  const isSure = twice && chosen === what;
+  return `<button data-do="${what}" ${twice ? 'data-twice' : ''} class="${kind}${isSure ? ' sure' : ''}" ${off || pending ? 'disabled' : ''}>${isSure ? 'Tap again' : label}</button>`;
+};
+
+function steppers(cards, which) {
+  return `<div class="steppers">${cards.map((count, resource) => card(resource, count, { id: which,
+    extra: which === 'give' && mode === 'trade' ? `${view.people[view.me].rates[resource]}:1` : '', change: count ? (which === 'give' ? '−' : '+') + count : '' })).join('')}
+    ${cards.map((count, resource) => `<button class="less" data-do="${which} less:${resource}" ${count ? '' : 'disabled'} aria-label="one ${RESOURCES[resource]} less">−</button>`).join('')}</div>`;
+}
+
+const isDeal = () => sum(give) > 0 && sum(get) > 0;
+function supplyTrade() {
+  const from = give.findIndex(count => count > 0), to = get.findIndex(count => count > 0);
+  const fits = isDeal() && sum(give) === give[from] && give[from] === view.people[view.me].rates[from] && sum(get) === 1 && view.own.gets.includes(to);
+  return fits ? `trade:${view.step}:${from}:${to}` : '';
+}
+
+/** The middle of the page and its buttons, as [middle, actions]. */
+function doing() {
+  const { step, offer, own } = view;
+  if (mustPutBack()) {
+    const owed = view.people[view.me].owed;
+    return [`<div class="panel"><p>Tap your cards above to give them up.</p><p>${sum(back)} of ${owed} chosen</p></div>`,
+      button('clear', 'Clear', { kind: 'half' }) + button(`back:${view.seven}:${back}`, 'Put back', { kind: 'half main', off: sum(back) !== owed })];
+  }
+  if (mode === 'trade' || mode === 'counter') {
+    const supply = mode === 'trade' && supplyTrade();
+    const made = mode === 'trade' ? `offer:${step}` : `counter:${offer.id}`;
+    return [`<div class="panel"><p>You give</p>${steppers(give, 'give')}<p>You get</p>${steppers(get, 'get')}</div>`,
+      button('back out', 'Back') + (mode === 'trade' ? button(supply || 'supply', 'Supply', { kind: 'main', off: !supply }) : '') +
+      button(`${made}:${give}:${get}`, mode === 'trade' ? 'Ask players' : `Offer to ${name(view.turn)}`, { kind: 'main', off: !isDeal() })];
+  }
+  if (isAsked()) {
+    const answer = offer.answers.find(one => one.player === view.me);
+    const mine = answer ? `<p>${{ yes: 'You said yes.', no: 'You said no.', counter: 'You made another offer.' }[answer.says]} ${name(view.turn)} decides.</p>` : '';
+    return [`<div class="panel"><p>You get</p><div class="deal">${deal(offer.give)}</div><p>You give</p><div class="deal">${deal(offer.get)}</div>${mine}</div>`,
+      button(`no:${offer.id}`, 'No') + button('counter', 'Other offer', { off: !sum(own.hand) }) +
+      button(`yes:${offer.id}`, 'Yes', { kind: 'main', off: !own.canAccept })];
+  }
+  if (isMine() && offer) {
+    const rows = view.people.map((_, player) => player).filter(player => player !== view.me).map(player => {
+      const answer = offer.answers.find(one => one.player === player);
+      const words = !answer ? 'thinks …' : { yes: 'says yes', no: 'says no', counter: `gives ${answer.give ? deal(answer.give) : ''} for ${answer.get ? deal(answer.get) : ''}` }[answer.says];
+      const isOpen = answer && answer.says !== 'no';
+      return `<div class="answer"><div class="deal"><b>${name(player)}</b> ${words}</div>${isOpen ? button(`choose:${answer.id}`, 'Trade', { kind: 'main', twice: true, off: !own.agreeable.includes(answer.id) }) : ''}</div>`;
+    }).join('');
+    return [`<div class="panel"><div class="deal">You give ${deal(offer.give)} for ${deal(offer.get)}</div>${rows}</div>`, button(`withdraw:${step}`, 'Take back the offer', { kind: 'whole' })];
+  }
+  if (!isMine()) return [map(), ''];
+  const isPlace = chosen.startsWith('at:');
+  const [, kind, n] = chosen.split(':');
+  switch (view.phase) {
+    case 'over': return [map(), button(`again:${step}`, 'New game', { kind: 'whole main', twice: true })];
+    case 'roll': return [map(), button(`roll:${step}`, 'Roll the dice', { kind: 'whole main' })];
+    case 'outpost': case 'path': return [map(), button(`${kind}:${step}:${n}`, isPlace ? `Build the ${view.phase} here` : 'Tap a gold mark', { kind: 'whole main', off: !isPlace })];
+    case 'bandit': return [map(), button(`tile:${step}:${n}`, isPlace ? 'Move the bandit here' : 'Tap a tile', { kind: 'whole main', off: !isPlace })];
+    case 'steal': return [map(), view.victims.map(player => button(`steal:${step}:${player}`, `Rob ${name(player)}`, { kind: view.victims.length === 2 ? 'half' : '', twice: true })).join('')];
+  }
+  if (KINDS.includes(mode)) return [map(), button('back out', 'Back', { kind: 'half' }) + button(`${kind}:${step}:${n}`, isPlace ? 'Build here' : 'Tap a gold mark', { kind: 'half main', off: !isPlace })];
+  return [map(), KINDS.map(one => button(one, one[0].toUpperCase() + one.slice(1), { off: !own.places[one].length })).join('') +
+    button('trade', 'Trade', { kind: 'half', off: !sum(own.hand) }) + button(`end:${step}`, 'End turn', { kind: 'half', twice: true })];
+}
+
+// The page
+
+function set(id, html) {
+  const element = byId(id);
+  if (element.source === html) return;
+  element.source = html;
+  element.innerHTML = html;
+  element.hidden = !html;
+}
+
+function paint(text, place) {
+  const turn = byId('turn');
+  turn.textContent = text;
+  turn.style.background = place === undefined ? '' : COLORS[place];
+  turn.style.color = place === 2 ? INK : '';
+}
+
+function render() {
+  if (!view) return;
+  byId('note').textContent = said || (view.isSeated && !isHidden ? news() : '');
+  if (!view.isSeated) return renderPlaces();
+  const marked = view.phase === 'discard' || !view.isPlaying ? view.place : view.seated[view.turn];
+  paint(pending ? 'Sending…' : headline(), marked);
+  if (!view.isPlaying) {
+    set('people', '');
+    set('hand', '');
+    set('middle', '<div class="panel"><p>Your cards will be on this phone only.</p><p>Tap Start on the table when everybody sits.</p></div>');
+    return set('actions', button('leave', 'Leave this place', { kind: 'whole' }));
+  }
+  set('people', view.people.map((person, player) => `<div class="person${view.waiting.includes(player) ? ' on' : ''}" style="background:${COLORS[view.seated[player]]};color:${view.seated[player] === 2 ? INK : '#fff'}">
+    <b>${player === view.me ? 'You' : name(player)}</b>${person.points} point${person.points === 1 ? '' : 's'}<br>${person.cards} card${person.cards === 1 ? '' : 's'}</div>`).join(''));
+  const puts = mustPutBack();
+  const { hand, gained } = view.own;
+  set('hand', (isHidden && !puts ? RESOURCES.map(() => '<div class="card" style="background:#22465f"><b>?</b></div>').join('') :
+    hand.map((count, resource) => card(resource, count, { id: puts ? 'put' : '', change: back[resource] ? `−${back[resource]}` : '',
+      extra: !puts && gained[resource] ? `+${gained[resource]}` : '' })).join('')) + `<button id="eye" data-do="hide">${isHidden ? 'Show' : 'Hide'}</button>`);
+  const [middle, actions] = doing();
+  set('middle', middle);
+  set('actions', actions);
+}
+
+function renderPlaces() {
+  const asked = view.asked;
+  paint(asked !== null ? `Tap “Let in” at ${NAMES[asked]}’s place` : view.isPlaying ? 'Which place is yours?' : 'Tap your place at the table', asked === null ? undefined : asked);
+  set('people', '');
+  set('hand', '');
+  set('actions', '');
+  const words = place => view.phones.includes(place) ? 'has a phone' : view.seated.includes(place) ? 'plays on the table' : 'free';
+  set('middle', `<div id="places">${[0, 1, 3, 2].map(place => `<button data-do="sit:${place}" class="${view.isPlaying && !view.seated.includes(place) ? 'gone' : ''}"
+    style="background:${COLORS[place]};color:${place === 2 ? INK : '#fff'}">${NAMES[place]}<small>${asked === place ? 'waits for the table' : words(place)}</small></button>`).join('')}</div>`);
+}
+
+function tapMap(event) {
+  const box = byId('map');
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(box.getScreenCTM().inverse());
+  let best, nearest = 55;
+  for (const option of options()) {
+    const [x, y] = spot(option), far = Math.hypot(x - point.x, y - point.y);
+    if (far < nearest) [best, nearest] = [option, far];
+  }
+  if (best) {
+    chosen = `at:${best[0]}:${best[1]}`;
+    render();
+  }
+}
+
+document.addEventListener('click', event => {
+  stayAwake();
+  if (!view || performance.now() < guardUntil) return;
+  const target = event.target.closest('[data-do]');
+  if (!target) return event.target.closest('#map') ? tapMap(event) : undefined;
+  if (target.disabled) return;
+  const what = target.dataset.do, [word, number] = what.split(':'), n = Number(number);
+  if ('twice' in target.dataset && chosen !== what) {
+    chosen = what;
+    return render();
+  }
+  const hand = view.own && view.own.hand;
+  switch (word) {
+    case 'hide': isHidden = !isHidden; break;
+    case 'path': case 'outpost': case 'town': if (number !== undefined) return send(what); mode = word; chosen = ''; break;
+    case 'trade': if (number !== undefined) return send(what); mode = word; chosen = ''; break;
+    case 'counter': if (number !== undefined) { send(what); return drop(); } mode = word; break;
+    case 'back out': drop(); break;
+    case 'put': if (back[n] < hand[n] && sum(back) < view.people[view.me].owed) back[n]++; break;
+    case 'clear': back = none(); break;
+    case 'give': if (give[n] < hand[n] && !get[n]) give[n]++; break;
+    case 'get': if (get[n] < 9 && !give[n]) get[n]++; break;
+    case 'give less': give[n]--; break;
+    case 'get less': get[n]--; break;
+    default: return send(what);
+  }
+  render();
+});
+
+// A plain HTTP page has no wake lock, but a playing video with sound keeps the screen on, and this one is black and silent.
+const awake = byId('awake');
+function stayAwake() {
+  if (awake.paused) awake.play().catch(() => {});
+}
+awake.addEventListener('timeupdate', () => { if (awake.currentTime > 6) awake.currentTime = 0; });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  stayAwake();
+  lastAnswer = performance.now();
+  talk();
+});
+window.addEventListener('pageshow', () => talk());
+</script>
+</body>
+</html>

@@ -3,17 +3,18 @@ extends Node2D
 const Island := preload("res://island.gd")
 const Overlay := preload("res://overlay.gd")
 const Paint := preload("res://paint.gd")
-const Rules := preload("res://rules.gd")
-const Saved := preload("res://saved.gd")
 const Seat := preload("res://seat.gd")
+const View := preload("res://view.gd")
 const MIDDLE := Vector2(960, 540)
 const MENU := Rect2(488, 884, 130, 88)
 const NO_TOUCH := "Board cannot read touches. The game closes in 15 seconds."
+const NO_RULES := "The game cannot start. Tap Exit."
+const LOOK_EVERY := 200
+const NOTE_TIME := 3000
 
-var game := Rules.new()
-var is_playing := false
-## The places with a player, clockwise from the upper left. The index is the player's number.
-var seated := []
+var game := View.new()
+## The Kotlin part, or null when it is missing.
+var plugin: Object
 var island := Island.new()
 var overlay := Overlay.new()
 var seats: Array[Seat] = []
@@ -24,11 +25,24 @@ var touches := {}
 var is_menu_open := false
 var menu_offered := false
 var trouble := ""
+var seen := ""
+var next_look := 0
+var note := ""
+var note_until := 0
 
 func _ready() -> void:
-	# Board and its menu come first, so that a broken saved game cannot keep a player from leaving.
+	# Board and its menu come first, so that nothing that breaks later can keep a player from leaving.
 	if Board.is_on_device:
 		_start_board()
+	overlay.position = MIDDLE
+	if not Engine.has_singleton("HexIsle"):
+		trouble = NO_RULES
+		add_child(overlay)
+		_show_overlay()
+		return
+	plugin = Engine.get_singleton("HexIsle")
+	plugin.open(FileAccess.get_file_as_string("res://phone/index.html"))
+	View.learn(plugin.layout())
 	island.position = MIDDLE
 	add_child(island)
 	for index in 4:
@@ -38,20 +52,12 @@ func _ready() -> void:
 		if is_upper:
 			seat.position += Seat.SIZE
 			seat.rotation = PI
-		seat.color = Paint.PLAYERS[index]
-		seat.title = Paint.NAMES[index]
+		seat.place = index
+		seat.game = game
 		seats.append(seat)
 		add_child(seat)
-	overlay.position = MIDDLE
 	add_child(overlay)
-	var found := Saved.read()
-	if found:
-		seated = found.seated
-		game.restore(found.game)
-		is_playing = true
-	else:
-		game.start(4)
-	refresh()
+	look()
 
 func _start_board() -> void:
 	Board.initialize("00000000-0000-0000-0000-000000000000")
@@ -67,6 +73,8 @@ func _process(_delta: float) -> void:
 	if not menu_offered and Board.session.are_services_ready():
 		menu_offered = true
 		Board.pause.set_context({"game_name": "Hex Isle", "offer_save_option": false})
+	if plugin and Time.get_ticks_msec() >= next_look:
+		look()
 
 func _menu_closed(result: BoardPauseResult) -> void:
 	_drop_touches()
@@ -83,6 +91,33 @@ func _drop_touches() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		_drop_touches()
+
+## Asks the Kotlin part for the state of the table, which phones change too.
+func look() -> void:
+	next_look = Time.get_ticks_msec() + LOOK_EVERY
+	if note and Time.get_ticks_msec() >= note_until:
+		note = ""
+		queue_redraw()
+	var text: String = plugin.view()
+	if text == seen:
+		return
+	seen = text
+	var step := game.step
+	var link := game.link
+	game.read(text)
+	if game.step != step:
+		chosen = []
+		is_menu_open = is_menu_open and game.is_playing
+	if game.link != link:
+		_read_code()
+	for seat in seats:
+		seat.follow()
+	refresh()
+
+func _read_code() -> void:
+	overlay.code = null
+	if game.link:
+		overlay.code = ImageTexture.create_from_image(Image.create_from_data(512, 512, false, Image.FORMAT_L8, plugin.code()))
 
 func _input(event: InputEvent) -> void:
 	if event is not InputEventScreenTouch:
@@ -102,11 +137,11 @@ func _target_at(point: Vector2) -> Array:
 		var choice := overlay.button_at(point - MIDDLE)
 		if choice:
 			return [choice, -1]
-		if is_menu_open or not is_playing and Rect2(MIDDLE - Overlay.SIZE / 2, Overlay.SIZE).has_point(point):
+		if overlay.box().has_point(point - MIDDLE):
 			return []
 	elif MENU.has_point(point):
 		return ["menu", -1]
-	for index in 4:
+	for index in seats.size():
 		var button := seats[index].button_at(seats[index].to_local(point))
 		if button:
 			return [button, index]
@@ -114,32 +149,32 @@ func _target_at(point: Vector2) -> Array:
 
 func _tap(target: Array, was_chosen: bool) -> void:
 	var is_place: bool = target[0] in ["path", "outpost", "town", "tile"]
-	if (is_place or target[0] == "new game" and is_menu_open or Seat.needs_second_tap(target[0])) and not was_chosen:
+	if (is_place or target[0] == "new game" or Seat.needs_second_tap(target[0])) and not was_chosen:
 		chosen = target
 		for seat in seats:
-			seat.give = -1
-			seat.take = -1
+			seat.forget_trade()
 		refresh()
 		return
 	chosen = []
-	var went_on := false
 	if is_place:
-		went_on = game.move_bandit(target[1]) if target[0] == "tile" else game.build(target[0], target[1])
-	elif target[1] >= 0:
-		if target[0] == "sit":
-			_sit(target[1])
-		elif target[0] == "again":
-			_press("new game")
-		else:
-			went_on = seats[target[1]].press(target[0])
-	else:
+		_play(game.seated[game.turn], "%s:%d:%d" % [target[0], game.step, target[1]])
+	elif target[1] < 0:
 		_press(target[0])
-	if went_on:
-		if game.phase != "discard":
-			for seat in seats:
-				seat.forget()
-		Saved.write(seated, game.state())
-	refresh()
+	elif target[0] in ["sit", "let in", "keep out", "without phone"]:
+		plugin.act("%s:%d" % target)
+	else:
+		var command := seats[target[1]].press(target[0])
+		if command:
+			_play(target[1], command)
+	if plugin:
+		look()
+		refresh()
+
+func _play(place: int, command: String) -> void:
+	# The table does not say why, because the reason can lie in a secret hand.
+	if not bool(plugin.act("play:%d:%s" % [place, command])) and place in game.phones:
+		note = Paint.NAMES[place] + ": not possible now"
+		note_until = Time.get_ticks_msec() + NOTE_TIME
 
 func _press(choice: String) -> void:
 	match choice:
@@ -149,98 +184,89 @@ func _press(choice: String) -> void:
 			is_menu_open = false
 		"new game":
 			is_menu_open = false
-			is_playing = false
-			game.start(4)
-			Saved.clear()
-			for seat in seats:
-				seat.forget()
+			plugin.act("new")
 		"start":
-			if seated.size() >= 3:
-				game.start(seated.size())
-				is_playing = true
-				Saved.write(seated, game.state())
+			plugin.act("start")
 		"exit":
 			Board.application.quit()
 
-func _sit(place: int) -> void:
-	if place in seated:
-		seated.erase(place)
-	else:
-		seated.append(place)
-		seated.sort()
-
 func _options() -> Array:
-	if not is_playing or is_menu_open:
+	if not game.is_playing or is_menu_open:
 		return []
 	if game.phase == "bandit":
-		return range(Rules.tile_spots.size()).filter(func(tile): return tile != game.bandit).map(func(tile): return ["tile", tile])
+		return range(View.tile_spots.size()).filter(func(tile): return tile != game.bandit).map(func(tile): return ["tile", tile])
 	var found := []
-	for kind in Rules.COSTS:
+	for kind in View.KINDS:
 		found.append_array(game.places(kind).map(func(place): return [kind, place]))
 	return found
 
 ## Gives every part of the table what it shows, after each change.
 func refresh() -> void:
-	var colors := seated.map(func(place): return Paint.PLAYERS[place])
-	var names := seated.map(func(place): return Paint.NAMES[place])
 	island.game = game
-	island.colors = colors
+	island.colors = game.seated.map(func(place): return Paint.PLAYERS[place])
 	island.options = _options()
 	island.chosen = chosen
 	island.queue_redraw()
-	for index in 4:
-		var seat := seats[index]
-		seat.game = game
-		seat.is_playing = is_playing
-		seat.player = seated.find(index)
-		seat.colors = colors
-		seat.names = names
-		# A player is known here by the place at the table, and to the seat by the player's number.
-		seat.chosen = [chosen[0], seat.player] if chosen and chosen[1] == index else []
+	for seat in seats:
+		seat.is_menu_open = is_menu_open
+		seat.chosen = chosen[0] if chosen and chosen[1] == seat.place else ""
 		seat.queue_redraw()
 	_show_overlay()
 	queue_redraw()
 
 func _show_overlay() -> void:
-	if not is_playing:
-		var choices := {"start": "Start", "exit": "Exit"} if seated.size() >= 3 else {"exit": "Exit"}
-		overlay.open("Hex Isle", "Tap your place. 3 or 4 can play.", choices)
+	if not plugin:
+		overlay.open("Hex Isle", trouble, {"exit": "Exit"}, "")
+	elif not game.is_playing:
+		var choices := {"start": "Start", "exit": "Exit"} if game.seated.size() >= 3 else {"exit": "Exit"}
+		overlay.open("Hex Isle", "Tap your place, or scan for a secret hand.", choices, game.link, game.trouble)
 	elif is_menu_open:
-		overlay.open("Menu", "The game stays here when you exit.",
-			{"close": "Keep playing", "new game": "Tap again" if chosen else "New game", "exit": "Exit"})
+		overlay.open("Menu", "Scan to play on with a phone.",
+			{"close": "Keep playing", "new game": "Tap again" if chosen == ["new game", -1] else "New game", "exit": "Exit"},
+			game.link, game.trouble)
 	else:
 		overlay.hide()
 
 func _name(player: int) -> String:
-	return Paint.NAMES[seated[player]]
+	return Paint.NAMES[game.seated[player]]
 
 ## Whom the table waits for, and the one next step.
 func message() -> String:
 	if trouble:
 		return trouble
-	if not is_playing:
-		return "Tap your place" if seated.size() < 3 else "Tap Start"
-	var who := " and ".join(game.waiting().map(_name))
+	if note:
+		return note
+	if not game.is_playing:
+		return "Tap your place, or scan" if game.seated.size() < 3 else "Tap Start"
+	if game.unsaved:
+		return "This game is not being saved."
+	var names := game.waiting.map(_name)
+	var who: String = names.pop_back() if names else ""
+	if names:
+		who = ", ".join(names) + " and " + who
 	match game.phase:
-		"over": return "%s wins with %d points!" % [_name(game.turn), game.points(game.turn)]
+		"over": return "%s wins with %d points!" % [_name(game.turn), game.people[game.turn].points]
 		"discard": return who + ": put cards back"
 		"roll": return who + ": roll the dice"
 		"steal": return who + ": choose whom to rob"
 	if chosen and chosen[0] in ["path", "outpost", "town", "tile"]:
-		return who + ": tap it again"
+		return _name(game.turn) + ": tap it again"
 	match game.phase:
 		"outpost", "path": return "%s: place %s" % [who, "an outpost" if game.phase == "outpost" else "a path"]
 		"bandit": return who + ": move the bandit"
+	if game.offer:
+		return who + (": choose a trade" if game.turn in game.waiting else ": answer %s" % _name(game.turn))
 	return who + (": build, trade or end" if _can_do_more() else ": end your turn")
 
+## Always true for a secret hand, because the answer would tell something about it.
 func _can_do_more() -> bool:
-	return not island.options.is_empty() or range(5).any(func(give):
+	return game.is_secret(game.turn) or not island.options.is_empty() or range(5).any(func(give):
 		return range(5).any(func(take): return game.can_trade(give, take)))
 
 func _draw() -> void:
 	var face := Paint.CELL
-	if is_playing and game.phase != "discard":
-		face = Paint.PLAYERS[seated[game.turn]]
+	if plugin and game.is_playing and game.phase != "discard":
+		face = Paint.PLAYERS[game.seated[game.turn]]
 	var words := message()
 	# Each strip lies along one side of the table and is read from there.
 	for strip in [[Vector2(960, 1037), 0.0, 1112.0, 78.0], [Vector2(960, 43), PI, 1112.0, 78.0],
@@ -251,7 +277,7 @@ func _draw() -> void:
 		var width := Paint.font(800).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		Paint.text(self, Vector2.ZERO, words, floori(size * minf(1, (strip[2] - 40) / width)), 800, Paint.ink_on(face))
 	draw_set_transform(Vector2.ZERO)
-	if is_playing:
+	if plugin and game.is_playing:
 		Paint.button(self, MENU, "Menu", false, 36)
 		_draw_dice(Vector2(1360, 910), 0.0)
 		_draw_dice(Vector2(560, 170), PI)

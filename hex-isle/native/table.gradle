@@ -1,0 +1,26 @@
+android {
+    sourceSets {
+        main.java.srcDir '../../native/src'
+        test.java.srcDir '../../tests'
+    }
+    testOptions.unitTests.all {
+        // Lets the tests send the Origin header that a browser sends.
+        systemProperty 'sun.net.http.allowRestrictedHeaders', 'true'
+        testLogging.showStandardStreams = true
+        maxParallelForks = 4
+    }
+    androidResources.noCompress += ['pck', 'sparsepck']
+}
+
+dependencies {
+    implementation 'io.ktor:ktor-server-cio-jvm:3.3.3'
+    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+// The tests of the table run this same Kotlin beside Godot on the Mac.
+tasks.register('macTable') {
+    dependsOn 'compileStandardDebugUnitTestKotlin'
+    doLast { file('../../build/mac-table.classpath').text = tasks.named('testStandardDebugUnitTest').get().classpath.asPath }
+}

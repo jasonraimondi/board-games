@@ -38,15 +38,30 @@ run() {
     fi
 }
 
+gradle() { (cd android/build && ./gradlew --console plain "$@"); }
+
 mode="${1:-}"
 case "$mode" in
     test)
+        gradle macTable testStandardDebugUnitTest --rerun
         "$godot" --headless --import
-        run 'Rules passed' --headless --script res://tests/rules.gd
-        run 'Table passed' --headless --script res://tests/table.gd --quit-after 20000
+        run 'Table passed' --headless --script res://tests/table.gd --quit-after 40000
         ;;
-    play) "$godot" --import --headless; exec "$godot" ;;
+    browsers)
+        # The path of a socket has to be short.
+        AGENT_BROWSER_SOCKET_DIR=$(mktemp -d /tmp/hex-isle.XXXXXX)
+        export AGENT_BROWSER_SOCKET_DIR
+        gradle macTable
+        "$godot" --headless --import
+        run 'Phones passed' --script res://tests/phones.gd -- "${2:?Name a folder for pictures}"
+        ;;
+    play)
+        gradle macTable
+        "$godot" --import --headless
+        exec "$godot" --script res://tests/play.gd
+        ;;
     pictures)
+        gradle macTable
         "$godot" --headless --import
         run 'Pictures saved' --script res://tests/pictures.gd -- "${2:?Name a folder}"
         ;;
@@ -58,5 +73,5 @@ case "$mode" in
         bash ../scripts/signer.sh apk "$apk" || { mv "$apk" "$apk.wrong-key"; exit 1; }
         shasum -a 256 "$apk"
         ;;
-    *) echo "Usage: build.sh test | play | pictures <folder> | apk" >&2; exit 2 ;;
+    *) echo "Usage: build.sh test | browsers <folder> | play | pictures <folder> | apk" >&2; exit 2 ;;
 esac

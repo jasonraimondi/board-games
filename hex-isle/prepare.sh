@@ -15,7 +15,9 @@ if [ ! -f assets/models/arcade_v1.4.2.tflite ]; then
     cp "$main/scrap-salvo/public/model.tflite" assets/models/arcade_v1.4.2.tflite
 fi
 echo '513ee18dada151991770884cab3ac5b31c9b84c489b484a7b3fec174d3e34cad  assets/models/arcade_v1.4.2.tflite' | shasum -a 256 -c -
-if [ ! -d android/build ]; then
+# A template of the version without phones lacks the plugin.
+if ! grep -qs plugin.v2.HexIsle android/build/src/main/AndroidManifest.xml; then
+    rm -rf android/build
     unzip -q "$templates/android_source.zip" -d android/build
     touch android/build/.gdignore
     echo '4.6.3.stable' > android/.build_version
@@ -23,6 +25,7 @@ if [ ! -d android/build ]; then
     chmod +x gradlew
     echo 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' >> gradle/wrapper/gradle-wrapper.properties
     echo 'android.builder.sdkDownload=false' >> gradle.properties
-    echo "android.androidResources.noCompress += ['pck', 'sparsepck']" >> build.gradle
+    echo "apply from: '../../native/table.gradle'" >> build.gradle
     perl -pi -e 's/29\.0\.14206865/28.1.13356709/' config.gradle
+    perl -pi -e 's|</application>|<meta-data android:name="org.godotengine.plugin.v2.HexIsle" android:value="isle.HexPlugin"/>\n    </application>|' src/main/AndroidManifest.xml
 fi
