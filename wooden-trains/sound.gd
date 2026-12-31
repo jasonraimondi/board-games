@@ -65,7 +65,8 @@ func _ready() -> void:
 		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	var roll: AudioStreamWAV = ROLL
 	roll.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	roll.loop_end = roundi(roll.get_length() * roll.mix_rate)
+	# The engine also plays the frame at `loop_end`. One beyond the last is outside the data and can crash the game.
+	roll.loop_end = roundi(roll.get_length() * roll.mix_rate) - 1
 
 ## The engine pans it by where it is on the screen. How soft it is far away is decided here instead.
 static func _player(stream: AudioStream) -> AudioStreamPlayer2D:

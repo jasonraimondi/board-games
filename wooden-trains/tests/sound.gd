@@ -132,6 +132,9 @@ func _start() -> void:
 	_open()
 	check.same([_hear(1000), _rolls()], [[], false], "a table from the file makes no sound at the start")
 	check.same(main.hands.trains.all.size(), 2, "although it has trains")
+	# Not from Sound.ROLL: the compiler reads a property of a constant before the game sets it.
+	var roll: AudioStreamWAV = main.sound.rolls[0].stream
+	check.same([roll.loop_mode, roll.loop_begin, roll.loop_end], [AudioStreamWAV.LOOP_FORWARD, 0, roll.data.size() / 2 - 1], "the loop of the rolling ends at the last frame of its data")
 
 func _track() -> void:
 	_open()
@@ -670,7 +673,8 @@ func _waves() -> void:
 	for i in range(1, roll.size()):
 		steps.append(absf(roll[i] - roll[i - 1]))
 	steps.sort()
-	var seam := absf(roll[0] - roll[-1])
+	# The engine goes on at the second frame after the last one.
+	var seam := absf(roll[1] - roll[-1])
 	check.yes(seam <= steps[int(steps.size() * 0.95)], "the seam of the loop is a step like the others, found %.5f" % seam)
 	check.same([Sound.ROLL.format, Sound.ROLL.data.size()], [AudioStreamWAV.FORMAT_16_BITS, roll.size() * 2], "the game has it uncompressed")
 
