@@ -96,6 +96,7 @@ To add one: save `<game>/<YYYY-MM-DD>-<nn>-<what>.webp` at the size of the sourc
 | 2026-12-31 | [<img src="wooden-trains/2026-12-31-07-controls-hidden.webp" width="320" alt="controls hidden">](wooden-trains/2026-12-31-07-controls-hidden.webp) | While the screen follows a train, a tap on an eye hides all boxes and buttons, and another brings them back. | [`b59d96e`](https://github.com/jasonraimondi/board-games/commit/b59d96e) |
 | 2026-12-31 | [<img src="wooden-trains/2026-12-31-08-alternating-switches.webp" width="320" alt="alternating switches">](wooden-trains/2026-12-31-08-alternating-switches.webp) | A button beside each switch lets it go to its next way after each train: yellow is on, struck out is off. | [`4491ec7`](https://github.com/jasonraimondi/board-games/commit/4491ec7) |
 | 2026-12-31 | [<img src="wooden-trains/2026-12-31-09-eraser-below-the-finger.webp" width="320" alt="eraser below the finger">](wooden-trains/2026-12-31-09-eraser-below-the-finger.webp) | The eraser takes the piece right below the finger, here the round spot, and a frame around the finger shows which one. | [`3459486`](https://github.com/jasonraimondi/board-games/commit/3459486) |
+| 2026-12-31 | [<img src="wooden-trains/2026-12-31-10-toys-in-scale.webp" width="320" alt="toys in scale">](wooden-trains/2026-12-31-10-toys-in-scale.webp) | Cars, animals and people are in scale with each other. Board's menu can make the toys smaller, or big as before. | [`c230e2b`](https://github.com/jasonraimondi/board-games/commit/c230e2b) |
 
 ## Hex Isle
 
