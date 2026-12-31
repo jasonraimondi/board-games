@@ -335,7 +335,8 @@ class Table(
                 put("get", numbers(it.get))
             }
         }
-        put("affords", JsonArray(Kind.entries.map { JsonPrimitive(game.canPay(player, it) && game.left(player, it) > 0) }))
+        put("affords", JsonArray((Kind.entries.map { game.canPay(player, it) && game.left(player, it) > 0 } +
+            (game.stack.isNotEmpty() && game.hands[player].holds(ACTION_COST))).map(::JsonPrimitive)))
         val held = game.actions[player]
         put("actions", numbers(Action.entries.map { action -> held.count { it == action } }))
         put("total", game.total(player))

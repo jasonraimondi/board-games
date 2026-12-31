@@ -21,6 +21,7 @@
   #people { display: flex; gap: 6px; }
   .person { flex: 1; border-radius: 10px; padding: 4px 2px; text-align: center; font-size: 14px; line-height: 1.25; opacity: .85; }
   .person b { display: block; font-size: 15px; }
+  .person small { font-size: 12px; }
   .person.on { opacity: 1; box-shadow: 0 0 0 3px var(--gold); }
   #hand { display: grid; grid-template-columns: repeat(5, 1fr) 54px; gap: 6px; }
   .card { position: relative; min-height: 78px; padding: 4px 0; border-radius: 12px; text-align: center; font-size: 13px; line-height: 1.1; }
@@ -36,7 +37,7 @@
   /* The map uses the whole width of the phone, because players build on it. */
   #map { width: calc(100% + 20px); height: 100%; min-height: 0; margin: 0 -10px; }
   #map text { font: 800 21px system-ui; text-anchor: middle; dominant-baseline: central; }
-  .panel { overflow-y: auto; display: grid; gap: 8px; }
+  .panel { padding: 4px; overflow-y: auto; display: grid; gap: 8px; }
   .panel p { margin: 0; text-align: center; font-size: 19px; }
   .steppers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .steppers .card { min-height: 74px; width: 100%; }
@@ -47,6 +48,8 @@
   .answer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px 10px; border-radius: 14px; background: var(--cell); }
   .answer .deal { font-size: 17px; gap: 5px; }
   .answer button { flex: none; }
+  .answer small { display: block; font-size: 14px; }
+  .buy svg { width: 24px; height: 24px; padding: 4px; margin-left: 4px; border-radius: 6px; vertical-align: middle; }
   #actions { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
   #actions button { grid-column: span 2; min-height: 62px; font-size: 18px; }
   #actions .half { grid-column: span 3; }
@@ -79,6 +82,7 @@ const RESOURCES = ['wood', 'brick', 'wool', 'grain', 'ore'];
 const LAND = ['#2f7d46', '#b8562f', '#9ccc52', '#e3b93c', '#8b95a1'];
 const DARK = [2, 3, 4], INK = '#14202b', CHALK = '#f6f1e3', GOLD = '#ffc531', SAND = '#d8c9a3';
 const KINDS = ['path', 'outpost', 'town'];
+const HIDDEN_POINT = 4;
 const LOOK_EVERY = 500, RESEND_FOR = 6000, TAP_GUARD = 350;
 const none = () => [0, 0, 0, 0, 0];
 const sum = cards => cards.reduce((a, b) => a + b, 0);
@@ -110,7 +114,7 @@ async function talk() {
     lastAnswer = performance.now();
     if (job) {
       pending = null;
-      if (status !== 200) say(status === 409 ? 'Too late. The table went on.' : 'That is not possible now.');
+      if (status !== 200) say(status === 409 ? 'Too late. The table went on.' : job.command.startsWith('take') ? 'The supply has only one of these.' : 'That is not possible now.');
     }
     if (text !== seen) {
       seen = text;
@@ -151,7 +155,10 @@ function show(next) {
   if (now !== madeFor) {
     if (madeFor) guardUntil = performance.now() + TAP_GUARD;
     madeFor = now;
+    // The player goes on looking at the action cards while others play.
+    const isReading = mode === 'cards' && (next.turn === view.turn || next.turn !== next.me);
     drop();
+    if (isReading) mode = 'cards';
   }
   view = next;
   render();
@@ -255,6 +262,7 @@ function map() {
 
 const isMine = () => view.isPlaying && view.turn === view.me;
 const mustPutBack = () => view.isPlaying && view.phase === 'discard' && view.people[view.me].owed > 0;
+const isActing = () => isMine() && !['roll', 'build', 'over'].includes(view.phase);
 const isAsked = () => view.offer && !isMine();
 const name = player => NAMES[view.seated[player]];
 const list = names => names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
@@ -263,7 +271,7 @@ const list = names => names.length > 1 ? names.slice(0, -1).join(', ') + ' and '
 function options() {
   if (!isMine()) return [];
   if (view.phase === 'bandit') return LAYOUT.tiles.map((_, n) => ['tile', n]).filter(([, n]) => n !== view.bandit);
-  const kind = ['outpost', 'path'].includes(view.phase) ? view.phase : mode;
+  const kind = view.phase === 'free_paths' ? 'path' : ['outpost', 'path'].includes(view.phase) ? view.phase : mode;
   return KINDS.includes(kind) ? view.own.places[kind].map(n => [kind, n]) : [];
 }
 
@@ -275,18 +283,26 @@ function headline() {
   if (isMine()) {
     if (view.offer) return view.waiting.includes(view.me) ? 'Choose a trade' : `Wait for ${list(view.waiting.map(name))}`;
     const step = { outpost: 'place an outpost', path: 'place a path', roll: 'roll the dice', bandit: 'move the bandit',
-      steal: 'choose whom to rob', build: 'build, trade or end' }[view.phase];
+      steal: 'choose whom to rob', build: 'build, trade or end', free_paths: view.freePaths === 2 ? 'place 2 free paths' : 'place 1 more path',
+      bounty: `take ${view.bounty} card${view.bounty === 1 ? '' : 's'}`, seizure: 'choose a resource' }[view.phase];
     if (step) return `Your turn: ${step}`;
   }
   const who = list(view.waiting.map(name));
   const step = { outpost: 'places an outpost', path: 'places a path', roll: 'rolls the dice', discard: 'must put cards back',
-    bandit: 'moves the bandit', steal: 'chooses whom to rob' }[view.phase];
+    bandit: 'moves the bandit', steal: 'chooses whom to rob', free_paths: 'places free paths', bounty: 'takes cards', seizure: 'names a resource' }[view.phase];
   return step && view.waiting.length === 1 ? `${who} ${step}` : view.phase === 'build' && !view.offer ? `${who} builds or trades` : `Wait for ${who}`;
 }
 
-/** The newest thing that happened to this hand. */
+/** The action card of this turn, and the newest thing that happened to this hand. */
 function news() {
-  const change = view.own && view.own.change;
+  if (!view.isPlaying) return '';
+  const played = view.played < 0 ? '' : `${isMine() ? 'You' : name(view.turn)} played ${LAYOUT.actions[view.played][0]}${view.seized < 0 ? '' : `: ${RESOURCES[view.seized]}`}.`;
+  const fresh = !isHidden && (view.own.fresh || []).slice(-1).map(action => `New card: ${LAYOUT.actions[action][0]}.`)[0];
+  return [isHidden ? '' : changed(), played, fresh].filter(Boolean).join(' ');
+}
+
+function changed() {
+  const { change } = view.own;
   if (!change) return '';
   const words = cards => cards.map((count, resource) => count ? `${count} ${RESOURCES[resource]}` : '').filter(Boolean).join(', ');
   const given = words(change.give), got = words(change.get), who = name(change.with);
@@ -309,6 +325,24 @@ function supplyTrade() {
   const from = give.findIndex(count => count > 0), to = get.findIndex(count => count > 0);
   const fits = isDeal() && sum(give) === give[from] && give[from] === view.people[view.me].rates[from] && sum(get) === 1 && view.own.gets.includes(to);
   return fits ? `trade:${view.step}:${from}:${to}` : '';
+}
+
+/** The player's action cards, with a button for each that can be played now. */
+function actionCards() {
+  const { step, own, stack } = view;
+  const rows = own.actions.map((count, action) => {
+    if (!count) return '';
+    const [title, text] = LAYOUT.actions[action], isNew = isMine() && own.fresh.filter(one => one === action).length === count && action !== HIDDEN_POINT;
+    return `<div class="answer"><div><b>${title}${count > 1 ? ` × ${count}` : ''}</b><small>${isNew ? 'New: play it from your next turn on' : text}</small></div>
+      ${action === HIDDEN_POINT ? '' : button(`action:${step}:${action}`, 'Play', { kind: 'main', twice: true, off: !isMine() || !own.playable.includes(action) })}</div>`;
+  }).join('');
+  const { points } = view.people[view.me];
+  const sums = own.total > points ? `<p>${points} points, and ${own.total} with your Hidden Points</p>` : '';
+  const cost = LAYOUT.costs.action.map((count, resource) => count ? icon(resource) : '').join('');
+  return [`<div class="panel">${isHidden ? '<p>Your cards are hidden. Tap Show.</p>' : (rows || '<p>You have no action cards.</p>') + sums}
+    ${isMine() && view.played >= 0 ? '<p>One action card in a turn: done.</p>' : ''}</div>`,
+    button('back out', 'Back', { kind: 'half' }) + button(`buy:${step}`, stack ? `<span class="buy">Buy ${cost}</span><br><small>${stack} left</small>` : 'None left',
+      { kind: 'half main', off: !isMine() || !own.canBuy })];
 }
 
 /** The middle of the page and its buttons, as [middle, actions]. */
@@ -342,19 +376,29 @@ function doing() {
     }).join('');
     return [`<div class="panel"><div class="deal">You give ${deal(offer.give)} for ${deal(offer.get)}</div>${rows}</div>`, button(`withdraw:${step}`, 'Take back the offer', { kind: 'whole' })];
   }
-  if (!isMine()) return [map(), ''];
+  if (mode === 'cards' && view.phase !== 'over' && !isActing()) return actionCards();
+  const cards = `Action cards${own.actions.some(Boolean) ? ` (${sum(own.actions)})` : ''}`;
+  if (!isMine()) return [map(), view.phase === 'over' ? '' : button('cards', cards, { kind: 'whole' })];
   const isPlace = chosen.startsWith('at:');
   const [, kind, n] = chosen.split(':');
   switch (view.phase) {
     case 'over': return [map(), button(`again:${step}`, 'New game', { kind: 'whole main', twice: true })];
-    case 'roll': return [map(), button(`roll:${step}`, 'Roll the dice', { kind: 'whole main' })];
+    case 'roll': return [map(), sum(own.actions) ? button('cards', cards, { kind: 'half' }) + button(`roll:${step}`, 'Roll the dice', { kind: 'half main' }) :
+      button(`roll:${step}`, 'Roll the dice', { kind: 'whole main' })];
     case 'outpost': case 'path': return [map(), button(`${kind}:${step}:${n}`, isPlace ? `Build the ${view.phase} here` : 'Tap a gold mark', { kind: 'whole main', off: !isPlace })];
+    case 'free_paths': return [map(), button(`path:${step}:${n}`, isPlace ? 'Build the path here' : 'Tap a gold mark', { kind: 'whole main', off: !isPlace })];
+    case 'bounty': return [`<div class="panel"><p>Take from the supply</p><div class="steppers">${get.map((count, resource) => own.gets.includes(resource) ?
+      card(resource, count || '&nbsp;', { id: 'get', change: count ? `+${count}` : '' }) : card(resource, 0)).join('')}</div></div>`,
+      button('clear', 'Clear', { kind: 'half' }) + button(`take:${step}:${get}`, `Take ${sum(get)} of ${view.bounty}`, { kind: 'half main', off: sum(get) !== view.bounty })];
+    case 'seizure': return [`<div class="panel"><p>Take all cards of one resource from everybody.</p><div class="steppers">${RESOURCES.map((_, resource) =>
+      card(resource, '&nbsp;', { id: 'pick', change: chosen === `pick:${resource}` ? '✓' : '' })).join('')}</div></div>`,
+      button(`seize:${step}:${kind}`, chosen ? `Take all ${RESOURCES[kind]}` : 'Tap a resource', { kind: 'whole main', off: !chosen })];
     case 'bandit': return [map(), button(`tile:${step}:${n}`, isPlace ? 'Move the bandit here' : 'Tap a tile', { kind: 'whole main', off: !isPlace })];
     case 'steal': return [map(), view.victims.map(player => button(`steal:${step}:${player}`, `Rob ${name(player)}`, { kind: view.victims.length === 2 ? 'half' : '', twice: true })).join('')];
   }
   if (KINDS.includes(mode)) return [map(), button('back out', 'Back', { kind: 'half' }) + button(`${kind}:${step}:${n}`, isPlace ? 'Build here' : 'Tap a gold mark', { kind: 'half main', off: !isPlace })];
   return [map(), KINDS.map(one => button(one, one[0].toUpperCase() + one.slice(1), { off: !own.places[one].length })).join('') +
-    button('trade', 'Trade', { kind: 'half', off: !sum(own.hand) }) + button(`end:${step}`, 'End turn', { kind: 'half', twice: true })];
+    button('trade', 'Trade', { off: !sum(own.hand) }) + button('cards', cards) + button(`end:${step}`, 'End turn', { twice: true })];
 }
 
 // The page
@@ -376,7 +420,7 @@ function paint(text, place) {
 
 function render() {
   if (!view) return;
-  byId('note').textContent = said || (view.isSeated && !isHidden ? news() : '');
+  byId('note').textContent = said || (view.isSeated ? news() : '');
   if (!view.isSeated) return renderPlaces();
   const marked = view.phase === 'discard' || !view.isPlaying ? view.place : view.seated[view.turn];
   paint(pending ? 'Sending…' : headline(), marked);
@@ -387,7 +431,7 @@ function render() {
     return set('actions', button('leave', 'Leave this place', { kind: 'whole' }));
   }
   set('people', view.people.map((person, player) => `<div class="person${view.waiting.includes(player) ? ' on' : ''}" style="background:${COLORS[view.seated[player]]};color:${view.seated[player] === 2 ? INK : '#fff'}">
-    <b>${player === view.me ? 'You' : name(player)}</b>${person.points} point${person.points === 1 ? '' : 's'}<br>${person.cards} card${person.cards === 1 ? '' : 's'}</div>`).join(''));
+    <b>${player === view.me ? 'You' : name(player)}</b>${person.points} point${person.points === 1 ? '' : 's'}<br>${person.cards} card${person.cards === 1 ? '' : 's'}${extras(person, player)}</div>`).join(''));
   const puts = mustPutBack();
   const { hand, gained } = view.own;
   set('hand', (isHidden && !puts ? RESOURCES.map(() => '<div class="card" style="background:#22465f"><b>?</b></div>').join('') :
@@ -396,6 +440,13 @@ function render() {
   const [middle, actions] = doing();
   set('middle', middle);
   set('actions', actions);
+}
+
+/** What a player has of action cards, as everybody may know it. */
+function extras(person, player) {
+  const { actions, guards, hiddenPoints } = person;
+  return [actions && `<small>${actions} action card${actions === 1 ? '' : 's'}</small>`, guards && `${guards} Guard${guards === 1 ? '' : 's'}${view.guardHolder === player ? ' +2' : ''}`,
+    hiddenPoints && `${hiddenPoints} Hidden`].filter(Boolean).map(text => `<br>${text}`).join('');
 }
 
 function renderPlaces() {
@@ -440,11 +491,14 @@ document.addEventListener('click', event => {
     case 'path': case 'outpost': case 'town': if (number !== undefined) return send(what); mode = word; chosen = ''; break;
     case 'trade': if (number !== undefined) return send(what); mode = word; chosen = ''; break;
     case 'counter': if (number !== undefined) { send(what); return drop(); } mode = word; break;
+    case 'cards': mode = word; chosen = ''; break;
+    case 'pick': chosen = what; break;
+    case 'action': send(what); return drop();
     case 'back out': drop(); break;
     case 'put': if (back[n] < hand[n] && sum(back) < view.people[view.me].owed) back[n]++; break;
-    case 'clear': back = none(); break;
+    case 'clear': back = none(); get = none(); break;
     case 'give': if (give[n] < hand[n] && !get[n]) give[n]++; break;
-    case 'get': if (get[n] < 9 && !give[n]) get[n]++; break;
+    case 'get': if (view.phase === 'bounty' ? sum(get) < view.bounty : get[n] < 9 && !give[n]) get[n]++; break;
     case 'give less': give[n]--; break;
     case 'get less': get[n]--; break;
     default: return send(what);
