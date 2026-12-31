@@ -5,6 +5,7 @@ const CHALK_DIM := Color("c3cfbd")
 const CHALK_DARK := Color("d3c8b0")
 const DARK := Color("2e2520")
 const GOOD := Color("9be08c")
+const PICKED := Color("ffd23f")
 const GO := Color("2f8f3a")
 const BAD := Color("ff9c7a")
 ## The height of a digit or capital in Roboto, as a part of the font size.
@@ -24,6 +25,14 @@ static func box(item: CanvasItem, rect: Rect2, color: Color, radius := 16) -> vo
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
 	style.set_corner_radius_all(radius)
+	item.draw_style_box(style, rect)
+
+static func frame(item: CanvasItem, rect: Rect2, color: Color) -> void:
+	var style := StyleBoxFlat.new()
+	style.draw_center = false
+	style.border_color = color
+	style.set_border_width_all(8)
+	style.set_corner_radius_all(16)
 	item.draw_style_box(style, rect)
 
 ## `middle` is the middle of the capitals' height. `align` says which side of the text is at its x.

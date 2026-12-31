@@ -69,6 +69,7 @@ func _open() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
+	main.boxes.is_track_picked = true
 
 func _frame(contacts := []) -> void:
 	clock += FRAME
@@ -685,7 +686,7 @@ func _glide_around() -> void:
 func _show_all() -> void:
 	var camera: TableCamera = main.view.camera
 	_clear()
-	_draw([Vector2(0.5, 1.5), Vector2(14.5, 1.5), Vector2(14.5, 9.5)])
+	_draw([Vector2(1.5, 1.5), Vector2(14.5, 1.5), Vector2(14.5, 9.5)])
 	camera.look_at_floor(Vector2(900, 900), 156)
 	_tap(main.SHOW_ALL.get_center())
 	check.yes(main.hands.layout.cells().all(func(cell): return Rect2(128, 0, 1664, 1080).has_point(_seen(Vector2(cell) + Vector2(0.5, 0.5)))), "one button brings all track back between the boxes")

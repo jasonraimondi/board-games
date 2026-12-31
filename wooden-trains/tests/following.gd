@@ -47,6 +47,7 @@ func _open() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
+	main.boxes.is_track_picked = true
 	var finger := _down(_seen(RING[0]))
 	_wait(Feel.HAND_TIME)
 	for place in RING.slice(1):
@@ -355,7 +356,7 @@ func _other_buttons() -> void:
 func _menu() -> void:
 	var menu: Rect2 = main.Follow.MENU
 	var buttons: Dictionary = main.Follow.MENU_BUTTONS
-	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
+	var kept: Array = [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + main.Eraser.PLACES + main.Follow.PLACES.map(func(corner): return Rect2(corner, main.Follow.SIZE))
 	check.yes(Rect2(0, 0, 1920, 1080).encloses(menu) and not kept.any(func(other): return other.intersects(menu)), "the menu covers no box, eraser or button")
 	for button in buttons:
 		var others: Array = buttons.keys().filter(func(other): return other != button).map(func(other): return buttons[other])

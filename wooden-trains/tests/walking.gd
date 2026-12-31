@@ -50,6 +50,7 @@ func _run() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
+	main.boxes.is_track_picked = true
 	for test in [_let_go, _grab, _beside, _two_fingers, _draw_through, _drop_onto, _erase, _seen_walking, _save, _old_table]:
 		test.call()
 		main._press("clear")

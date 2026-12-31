@@ -39,6 +39,7 @@ func _run() -> void:
 		main.now = func(): return clock
 		root.add_child(main)
 		main.set_process(false)
+		main.boxes.is_track_picked = true
 		test.call()
 		main.free()
 	DirAccess.remove_absolute(Saved.path)

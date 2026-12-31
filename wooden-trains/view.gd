@@ -9,6 +9,7 @@ const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
+const Paint := preload("res://paint.gd")
 const Shapes := preload("res://shapes.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
@@ -62,6 +63,8 @@ var _boxes: Array[Rect2] = []
 ## By box and group: {shade, toys}, where each toy is its node and the place of that on the middle of the tray.
 var _toy_boxes := []
 var _toys_shown := []
+## The bright floor below the track piece of each box, while it is picked.
+var _picked: Array[MeshInstance3D] = []
 var _erasers: Array[MeshInstance3D] = []
 var _shown := []
 ## By kind, the poses of the animals and people that were drawn last.
@@ -219,6 +222,10 @@ func add_toy_boxes() -> void:
 			groups.append({"shade": _add_plate(tab.grow_individual(-6, -6, -6, 0), BOX_FLOOR.darkened(0.45)), "toys": toys})
 		_toy_boxes.append(groups)
 
+	for place in Boxes.TRACKS:
+		_add_box(place)
+		_picked.append(_add_plate(place.grow(-6), Paint.PICKED))
+		_add_toy("straight", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
 	for box in Eraser.PLACES.size():
 		_add_box(Eraser.PLACES[box])
 		var eraser := _flat(Shapes.eraser())
@@ -235,10 +242,12 @@ func show_erasers(eraser: Eraser) -> void:
 		_erasers[box].position = _on_tray(eraser.tip(box)) + Vector3(0, height, height * tan(TableCamera.TILT))
 
 func show_toys(boxes: Boxes) -> void:
-	var now := [boxes.shown, boxes.slid]
+	var now := [boxes.shown, boxes.slid, boxes.is_track_picked]
 	if now == _toys_shown:
 		return
 	_toys_shown = now.duplicate(true)
+	for plate in _picked:
+		plate.visible = boxes.is_track_picked
 	for box in _toy_boxes.size():
 		var list := Boxes.list(box)
 		for group in _toy_boxes[box].size():

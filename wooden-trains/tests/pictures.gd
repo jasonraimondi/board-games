@@ -43,6 +43,9 @@ func _run() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	await _picture("empty")
+	main.boxes.is_track_picked = true
+	main.queue_redraw()
+	await _picture("empty-picked")
 	_touch(LOOP[0], true)
 	for place in LOOP.slice(1):
 		_drag(place)

@@ -29,9 +29,11 @@ var _taps := {}
 var _touched := {}
 ## By finger, where it went down on that piece.
 var _touched_at := {}
+## The fingers that went down without the track piece.
+var _movers := {}
 
-## `raised` is the place that the finger points at on the height of a train.
-func down(finger: int, at: Vector2, raised := at) -> void:
+## `raised` is the place that the finger points at on the height of a train. A finger that does not draw moves what is loose.
+func down(finger: int, at: Vector2, raised := at, draws := true) -> void:
 	cancel(finger)
 	var train := trains.train_at(raised)
 	if train:
@@ -39,7 +41,10 @@ func down(finger: int, at: Vector2, raised := at) -> void:
 	else:
 		_touched[finger] = layout.piece_at(at)
 		_touched_at[finger] = at
-		_begin(finger, at)
+		if draws:
+			_begin(finger, at)
+		else:
+			_movers[finger] = true
 
 ## The finger has rested since it went down. If it still is on the same piece, it lifts it.
 func hold(finger: int, at: Vector2) -> void:
@@ -48,6 +53,13 @@ func hold(finger: int, at: Vector2) -> void:
 	if not layout.pieces.has(id) or layout.piece_at(at) != id or strokes.has(finger) and strokes[finger].is_drawing:
 		return
 	strokes.erase(finger)
+	_pick_up(finger, id, at)
+
+## Whether the finger went down on bare floor and does not draw.
+func is_on_floor(finger: int) -> bool:
+	return _movers.has(finger) and _touched.get(finger, 0) == 0
+
+func _pick_up(finger: int, id: int, at: Vector2) -> void:
 	for stroke in strokes.values():
 		stroke.lose(id)
 	trains.free_piece(id)
@@ -160,6 +172,12 @@ func move(finger: int, at: Vector2) -> void:
 		held[finger].at = at
 	elif _taps.has(finger) and at.distance_to(_taps[finger][1]) > Feel.START:
 		_lift(finger, at)
+	elif _movers.has(finger) and at.distance_to(_touched_at[finger]) > Feel.START:
+		var id: int = _touched.get(finger, 0)
+		if layout.pieces.has(id) and not layout.is_joined(id):
+			_touched.erase(finger)
+			_pick_up(finger, id, _touched_at[finger])
+			held[finger].at = at
 
 ## Takes the train off the track. From here on it is like one from the box.
 func _lift(finger: int, at: Vector2) -> void:
@@ -245,6 +263,7 @@ func cancel(finger: int) -> void:
 	carried.erase(finger)
 	_taps.erase(finger)
 	_touched.erase(finger)
+	_movers.erase(finger)
 
 func drop() -> void:
 	for finger in held.keys():
@@ -253,6 +272,7 @@ func drop() -> void:
 	carried.clear()
 	_taps.clear()
 	_touched.clear()
+	_movers.clear()
 
 func clear() -> void:
 	drop()

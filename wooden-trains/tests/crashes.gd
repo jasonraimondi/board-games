@@ -400,7 +400,7 @@ func _in_the_hand() -> void:
 func _hidden_floor() -> void:
 	_press("crashes")
 	var camera: TableCamera = main.view.camera
-	var covers: Array = main.BOXES + main.TOY_BOXES + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.Follow.MENU]
+	var covers: Array = main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.Follow.MENU]
 	for corner in [Vector2(1780, 40), Vector2(1864, 56), Vector2(1700, 540), Vector2(60, 1020), Vector2(960, 1060), Vector2(960, 20), Vector2(960, 540)]:
 		for cell in [TableCamera.CELL_FAR, TableCamera.CELL, TableCamera.CELL_NEAR]:
 			main.hands.clear()

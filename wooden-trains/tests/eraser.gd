@@ -34,6 +34,7 @@ func _run() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
+	main.boxes.is_track_picked = true
 	for test in [_places, _middle_of_a_line, _sweep, _each_kind, _erase_and_draw, _under_a_train, _bridge_and_crossing, _save, _take_back, _floor_stays, _ends]:
 		test.call()
 		check.same(main.eraser.is_out(), false, "every eraser is back")
@@ -92,7 +93,7 @@ func _count(shapes: Dictionary, shape: String) -> int:
 	return shapes[shape].multimesh.visible_instance_count
 
 func _places() -> void:
-	var others: Array = main.BOXES + main.TOY_BOXES + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK]
+	var others: Array = main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK]
 	others += Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + [Follow.MENU]
 	for box in 2:
 		var place: Rect2 = Eraser.PLACES[box]

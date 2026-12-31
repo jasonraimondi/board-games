@@ -95,7 +95,7 @@ func _clear() -> void:
 
 func _boxes() -> void:
 	var others: Array = main.BOXES + [main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.KEPT] + FOLLOW
-	for box in main.TOY_BOXES:
+	for box in main.TOY_BOXES + Boxes.TRACKS:
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(box) and not others.any(func(other): return box.intersects(other)), "%s covers no button and no other box" % box)
 	check.yes(Boxes.TOY_HEIGHT >= 110 and Boxes.TAB_HEIGHT >= 70, "each toy has a place of 31 mm, and the tabs 20 mm")
 	check.same(Boxes.GROUPS[0].slice(0, 2), ["switch_left", "switch_right"], "the two switches lie side by side")
