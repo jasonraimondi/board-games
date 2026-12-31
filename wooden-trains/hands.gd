@@ -2,6 +2,7 @@ extends RefCounted
 
 ## What every finger on the table does, from down to up. Places are cells.
 
+const Boats := preload("res://boats.gd")
 const Cars := preload("res://cars.gd")
 const Feel := preload("res://feel.gd")
 const Flooding := preload("res://flooding.gd")
@@ -20,6 +21,7 @@ var layout := Layout.new()
 var trains := Trains.new(layout)
 var walkers := Walkers.new(layout)
 var cars := Cars.new(layout, trains)
+var boats := Boats.new(layout, trains)
 var mills := Mills.new(layout)
 var motion := Motion.new(layout, trains)
 var woofs := Woofs.new(layout)
@@ -273,7 +275,7 @@ func _tap(id: int) -> void:
 	if layout.pieces.has(id) and layout.pieces[id].kind in Kinds.MOVING:
 		layout.wishes[id] = true
 		return
-	if not _may_lift(id) or layout.is_in_use(id) or layout.cars.has(id):
+	if not _may_lift(id) or layout.is_in_use(id) or layout.cars.has(id) or layout.boats.has(id):
 		return
 	if not layout.is_joined(id):
 		for stroke in strokes.values():
@@ -306,7 +308,7 @@ func take_back() -> void:
 func _has_room(piece: Dictionary) -> bool:
 	if is_out(piece.kind):
 		return false
-	return piece.kind in Scenery.WALKERS or piece.kind == "car" and layout.street_at(piece.cell) or layout.fits(piece.kind, piece.cell, piece.turn)
+	return piece.kind in Scenery.WALKERS or piece.kind == "car" and layout.street_at(piece.cell) or piece.kind == "boat" and layout.water_at(piece.cell) or layout.fits(piece.kind, piece.cell, piece.turn)
 
 func has_toy(finger: int) -> bool:
 	return carried.has(finger) or held.has(finger)

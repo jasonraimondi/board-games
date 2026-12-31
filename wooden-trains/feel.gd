@@ -110,6 +110,8 @@ const REACH_WALKER := 0.6
 ## Out of the way of new track or a train that falls, they jump this high.
 const JUMP_TIME := 0.4
 const JUMP_HOP := 0.5
+## A boat finds no other water further away than this, in cells, and lies on the floor then.
+const JUMP_FAR := 30.0
 
 ## The shepherd woofs once or twice at a dog that is this near, in cells, and then not again for a time between these, in seconds.
 const WOOF_NEAR := 3.0
@@ -142,6 +144,43 @@ const ROAD_REST := 1.0
 const ROAD_TIME := 5.0
 ## A finger on a road takes a car or an animal that is this near.
 const REACH_CAR := 0.45
+
+## What a boat does at a bridge. Low track or a straight road over water opens by itself for a boat, or the boat turns round there.
+const LOW_BRIDGES_OPEN := true
+## A boat waits before a closed drawbridge, or passes at any time.
+const DRAWBRIDGE_STOPS_BOATS := true
+## Boats sail this fast, and through a bridge faster. If a train or a car comes sooner than expected, they hurry.
+const BOAT_SPEED := 0.7
+const BOAT_PASSES := 1.3
+const BOAT_HURRIES := 4.0
+const BOAT_SPEED_UP := 1.2
+const BOAT_BRAKE := 0.8
+const BOAT_HURRY_UP := 14.0
+## In radians in a second.
+const BOAT_TURN := 2.2
+## In the rounded corner of a lake or a river, a boat lies this much further from the shore around it, along x and y.
+const BERTH_ASIDE := 0.146
+## One that cannot go on looks again after about this time. After a time between these it turns round, sooner before another boat than
+## before a bridge.
+const BOAT_LOOKS := 0.3
+const BOAT_PATIENCE_LEAST := 8.0
+const BOAT_PATIENCE_MOST := 12.0
+const BOAT_MEETS_LEAST := 1.0
+const BOAT_MEETS_MOST := 3.0
+## On open water it waits only this long for a bridge beside it, and tries one with this chance when it comes by.
+const BOAT_TRIES := 2.5
+const BOAT_BRIDGE_CHANCE := 0.4
+## Another boat lies beside water that has more than this many for each cell.
+const BOATS_PER_CELL := 0.3
+const REACH_BOAT := 0.5
+## A low bridge opens and closes in these times. It is closed this long before the next train or car.
+const BRIDGE_OPENS := 0.5
+const BRIDGE_CLOSES := 0.35
+const BRIDGE_AHEAD := 0.5
+## It does not open if a train that stands, or turns back, could be there within this time.
+const BRIDGE_ALARM := 1.4
+## If one comes sooner than that, as when someone drops a train right before the bridge, the boat jumps aside this long before it.
+const BRIDGE_JUMP := 0.4
 
 ## The sails of a windmill go round once in this time.
 const SAILS_TIME := 7.0
@@ -209,5 +248,3 @@ const HALF_AWAY := 600.0
 
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)
-## In the rounded corner of a lake, a boat lies this much nearer to the open water, along x and y.
-const BERTH_ASIDE := 0.2

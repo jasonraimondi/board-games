@@ -676,6 +676,7 @@ func _process(delta: float) -> void:
 	active.trains.advance(minf(delta, 0.05))
 	active.walkers.advance(minf(delta, 0.05), _pointers())
 	active.cars.advance(minf(delta, 0.05), active.waiting())
+	active.boats.advance(minf(delta, 0.05), active.waiting())
 	active.mills.advance(minf(delta, 0.05))
 	active.motion.advance(minf(delta, 0.05))
 	active.woofs.advance(minf(delta, 0.05))

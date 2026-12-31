@@ -242,11 +242,11 @@ func free_piece(id: int) -> void:
 		loose.append(train)
 	layout.busy.erase(id)
 	for under in layout.below(id):
-		if layout.has_loose_train(under) or _stands_on(under):
+		if layout.has_loose_train(under) or stands_on(under):
 			for other in loose.filter(func(other): return other.decks.has(layout.pieces[under].cell)):
 				loose.erase(other)
 
-func _stands_on(id: int) -> bool:
+func stands_on(id: int) -> bool:
 	return not _trains_on(id).is_empty()
 
 func _trains_on(id: int) -> Array[Train]:
@@ -360,6 +360,8 @@ func _turn_table(id: int) -> void:
 			train.waits = 0
 
 func _move_drawbridge(id: int) -> void:
+	if layout.sailed.has(id):
+		return
 	if not layout.is_in_use(id):
 		_start_move(id)
 	elif not layout.busy.has(id) or not layout.busy[id].goes:
@@ -447,7 +449,7 @@ func _nearest_room(from: Vector2, taken: Dictionary, known: Dictionary, covered:
 	var is_free := func(cell: Vector2i) -> bool:
 		if not known.has(cell):
 			var place := Rect2(cell, Vector2.ONE)
-			known[cell] = layout.is_free(cell) and not layout.is_bridged(cell) and not layout.raised_at(place.get_center()) \
+			known[cell] = layout.is_free(cell) and not layout.water_at(cell) and not layout.is_bridged(cell) and not layout.raised_at(place.get_center()) \
 				and not layout.is_crowded(CAR / 2, place.get_center(), place.get_center()) \
 				and (not seen.has_area() or seen.encloses(place)) and not covered.any(func(cover): return cover.intersects(place))
 		return known[cell] and not taken.has(cell)
@@ -612,7 +614,7 @@ func _backward(train: Train, step: float) -> void:
 func _come_off(train: Train, id: int, way: int) -> void:
 	var came: int = train.came.get(id, way)
 	train.came.erase(id)
-	if came == way and layout.pieces[id].get("alternates", false) and not _stands_on(id) and not layout.has_loose_train(id):
+	if came == way and layout.pieces[id].get("alternates", false) and not stands_on(id) and not layout.has_loose_train(id):
 		layout.set_next_way(id)
 
 func _extend_back(train: Train) -> void:

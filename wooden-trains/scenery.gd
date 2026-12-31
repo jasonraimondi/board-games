@@ -54,7 +54,7 @@ const ALL := {
 	"bush": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.45, 0.7)},
 	"fence": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.45, 0.5)},
 	"car": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
-	"boat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.85, 0.6, 0.5)},
+	"boat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.5, 0.4)},
 	"windmill": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 1.5, 0.8)},
 	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
 	"barn": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
@@ -73,6 +73,9 @@ const ONLY_ONE := ["shepherd"]
 
 ## Where the sails of a windmill turn. They look between two sides of the cell, so they are never seen from their edge.
 static var hub := _hub()
+
+## So that one can turn round in a river.
+const BOAT_SIZE := 0.8
 
 ## Sails are as bright from behind as from the front, as thin cloth is.
 const SAIL_LIGHT := Vector3.UP
@@ -356,6 +359,7 @@ static func _car(shape: RefCounted) -> void:
 
 ## A sail stands across the boat at a slant, so that it is seen from above whichever way the boat goes.
 static func _boat(shape: RefCounted) -> void:
+	var start: int = shape._vertices.size()
 	var outline := [Vector2(0.42, 0), Vector2(0.34, 0.1), Vector2(0.2, 0.18), Vector2(0, 0.215), Vector2(-0.22, 0.2), Vector2(-0.38, 0.15)]
 	var edge := PackedVector2Array(outline)
 	for i in range(outline.size() - 1, 0, -1):
@@ -383,6 +387,10 @@ static func _boat(shape: RefCounted) -> void:
 	for i in range(first, shape._normals.size()):
 		shape._normals[i] = SAIL_LIGHT
 	shape._pennant(Vector3(0.05, 0.56, 0), 0.12, 0.13, -1, BLUE)
+	for i in range(start, shape._vertices.size()):
+		shape._vertices[i] *= BOAT_SIZE
+		for axis in 3:
+			shape._motions[i * 4 + 1 + axis] *= BOAT_SIZE
 
 static func _tower(shape: RefCounted) -> void:
 	shape._coat = shape.BARE

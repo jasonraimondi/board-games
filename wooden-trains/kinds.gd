@@ -35,6 +35,8 @@ const DECK := 2
 const RIM := 3
 const STREET := 5
 const WATER := 6
+## A boat on water, its length and width at its largest.
+const BOAT := Vector2(0.66, 0.36)
 ## Track that is no line but a building, which cannot stand in water.
 const DRY := ["tunnel", "station", "turntable"]
 ## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.

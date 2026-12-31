@@ -1,6 +1,6 @@
 # Wooden Trains
 
-A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
+A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. Draw rivers and lakes, and boats sail on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
 [![A wooden floor with a loop of track, a station, a bridge, a tunnel, a drawbridge and a turntable. A red train crosses a road where toy cars wait. The toy boxes are at both sides.](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)
 
@@ -31,7 +31,7 @@ Two fingers slide and zoom the floor in both cases. A line that someone draws go
 
 ## Roads and cars
 
-A road piece lies above the track piece in both boxes. It is picked and put away like the track piece, and only one of the two is picked at a time. While it is picked, a finger draws roads. Corners and junctions form by themselves where a finger joins roads. Two roads side by side stay apart, and the end of a road joins the one it points at. The finger that goes back takes the road up again. The eraser takes one cell at a time, and a road cannot be lifted. A road passes below bridges, but has none of its own.
+A road piece lies above the track piece in both boxes. It is picked and put away like the track piece, and only one of them is picked at a time. While it is picked, a finger draws roads. Corners and junctions form by themselves where a finger joins roads. Two roads side by side stay apart, and the end of a road joins the one it points at. The finger that goes back takes the road up again. The eraser takes one cell at a time, and a road cannot be lifted. A road passes below bridges, but has none of its own.
 
 **A toy car drives by itself on a road**, on the right, as large as beside it. The side of the road where it is dropped decides which way it goes first. At a junction it picks a way by chance, and at the end of a road it turns round. A rest or a drag lifts it at any time; a tap does nothing, and it waits below a finger or an eraser. A road that is drawn below a standing car makes it drive, and a car whose road is erased stands beside it. The roads that belong together take at most 0.6 cars for each cell, since with more the cars would block each other; the next one stands beside them.
 
@@ -40,6 +40,23 @@ A road piece lies above the track piece in both boxes. It is picked and put away
 - Cars stop before animals and people. These cross a road only where every car can still stop, and do not rest on it. One that is put on a road walks off it, and jumps aside if it has not found a way after five seconds.
 
 `paving.gd` draws roads, `lanes.gd` has the lanes, `cars.gd` drives, and the numbers are in `feel.gd`. A road is a piece `street` with its arms in `way`; the kind `road` is the crossing piece.
+
+## Water and boats
+
+A water piece lies in a box of its own at both sides, above the train buttons. It is picked and put away like the track piece and the road piece, and only one of the three is picked at a time. While it is picked, a finger draws a river, and rows of water side by side join to a lake with round corners. Water goes on behind a house or a tree in its way. Track and roads go over it; buildings, turntables, animals and people stay out, but a duck swims. The eraser takes water away cell by cell, after what lies on it.
+
+**A boat sails by itself on water.** It comes from the toy box with the trees, and needs no tap. A rest or a drag lifts it at any time, and it waits below a finger or an eraser. Beside water it lies on the floor, and sails off when water comes below it. About every third cell of joined water has room for a boat; the next one lies on the floor beside it. Two that meet in a narrow river turn round, and all of them keep off ducks. If the water below a boat goes, or track or a road comes over it, it hops to the nearest water, or lies on the floor if there is none within 30 cells.
+
+| Over the water | What a boat does |
+|---|---|
+| Bridge and long bridge | It sails below the deck at any time |
+| Drawbridge | It passes only while someone has opened it, and nobody can close it on a boat |
+| Straight track, a straight road, or up to six of them side by side | They swing up for it, when no train and no car is near, and close again before one comes |
+| Curves, switches, crossings, and corners and junctions of roads | It turns round |
+
+**Trains and cars always go first.** They know nothing of a bridge that swings up, so it never holds or stops one. A boat sets out only if it will be through before the next train or car, also if someone starts, turns or speeds up what stands near. If a train comes sooner even so, as when someone drops it right before the bridge, the boat hurries, or hops aside, and the bridge shuts.
+
+`flooding.gd` draws water, `boats.gd` sails, and `bridges.gd` knows when the next train or car can be on a bridge. Both choices about bridges, `LOW_BRIDGES_OPEN` and `DRAWBRIDGE_STOPS_BOATS`, are in `feel.gd` with the other numbers. The table is saved with the place of each boat; one that was below a bridge comes back beside it.
 
 ## Pieces
 
@@ -68,7 +85,7 @@ The boxes beside the trains hold all pieces that a finger does not draw. The fou
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the box, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the two lower tabs. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree, bush and boat, behind the two lower tabs. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -113,6 +130,8 @@ Every toy on the table has some small motion. It is only in the picture: no toy 
 | People | look around, and swing their arms while they walk |
 | Cars | the wheels turn, the body rocks, and a pennant waves, also on one that is parked |
 | Pond, and the water of a drawbridge | rings run outward, and waves drift |
+| Rivers and lakes | the water shimmers, and waves drift |
+| Boats | rock a little, and leave a wake while they sail |
 | Station | two lamps glow, and the long hand of the clock goes round once in a minute |
 | Level crossing and road crossing piece | two red lamps on each sign blink by turns while a train is on it or comes within 2.5 seconds |
 | Drawbridge | its red lamps glow while it is open |

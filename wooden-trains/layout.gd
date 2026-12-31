@@ -56,6 +56,39 @@ class Car:
 		var middle := here.origin - here.y * Lanes.ASIDE
 		return Transform2D(here.get_rotation() - turned * PI, middle + (here.origin - middle).rotated(-turned * PI))
 
+## A boat on water. It takes no room in its cell, like a Car, but no other boat goes into a cell that is in cells().
+class Boat:
+	var at := Vector2.ZERO
+	var heading := 0.0
+	var speed := 0.0
+	var cell := Vector2i.ZERO
+	## The cells that it goes to next, and the one where its stern may still be.
+	var route: Array[Vector2i] = []
+	var behind := Vector2i.MAX
+	## Its curve: from, toward and to. `along` is the part of it that it has done, and `rests` whether it lies in the middle of its cell.
+	var curve: Array[Vector2] = []
+	var along := 0.0
+	var rests := false
+	## By cell of the water around it when it came here, where a boat lies there.
+	var shore := {}
+	## Whether its route leads through a bridge, and whether a train or a car comes sooner than expected.
+	var passes := false
+	var hurries := false
+	## The seconds for which it has not come on, how long it bears that, and until it looks again.
+	var waits := 0.0
+	var patience := randf_range(Feel.BOAT_PATIENCE_LEAST, Feel.BOAT_PATIENCE_MOST)
+	var looks := 0.0
+	## Only after something was in the way: the seconds until it has jumped aside, and where from.
+	var jumps := 0.0
+	var from := Vector2.ZERO
+
+	func cells() -> Array[Vector2i]:
+		var found: Array[Vector2i] = [cell]
+		found.append_array(route)
+		if behind != Vector2i.MAX:
+			found.append(behind)
+		return found
+
 ## The step on the floor from the place that a finger covers to the place below what it covers at the height of one cell. The camera
 ## decides it.
 static var lean := Vector2.ZERO
@@ -73,6 +106,12 @@ var loose_trains := []
 var walkers := {}
 ## By id, the Car of each toy car on a road.
 var cars := {}
+## By id, the Boat of each boat on water.
+var boats := {}
+## By cell, how far a low bridge over water is open, up to 1. Boats alone know of it: it never holds a train or a car.
+var lifts := {}
+## The drawbridges below which a boat is. Nobody can lower them on it.
+var sailed := {}
 ## The cells of level crossings where a car is, or which it can no longer leave to a train.
 var crossed := {}
 ## Changes with every piece that comes or goes.
@@ -97,6 +136,10 @@ var _leads := {}
 var _leads_version := -1
 var _loose := []
 var _loose_version := -1
+## By cell of water, the number of the lake or river that it belongs to, and by that number how many cells it has.
+var _seas := {}
+var _sea_sizes := []
+var _seas_version := -1
 
 static func _all_poses() -> Dictionary:
 	var all := {}
@@ -129,7 +172,7 @@ func is_open(kind: String, from: Vector2, to := from) -> bool:
 		for y in range(first.y, last.y + 1):
 			if _keeps_out(kind, Vector2i(x, y)) and _distance_to_cell(Vector2(x, y), from, to) < reach:
 				return false
-	return true
+	return kind != "duck" or not _is_sailed(reach, from, to)
 
 ## Whether an animal is on a road, here or anywhere on its way to another place.
 func is_on_road(kind: String, from: Vector2, to := from) -> bool:
@@ -162,7 +205,7 @@ func _keeps_out(kind: String, cell: Vector2i) -> bool:
 		var below: String = pieces[id].kind if pieces.has(id) else ""
 		if id and below != "street" and not (kind == "duck" and below == "pond"):
 			return true
-	if water_at(cell) and not street_at(cell) and kind != "duck":
+	if lifts.has(cell) or water_at(cell) and not street_at(cell) and kind != "duck":
 		return true
 	return loose_trains.any(func(train): return train.cells.has(cell) or train.decks.has(cell))
 
@@ -239,8 +282,10 @@ func _under_deck(cell: Vector2i) -> int:
 func piece_at(at: Vector2) -> int:
 	var raised := raised_at(at)
 	var id := raised if raised else _owner_at(at)
-	if not raised and (not id or street_at(Vector2i(at.floor()))):
+	if not raised and (not id or street_at(Vector2i(at.floor())) or pieces[id].kind == "water"):
 		var toy := _car_beside(at)
+		if not toy:
+			toy = _boat_beside(at)
 		if not toy and id:
 			toy = _walker_beside(at, Feel.REACH_CAR)
 		if toy:
@@ -272,6 +317,11 @@ func raised_at(at: Vector2) -> int:
 				var from_car: Vector2 = (place - cars[car].place().origin).rotated(-cars[car].place().get_rotation()).abs()
 				if from_car.x <= Lanes.CAR.x / 2 and from_car.y <= Lanes.CAR.y / 2:
 					return car
+		for boat in boats:
+			var size := Kinds.tall("boat")
+			var from_boat: Vector2 = (place - boats[boat].at).rotated(-boats[boat].heading).abs()
+			if from_boat.x <= size.x / 2 and from_boat.y <= size.z / 2 and step / 10.0 <= size.y:
+				return boat
 		for walker in near:
 			var size := Kinds.tall(pieces[walker].kind)
 			var aside: Vector2 = (place - walkers[walker].at).rotated(-walkers[walker].heading).abs()
@@ -287,6 +337,16 @@ func _car_beside(at: Vector2) -> int:
 	var found := 0
 	for id in cars:
 		var distance: float = cars[id].place().origin.distance_to(at)
+		if distance <= nearest:
+			nearest = distance
+			found = id
+	return found
+
+func _boat_beside(at: Vector2) -> int:
+	var nearest := Feel.REACH_BOAT
+	var found := 0
+	for id in boats:
+		var distance: float = boats[id].at.distance_to(at)
 		if distance <= nearest:
 			nearest = distance
 			found = id
@@ -320,12 +380,19 @@ func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
 	if kind == "car" and street_at(cell):
 		_start_car(id, cell, _lane_to(cell, turn))
 		return id
+	if kind == "boat" and water_at(cell):
+		_start_boat(id, cell, turn)
+		return id
+	var afloat := boat_at(cell) if kind == "water" else 0
+	if afloat:
+		release(pieces[afloat], afloat)
 	var parked := _parked_at(cell) if kind == "street" else 0
 	if parked:
 		release(pieces[parked], parked)
 	for layer in Kinds.layers(kind, cell, turn):
-		if kind != "boat" or layer.z != Kinds.WATER or not water_at(cell):
-			_owners[layer] = id
+		_owners[layer] = id
+	if afloat:
+		_start_boat(afloat, cell, pieces[afloat].turn)
 	if track_across(cell) and cars.values().any(func(car): return car.cell == cell or car.behind == cell):
 		crossed[cell] = true
 	if parked:
@@ -349,6 +416,41 @@ func lay_on_road(id: int, cell: Vector2i, lane: Vector2i, along: float) -> void:
 	cars[id].from = lane.x
 	cars[id].to = lane.y
 	cars[id].at = along
+
+func _start_boat(id: int, cell: Vector2i, turn: int) -> void:
+	var boat := Boat.new()
+	boat.cell = cell
+	boat.at = berth(cell)
+	boat.heading = turn * PI / 2
+	boat.rests = true
+	boats[id] = boat
+
+## The water below a boat has gone. It lies on the nearest free floor now.
+func beach(id: int) -> void:
+	var from: Vector2 = boats[id].at
+	pieces[id].turn = posmod(roundi(boats[id].heading / (PI / 2)), 4)
+	boats.erase(id)
+	pieces[id].cell = _nearest_cell(from, func(cell): return not water_at(cell) and fits("boat", cell, pieces[id].turn), INF)
+	for layer in Kinds.layers("boat", pieces[id].cell, pieces[id].turn):
+		_owners[layer] = id
+	version += 1
+
+## The nearest open water without a boat or a duck, or Vector2i.MAX if none is near.
+func nearest_sea(from: Vector2, own := 0) -> Vector2i:
+	return _nearest_cell(from, func(cell): return has_room_for_boat(cell, own), Feel.JUMP_FAR)
+
+static func _nearest_cell(from: Vector2, is_good: Callable, reach: float) -> Vector2i:
+	var found := Vector2i.MAX
+	var nearest := INF
+	var away := 0
+	while away - 1 < nearest and away <= reach:
+		for cell in ring(Vector2i(from.floor()), away):
+			var distance := from.distance_to(Vector2(cell) + Vector2(0.5, 0.5))
+			if distance < nearest and is_good.call(cell):
+				nearest = distance
+				found = cell
+		away += 1
+	return found
 
 func _start_car(id: int, cell: Vector2i, lane: Vector2i) -> void:
 	var car := Car.new()
@@ -464,6 +566,17 @@ func lay(piece: Dictionary, id := _last_id + 1) -> int:
 		_put("car", piece.cell, piece.turn, id, 0)
 		park(id)
 		return id
+	if piece.kind == "boat" and not fits("boat", piece.cell, piece.turn):
+		_start_boat(id, piece.cell, piece.turn)
+		var sea := nearest_sea(boats[id].at, id)
+		if sea == Vector2i.MAX:
+			version += 1
+			pieces[id] = piece
+			_last_id = maxi(_last_id, id)
+			beach(id)
+			return id
+		boats.erase(id)
+		return _put("boat", sea, piece.turn, id, 0)
 	var laid := put(piece.kind, piece.cell, piece.turn, id, piece.get("way", 0))
 	if laid and piece.get("alternates", false):
 		pieces[laid].alternates = true
@@ -481,14 +594,14 @@ func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
 		return is_open(kind, at) and not is_crowded(Scenery.WALKERS[kind], at, at, own) and is_safe(kind, at)
 	if kind == "car" and street_at(cell):
 		return not track_across(cell) and _lane_to(cell, turn).y == turn and not _is_full(cell) and has_room_on_road(spot_on_road(cell, turn), own)
+	if kind == "boat" and water_at(cell):
+		return has_room_for_boat(cell, own) and not _is_sea_full(cell, own)
 	var may_go := [0, own]
 	match kind:
 		"street":
 			may_go.append(_parked_at(cell))
 		"water":
 			may_go.append(boat_at(cell))
-		"boat":
-			may_go.append(water_at(cell))
 	return _poses[kind][turn].layers.all(func(layer): return owner(layer + Vector3i(cell.x, cell.y, 0)) in may_go)
 
 ## The pieces that a new one here would take the place of, or nothing. It must cover each of them whole and lead on wherever they are
@@ -542,6 +655,10 @@ func lift(id: int) -> Dictionary:
 		piece.cell = Vector2i(walkers[id].at.floor())
 		piece.turn = posmod(roundi(walkers[id].heading / (PI / 2)), 4)
 		walkers.erase(id)
+	if boats.has(id):
+		piece.cell = boats[id].cell if is_sea(boats[id].cell) or not boats[id].route else boats[id].route.back()
+		piece.turn = posmod(roundi(boats[id].heading / (PI / 2)), 4)
+		boats.erase(id)
 	if cars.has(id):
 		piece.cell = cars[id].cell
 		piece.turn = cars[id].to
@@ -559,8 +676,6 @@ func release(piece: Dictionary, id: int) -> void:
 		if owner(layer) == id:
 			_owners.erase(layer)
 	version += 1
-	if piece.kind == "water" and boat_at(piece.cell):
-		_owners[Vector3i(piece.cell.x, piece.cell.y, Kinds.WATER)] = boat_at(piece.cell)
 	if piece.kind == "street" and not pieces.has(id):
 		for car in cars.keys():
 			if cars[car].cell == piece.cell:
@@ -574,7 +689,7 @@ func water_at(cell: Vector2i) -> int:
 	var id := owner(Vector3i(cell.x, cell.y, Kinds.WATER))
 	return id if pieces.has(id) and pieces[id].kind == "water" else 0
 
-## The boat in this cell, on water or beside it, or 0.
+## The boat that lies on the floor in this cell, or 0.
 func boat_at(cell: Vector2i) -> int:
 	var id := owner(Vector3i(cell.x, cell.y, 0))
 	return id if pieces.has(id) and pieces[id].kind == "boat" else 0
@@ -591,12 +706,81 @@ func shores(cell: Vector2i) -> Vector2i:
 			found.y |= 1 << heading
 	return found
 
+## Whether a boat can go here in every direction: on water below nothing, or only below the deck of a bridge.
+func is_sea(cell: Vector2i) -> bool:
+	if not water_at(cell):
+		return false
+	var deck := owner(Vector3i(cell.x, cell.y, Kinds.DECK))
+	return GROUND.all(func(layer): return owner(Vector3i(cell.x, cell.y, layer)) in [0, deck]) and not loose_trains.any(func(train): return train.cells.has(cell))
+
+## Whether water goes on below one straight piece of track, one straight road or an end of one, or a drawbridge, along x or y (0 or 1),
+## or -1.
+func passage(cell: Vector2i) -> int:
+	if not water_at(cell) or is_bridged(cell) or loose_trains.any(func(train): return train.cells.has(cell)):
+		return -1
+	var over := owners_of(cell)
+	over.erase(water_at(cell))
+	if over.size() != 1:
+		return -1
+	var piece: Dictionary = pieces[over[0]]
+	return 1 - piece.turn % 2 if piece.kind in ["straight", "road", "drawbridge"] or piece.kind == "street" and piece.turn < 2 else -1
+
+## What lies over the water in this cell, or 0.
+func over_water(cell: Vector2i) -> int:
+	var id := owner_of(cell)
+	return 0 if id == water_at(cell) else id
+
+func has_room_for_boat(cell: Vector2i, own := 0) -> bool:
+	var middle := berth(cell)
+	return is_sea(cell) and not is_claimed(cell, own) and not is_crowded(Kinds.BOAT.x / 2 + 0.05, middle, middle)
+
+func is_claimed(cell: Vector2i, own := 0) -> bool:
+	for id in boats:
+		if id != own and cell in boats[id].cells():
+			return true
+	return false
+
+## Whether a duck on its way would come too near to a boat on its own.
+func _is_sailed(reach: float, from: Vector2, to: Vector2) -> bool:
+	for boat: Boat in boats.values():
+		var on := boat.at
+		for cell in boat.cells().slice(0, boat.route.size() + 1):
+			var nearest := Geometry2D.get_closest_points_between_segments(from, to, on, berth(cell))
+			if nearest[0].distance_to(nearest[1]) < reach + Kinds.BOAT.x / 2 + 0.05:
+				return true
+			on = berth(cell)
+	return false
+
+## Whether the water that belongs together here has as many boats as can still sail on it.
+func _is_sea_full(cell: Vector2i, own: int) -> bool:
+	if _seas_version != version:
+		_find_seas()
+	var number: int = _seas[cell]
+	var there := boats.keys().filter(func(id): return id != own and _seas.get(boats[id].cell, -1) == number)
+	return there.size() >= maxf(1, floorf(_sea_sizes[number] * Feel.BOATS_PER_CELL))
+
+func _find_seas() -> void:
+	_seas_version = version
+	_seas.clear()
+	_sea_sizes.clear()
+	for piece in pieces.values():
+		if piece.kind != "water" or _seas.has(piece.cell):
+			continue
+		var queue := [piece.cell]
+		_seas[piece.cell] = _sea_sizes.size()
+		for on in queue:
+			for step in Kinds.STEPS:
+				if water_at(on + step) and not _seas.has(on + step):
+					_seas[on + step] = _sea_sizes.size()
+					queue.append(on + step)
+		_sea_sizes.append(queue.size())
+
 ## Where a boat lies in this cell: in the middle, but off the rounded corner of a lake.
 func berth(cell: Vector2i) -> Vector2:
 	var middle := Vector2(cell) + Vector2(0.5, 0.5)
 	var around := shores(cell)
 	for heading in 4:
-		if water_at(cell) and around.y == 1 << heading and around.x == (1 << heading | 1 << (heading + 1) % 4):
+		if water_at(cell) and around.y in [0, 1 << heading] and around.x == (1 << heading | 1 << (heading + 1) % 4):
 			middle += Vector2(Kinds.STEPS[heading] + Kinds.STEPS[(heading + 1) % 4]) * Feel.BERTH_ASIDE
 	return middle
 
@@ -792,7 +976,7 @@ func is_in_use(id: int) -> bool:
 
 ## Whether a train that lost its track stands on the piece. One that stood on a bridge which is gone stands on the floor.
 func has_loose_train(id: int) -> bool:
-	if loose_trains.is_empty() or walkers.has(id) or cars.has(id):
+	if loose_trains.is_empty() or walkers.has(id) or cars.has(id) or boats.has(id):
 		return false
 	var cells := ground_cells_of(id)
 	return loose_trains.any(func(train): return cells.any(func(cell): return train.cells.has(cell) or train.decks.has(cell) and not is_bridged(cell)))

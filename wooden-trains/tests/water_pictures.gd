@@ -31,6 +31,12 @@ func _run() -> void:
 	await _picture("water-table")
 	main.view.camera.look_at_floor(Vector2(7, 5.6), 118)
 	await _picture("water-close")
+	for i in 3000:
+		main._process(0.033)
+		var lifts: Array = main.hands.layout.lifts.values()
+		if lifts and lifts.min() == 1.0 and main.hands.layout.boats.values().any(func(boat): return boat.passes and boat.behind != Vector2i.MAX):
+			break
+	await _picture("water-bridge")
 	main.view.camera.look_at_floor(Vector2(8.5, 5), 94)
 	main.boxes.pick("water 0")
 	for box in 2:

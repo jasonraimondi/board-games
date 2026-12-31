@@ -39,6 +39,7 @@ const IN_BOX := {"drawbridge": "drawbridge 1"}
 const BOX_FLOOR := Color("7c5429")
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
+const BRIDGE_ANGLE := deg_to_rad(74)
 ## These have lamps that blink while they are closed.
 const CROSSINGS := ["road", "level"]
 ## In cells, so that the wagons of a train do not rock in step.
@@ -102,6 +103,13 @@ var _walkers_shown := {}
 ## The cars on roads.
 var _drivers: MultiMeshInstance3D
 var _drivers_shown := []
+var _boats: MultiMeshInstance3D
+var _wakes: MultiMeshInstance3D
+var _boats_shown := []
+## By cell of a low bridge over water, what of _track lies there, each as [shape, number, pose], and how far each was open that was
+## drawn last. An open one is moved there, so that the rest of the table need not be drawn again.
+var _bridges := {}
+var _lifts_shown := {}
 var _sails: MultiMeshInstance3D
 ## By id, the poses of the windmills on the table.
 var _mills := {}
@@ -152,6 +160,9 @@ func _ready() -> void:
 	for part in PARTS:
 		_track[part] = _many(Shapes.piece(part), _lying, 16, STANDING)
 	_drivers = _many(Shapes.piece("car"), _alive, 16, STANDING, true)
+	_boats = _many(Shapes.piece("boat"), _alive, 16, STANDING)
+	_wakes = _many(Shapes.wake(), _alive, 16, STANDING)
+	_wakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
 	_smoky.shader = preload("res://smoke.gdshader")
 	_smoke = _many(QuadMesh.new(), _smoky, Motion.PUFFS, STANDING)
@@ -384,7 +395,7 @@ func _follow_camera() -> void:
 	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(TRAY_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + [_drivers, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + [_drivers, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -405,6 +416,8 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_show_track(hands)
 	_show_walkers(hands)
 	_show_drivers(hands)
+	_show_boats(hands)
+	_show_bridges(hands.layout)
 	_show_motion(hands.motion)
 	_sails_shown = _mills.keys().map(func(id): return _mills[id] * Scenery.sails(hands.mills.angle(id)))
 	_show_held(hands)
@@ -485,16 +498,13 @@ func _show_track(hands: Hands) -> void:
 	_crossings.clear()
 	_closed = [-1]
 	for id in hands.layout.pieces:
-		if not leaving.has(id) and not hands.layout.walkers.has(id) and not hands.layout.cars.has(id):
+		if not leaving.has(id) and not hands.layout.walkers.has(id) and not hands.layout.cars.has(id) and not hands.layout.boats.has(id):
 			var piece: Dictionary = hands.layout.pieces[id]
 			lying.append_array(_over_water(hands.layout, id))
 			if piece.kind == "water":
 				# A drawbridge has water of its own.
 				if hands.layout.owner_of(piece.cell) == id or hands.layout.pieces[hands.layout.owner_of(piece.cell)].kind != "drawbridge":
 					lying.append(_lies(hands, id))
-				continue
-			if piece.kind == "boat":
-				lying.append(_lies(hands, id))
 				continue
 			if piece.kind in Kinds.MOVING:
 				var pose := _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
@@ -521,6 +531,7 @@ func _show_track(hands: Hands) -> void:
 				var turns := [piece.turn, hands.layout.pieces[across].turn]
 				lying.append(["crossing", piece.cell, turns[0] if (turns[0] + 1) % 4 == turns[1] else turns[1]])
 	_lying_shown = _fill(_track, lying)
+	_find_bridges(hands.layout, lying)
 	_walkers_shown.clear()
 	_fill(_preview, coming)
 	_refresh_picture()
@@ -561,6 +572,48 @@ func _show_drivers(hands: Hands) -> void:
 		_drivers_shown = now
 		_set_poses({"car": _drivers}, {"car": now})
 		_set_extras(_drivers, ids.map(func(id): return _wheel_angle(hands.layout.cars[id].gone, Scenery.CAR_WHEEL * Lanes.SCALE)))
+
+func _show_boats(hands: Hands) -> void:
+	var ids := hands.layout.boats.keys().filter(func(id): return not hands.fading.has(id))
+	var now := ids.map(func(id): return boat_pose(hands.layout.boats[id], hands.motion.clock + id))
+	if now == _boats_shown:
+		return
+	_boats_shown = now
+	var wakes := []
+	for id in ids:
+		var boat: Layout.Boat = hands.layout.boats[id]
+		if boat.speed > 0.2 and boat.jumps == 0:
+			wakes.append(_pose(Transform2D(boat.heading, boat.at)).scaled_local(Vector3(1, 1, minf(1, boat.speed / Feel.BOAT_SPEED))))
+	_set_poses({"boat": _boats, "wake": _wakes}, {"boat": now, "wake": wakes})
+
+## A boat rocks a little. One that jumps aside flies over.
+static func boat_pose(boat: Layout.Boat, clock := 0.0) -> Transform3D:
+	var part := boat.jumps / Feel.JUMP_TIME
+	var pose := _pose(Transform2D(boat.heading, boat.at.lerp(boat.from, part)), 4 * part * (1 - part) * Feel.JUMP_HOP)
+	pose.basis *= Basis(Vector3.RIGHT, 0.06 * sin(clock * 1.7)) * Basis(Vector3.BACK, 0.03 * sin(clock * 1.1))
+	return _sized(pose, "boat")
+
+func _find_bridges(layout: Layout, lying: Array) -> void:
+	_bridges.clear()
+	_lifts_shown.clear()
+	var counts := {}
+	for piece in lying:
+		var number: int = counts.get(piece[0], 0)
+		counts[piece[0]] = number + 1
+		if not piece[0].begins_with("water") and piece[0] != "waves" and piece.size() == 3 and layout.passage(piece[1]) >= 0:
+			_bridges.get_or_add(piece[1], []).append([piece[0], number, _pose_of(piece)])
+
+## A low bridge swings up about one of its ends.
+func _show_bridges(layout: Layout) -> void:
+	if layout.lifts == _lifts_shown:
+		return
+	for cell in layout.lifts.keys() + _lifts_shown.keys():
+		var up: float = smoothstep(0, 1, layout.lifts.get(cell, 0.0)) * BRIDGE_ANGLE
+		var swing := Transform3D(Basis(Vector3.BACK, up), Vector3(-0.5, 0, 0)) * Transform3D(Basis.IDENTITY, Vector3(0.5, 0, 0))
+		for part in _bridges.get(cell, []):
+			_track[part[0]].multimesh.set_instance_transform(part[1], part[2] * swing)
+	_lifts_shown = layout.lifts.duplicate()
+	_refresh_picture()
 
 func _show_motion(motion: Motion) -> void:
 	for material in [_lying, _alive]:
@@ -629,8 +682,8 @@ static func _lies(hands: Hands, id: int) -> Array:
 		var water := Shapes.water_of(hands.layout.shores(piece.cell))
 		return [water[0], piece.cell, water[1]]
 	var found := [_shape_of(piece), piece.cell, piece.turn]
-	if piece.kind == "boat":
-		found.append(_sized(_pose(Transform2D(piece.turn * PI / 2, hands.layout.berth(piece.cell))), "boat"))
+	if hands.layout.boats.has(id):
+		found.append(boat_pose(hands.layout.boats[id]))
 	if hands.layout.cars.has(id):
 		found.append(driver_pose(hands.layout, hands.layout.cars[id].place()))
 	if hands.layout.walkers.has(id):

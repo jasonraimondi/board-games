@@ -82,7 +82,7 @@ func _boats() -> void:
 	var boat := layout.put("boat", Vector2i(2, 0), 0)
 	check.yes(boat > 0, "a boat lies on water")
 	check.same(layout.put("boat", Vector2i(2, 0), 0), 0, "and no other one there")
-	check.same(layout.owner_of(Vector2i(2, 0)), boat, "a finger takes it, not the water")
+	check.same(layout.piece_at(Vector2(2.5, 0.5)), boat, "a finger takes it, not the water")
 	layout.take(layout.water_at(Vector2i(2, 0)))
 	check.same(layout.pieces.has(boat), true, "it stays when the water goes")
 	Pictures.flood(hands, [Vector2i(1, 0), Vector2i(3, 0)])
@@ -92,9 +92,9 @@ func _boats() -> void:
 
 func _file() -> void:
 	var hands := Hands.new()
-	hands.layout.put("boat", Vector2i(2, 0), 3)
 	Pictures.flood(hands, [Vector2i(0, 0), Vector2i(4, 0), Vector2i(4, 1), Vector2i(0, 1)])
 	Roads.draw(hands, [Vector2i(3, -1), Vector2i(3, 2)])
+	hands.layout.put("boat", Vector2i(2, 0), 3)
 	var text := Saved.to_text(hands)
 	var read := Saved.from_text(text)
 	check.yes(read != null and Saved.to_text(read) == text, "a table with water, a boat and a road over it is the same after a restart")

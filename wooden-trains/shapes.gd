@@ -551,6 +551,15 @@ static func planks(kind: String) -> ArrayMesh:
 				shape._box(middle + turn * Vector3(0, 0.03, side * 0.32), Vector3(0.09, 0.12, 0.09), GROOVE, 0.015, turn)
 	return shape._finish()
 
+## Foam behind a boat that sails.
+static func wake() -> ArrayMesh:
+	var shape := new()
+	shape._coat = PAINT
+	for side in [-1, 1]:
+		shape._box(Vector3(-0.4, RIVER_HEIGHT + 0.008, side * 0.13), Vector3(0.24, 0.004, 0.03), FOAM, 0, Basis(Vector3.UP, side * 0.3))
+		shape._box(Vector3(0.24, RIVER_HEIGHT + 0.008, side * 0.15), Vector3(0.2, 0.004, 0.022), FOAM, 0, Basis(Vector3.UP, side * 0.45))
+	return shape._finish()
+
 ## At both sides of a straight road that goes over water.
 static func railing() -> ArrayMesh:
 	var shape := new()

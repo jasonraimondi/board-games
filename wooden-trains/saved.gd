@@ -53,6 +53,9 @@ static func to_text(hands: Hands) -> String:
 			if hands.layout.walkers.has(id):
 				var it: Layout.Walker = hands.layout.walkers[id]
 				found.merge({"at": [it.at.x, it.at.y], "heading": rad_to_deg(it.heading)})
+			if hands.layout.boats.has(id):
+				var boat: Layout.Boat = hands.layout.boats[id]
+				found.merge({"cell": _pair(boat.cell), "at": [boat.at.x, boat.at.y], "heading": rad_to_deg(boat.heading)}, true)
 			if hands.layout.cars.has(id):
 				var car: Layout.Car = hands.layout.cars[id]
 				found.merge({"cell": _pair(car.cell), "turn": car.to, "from": car.from, "along": car.at}, true)
@@ -112,8 +115,8 @@ static func from_text(text: String) -> Hands:
 		return null
 	var hands := Hands.new()
 	var taken := {}
-	# A car may have driven onto a road that is younger than itself.
-	var drives := func(piece: Variant) -> bool: return piece is Dictionary and piece.has("from")
+	# A car may have driven onto a road that is younger than itself, and a boat onto such water.
+	var drives := func(piece: Variant) -> bool: return piece is Dictionary and (piece.has("from") or piece.get("kind") is String and piece.kind == "boat")
 	var pieces: Array = found.pieces.filter(func(piece): return not drives.call(piece)) + found.pieces.filter(drives)
 	if pieces.all(func(piece): return _lay(hands, piece)) and found.trains.all(func(train): return _stand(hands, taken, train, found.get("shared") is bool and found.shared)):
 		return hands
@@ -139,6 +142,8 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 		return _stand_walker(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	if found.kind == "car" and hands.layout.street_at(Vector2i(cell[0], cell[1])):
 		return _start_car(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
+	if found.kind == "boat" and hands.layout.water_at(Vector2i(cell[0], cell[1])):
+		return _launch(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	var id := hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0])
 	if id and found.get("alternates", false):
 		hands.layout.pieces[id].alternates = true
@@ -153,6 +158,21 @@ static func _start_car(layout: Layout, found: Dictionary, cell: Vector2i, turn: 
 		layout.lay_on_road(id, cell, Vector2i(from[0], turn), along)
 	else:
 		layout.lay({"kind": "car", "cell": cell, "turn": turn}, id)
+	return true
+
+## One that was below a bridge comes back beside it, since the bridge is closed now.
+static func _launch(layout: Layout, found: Dictionary, cell: Vector2i, turn: int, id: int) -> bool:
+	var at: Variant = found.get("at", [cell.x + 0.5, cell.y + 0.5])
+	var heading: Variant = found.get("heading", turn * 90)
+	if not _are_numbers(at, 2) or not _are_numbers([heading], 1):
+		return false
+	layout.lay({"kind": "boat", "cell": cell, "turn": turn}, id)
+	if layout.boats.has(id) and layout.boats[id].cell == cell:
+		layout.boats[id].heading = deg_to_rad(heading)
+		if layout.is_sea(Vector2i(Vector2(at[0], at[1]).floor())) and Vector2(at[0], at[1]).distance_to(layout.berth(cell)) < 1:
+			layout.boats[id].at = Vector2(at[0], at[1])
+			layout.boats[id].rests = false
+			layout.boats[id].curve.assign([layout.boats[id].at, (layout.boats[id].at + layout.berth(cell)) / 2, layout.berth(cell)])
 	return true
 
 ## In a table from before they walked, they have no place but their cell.
