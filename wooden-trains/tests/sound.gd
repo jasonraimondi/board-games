@@ -51,6 +51,7 @@ func _run() -> void:
 	_on_or_off()
 	_places()
 	_two_whistles()
+	_walked_away()
 	_wanders()
 	_outside()
 	_followed()
@@ -449,6 +450,20 @@ func _two_whistles() -> void:
 	var found: Array = main.sound.get_children().filter(func(player): return player.playing and player.stream == Sound.SOUNDS.whistle).map(func(player): return _side(_ears(player)))
 	found.sort()
 	check.yes(found.size() == 2 and found[0] < -8 and found[1] > 8, "a whistle on the right leaves one on the left where it is, found %s" % [found])
+
+func _walked_away() -> void:
+	_open()
+	var id: int = main.hands.layout.put("cow", Vector2i(8, 14), 0)
+	_wait(1000)
+	var cow: RefCounted = main.hands.layout.walkers[id]
+	cow.at = Vector2(10.3, 14.5)
+	cow.goal = cow.at
+	cow.rest = 100.0
+	_look(cow.at, Vector2(1920, 540))
+	main.hands.down(1, cow.at)
+	main.hands.up(1, cow.at)
+	check.same(_hear(), ["click"], "a tap turns a cow that has walked away from its home")
+	_near(sides[0], 9.54, "and clicks where the cow is now")
 
 ## A train that drives across the whole screen.
 func _wanders() -> void:

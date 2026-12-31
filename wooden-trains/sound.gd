@@ -5,6 +5,7 @@ extends Node
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Layout := preload("res://layout.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const SOUNDS := {
@@ -116,7 +117,11 @@ func _middle_of(train: Trains.Train) -> Vector2:
 	var cars := _table.trains.cars(train)
 	return cars[cars.size() / 2].origin
 
-static func _place_of(piece: Dictionary) -> Vector2:
+## An animal can have walked away from its cell.
+static func _place_of(layout: Layout, id: int) -> Vector2:
+	return layout.walkers[id].at if layout.walkers.has(id) else _middle_of_piece(layout.pieces[id])
+
+static func _middle_of_piece(piece: Dictionary) -> Vector2:
 	return Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn)
 
 ## Each is [sound, place on the floor].
@@ -126,13 +131,13 @@ func _changes(hands: Hands) -> Array:
 		_version = hands.layout.version
 		var newest: int = hands.layout.pieces.keys().max() if hands.layout.pieces else 0
 		if newest > _newest:
-			heard.append(["click", _place_of(hands.layout.pieces[newest])])
+			heard.append(["click", _place_of(hands.layout, newest)])
 		if newest > _newest or hands != _table:
 			_newest = newest
 		if hands.layout.taps_version != _taps:
 			_taps = hands.layout.taps_version
 			if hands.layout.pieces.has(hands.layout.tapped):
-				heard.append(["click", _place_of(hands.layout.pieces[hands.layout.tapped])])
+				heard.append(["click", _place_of(hands.layout, hands.layout.tapped)])
 	if hands.trains.crashes_version != _crashes:
 		_crashes = hands.trains.crashes_version
 		var cars := []
@@ -144,7 +149,7 @@ func _changes(hands: Hands) -> Array:
 	if hands.erases != _erases:
 		_erases = hands.erases
 		if hands.erased:
-			heard.append(["knock", _place_of(hands.erased.back())])
+			heard.append(["knock", _middle_of_piece(hands.erased.back())])
 	var held := _holding
 	_holding = {}
 	for in_hand in [hands.held, hands.carried]:
