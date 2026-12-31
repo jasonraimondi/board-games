@@ -9,6 +9,9 @@ const MIDDLE := Vector2(960, 540)
 ## A little to the left, to leave room for the port at the right end of the middle row.
 const ISLAND := Vector2(918, 540)
 const MENU := Rect2(488, 884, 130, 88)
+## The card of this turn and the open Guards, clear of the island. The far side has the same, turned.
+const SIGNS := [Vector2(558, 806), Vector2(1368, 164)]
+const SIGN := Rect2(-74, -30, 148, 102)
 const NO_TOUCH := "Board cannot read touches. The game closes in 15 seconds."
 const NO_RULES := "The game cannot start. Tap Exit."
 const LOOK_EVERY := 200
@@ -174,9 +177,13 @@ func _tap(target: Array, was_chosen: bool) -> void:
 
 func _play(place: int, command: String) -> void:
 	# The table does not say why, because the reason can lie in a secret hand.
-	if not bool(plugin.act("play:%d:%s" % [place, command])) and place in game.phones:
+	if bool(plugin.act("play:%d:%s" % [place, command])):
+		return
+	if place in game.phones:
 		note = Paint.NAMES[place] + ": not possible now"
-		note_until = Time.get_ticks_msec() + NOTE_TIME
+	elif command.begins_with("take"):
+		note = "The supply has only one of these"
+	note_until = Time.get_ticks_msec() + NOTE_TIME
 
 func _press(choice: String) -> void:
 	match choice:
@@ -232,6 +239,9 @@ func _show_overlay() -> void:
 func _name(player: int) -> String:
 	return Paint.NAMES[game.seated[player]]
 
+func _cards(count: int) -> String:
+	return "%d card%s" % [count, "" if count == 1 else "s"]
+
 ## Whom the table waits for, and the one next step.
 func message() -> String:
 	if trouble:
@@ -246,6 +256,8 @@ func message() -> String:
 	var who: String = names.pop_back() if names else ""
 	if names:
 		who = ", ".join(names) + " and " + who
+	if game.is_acting:
+		who += " played " + View.action_cards[game.played][0]
 	match game.phase:
 		"over": return "%s wins with %d points!" % [_name(game.turn), game.people[game.turn].points]
 		"discard": return who + ": put cards back"
@@ -256,13 +268,16 @@ func message() -> String:
 	match game.phase:
 		"outpost", "path": return "%s: place %s" % [who, "an outpost" if game.phase == "outpost" else "a path"]
 		"bandit": return who + ": move the bandit"
+		"free_paths": return who + (": place 2 paths" if game.free_paths == 2 else ": 1 more path")
+		"bounty": return "%s: take %s" % [who, _cards(game.bounty)]
+		"seizure": return who + ": name a resource"
 	if game.offer:
 		return who + (": choose a trade" if game.turn in game.waiting else ": answer %s" % _name(game.turn))
 	return who + (": build, trade or end" if _can_do_more() else ": end your turn")
 
 ## Always true for a secret hand, because the answer would tell something about it.
 func _can_do_more() -> bool:
-	return game.is_secret(game.turn) or not island.options.is_empty() or range(5).any(func(give):
+	return game.is_secret(game.turn) or not island.options.is_empty() or game.open[game.turn].canBuy or game.open[game.turn].playable or range(5).any(func(give):
 		return range(5).any(func(take): return game.can_trade(give, take)))
 
 func _draw() -> void:
@@ -283,6 +298,8 @@ func _draw() -> void:
 		Paint.button(self, MENU, "Menu", false, 36)
 		_draw_dice(Vector2(1360, 910), 0.0)
 		_draw_dice(Vector2(560, 170), PI)
+		_draw_actions(SIGNS[0], 0.0)
+		_draw_actions(SIGNS[1], PI)
 
 func _draw_dice(middle: Vector2, angle: float) -> void:
 	if game.dice.is_empty():
@@ -298,6 +315,22 @@ func _draw_dice(middle: Vector2, angle: float) -> void:
 	if sum in [6, 9]:
 		# From the other side of the table, a 6 looks like a 9.
 		draw_line(Vector2(-18, -18), Vector2(18, -18), Paint.GOLD, 5)
+	draw_set_transform(Vector2.ZERO)
+
+## The action card of this turn, and the open Guards of each player with the holder of Largest Guard.
+func _draw_actions(middle: Vector2, angle: float) -> void:
+	draw_set_transform(middle, angle)
+	if game.played >= 0:
+		var color: Color = Paint.PLAYERS[game.seated[game.turn]]
+		Paint.box(self, Rect2(-74, -30, 148, 54), color, 12)
+		var ink := Paint.ink_on(color)
+		Paint.text(self, Vector2(0, -15), "played" if game.seized < 0 else "took " + View.RESOURCES[game.seized], 18, 700, ink)
+		Paint.text(self, Vector2(0, 7), View.action_cards[game.played][0], 25, 900, ink)
+	var shown := range(game.people.size()).filter(func(player): return game.people[player].guards > 0)
+	for index in shown.size():
+		var player: int = shown[index]
+		Paint.shield(self, Vector2((index - (shown.size() - 1) / 2.0) * 36, 47), Paint.PLAYERS[game.seated[player]],
+			str(game.people[player].guards), player == game.guard_holder)
 	draw_set_transform(Vector2.ZERO)
 
 static func _pips(value: int) -> Array:

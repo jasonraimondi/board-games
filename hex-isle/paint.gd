@@ -65,6 +65,14 @@ static func symbol(item: CanvasItem, middle: Vector2, resource: int, radius: flo
 			item.draw_colored_polygon([middle + Vector2.UP * radius, middle + Vector2.RIGHT * radius, middle + Vector2.DOWN * radius,
 				middle + Vector2.LEFT * radius], color)
 
+## The open Guards of one player.
+static func shield(item: CanvasItem, middle: Vector2, color: Color, count: String, is_largest: bool) -> void:
+	for layer in [[21.0, GOLD if is_largest else INK], [16.0, color]]:
+		var size: float = layer[0]
+		item.draw_colored_polygon([middle + Vector2(-size, -size), middle + Vector2(size, -size), middle + Vector2(size, size * 0.3),
+			middle + Vector2(0, size * 1.25), middle + Vector2(-size, size * 0.3)], layer[1])
+	text(item, middle + Vector2(0, -2), count, 26, 900, ink_on(color))
+
 static func button(item: CanvasItem, rect: Rect2, label: String, is_main: bool, size := 32) -> void:
 	box(item, rect, GOLD if is_main else CELL.lightened(0.15), 16)
 	text(item, rect.get_center(), label, size, 700, INK if is_main else CHALK)

@@ -57,7 +57,9 @@ func _run() -> void:
 	_robbing()
 	_game_menu()
 	_offers()
+	_action_cards()
 	_secret_hands()
+	_secret_action_cards()
 	_a_phone_comes_and_goes()
 	await _whole_game([0, 1, 2, 3])
 	await _whole_game([0, 1, 3])
@@ -230,7 +232,7 @@ static func _edges_at(corner: int) -> Array:
 ## White, the third of four players, in the middle of a game.
 func _deal(phase: String, hand := [0, 0, 0, 0, 0], changes := {}) -> void:
 	_begin([0, 1, 2, 3])
-	var game := {"turn": 2, "phase": phase.to_upper(), "hands": [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], hand, [0, 0, 0, 0, 0]], "ports": []}
+	var game := {"turn": 2, "phase": phase.to_upper(), "dice": [] if phase == "roll" else [4, 5], "hands": [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], hand, [0, 0, 0, 0, 0]], "ports": []}
 	game.merge(changes, true)
 	_change(game)
 
@@ -257,7 +259,7 @@ func _a_turn() -> void:
 	var edge: int = main.game.places("path")[0]
 	_tap_twice(ISLAND + Island.edge_at(edge))
 	check.same([main.game.paths[edge], _hand(2)], [2, [1, 0, 1, 1, 1]], "a path for 1 wood and 1 brick")
-	check.same(main.message(), "White: end your turn", "nothing else can be done")
+	check.same(main.message(), "White: build, trade or end", "1 wool, 1 grain and 1 ore still buy a card")
 	_tap(WHITE_END)
 	check.same(main.game.turn, 2, "one tap does not end the turn")
 	_tap(WHITE_END)
@@ -274,17 +276,17 @@ func _putting_back() -> void:
 		_down(2, _card(2, 0))
 		_up(1, _card(1, 1))
 		_up(2, _card(2, 0))
-	check.same([main.seats[1].back, main.seats[2].back], [[0, 3, 0, 0, 0], [3, 0, 0, 0, 0]], "two players choose cards at once")
+	check.same([main.seats[1].picked, main.seats[2].picked], [[0, 3, 0, 0, 0], [3, 0, 0, 0, 0]], "two players choose cards at once")
 	_tap(_on_seat(1, Vector2(318, 470)))
 	check.same(main.game.people[1].owed, 4, "3 of 4 cards are not enough")
 	_tap(_card(1, 2))
 	_tap(_card(1, 2))
-	check.same(main.seats[1].back, [0, 3, 1, 0, 0], "no more than 4")
+	check.same(main.seats[1].picked, [0, 3, 1, 0, 0], "no more than 4")
 	_tap(_on_seat(1, Vector2(318, 470)))
-	check.same([_hand(1), main.message(), main.seats[2].back], [[0, 2, 3, 0, 0], "White: put cards back", [3, 0, 0, 0, 0]],
+	check.same([_hand(1), main.message(), main.seats[2].picked], [[0, 2, 3, 0, 0], "White: put cards back", [3, 0, 0, 0, 0]],
 		"Blue is done, and White's choice stays")
 	_tap(_on_seat(2, Vector2(178, 470)))
-	check.same(main.seats[2].back, [0, 0, 0, 0, 0], "Clear")
+	check.same(main.seats[2].picked, [0, 0, 0, 0, 0], "Clear")
 	for time in 4:
 		_tap(_card(2, 0))
 	_tap(_on_seat(2, Vector2(318, 470)))
@@ -357,6 +359,116 @@ func _offers() -> void:
 	_press(2, "withdraw")
 	check.same([main.game.offer, _hand(2)], [{}, [1, 0, 2, 0, 0]], "White takes the offer back")
 
+## The action cards of White, by kind, as the game keeps them.
+func _with_actions(held: Array, changes := {}) -> Dictionary:
+	var found := {"stack": [0, 0, 1], "held": [[], [], held, []], "fresh": 0, "played": null, "isActing": false, "freePaths": 0, "seized": -1,
+		"guards": [0, 0, 0, 0], "guardHolder": -1}
+	found.merge(changes, true)
+	return {"actions": found}
+
+const GUARD := 0
+const FREE_PATHS := 1
+const BOUNTY := 2
+const SEIZURE := 3
+const HIDDEN_POINT := 4
+
+func _action_cards() -> void:
+	_deal("build", [0, 0, 1, 1, 1], _with_actions([]))
+	_press(2, "actions")
+	_press(2, "buy")
+	check.same([_hand(2), main.game.open[2].actions, main.game.stack], [[0, 0, 0, 0, 0], [1, 0, 0, 0, 0], 2], "White buys a card and sees it")
+	check.same(main.seats[2].buttons().keys(), ["hide actions"], "it cannot be played yet")
+	_press(2, "hide actions")
+	check.same(main.message(), "White: end your turn", "nothing else can be done")
+	_deal("roll", [0, 0, 0, 0, 0], _with_actions([GUARD, FREE_PATHS, HIDDEN_POINT], {"guards": [2, 0, 2, 0]}))
+	check.same(main.seats[2].buttons().keys(), ["actions", "roll"], "a card can come before the roll")
+	_press(2, "actions")
+	check.same(main.seats[2].buttons().keys(), ["hide actions", "play 0"], "there is no place for a path, and a Hidden Point is never played")
+	var guard: Vector2 = main.seats[2].transform * main.seats[2]._action_row(0, 3).get_center()
+	_tap(guard)
+	check.same(main.game.phase, "roll", "one tap plays nothing")
+	_tap(guard)
+	check.same([main.message(), main.game.people[2].guards, main.game.guard_holder, main.game.people[2].points],
+		["White played Guard: move the bandit", 3, 2, 2], "the third Guard is the Largest Guard")
+	_tap_twice(ISLAND + Island.tile_at(3))
+	check.same([main.message(), main.seats[2].buttons().keys()], ["White: roll the dice", ["actions", "roll"]], "back to the roll")
+	_press(2, "roll")
+	check.same(main.game.dice.size(), 2, "and the dice roll")
+	_deal("build", [0, 0, 0, 0, 0], _with_actions([FREE_PATHS]).merged({"outposts": [[2, 2]]}))
+	_press(2, "actions")
+	_press(2, "play 1")
+	check.same([main.message(), main.seats[2].buttons()], ["White played Free Paths: place 2 paths", {}], "two free paths")
+	var edges := _edges_at(2)
+	_tap_twice(ISLAND + Island.edge_at(edges[0]))
+	check.same(main.message(), "White played Free Paths: 1 more path", "one more")
+	_reopen()
+	check.same(main.message(), "White played Free Paths: 1 more path", "also after a restart")
+	_tap_twice(ISLAND + Island.edge_at(edges[1]))
+	check.same([main.message(), main.game.paths], ["White: end your turn", {edges[0]: 2, edges[1]: 2}], "then the turn goes on")
+	_deal("build", [0, 0, 0, 0, 0], _with_actions([BOUNTY, BOUNTY]).merged({"hands": [[18, 19, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]}))
+	_press(2, "actions")
+	_press(2, "play 2")
+	check.same(main.message(), "White played Bounty: take 2 cards", "a Bounty")
+	for resource in [1, 0, 0]:
+		_tap(_card(2, resource))
+	check.same(main.seats[2].picked, [2, 0, 0, 0, 0], "no brick is left")
+	_press(2, "take")
+	check.same([main.message(), main.game.phase], ["The supply has only one of these", "bounty"], "and only one wood")
+	main.note_until = 0
+	main.look()
+	_press(2, "clear")
+	_tap(_card(2, 0))
+	_tap(_card(2, 4))
+	_press(2, "take")
+	check.same([_hand(2), main.game.phase], [[1, 0, 0, 0, 1], "build"], "one wood and one ore")
+	_press(2, "actions")
+	check.same(main.seats[2].buttons().keys(), ["hide actions"], "one card in a turn")
+	_deal("build", [0, 0, 0, 0, 0], _with_actions([SEIZURE]).merged({"hands": [[0, 0, 3, 0, 0], [1, 0, 1, 0, 0], [0, 0, 1, 0, 0], [0, 0, 0, 2, 0]]}))
+	_press(2, "actions")
+	_press(2, "play 3")
+	check.same(main.message(), "White played Seizure: name a resource", "a Seizure")
+	_tap(_card(2, 2))
+	check.same(main.game.phase, "seizure", "one tap takes nothing")
+	_tap(_card(2, 2))
+	check.same(_hands(), [[0, 0, 0, 0, 0], [1, 0, 0, 0, 0], [0, 0, 5, 0, 0], [0, 0, 0, 2, 0]], "all wool")
+	_deal("build", [0, 0, 0, 0, 0], _with_actions([]).merged({"turn": 1}))
+	check.same(main.seats[2].buttons(), {}, "nothing to do and nothing to see")
+	_change(_with_actions([HIDDEN_POINT]))
+	_press(2, "actions")
+	check.same(main.seats[2].buttons().keys(), ["hide actions"], "an open hand can be read in another turn too")
+	_press(2, "hide actions")
+	check.same(main.seats[2].buttons().keys(), ["actions"], "Back")
+	_press(2, "actions")
+	check.same(_phone(6, "sit:2"), "200", "a phone asks for White")
+	_press(2, "let in")
+	check.same([main.seats[2].is_showing_actions, main.seats[2].buttons()], [false, {}], "with a phone the cards leave the table")
+	table.ask("phones")
+	_deal("build", [0, 0, 1, 1, 1], _with_actions([], {"stack": [HIDDEN_POINT], "held": [[HIDDEN_POINT], [], [HIDDEN_POINT], []]}).merged({"towns": [[0, 2], [20, 2], [30, 2], [40, 2]]}))
+	_press(2, "actions")
+	check.same(main.game.people[2].points, 8, "Hidden Points do not count in the open")
+	_press(2, "buy")
+	check.same([main.message(), main.game.people[0].hiddenPoints], ["White wins with 10 points!", 1], "the second one wins, and Red shows one")
+	check.same(main.seats[2].buttons().keys(), ["again"], "White's place shows the winner")
+
+func _secret_action_cards() -> void:
+	var cards := _with_actions([GUARD, SEIZURE])
+	_with_phones("build", cards.merged({"hands": [[0, 0, 0, 0, 0], [0, 3, 0, 0, 0], [0, 0, 1, 1, 0], [0, 0, 0, 0, 0]]}))
+	check.same([main.game.open[2], main.game.people[2].actions, main.seats[2].buttons().keys()], [null, 2, ["buy", "end"]], "the table knows how many action cards")
+	_press(2, "buy")
+	check.same(main.message(), "White: not possible now", "it does not say that ore is missing")
+	main.note_until = 0
+	main.look()
+	_change({"hands": [[0, 0, 0, 0, 0], [0, 3, 0, 0, 0], [0, 0, 1, 1, 1], [0, 0, 0, 0, 0]]})
+	_press(2, "buy")
+	check.same([main.game.people[2].actions, main.game.people[2].cards, main.game.open[2]], [3, 0, null], "White buys on the table, and the card stays a secret")
+	check.same(_phone(2, "action:%d:3" % main.game.step), "200", "White plays on the phone")
+	check.same([main.message(), main.seats[2].buttons().size()], ["White played Seizure: name a resource", 5], "the resource can be named on the table")
+	_press(2, "seize 1")
+	check.same([main.game.people[2].cards, main.game.people[1].cards, main.game.phase], [3, 0, "build"], "three brick from Blue")
+	_with_phones("build", _with_actions([BOUNTY]))
+	_phone(2, "action:%d:2" % main.game.step)
+	check.same([main.message(), main.seats[2].buttons()], ["White played Bounty: take 2 cards", {}], "the cards of a Bounty are chosen on the phone alone")
+
 ## White and Blue have phones, Red and Purple play on the table.
 func _with_phones(phase: String, changes := {}) -> void:
 	_clear()
@@ -368,7 +480,7 @@ func _with_phones(phase: String, changes := {}) -> void:
 	_tap(BLUE)
 	check.same([main.game.seated, main.game.phones], [[0, 1, 2, 3], [1, 2]], "a tap does not take the place of a phone")
 	_tap(START)
-	var game := {"turn": 2, "phase": phase.to_upper(), "ports": []}
+	var game := {"turn": 2, "phase": phase.to_upper(), "dice": [] if phase == "roll" else [4, 5], "ports": []}
 	game.merge(changes, true)
 	_change(game)
 
@@ -377,7 +489,7 @@ func _secret_hands() -> void:
 	var edge: int = _edges_at(2)[0]
 	_with_phones("build", {"hands": hands, "outposts": [[2, 2]]})
 	check.same([main.game.open[1], main.game.open[2], main.game.people[2].cards], [null, null, 5], "the table knows how many cards, not which")
-	check.same([main.message(), main.seats[2].buttons().keys()], ["White: build, trade or end", ["end"]], "nothing on the table tells what White can do")
+	check.same([main.message(), main.seats[2].buttons().keys()], ["White: build, trade or end", ["buy", "end"]], "nothing on the table tells what White can do")
 	check.same(edge in main.game.places("path"), true, "a path fits here, paid for or not")
 	_tap_twice(ISLAND + Island.edge_at(edge))
 	check.same([main.game.paths, main.message()], [{}, "White: not possible now"], "White has no wood, and the table does not say so")
@@ -458,6 +570,8 @@ func _whole_game(seated: Array) -> void:
 
 ## The taps for one command of the bot.
 func _do(place: int, words: PackedStringArray) -> void:
+	if main.seats[place].is_showing_actions and words[0] not in ["buy", "action"]:
+		_press(place, "hide actions")
 	match words[0]:
 		"path", "outpost", "town", "tile": _tap_twice(ISLAND + Island.spot_of([words[0], words[2].to_int()]))
 		"steal": _press(place, "steal " + words[2])
@@ -475,6 +589,14 @@ func _do(place: int, words: PackedStringArray) -> void:
 			_tap_cards(place, words[3])
 			_press(place, "ask")
 		"choose": _press(place, "answer " + words[1])
+		"buy", "action":
+			if not main.seats[place].is_showing_actions:
+				_press(place, "actions")
+			_press(place, "buy" if words[0] == "buy" else "play " + words[2])
+		"take":
+			_tap_cards(place, words[2])
+			_press(place, "take")
+		"seize": _press(place, "seize " + words[2])
 		_: _press(place, words[0])
 
 func _tap_cards(place: int, cards: String) -> void:
@@ -509,8 +631,8 @@ func _no_rules() -> void:
 
 func _free_corner() -> void:
 	var settings := Rect2(1824, 16, 80, 80)
-	for phase in ["roll", "discard", "steal", "build", "over"]:
-		_deal(phase, [1, 0, 0, 0, 0], {"turn": 1, "owed": [0, 4, 0, 0], "bandit": 0, "outposts": [[2, 0], [0, 3], [4, 2]],
+	for phase in ["roll", "discard", "steal", "build", "bounty", "seizure", "over"]:
+		_deal(phase, [1, 0, 0, 0, 0], {"turn": 1, "actions": _with_actions([], {"held": [[], [0, 1, 2, 3, 4], [], []]}).actions, "owed": [0, 4, 0, 0], "bandit": 0, "outposts": [[2, 0], [0, 3], [4, 2]],
 			"hands": [[1, 0, 0, 0, 0], [8, 0, 0, 0, 0], [1, 0, 0, 0, 0], [1, 0, 0, 0, 0]]})
 		for x in range(1824, 1905, 8):
 			for y in range(16, 97, 8):
@@ -535,6 +657,10 @@ func _nothing_covered() -> void:
 		signs.append(["the port at edge %d" % step, spot, Island.PORT])
 		check.yes(Rect2(476, 82, 968, 916).encloses(Rect2(ISLAND + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the strips" % step)
 		check.yes(not main.MENU.intersects(Rect2(ISLAND + spot, Vector2.ZERO).grow(Island.PORT)), "port %d is clear of the menu" % step)
+	for corner in View.corner_spots.size():
+		var town := Rect2(ISLAND + Island.corner_at(corner), Vector2.ZERO).grow(Island.TOWN)
+		check.yes(not town.intersects(Rect2(main.SIGNS[0] + main.SIGN.position, main.SIGN.size)), "corner %d is clear of the open Guards" % corner)
+		check.yes(not town.intersects(Rect2(main.SIGNS[1] - main.SIGN.end, main.SIGN.size)), "corner %d is clear of the far ones" % corner)
 	for sign in signs:
 		for corner in View.corner_spots.size():
 			if Island.corner_at(corner).distance_to(sign[1]) < Island.TOWN + sign[2]:

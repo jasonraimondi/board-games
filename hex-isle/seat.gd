@@ -7,6 +7,8 @@ const View := preload("res://view.gd")
 const SIZE := Vector2(392, 524)
 ## Board draws its settings button over this part of the upper right place, so it stays free in all.
 const FREE := Rect2(0, 424, 104, 100)
+## The action card that is never played.
+const HIDDEN_POINT := 4
 const NONE := [0, 0, 0, 0, 0]
 
 var game: View
@@ -17,8 +19,10 @@ var chosen := ""
 ## The cards of a trade with the supply, or -1.
 var give := -1
 var take := -1
-## The cards chosen to put back after a 7.
-var back := NONE.duplicate()
+## The cards chosen to put back after a 7, or to take with a Bounty.
+var picked := NONE.duplicate()
+## True while the action cards of an open hand are in view.
+var is_showing_actions := false
 ## An offer or counter-offer in the making: first the cards to give, then the cards to get.
 var deal := {}
 var made_for := []
@@ -53,8 +57,10 @@ func follow() -> void:
 	if now != made_for:
 		made_for = now
 		forget_trade()
-		back = NONE.duplicate()
+		picked = NONE.duplicate()
 		deal = {}
+		if not game.is_playing or _has_phone() or game.phase == "over" or _must_put_back() or _is_asked() or _is_turn() and game.phase != "build":
+			is_showing_actions = false
 
 func _is_waited_for() -> bool:
 	return game.is_playing and _player() in game.waiting
@@ -62,15 +68,29 @@ func _is_waited_for() -> bool:
 func _must_put_back() -> bool:
 	return game.phase == "discard" and _is_waited_for()
 
+func _must_take() -> bool:
+	return game.phase == "bounty" and _is_turn()
+
+func _must_name() -> bool:
+	return game.phase == "seizure" and _is_turn()
+
 func _can_trade() -> bool:
-	return game.phase == "build" and _is_turn() and not _has_phone() and not game.offer
+	return game.phase == "build" and _is_turn() and not _has_phone() and not game.offer and not is_showing_actions
 
 ## True for a player who can answer the open offer.
 func _is_asked() -> bool:
 	return game.phase == "build" and not game.offer.is_empty() and not _is_turn()
 
 func _card(resource: int) -> Rect2:
-	return Rect2(12 + resource * 75, 130, 68, 146)
+	return Rect2(12 + resource * 75, 136, 68, 140)
+
+## The row of one kind of action card. Only the kinds in the hand have one, and fewer kinds make them higher.
+func _action_row(index: int, count: int) -> Rect2:
+	var height := minf(84, 340.0 / count)
+	return Rect2(10, 84 + index * height, 372, height - 6)
+
+func _held_kinds() -> Array:
+	return range(View.action_cards.size()).filter(func(action): return _own().actions[action] > 0)
 
 ## Every button here as [rectangle, label, whether it is the main one].
 func buttons() -> Dictionary:
@@ -87,19 +107,29 @@ func buttons() -> Dictionary:
 		return {"again": [_button(0, 1), "Tap again" if chosen == "again" else "New game", true]}
 	if _is_asked():
 		return _answer_buttons()
+	if is_showing_actions:
+		return _action_buttons()
+	var has_actions: bool = not _has_phone() and not _held_kinds().is_empty()
 	if not _is_waited_for() and not (_is_turn() and game.offer):
-		return {}
+		return {"actions": [_button(0, 1), "My action cards", false]} if has_actions else {}
 	var found := {}
-	if not _has_phone() and (_must_put_back() or _can_trade()):
+	if not _has_phone() and (_must_put_back() or _must_take() or _can_trade()):
 		_add_cards(found)
 	match game.phase:
 		"roll":
-			found["roll"] = [_button(0, 1), "Roll the dice", true]
-		"discard":
+			if has_actions:
+				found["actions"] = [_button(0, 2), "Cards", false]
+				found["roll"] = [_button(1, 2), "Roll", true]
+			else:
+				found["roll"] = [_button(0, 1), "Roll the dice", true]
+		"discard", "bounty":
 			if not _has_phone():
 				found["clear"] = [_button(0, 2), "Clear", false]
-				if _count(back) == _owed():
-					found["put back"] = [_button(1, 2), "Put back", true]
+				if _count(picked) == _wanted():
+					found["put back" if game.phase == "discard" else "take"] = [_button(1, 2), "Put back" if game.phase == "discard" else "Take", true]
+		"seizure":
+			for resource in 5:
+				found["seize %d" % resource] = [_card(resource), "", false]
 		"steal":
 			for index in game.victims.size():
 				var id := "steal %d" % game.victims[index]
@@ -114,16 +144,32 @@ func buttons() -> Dictionary:
 				if take >= 0:
 					found["trade"] = [_button(1, 2), "Trade", true]
 			elif _has_phone():
-				found["end"] = [_button(0, 1), "Tap again to end" if chosen == "end" else "End turn", chosen == "end"]
+				# Always there while cards are left, because a secret hand may not have the resources for one.
+				if game.stack > 0:
+					found["buy"] = [_button(0, 2), "Tap again" if chosen == "buy" else "Buy card", chosen == "buy"]
+				found["end"] = [_button(1, 2), "Tap again" if chosen == "end" else "End turn", chosen == "end"]
 			else:
 				if _count(_own().hand) > 0:
-					found["offer"] = [_button(0, 2), "Offer", false]
-				found["end"] = [_button(1, 2), "Tap again" if chosen == "end" else "End turn", chosen == "end"]
+					found["offer"] = [_button(0, 3), "Offer", false]
+				found["actions"] = [_button(1, 3), "Cards", false]
+				found["end"] = [_button(2, 3), "Again" if chosen == "end" else "End", chosen == "end"]
 	return found
 
 func _add_cards(found: Dictionary) -> void:
 	for resource in 5:
 		found["card %d" % resource] = [_card(resource), "", false]
+
+func _action_buttons() -> Dictionary:
+	var found := {"hide actions": [_button(0, 2), "Back", false]}
+	if not _is_turn():
+		return found
+	if _own().canBuy:
+		found["buy"] = [_button(1, 2), "Tap again" if chosen == "buy" else "Buy", true]
+	var kinds := _held_kinds()
+	for index in kinds.size():
+		if kinds[index] in _own().playable:
+			found["play %d" % kinds[index]] = [_action_row(index, kinds.size()), "", false]
+	return found
 
 func _add_deal_buttons(found: Dictionary) -> void:
 	_add_cards(found)
@@ -169,18 +215,25 @@ func button_at(point: Vector2) -> String:
 
 ## True for a button that acts only on a second tap.
 static func needs_second_tap(button: String) -> bool:
-	return button in ["end", "again", "let in", "without phone"] or button.begins_with("steal") or button.begins_with("answer")
+	return button in ["end", "again", "let in", "without phone", "buy"] or button.begins_with("play") or button.begins_with("seize") or button.begins_with("steal") or button.begins_with("answer")
 
 func _owed() -> int:
 	return game.people[_player()].owed
+
+## How many cards to put back or to take now.
+func _wanted() -> int:
+	return game.bounty if _must_take() else _owed()
 
 ## The command for the rules, or nothing when the tap only chooses something here.
 func press(button: String) -> String:
 	var number := button.get_slice(" ", 1).to_int()
 	match button.get_slice(" ", 0):
-		"roll", "end", "withdraw", "again": return "%s:%d" % [button, game.step]
+		"roll", "end", "withdraw", "again", "buy": return "%s:%d" % [button, game.step]
 		"steal": return "steal:%d:%d" % [game.step, number]
-		"put": return "back:%d:%s" % [game.seven, _text(back)]
+		"put": return "back:%d:%s" % [game.seven, _text(picked)]
+		"take": return "take:%d:%s" % [game.step, _text(picked)]
+		"play": return "action:%d:%d" % [game.step, number]
+		"seize": return "seize:%d:%d" % [game.step, number]
 		"trade": return "trade:%d:%d:%d" % [game.step, give, take]
 		"yes", "no": return "%s:%d" % [button, game.offer.id]
 		"answer": return "choose:%d" % number
@@ -191,7 +244,9 @@ func press(button: String) -> String:
 			return command
 		"offer", "other": deal = {"stage": "give", "give": NONE.duplicate(), "get": NONE.duplicate()}
 		"next": deal.stage = "get"
-		"clear": back = NONE.duplicate()
+		"clear": picked = NONE.duplicate()
+		"actions": is_showing_actions = true
+		"hide": is_showing_actions = false
 		"cancel":
 			forget_trade()
 			deal = {}
@@ -204,8 +259,11 @@ func _press_card(resource: int) -> void:
 		if is_there and deal[deal.stage][resource] < 9:
 			deal[deal.stage][resource] += 1
 	elif _must_put_back():
-		if back[resource] < _own().hand[resource] and _count(back) < _owed():
-			back[resource] += 1
+		if picked[resource] < _own().hand[resource] and _count(picked) < _owed():
+			picked[resource] += 1
+	elif _must_take():
+		if resource in _own().gets and _count(picked) < _wanted():
+			picked[resource] += 1
 	elif give < 0:
 		if resource in _own().gives:
 			give = resource
@@ -229,15 +287,28 @@ func _draw() -> void:
 	var has_won := game.phase == "over" and _is_turn()
 	var is_marked := _is_waited_for() or has_won or place in game.claims
 	Paint.box(self, Rect2(Vector2.ZERO, SIZE), Paint.CELL, 24, _color() if is_marked else Color.TRANSPARENT)
-	Paint.box(self, Rect2(10, 10, 372, 74), _color(), 16)
+	Paint.box(self, Rect2(10, 10, 372, 66), _color(), 16)
 	var ink := Paint.ink_on(_color())
-	Paint.text(self, Vector2(26, 47), Paint.NAMES[place], 50, 800, ink, HORIZONTAL_ALIGNMENT_LEFT)
-	Paint.text(self, Vector2(368, 47), "%d point%s" % [person.points, "" if person.points == 1 else "s"], 40, 800, ink, HORIZONTAL_ALIGNMENT_RIGHT)
+	Paint.text(self, Vector2(26, 43), Paint.NAMES[place], 48, 800, ink, HORIZONTAL_ALIGNMENT_LEFT)
+	Paint.text(self, Vector2(368, 43), "%d point%s" % [person.points, "" if person.points == 1 else "s"], 40, 800, ink, HORIZONTAL_ALIGNMENT_RIGHT)
+	if is_showing_actions:
+		_draw_action_cards()
+		_draw_buttons()
+		return
 	var is_holder := game.holder == _player()
-	var holds := "Longest route +2" if is_holder else "Longest route %d" % person.route
-	Paint.text(self, Vector2(16, 107), "%d cards" % person.cards, 29, 700, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
-	Paint.text(self, Vector2(378, 107), holds, 29, 700, Paint.GOLD if is_holder else Paint.CHALK, HORIZONTAL_ALIGNMENT_RIGHT)
-	if _has_phone():
+	var holds := "Longest route %d%s" % [person.route, " +2" if is_holder else ""]
+	Paint.text(self, Vector2(16, 93), "%d card%s" % [person.cards, "" if person.cards == 1 else "s"], 26, 700, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
+	Paint.text(self, Vector2(378, 93), holds, 26, 700, Paint.GOLD if is_holder else Paint.CHALK, HORIZONTAL_ALIGNMENT_RIGHT)
+	var hidden := "Hidden +%d" % person.hiddenPoints
+	Paint.text(self, Vector2(16, 120), hidden if person.hiddenPoints > 0 else "%d action card%s" % [person.actions, "" if person.actions == 1 else "s"], 24, 700,
+		Paint.GOLD if person.hiddenPoints > 0 else Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
+	var is_guard_holder := game.guard_holder == _player()
+	Paint.text(self, Vector2(378, 120), "Largest Guard +2" if is_guard_holder else "Guards %d" % person.guards, 24, 700,
+		Paint.GOLD if is_guard_holder else Paint.CHALK, HORIZONTAL_ALIGNMENT_RIGHT)
+	if _must_name() and _has_phone():
+		for resource in 5:
+			_draw_choice(resource)
+	elif _has_phone():
 		_draw_secret_hand(person)
 	else:
 		for resource in 5:
@@ -261,8 +332,8 @@ func _draw() -> void:
 	elif lines:
 		_draw_lines(lines)
 	else:
-		for index in 3:
-			_draw_cost(index, 304 + index * 42)
+		for index in 4:
+			_draw_cost(index, 300 + index * 35)
 	_draw_buttons()
 
 func _draw_lines(lines: Array, from := 0) -> void:
@@ -291,12 +362,43 @@ func _draw_empty() -> void:
 
 ## Only the number of cards, because the cards are on the phone.
 func _draw_secret_hand(person: Dictionary) -> void:
-	Paint.box(self, Rect2(12, 130, 368, 146), Paint.INK, 12)
+	Paint.box(self, Rect2(12, 136, 368, 140), Paint.INK, 12)
 	var is_away := place in game.away
-	Paint.text(self, Vector2(110, 203), str(person.cards), 104, 900, Paint.CHALK)
-	Paint.text(self, Vector2(280, 180), "phone away" if is_away else "on the phone", 28, 700, Paint.GOLD if is_away else Paint.CHALK)
+	Paint.text(self, Vector2(110, 206), str(person.cards), 104, 900, Paint.CHALK)
+	Paint.text(self, Vector2(280, 184), "phone away" if is_away else "on the phone", 28, 700, Paint.GOLD if is_away else Paint.CHALK)
 	if person.got > 0:
-		Paint.text(self, Vector2(280, 230), "+%d" % person.got, 44, 800, Paint.GOLD)
+		Paint.text(self, Vector2(280, 232), "+%d" % person.got, 44, 800, Paint.GOLD)
+
+## The action cards of an open hand, in place of its resources and the costs.
+func _draw_action_cards() -> void:
+	var kinds := _held_kinds()
+	if kinds.is_empty():
+		Paint.text(self, Vector2(196, 200), "No action cards yet", 31, 700, Paint.CHALK)
+	for index in kinds.size():
+		var kind: int = kinds[index]
+		var row := _action_row(index, kinds.size())
+		var top := row.get_center() - Vector2(row.size.x / 2 - 16, 13)
+		var count: int = _own().actions[kind]
+		var is_playable: bool = _is_turn() and kind in _own().playable
+		Paint.box(self, row, Paint.GOLD if is_playable else Paint.INK, 12)
+		Paint.box(self, row.grow(-3), Paint.INK, 10)
+		var title: String = View.action_cards[kind][0]
+		Paint.text(self, top, title if count == 1 else "%s × %d" % [title, count], 28, 800, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
+		Paint.text(self, top + Vector2(0, 28), View.action_cards[kind][1], 22, 600, Paint.CHALK, HORIZONTAL_ALIGNMENT_LEFT)
+		var state := ""
+		if is_playable:
+			state = "Tap again" if chosen == "play %d" % kind else "Play"
+		elif _is_turn() and kind != HIDDEN_POINT and _own().fresh.count(kind) == count:
+			state = "new"
+		Paint.text(self, top + Vector2(row.size.x - 32, 0), state, 28, 800, Paint.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+
+## A resource that a Seizure can take.
+func _draw_choice(resource: int) -> void:
+	var rect := _card(resource)
+	var ink := Paint.ink_on(Paint.LAND[resource])
+	Paint.box(self, rect, Paint.LAND[resource], 12, Color.WHITE if chosen == "seize %d" % resource else Color.TRANSPARENT)
+	Paint.text(self, rect.position + Vector2(34, 19), View.RESOURCES[resource], 25, 700, ink)
+	Paint.symbol(self, rect.position + Vector2(34, 75), resource, 24, ink)
 
 func _draw_card(resource: int) -> void:
 	var own := _own()
@@ -304,20 +406,20 @@ func _draw_card(resource: int) -> void:
 	var face := Paint.LAND[resource]
 	var count: int = own.hand[resource]
 	var change := _change(resource)
-	var is_picked := change != ""
+	var is_picked := change != "" or chosen == "seize %d" % resource
 	Paint.box(self, rect, face if count > 0 or is_picked else Color(face, 0.35), 12, Color.WHITE if is_picked else Color.TRANSPARENT)
 	var ink := Paint.ink_on(face) if count > 0 else Paint.CHALK
 	Paint.text(self, rect.position + Vector2(34, 19), View.RESOURCES[resource], 25, 700, ink)
 	Paint.symbol(self, rect.position + Vector2(34, 48), resource, 13, ink)
-	Paint.text(self, rect.position + Vector2(34, 87), str(count), 48, 800, ink)
+	Paint.text(self, rect.position + Vector2(34, 84), str(count), 46, 800, ink)
 	if not is_picked and give < 0 and not deal and own.gained[resource] > 0 and not _must_put_back():
 		change = "+%d" % own.gained[resource]
 	if change:
-		var note := Rect2(rect.position + Vector2(6, 109), Vector2(56, 33))
+		var note := Rect2(rect.position + Vector2(6, 104), Vector2(56, 32))
 		Paint.box(self, note, Paint.INK, 10)
 		Paint.text(self, note.get_center(), change, 30, 800, Paint.GOLD)
 	elif _can_trade():
-		Paint.text(self, rect.position + Vector2(34, 126), "%d:1" % _rate(resource), 30, 700, ink)
+		Paint.text(self, rect.position + Vector2(34, 121), "%d:1" % _rate(resource), 30, 700, ink)
 
 func _rate(resource: int) -> int:
 	return game.people[_player()].rates[resource]
@@ -327,23 +429,25 @@ func _change(resource: int) -> String:
 	if deal:
 		var count: int = deal.get[resource] - deal.give[resource]
 		return "%+d" % count if count else ""
-	if back[resource] > 0:
-		return "-%d" % back[resource]
+	if picked[resource] > 0:
+		return "%s%d" % ["+" if _must_take() else "-", picked[resource]]
 	if resource == give:
 		return "-%d" % _rate(resource)
 	return "+1" if resource == take else ""
 
 func _draw_symbol(resource: int, middle: Vector2, shade := Color.WHITE) -> void:
-	Paint.box(self, Rect2(middle - Vector2(16, 16), Vector2(32, 32)), Paint.LAND[resource] * shade, 6)
+	Paint.box(self, Rect2(middle - Vector2(15, 15), Vector2(30, 30)), Paint.LAND[resource] * shade, 6)
 	Paint.symbol(self, middle, resource, 10, Paint.ink_on(Paint.LAND[resource]) * shade)
 
+## The costs of the pieces, and then of an action card.
 func _draw_cost(index: int, y: float) -> void:
-	var kind: String = View.KINDS[index]
-	var left: int = game.people[_player()].left[index]
+	var is_piece := index < 3
+	var kind: String = View.KINDS[index] if is_piece else "action"
+	var left: int = game.people[_player()].left[index] if is_piece else game.stack
 	# Whether a secret hand can pay is not for the table.
 	var can_build: bool = left > 0 if _has_phone() else _own().affords[index]
 	var shade := Color.WHITE if can_build else Color(Color.WHITE, 0.75)
-	Paint.text(self, Vector2(16, y), kind.capitalize(), 29, 700, Paint.CHALK * shade, HORIZONTAL_ALIGNMENT_LEFT)
+	Paint.text(self, Vector2(16, y), kind.capitalize() if is_piece else "Card", 28, 700, Paint.CHALK * shade, HORIZONTAL_ALIGNMENT_LEFT)
 	var x := 146.0
 	for resource in 5:
 		for card in View.costs[kind][resource]:
@@ -398,7 +502,11 @@ func _lines() -> Array:
 	if _must_put_back():
 		if _has_phone():
 			return ["Put back %d cards," % _owed(), "on your phone."]
-		return ["Put back %d cards." % _owed(), "Tap the cards to give up.", "%d of %d chosen" % [_count(back), _owed()]]
+		return ["Put back %d cards." % _owed(), "Tap the cards to give up.", "%d of %d chosen" % [_count(picked), _owed()]]
+	if _must_take():
+		return ["Take %d, on your phone." % _wanted()] if _has_phone() else ["Tap the cards you want.", "%d of %d chosen" % [_count(picked), _wanted()]]
+	if _must_name():
+		return ["Tap again to take all %s." % View.RESOURCES[chosen.get_slice(" ", 1).to_int()]] if chosen else ["Take all cards of one", "resource from everybody."]
 	if _is_asked():
 		var answer := game.answer_of(_player())
 		if answer:

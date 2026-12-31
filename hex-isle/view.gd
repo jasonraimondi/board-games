@@ -16,6 +16,8 @@ static var corner_spots: Array[Vector2i] = []
 ## The two corners of each edge.
 static var edges := []
 static var costs := {}
+## The title of each action card, and what it does.
+static var action_cards := []
 
 var is_playing := false
 ## The places with a player, clockwise from the upper left. The index is the player's number.
@@ -47,6 +49,17 @@ var dice := []
 var waiting := []
 var victims := []
 var holder := NOBODY
+var guard_holder := NOBODY
+## How many action cards nobody has bought yet.
+var stack := 0
+## The action card of this turn, or -1, and whether it is still being carried out.
+var played := -1
+var is_acting := false
+var free_paths := 0
+## How many cards a Bounty takes now.
+var bounty := 0
+## The resource that a Seizure of this turn took, or -1.
+var seized := -1
 ## What everybody may know of each player.
 var people := []
 ## The hand of each player and what can be done with it, or null for a secret hand.
@@ -61,6 +74,7 @@ static func learn(layout: String) -> void:
 	corner_spots.assign(found.corners.map(func(spot): return Vector2i(spot[0], spot[1])))
 	edges = found.edges
 	costs = found.costs
+	action_cards = found.actions
 
 ## JSON knows only floats, and an array does not find an int among them.
 static func whole(value: Variant) -> Variant:
