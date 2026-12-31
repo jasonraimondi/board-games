@@ -22,6 +22,7 @@ func _init() -> void:
 	_bad_files()
 	_crash()
 	_in_hand()
+	_held_from_a_place_that_is_taken()
 	_older_file()
 	_tables_with_every_kind()
 	_table_before_the_moving_pieces()
@@ -196,6 +197,34 @@ func _in_hand() -> void:
 	hands.carry(2, Vector2(4, 0.5))
 	hands.up(2, Vector2(4, 0.5))
 	check.same(_seen(_again(hands)).trains.keys(), [2], "and so is one whose place another train has taken")
+
+## A car or a boat keeps no place on the table while it is in a hand, so its old one can be taken.
+func _held_from_a_place_that_is_taken() -> void:
+	for it in [["car", true], ["boat", false]]:
+		for taken_by in ["", "tree", "straight"]:
+			var hands := Hands.new()
+			for x in 6:
+				if it[1]:
+					hands.layout.join_street(Vector2i(x, 0), 0)
+				else:
+					hands.layout.put("water", Vector2i(x, 0), 0)
+			var id: int = hands.layout.put(it[0], Vector2i(3, 0), 0)
+			var at: Vector2 = (hands.layout.cars[id].place().origin if it[1] else hands.layout.boats[id].at)
+			hands.down(1, at, Vector2(-9, -9), false)
+			hands.hold(1, at)
+			hands.move(1, Vector2(3.5, 6.5))
+			check.same(hands.held.size(), 1, "a finger holds a %s" % it[0])
+			var cell: Vector2i = hands.held[1].piece.cell
+			hands.erase(hands.layout.street_at(cell) if it[1] else hands.layout.water_at(cell))
+			if taken_by:
+				check.yes(hands.layout.put(taken_by, cell, 0) > 0, "a %s lies where the %s was" % [taken_by, it[0]])
+			var others := hands.layout.pieces.duplicate(true)
+			var again := Saved.from_text(Saved.to_text(hands))
+			check.yes(again != null, "a table with a %s in a hand loads, with '%s' in its old place" % [it[0], taken_by])
+			if again:
+				check.same([again.layout.pieces.has(id), others.keys().filter(func(other): return again.layout.pieces.get(other, {}).get("cell") != others[other].cell)], [true, []], "the %s is there too, and all others lie as they did" % it[0])
+			hands.cancel(1)
+			check.same(hands.layout.pieces.values().filter(func(piece): return piece.kind == it[0]).size(), 1, "a %s does not vanish if Board loses the finger, with '%s' in its old place" % [it[0], taken_by])
 
 ## Written by the game before it had bends, with trains that ride either way and one that is loose.
 func _older_file() -> void:

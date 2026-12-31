@@ -566,6 +566,9 @@ func lay(piece: Dictionary, id := _last_id + 1) -> int:
 		_put("car", piece.cell, piece.turn, id, 0)
 		park(id)
 		return id
+	# A car from a road keeps no place while it is in a hand.
+	if piece.kind == "car" and not fits("car", piece.cell, piece.turn):
+		piece.cell = _nearest_cell(Vector2(piece.cell) + Vector2(0.5, 0.5), func(cell): return not street_at(cell) and fits("car", cell, piece.turn), INF)
 	if piece.kind == "boat" and not fits("boat", piece.cell, piece.turn):
 		_start_boat(id, piece.cell, piece.turn)
 		var sea := nearest_sea(boats[id].at, id)

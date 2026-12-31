@@ -35,9 +35,10 @@ static func write(hands: Hands) -> void:
 ## What is in a hand counts as lying in its old place.
 static func to_text(hands: Hands) -> String:
 	var pieces := hands.layout.pieces.duplicate()
-	for it in hands.held.values():
-		if it.id:
-			pieces[it.id] = it.piece
+	var in_hands := hands.held.values().filter(func(it): return it.id)
+	# The old place of a car can be taken by now. Then it lies beside all others, so it comes after them.
+	for it in in_hands.filter(func(it): return it.piece.kind != "car") + in_hands.filter(func(it): return it.piece.kind == "car"):
+		pieces[it.id] = it.piece
 	var taken := {}
 	var trains: Array = hands.trains.all + hands.trains.loose
 	# Where trains can crash, two of them can share a piece.
@@ -144,6 +145,8 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 		return _start_car(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	if found.kind == "boat" and hands.layout.water_at(Vector2i(cell[0], cell[1])):
 		return _launch(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
+	if found.kind in ["car", "boat"]:
+		return hands.layout.lay({"kind": found.kind, "cell": Vector2i(cell[0], cell[1]), "turn": numbers[1]}, numbers[0]) > 0
 	var id := hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0])
 	if id and found.get("alternates", false):
 		hands.layout.pieces[id].alternates = true
