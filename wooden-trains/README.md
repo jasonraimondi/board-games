@@ -158,7 +158,7 @@ The parts move in the vertex shader `wood.gdshader`, so the game does no work fo
 
 ## Trains that meet
 
-At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, it does not go back, but follows. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
+At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, it does not go back, but follows. If someone takes the train in its way off the track, it drives on at once. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
 
 **At a switch that alternates** (yellow button), with crashes off, a train goes on forward if it can:
 

@@ -122,6 +122,11 @@ func _init() -> void:
 	_many_trains()
 	_trains_keep_coming()
 	_beside_other_pieces()
+	_waiter_thrown_away()
+	_blocker_thrown_away()
+	_both_wait_and_one_is_thrown_away()
+	_stopped_behind_one_thrown_away()
+	_track_thrown_away()
 	_nothing_is_kept()
 	tables.map(func(hands): hands.trains.clear())
 	check.finish(self, "Passing")
@@ -472,6 +477,120 @@ func _trains_keep_coming() -> void:
 		still.append(snappedf(watch.longest_still, 0.1))
 		check.yes(watch.gone[waiting] > 20, "a train that waits while others keep coming goes back after a while, found %.1f cells" % watch.gone[waiting])
 	check.yes(still.max() < Feel.SWITCH_PATIENCE + 10, "and none waits much longer than its patience, found %s" % [still])
+
+## A finger drags the train to a trash bin. Returns what is left of it in memory.
+func _throw_train(hands: Hands, train: Trains.Train) -> WeakRef:
+	var at := hands.trains.cars(train)[0].origin
+	hands.down(1, at, at, false)
+	hands.move(1, at + Vector2(0, 3))
+	check.yes(hands.carried.has(1) and hands.carried[1].train == train, "a finger lifts the train")
+	hands.throw_away(1)
+	return weakref(train)
+
+func _throw_piece(hands: Hands, id: int) -> void:
+	var at := hands.layout.spot(id, hands.layout.length(id) / 2).origin
+	hands.down(1, at, Vector2(500, 500), false)
+	hands.hold(1, at)
+	check.yes(hands.held.has(1) and hands.held[1].id == id, "a finger lifts the piece")
+	hands.throw_away(1)
+
+## Whether trains wait only for trains on the track, and only those have claimed any of it.
+func _is_tidy(hands: Hands) -> bool:
+	var trains := hands.trains
+	return trains.all.all(func(train): return train.held_by == null or train.held_by in trains.all) and hands.layout.busy.values().all(func(train): return train in trains.all)
+
+## Two trains before a Y, the second of which waits in its branch for the first.
+func _one_waits() -> Array:
+	var hands := _star("switch_y", 60)
+	var first := _send(hands, _end(hands, FIRST, 1), 1, 15)
+	var second := _send(hands, _end(hands, FIRST, 2), 4, 2)
+	check.yes(_run(Watch.new(hands), 10, func(): return second.held_by == first and second.is_at_switch), "one train waits at a switch for another")
+	return [hands, first, second]
+
+func _waiter_thrown_away() -> void:
+	var made := _one_waits()
+	var hands: Hands = made[0]
+	var first: Trains.Train = made[1]
+	var gone := _throw_train(hands, made[2])
+	made.clear()
+	check.same([gone.get_ref(), _is_tidy(hands)], [null, true], "nothing is left of a waiting train that is thrown away")
+	var watch := Watch.new(hands)
+	var is_out := _run(watch, 60, func(): return _wests(hands, first).max() < -1)
+	check.same([is_out, watch.turns[first], _is_clean(watch)], [true, 0, [0, 0]], "and the other one drives on")
+
+func _blocker_thrown_away() -> void:
+	var made := _one_waits()
+	var hands: Hands = made[0]
+	var second: Trains.Train = made[2]
+	var gone := _throw_train(hands, made[1])
+	made.clear()
+	check.same([gone.get_ref(), _is_tidy(hands)], [null, true], "nothing is left of a train that another one waits for")
+	var watch := Watch.new(hands)
+	var moves := _run(watch, 0.5, func(): return second.speed > 0)
+	var is_out := _run(watch, 20, func(): return _wests(hands, second).max() < -1)
+	check.same([moves, is_out, watch.turns[second], _is_clean(watch)], [true, true, 0, [0, 0]], "and that one drives on at once, its own way")
+
+	# Also where there is no switch, instead of going back.
+	var line := _star("switch_y", 30)
+	var parked := _send(line, _end(line, FIRST), 10, 1, 2, false)
+	var behind := _send(line, _end(line, FIRST), 3, 1)
+	behind.way = -behind.way
+	check.yes(_run(Watch.new(line), 20, func(): return behind.held_by == parked), "a train waits behind one that is parked on a line")
+	_throw_train(line, parked)
+	var before: float = _wests(line, behind).min()
+	_run(Watch.new(line), 5)
+	var after: float = _wests(line, behind).min()
+	check.yes(after < before - 5, "and drives on once that one is gone, from %.1f to %.1f" % [before, after])
+
+func _both_wait_and_one_is_thrown_away() -> void:
+	for number in 2:
+		var hands := _table(4)
+		var pair := [_send(hands, _end(hands, FIRST), 1, 15), _send(hands, _end(hands, SECOND), 1, 15)]
+		check.yes(_run(Watch.new(hands), 10, func(): return pair[0].held_by == pair[1] and pair[1].held_by == pair[0]), "two trains wait for each other")
+		var other: Trains.Train = pair[1 - number]
+		var gone := _throw_train(hands, pair[number])
+		pair.clear()
+		check.same([gone.get_ref(), _is_tidy(hands)], [null, true], "nothing is left of train %d" % number)
+		var watch := Watch.new(hands)
+		var is_over := _run(watch, 60, func(): return _wests(hands, other).max() < 38 if number == 0 else _wests(hands, other).min() > 52)
+		check.same([is_over, watch.turns[other], _is_clean(watch)], [true, 0, [0, 0]], "and the other one goes through the loop without going back")
+
+## Someone taps the waiting train too.
+func _stopped_behind_one_thrown_away() -> void:
+	var made := _one_waits()
+	var hands: Hands = made[0]
+	var second: Trains.Train = made[2]
+	second.goes = false
+	_run(Watch.new(hands), 1)
+	var gone := _throw_train(hands, made[1])
+	made.clear()
+	check.same([gone.get_ref(), _is_tidy(hands)], [null, true], "a train that was stopped while it waited keeps nothing of the other one")
+	second.goes = true
+	var watch := Watch.new(hands)
+	check.same([_run(watch, 20, func(): return _wests(hands, second).max() < -1), watch.turns[second]], [true, 0], "and drives on when it is started")
+
+func _track_thrown_away() -> void:
+	# The switch before which one of two trains waits for the other.
+	var hands := _table(4)
+	var east := _send(hands, _end(hands, FIRST), 1, 15)
+	var west := _send(hands, _end(hands, SECOND), 1, 15)
+	check.yes(_run(Watch.new(hands), 10, func(): return east.held_by == west and west.held_by == east), "two trains wait for each other")
+	_throw_piece(hands, FIRST)
+	check.same([hands.trains.all, _is_tidy(hands)], [[east, west], true], "the switch goes and both trains stay")
+	var watch := Watch.new(hands)
+	_run(watch, 60)
+	check.same([watch.gone.values().min() > 15, watch.longest_still < Feel.SWITCH_PATIENCE, _is_clean(watch), _is_tidy(hands)], [true, true, [0, 0], true], "and both drive again, gone %s, still %.1f" % [watch.gone.values(), watch.longest_still])
+	# What lies below the train that another one waits for, and below the one that waits.
+	for number in [1, 2]:
+		var made := _one_waits()
+		hands = made[0]
+		var fallen: Trains.Train = made[number]
+		var other: Trains.Train = made[3 - number]
+		_throw_piece(hands, fallen.track.back().x)
+		check.same([hands.trains.all, hands.trains.loose, _is_tidy(hands), fallen.held_by], [[other], [fallen], true, null], "a train without its track waits for nobody, and nobody for it")
+		watch = Watch.new(hands)
+		_run(watch, 40)
+		check.same([watch.gone[other] > 15, _is_clean(watch), watch.longest_still < Feel.SWITCH_PATIENCE, _is_tidy(hands)], [true, [0, 0], true, true], "and the other one drives, still %.1f, gone %.1f" % [watch.longest_still, watch.gone[other]])
 
 ## Forty minutes of play, in which someone takes a train away every five seconds and puts another down.
 func _nothing_is_kept() -> void:

@@ -3,6 +3,7 @@ extends SceneTree
 ## The shepherd in long games: she visits the people near her, stretches down to play, a heart pops up over her, and nothing that happens
 ## at the same time gets in the way.
 
+const Bins := preload("res://bins.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
@@ -50,7 +51,7 @@ func _run() -> void:
 	Saved.path = "user://visits-test.json"
 	Sound.path = "user://visits-test.cfg"
 	board.bound = true
-	for test in [_drawn, _heart_in_every_size, _lifted, _erased, _touched, _shown, _saved, _track_on_top, _person_lifted]:
+	for test in [_drawn, _heart_in_every_size, _lifted, _thrown_away, _thrown_away_while_she_woofs, _erased, _touched, _shown, _saved, _track_on_top, _person_lifted]:
 		_forget()
 		main = load("res://main.tscn").instantiate()
 		main.now = func(): return clock
@@ -389,6 +390,56 @@ func _lifted() -> void:
 			_frame()
 			plays = plays or her.bow == 1
 		check.yes(plays, "and then she visits the girl again")
+
+func _throw(at: Vector2) -> void:
+	var finger := _down(_seen(at))
+	_wait(Feel.HOLD_TIME + 100)
+	_touch(MOVED, finger, Bins.PLACES[0].get_center())
+	check.same([main.hands.over_bin.size(), main.view._heart.visible], [1, false], "she is above a bin without a heart")
+	_touch(ENDED, finger, Bins.PLACES[0].get_center())
+
+func _thrown_away() -> void:
+	for phase in PHASES:
+		var her := _wait_for(phase)
+		_throw(her.at)
+		check.same([_her(main.hands), main.hands.is_out("shepherd"), main.hands.visits.partner, main.view._heart.visible], [null, false, null, false], "while she %s, she is thrown away" % phase)
+		var girl: Layout.Walker = main.hands.layout.walkers[main.hands.layout.find("girl")]
+		var from := girl.at
+		var walks := false
+		for i in 1000:
+			_frame()
+			walks = walks or girl.at != from
+		check.same([walks, main.view._heart.visible, Saved.read().layout.pieces.size()], [true, false, 1], "the girl walks on alone, also in the file")
+		main.hands.take_back()
+		_frame()
+		check.yes(main.hands.is_out("shepherd") and _her(main.hands).bow == 0, "and the arrow brings the shepherd back upright")
+		var plays := false
+		for i in 1500:
+			_frame()
+			plays = plays or _her(main.hands).bow == 1
+		check.yes(plays, "to visit the girl again")
+
+func _thrown_away_while_she_woofs() -> void:
+	main._press("clear")
+	main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
+	var her := _put(main.hands, "shepherd", 7, 5)
+	for cell in [[6, 4], [8, 4], [6, 6], [8, 6]]:
+		_put(main.hands, "sheep", cell[0], cell[1])
+	_frame()
+	main.hands.woofs._rest = 0.2
+	var finger := _down(_seen(her.at))
+	var before: int = main.hands.woofs.count
+	for i in 60:
+		if main.hands.woofs.count == before:
+			_frame()
+	check.same([main.hands.woofs.count, main.hands.woofs._alarmed.size() > 0], [before + 1, true], "she woofs below the finger that is about to lift her")
+	_touch(MOVED, finger, Bins.PLACES[1].get_center())
+	_touch(ENDED, finger, Bins.PLACES[1].get_center())
+	check.same([_her(main.hands), main.hands.is_out("shepherd")], [null, false], "and goes into the bin")
+	_wait(3000)
+	check.same([main.hands.woofs._alarmed, main.hands.layout.walkers.size()], [[], 4], "the sheep walk away as after any woof")
+	_wait(roundi(Feel.WOOF_MOST * 1000) + 1000)
+	check.same(main.hands.woofs.count, before + 1, "and nobody woofs any more")
 
 func _erased() -> void:
 	for phase in PHASES:

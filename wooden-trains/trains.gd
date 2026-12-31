@@ -170,6 +170,11 @@ func remove(train: Train) -> void:
 	train.turns = false
 	train.ahead.clear()
 	_forget_wait(train)
+	# One that waited for this train goes on, and does not keep it in memory.
+	for other in all:
+		if other.held_by == train:
+			other.waits = 0
+			_forget_wait(other)
 	_let_go(train)
 	if crashes:
 		_claim_anew()
