@@ -61,6 +61,8 @@ func _open() -> void:
 		_move(finger, _seen(place))
 		_up(finger, _seen(place))
 	check.same([main.hands.layout.open_ends().size(), main.hands.trains.all.size()], [2, 2], "the table is ready")
+	for color in 2:
+		main.hands.trains.all[color].color = color
 	_train(0).goes = true
 	_wait(200)
 
@@ -598,6 +600,7 @@ func _in_hands_when_hidden() -> void:
 		if what == "piece":
 			var touch: int = main.places.keys()[0]
 			main.hands.cancel(touch)
+			main.box_taps.erase(touch)
 			main.hands._pick_up(touch, 900, Vector2(60.5, 60.5))
 		_move(finger, Vector2(700, 300))
 		check.same(main.hands.held.size() + main.hands.carried.size(), 1, "a finger holds the %s" % what)

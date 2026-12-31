@@ -140,6 +140,23 @@ When crashes are turned off while two trains share a piece of track, the first o
 
 The code is in `trains.gd`. A saved table with `"shared": true` has trains that share a piece.
 
+## Engines and wagons
+
+**To choose an engine**, tap the train in a box: it becomes the next kind, as the ring with an arrow says. Drag it out to use it. Each side of the table chooses for itself, and a finger that moves more than 15 pixels takes the train instead of choosing.
+
+| Engine | What it looks like | Its usual wagons |
+|---|---|---|
+| Steam engine | A round boiler with a black funnel | Boxes, lighter by turns |
+| Diesel | Long and flat, with a low nose and small puffs of smoke | Coaches with a cream roof |
+| Tank engine | Short, with a high cream cab and water tanks at its sides | Logs and tankers by turns |
+| Red express | Scarlet and black with gold trim | A tender with coal, then dark red coaches with warm windows |
+
+**To mix wagons**, tap the picture of the train between minus and plus in its menu: the last wagon, in the yellow frame, becomes the next of the six kinds. Plus then hangs on one more of the same kind.
+
+**Color and kind:** the color says which train it is, for its button, its horn and its bell. Every engine can have every color, and the button shows its shape. The red express is always scarlet and shows the color of its train on the roofs. Red goes to other engines only when no other color is left, so an express gets it as long as it is free, and the first other train is blue.
+
+A table from before there were kinds loads as it was. In a file, a train has `engine` if it is no steam engine, and `kinds` if someone chose a wagon. What the boxes offer is not saved. `stock.gd` has the kinds, their usual wagons and their meshes; the paint of the express is in `SCARLET`, `MAROON` and `mark()`. To add a kind, add it to the numbers, names and meshes there, and its picture to `follow.gd`.
+
 ## Following a train, and its menu
 
 Every train on the track has a button in its color at the side of the screen. A tap on it selects the train: the screen keeps its engine in the middle, however long the train is and also when the engine pushes, a pinch zooms, and its menu is at the bottom.
@@ -148,7 +165,7 @@ Every train on the track has a button in its color at the side of the screen. A 
 |---|---|
 | The train between two arrows | Sends the train the other way. The green arrow is at the end that goes ahead. A train that drives brakes first, and one that stands stays there and starts in the new direction. Nothing turns around: the engine pushes the wagons. |
 | Lever | Four steps: stop, slow, normal and fast. The knob and the color show the step. A tap on a step sets it at once, and a finger can slide along. |
-| Minus and plus | Take the last wagon off, or hang one more on the end, none to 15. The picture between them shows how many there are, in rows of five. Plus is pale while there is no free track behind the train for one more. |
+| Minus and plus | Take the last wagon off, or hang one more on the end, none to 15. The picture between them shows how many there are and of which kind, in rows of five. A tap on it changes the kind of the last one. Plus is pale while there is no free track behind the train for one more. |
 | Horn | Blows a steam whistle, once short and once long |
 | Bell | Rings four times |
 | Cross | Deselects the train and closes the menu |
@@ -167,7 +184,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 ## The wooden look
 
-`shapes.gd` makes all meshes in code, and `wood.gdshader` and `floor.gdshader` draw them with the one grain picture `grain.png`, which `make_grain.gd` makes. The train that a saved table calls `orange` is yellow.
+`shapes.gd`, `scenery.gd` and `stock.gd` make all meshes in code, and `wood.gdshader` and `floor.gdshader` draw them with the one grain picture `grain.png`, which `make_grain.gd` makes. The train that a saved table calls `orange` is yellow.
 
 ## Sound
 
@@ -176,6 +193,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns its button, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away, or a piece is erased | a knock |
 | A wagon is hung on, or taken off | a click, or a knock |
+| A tap chooses an engine in a box, or the kind of a wagon | a click |
 | A tap or the lever starts a train | a short wooden whistle |
 | A finger comes down on the horn | a steam whistle with three tones at once, a short blow and a long one, 2.2 seconds |
 | A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
@@ -200,7 +218,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these came, its numbers are not to be compared with older ones. The last row follows a train, so that the whole floor moves in every frame.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, two with each engine, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these and the engines came, its numbers are not to be compared with older ones. The last row follows a train, so that the whole floor moves in every frame.
 
 ## Build on this Mac
 

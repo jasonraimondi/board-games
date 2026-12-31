@@ -753,7 +753,7 @@ func _saved() -> void:
 	hands.trains.free_piece(falls.track[0].x)
 	var text := Saved.to_text(hands)
 	var again := Saved.from_text(text)
-	check.same((again.trains.all + again.trains.loose).map(func(train): return [train.color, train.wagons, train.pace, again.trains.cars(train).size()]), [[0, 5, 3, 6], [1, 0, 1, 1], [2, 15, 2, 16], [3, 3, 1, 4]], "a saved table keeps the wagons and the step of every train")
+	check.same((again.trains.all + again.trains.loose).map(func(train): return [train.color, train.wagons, train.pace, again.trains.cars(train).size()]), [[1, 5, 3, 6], [2, 0, 1, 1], [3, 15, 2, 16], [4, 3, 1, 4]], "a saved table keeps the wagons and the step of every train")
 	check.same(Saved.to_text(again).length(), text.length(), "and is saved again as it was")
 	for bad in [['"pace":"fast"', '"pace":"stop"'], ['"pace":"fast"', '"pace":"flying"'], ['"pace":"fast"', '"pace":3'], ['"wagons":15', '"wagons":16'], ['"wagons":5', '"wagons":-1'], ['"wagons":5', '"wagons":"many"'], ['"wagons":3', '"wagons":2']]:
 		check.same([text.contains(bad[0]), Saved.from_text(text.replace(bad[0], bad[1]))], [true, null], "%s is on no table" % bad[1])
@@ -809,7 +809,7 @@ func _menu() -> void:
 	var buttons: Dictionary = main.Follow.MENU_BUTTONS
 	main._press_follow(0)
 	_wait(1000)
-	check.same(main.shown_menu, {"heads": 1, "step": 0, "pace": 2, "wagons": 2, "has room": true}, "the menu shows a train that stands")
+	check.same(main.shown_menu, {"heads": 1, "step": 0, "pace": 2, "wagons": 2, "kinds": [4, 4], "has room": true}, "the menu shows a train that stands")
 	for step in [3, 1, 0, 2]:
 		_tap(buttons["pace %d" % step].get_center())
 		_wait(1500)

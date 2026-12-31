@@ -654,13 +654,20 @@ static func _on(spot: Transform2D, corner: Vector2) -> Vector3:
 	var place := spot.origin + spot.y * corner.x - Vector2(0.5, 0.5)
 	return Vector3(place.x, corner.y, place.y)
 
+## The color of an engine under its boiler.
+static func below(color: Color) -> Color:
+	return color.darkened(0.2)
+
 static func engine(color: Color) -> ArrayMesh:
+	return engine_shape(color)._finish()
+
+static func engine_shape(color: Color) -> RefCounted:
 	var shape := new()
 	shape._wheels()
 	shape._moves(ROCK, Vector3(0, 0.1, 0))
 	shape._holder(-0.415)
 	shape._coat = WORN
-	shape._box(Vector3(-0.02, 0.2, 0), Vector3(0.76, 0.1, 0.25), color.darkened(0.2))
+	shape._box(Vector3(-0.02, 0.2, 0), Vector3(0.76, 0.1, 0.25), below(color))
 	shape._box(Vector3(-0.23, 0.41, 0), Vector3(0.28, 0.36, 0.28), color)
 	shape._box(Vector3(-0.23, 0.61, 0), Vector3(0.38, 0.07, 0.38), color, 0.03)
 	shape._coat = PAINT
@@ -674,9 +681,12 @@ static func engine(color: Color) -> ArrayMesh:
 	shape._box(Vector3(-0.371, 0.46, 0), Vector3(0.004, 0.13, 0.16), DARK, 0)
 	shape._coat = BARE
 	shape._turned([Vector2(0, 0.41), Vector2(0.045, 0.405), Vector2(0.075, 0.385), Vector2(0.08, 0.35)], Transform3D(ALONG, Vector3(0, 0.37, 0)), WOOD)
-	return shape._finish()
+	return shape
 
 static func wagon(color: Color) -> ArrayMesh:
+	return wagon_shape(color)._finish()
+
+static func wagon_shape(color: Color) -> RefCounted:
 	var shape := new()
 	shape._wheels()
 	shape._moves(ROCK, Vector3(0, 0.1, 0))
@@ -692,7 +702,7 @@ static func wagon(color: Color) -> ArrayMesh:
 	shape._coat = WORN
 	shape._box(Vector3(0, 0.38, 0), Vector3(0.72, 0.28, 0.3), color)
 	shape._box(Vector3(0, 0.53, 0), Vector3(0.75, 0.06, 0.34), color)
-	return shape._finish()
+	return shape
 
 static func tree() -> ArrayMesh:
 	var shape := new()
@@ -875,6 +885,16 @@ func _three(a: int, b: int, c: int) -> void:
 
 func _quad(corners: Array, normal: Vector3, color: Color) -> void:
 	_four(corners.map(func(corner): return _point(corner, normal, color, _on_wood(corner, normal))))
+
+## The same shape in other colors, by the old color. It costs much less than a new shape.
+func painted_anew(colors: Dictionary) -> ArrayMesh:
+	var before := _colors.duplicate()
+	for i in _colors.size():
+		if colors.has(before[i]):
+			_colors[i] = colors[before[i]]
+	var mesh := _finish()
+	_colors = before
+	return mesh
 
 func _finish() -> ArrayMesh:
 	var arrays := []

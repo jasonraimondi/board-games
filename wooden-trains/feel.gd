@@ -149,6 +149,7 @@ const SAILS_TIME := 7.0
 ## An engine gives a puff of smoke each time it has gone this far, and a house one in this time. The sizes are half of their width.
 const PUFF_STEP := 0.5
 const PUFF_SIZE := 0.17
+const DIESEL_PUFF_SIZE := 0.08
 const CHIMNEY_TIME := 0.8
 const CHIMNEY_SIZE := 0.13
 ## The lamps of a level crossing blink if a train will be there within this time, looked up this often.

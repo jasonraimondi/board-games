@@ -185,7 +185,7 @@ func floor_moved(finger: int, at: Vector2) -> void:
 func carry(finger: int, at: Vector2, box := 0) -> void:
 	cancel(finger)
 	if has_train_in_box():
-		carried[finger] = {"at": at, "color": next_color(), "new": train_in_box(box)}
+		carried[finger] = {"at": at, "color": next_color(offered[box]), "new": train_in_box(box)}
 
 ## A new train as the box at this side shows it.
 func train_in_box(box: int) -> Trains.Train:
@@ -204,10 +204,10 @@ func train_landing(finger: int) -> Trains.Train:
 func has_train_in_box() -> bool:
 	return next_color() >= 0
 
-## The color of the train in the boxes, or -1 if they are empty.
-func next_color() -> int:
+## The color of a new train with this engine, or -1 if the boxes are empty. Red is the best color for the express, so others get it last.
+func next_color(engine := Trains.Stock.STEAM) -> int:
 	var in_use := (trains.all + trains.loose + carried.values()).map(func(train): return train.color)
-	for color in Trains.MOST:
+	for color in range(Trains.MOST) if engine == Trains.Stock.EXPRESS else range(1, Trains.MOST) + [0]:
 		if color not in in_use:
 			return color
 	return -1

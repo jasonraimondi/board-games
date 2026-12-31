@@ -12,7 +12,7 @@ const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
 const FRAME := 16
-const RED := Vector2(64, 348)
+const BLUE := Vector2(64, 252)
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
@@ -338,7 +338,7 @@ func _while_following() -> void:
 	_line(3, 13)
 	main.hands.layout.put("tree", Vector2i(8, 7), 0)
 	_bring_train(Vector2(7.5, 5.5))
-	_tap(RED)
+	_tap(BLUE)
 	_wait(1000)
 	var train: RefCounted = main.follow.train
 	check.yes(train != null, "the screen follows a train")
@@ -353,7 +353,7 @@ func _while_following() -> void:
 	var view := _view()
 	_touch(MOVED, finger, from + Vector2(300, 0))
 	check.yes(_view() != view, "and the floor goes along")
-	_tap(RED)
+	_tap(BLUE)
 	_wait(1000)
 	_touch(MOVED, finger, from + Vector2(500, 0))
 	check.same(main.follow.train, train, "the same finger does not fight a camera that is called back")

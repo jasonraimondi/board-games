@@ -112,7 +112,7 @@ func _track_under_a_train() -> void:
 	hands.hold(1, Vector2(10.5, 0.5))
 	check.same([hands.trains.all, hands.trains.loose, hands.held.size()], [[runs] as Array[Trains.Train], [train] as Array[Trains.Train], 1], "track that is lifted from under a train leaves it loose")
 	hands.trains.advance(1.0)
-	check.same([hands.trains.cars(train), hands.next_color()], [stood, 2], "it stands where it was and is not in the box")
+	check.same([hands.trains.cars(train), hands.next_color()], [stood, 3], "it stands where it was and is not in the box")
 	hands.cancel(1)
 	check.same(_lying(hands), whole, "the piece returns below it")
 	runs.goes = true
@@ -127,9 +127,9 @@ func _track_under_a_train() -> void:
 	runs.goes = false
 	hands.down(1, stood[0].origin)
 	hands.move(1, Vector2(15, 0.6))
-	check.same([hands.trains.loose.size(), hands.carried[1].color], [0, 0], "a drag lifts it")
+	check.same([hands.trains.loose.size(), hands.carried[1].color], [0, 1], "a drag lifts it")
 	hands.up(1, Vector2(15, 0.6))
-	check.same([hands.trains.all.size(), hands.trains.all[1].color, hands.trains.loose.size()], [2, 0, 0], "and brings it back onto track")
+	check.same([hands.trains.all.size(), hands.trains.all[1].color, hands.trains.loose.size()], [2, 1, 0], "and brings it back onto track")
 	hands = Hands.new()
 	_line(hands, 0, 0, 12)
 	hands.carry(1, Vector2(3, 0.5))

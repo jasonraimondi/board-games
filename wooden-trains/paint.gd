@@ -117,9 +117,9 @@ static func _key(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
 	box(item, rect.grow(-4) if is_held else rect, DARK.lightened(0.15) if is_held else DARK)
 
 ## A ring with an arrow: a tap here gives the next one.
-static func next_sign(item: CanvasItem, middle: Vector2) -> void:
+static func next_sign(item: CanvasItem, middle: Vector2, ink := CHALK) -> void:
 	item.draw_circle(middle, 22, DARK, true, -1, true)
-	item.draw_arc(middle, 11, -PI * 0.2, PI * 1.35, 24, CHALK, 5, true)
+	item.draw_arc(middle, 11, -PI * 0.2, PI * 1.35, 24, ink, 5, true)
 	var end := Vector2.from_angle(PI * 1.35)
 	var ahead := end.orthogonal() * -1
-	item.draw_colored_polygon([middle + end * 11 + ahead * 13, middle + end * 20, middle + end * 2], CHALK)
+	item.draw_colored_polygon([middle + end * 11 + ahead * 12, middle + end * 18, middle + end * 4], ink)

@@ -39,7 +39,7 @@ class Train:
 	var wagons := 2
 	## As numbered in Stock.
 	var engine := Stock.STEAM
-	## The kinds of the first wagons, if they are not the usual ones behind this engine.
+	## The kinds of all its wagons, or empty while they are the usual ones behind this engine.
 	var kinds: Array[int] = []
 	## The step of the lever at which it goes, or went before it stopped.
 	var pace := 2
@@ -59,7 +59,7 @@ class Train:
 	func kind(car: int) -> int:
 		if car == 0:
 			return engine
-		return kinds[car - 1] if car <= kinds.size() else Stock.usual(engine, car - 1)
+		return kinds[car - 1] if kinds else Stock.usual(engine, car - 1)
 
 	## The way that it goes, or will go once it has braked.
 	func heads() -> int:
@@ -188,6 +188,8 @@ func add_wagon(train: Train) -> void:
 			train.came[entry.x] = -1
 		train.track = track
 		train.wagons += 1
+		if train.kinds:
+			train.kinds.append(train.kinds.back())
 		_claim_track(train)
 
 func take_wagon(train: Train) -> void:
@@ -195,6 +197,13 @@ func take_wagon(train: Train) -> void:
 		train.wagons -= 1
 		train.kinds = train.kinds.slice(0, train.wagons)
 		_leave_behind(train)
+
+## The last wagon becomes one of the next kind. From then on, a new wagon is like the last one.
+func change_wagon(train: Train) -> void:
+	if train.wagons:
+		if not train.kinds:
+			train.kinds.assign(range(train.wagons).map(func(i): return train.kind(i + 1)))
+		train.kinds[-1] = Stock.next_wagon(train.kinds[-1])
 
 func _turn_if_still(train: Train) -> void:
 	if train.turns and train.speed == 0:

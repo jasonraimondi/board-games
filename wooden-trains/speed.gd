@@ -7,6 +7,7 @@ const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
 const Paint := preload("res://paint.gd")
 const TableCamera := preload("res://table_camera.gd")
+const Trains := preload("res://trains.gd")
 const View := preload("res://view.gd")
 ## The last two are drawn as the first.
 const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train"]
@@ -83,7 +84,9 @@ func _lay_table(is_large: bool) -> void:
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
 	# So far apart that none has to wait for a bridge.
 	for i in HALVES.size() * 2:
-		var train := hands.trains.landing(Vector2(HALVES[i % HALVES.size()]) + (Vector2(4 + i % 2, 0.5) if i < HALVES.size() else Vector2(3 + i % 2, 4.5)))
+		var like := Trains.Train.new()
+		like.engine = i % Trains.Stock.ENGINES
+		var train := hands.trains.landing(Vector2(HALVES[i % HALVES.size()]) + (Vector2(4 + i % 2, 0.5) if i < HALVES.size() else Vector2(3 + i % 2, 4.5)), like)
 		train.color = i
 		train.goes = true
 		hands.trains.add(train)

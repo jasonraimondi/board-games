@@ -182,7 +182,7 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 	train.wagons = wagons[0]
 	var engine := Stock.NAMES.find(found.get("engine", Stock.NAMES[train.engine]))
 	var kinds: Variant = found.get("kinds", [])
-	if engine not in range(Stock.ENGINES) or kinds is not Array or kinds.size() > train.wagons:
+	if engine not in range(Stock.ENGINES) or kinds is not Array or kinds.size() not in [0, train.wagons]:
 		return false
 	train.engine = engine
 	for name in kinds:

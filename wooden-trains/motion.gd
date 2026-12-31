@@ -81,7 +81,7 @@ func _smoke_from_trains() -> void:
 		var funnel: Vector3 = Trains.Stock.FUNNELS[train.engine]
 		var at := engine * Vector2(funnel.x, 0)
 		if not _is_covered(Vector2i(at.floor()), height):
-			_puff(Vector3(at.x, height + funnel.y, at.y), Feel.PUFF_SIZE)
+			_puff(Vector3(at.x, height + funnel.y, at.y), Feel.DIESEL_PUFF_SIZE if train.engine == Trains.Stock.DIESEL else Feel.PUFF_SIZE)
 
 ## In a tunnel and below a bridge, smoke would come through the roof.
 func _is_covered(cell: Vector2i, height: float) -> bool:

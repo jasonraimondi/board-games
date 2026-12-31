@@ -360,6 +360,7 @@ func _open_full() -> void:
 			main.hands.layout.put("straight", Vector2i(x, color * 2), 0)
 		main.hands.carry(1, Vector2(1, 1))
 		main.hands.up(1, Vector2(20.5, color * 2 + 0.5))
+		main.hands.trains.all[color].color = color
 	_wait(1000)
 
 ## So that this place on the floor is at this place on the screen.

@@ -151,13 +151,14 @@ func _ready() -> void:
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_marks = _many(Shapes.mark(), plain, 32, STANDING)
 	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Made now, because the first train of a color must not cost a frame.
-	for color in Shapes.TRAIN_COLORS.size():
-		for kind in Stock.NAMES.size():
-			for shade in Stock.shades(kind):
-				_car_meshes[Vector3i(kind, color, shade)] = Stock.mesh(kind, Shapes.TRAIN_COLORS[color], shade)
-	for key in _car_meshes:
-		_rolling[key] = _many(_car_meshes[key], _alive, 16, STANDING, true)
+	# Made now, because the first train of a kind and color must not cost a frame.
+	for kind in Stock.NAMES.size():
+		for shade in Stock.shades(kind):
+			var made := Stock.meshes(kind, Shapes.TRAIN_COLORS.map(Stock.in_shade.bind(shade)))
+			for color in made.size():
+				var key := Vector3i(kind, color, shade)
+				_car_meshes[key] = made[color]
+				_rolling[key] = _many(made[color], _alive, 16, STANDING, true)
 	_trees = _many(Shapes.tree(), _lying, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
 	# Eight trains in the air, each with its landing place, are the most.
@@ -419,7 +420,7 @@ func present(hands: Hands, with_boxes := true) -> void:
 			_show_train(hands.trains.cars(landing), landing, held.color, 0.0, _pale, Transform3D.IDENTITY, hands.trains.heights(landing))
 	if with_boxes and hands.has_train_in_box():
 		for box in _box_places.size():
-			_show_train(_lone_train(_box_places[box]), hands.train_in_box(box), hands.next_color(), 0.05, _painted, _tray.transform)
+			_show_train(_lone_train(_box_places[box]), hands.train_in_box(box), hands.next_color(hands.offered[box]), 0.05, _painted, _tray.transform)
 	for i in range(_car_count, _cars.size()):
 		_cars[i].visible = false
 	_car_blobs.multimesh.visible_instance_count = _cars_shown.size()

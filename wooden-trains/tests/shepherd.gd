@@ -283,7 +283,7 @@ func _leaves_a_train() -> void:
 	main.hands.up(1, Vector2(5.5, 2.5))
 	main.hands.trains.all[0].goes = true
 	var her := _stand(main.hands, "shepherd", Vector2(20.5, 9.5))
-	main._press("follow 0")
+	main._press("follow 1")
 	_wait(1500)
 	check.same(main.follow.train, main.hands.trains.all[0], "the picture follows a train")
 	_tap(_slot())

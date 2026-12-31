@@ -186,7 +186,7 @@ func _in_hand() -> void:
 	check.yes(_is_same(_seen(_again(hands)), before), "a train and the piece that was under it are saved where they were, and a train from the box is not")
 	hands.put_away(3)
 	var after := _seen(_again(hands))
-	check.same([after.pieces.size(), after.trains.keys()], [11, [1]], "a train in a hand whose track is gone is back in its box")
+	check.same([after.pieces.size(), after.trains.keys()], [11, [2]], "a train in a hand whose track is gone is back in its box")
 	hands = Hands.new()
 	for x in 12:
 		hands.layout.put("straight", Vector2i(x, 0), 0)
@@ -195,7 +195,7 @@ func _in_hand() -> void:
 	_pull(hands, Vector2(3, 0.5))
 	hands.carry(2, Vector2(4, 0.5))
 	hands.up(2, Vector2(4, 0.5))
-	check.same(_seen(_again(hands)).trains.keys(), [1], "and so is one whose place another train has taken")
+	check.same(_seen(_again(hands)).trains.keys(), [2], "and so is one whose place another train has taken")
 
 ## Written by the game before it had bends, with trains that ride either way and one that is loose.
 func _older_file() -> void:

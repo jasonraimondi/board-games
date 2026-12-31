@@ -13,6 +13,7 @@ const USUAL := [[BOX], [COACH], [LOGS, TANKER], [SALON]]
 ## By engine, where its smoke comes out.
 const FUNNELS := [Shapes.FUNNEL, Vector3(-0.2, 0.62, 0), Vector3(0.24, 0.72, 0), Vector3(0.27, 0.68, 0)]
 
+## The whole paint of the express, its tender and its salons is in these two and in mark().
 const SCARLET := Color("c3201f")
 const MAROON := Color("7a1822")
 const BLACK := Color("262224")
@@ -22,19 +23,38 @@ const CREAM := Color("f3e6c6")
 const SLATE := Color("4a4d55")
 const LOG := Color("a8743f")
 
+## Which color an express with this color of its train has on the roofs.
+static func mark(color: Color) -> Color:
+	return color
+
 static func usual(engine: int, wagon: int) -> int:
 	if engine == EXPRESS and wagon == 0:
 		return TENDER
 	return USUAL[engine][wagon % USUAL[engine].size()]
 
+static func next_wagon(kind: int) -> int:
+	return kind + 1 if kind + 1 < NAMES.size() else ENGINES
+
 static func shades(kind: int) -> int:
 	return 2 if kind == BOX else 1
 
-static func mesh(kind: int, color: Color, shade := 0) -> ArrayMesh:
+static func mesh(kind: int, color: Color) -> ArrayMesh:
+	return _shape(kind, color)._finish()
+
+## The meshes of a kind, one for each of these colors.
+static func meshes(kind: int, colors: Array) -> Array:
+	var first: Color = colors[0]
+	var shape := _shape(kind, first)
+	return colors.map(func(color): return shape.painted_anew({first: color, Shapes.below(first): Shapes.below(color)}))
+
+static func in_shade(color: Color, shade: int) -> Color:
+	return color.lightened(0.12 * shade)
+
+static func _shape(kind: int, color: Color) -> Shapes:
 	if kind == STEAM:
-		return Shapes.engine(color)
+		return Shapes.engine_shape(color)
 	if kind == BOX:
-		return Shapes.wagon(color.lightened(0.12 * shade))
+		return Shapes.wagon_shape(color)
 	var shape := Shapes.new()
 	shape._wheels()
 	shape._moves(Shapes.ROCK, Vector3(0, 0.1, 0))
@@ -51,7 +71,7 @@ static func mesh(kind: int, color: Color, shade := 0) -> ArrayMesh:
 		TANKER: _tanker(shape, color)
 		TENDER: _tender(shape)
 		SALON: _salon(shape, color)
-	return shape._finish()
+	return shape
 
 static func _couplings(shape: Shapes) -> void:
 	shape._holder(-0.395)
@@ -61,8 +81,8 @@ static func _couplings(shape: Shapes) -> void:
 	shape._moves(Shapes.ROCK, Vector3(0, 0.1, 0))
 
 ## Turned about a line along the car at this height. The line gives radius and place, from the front back.
-static func _along(shape: Shapes, line: Array[Vector2], height: float, color: Color, side := 0.0) -> void:
-	shape._turned(line, Transform3D(Shapes.ALONG, Vector3(0, height, side)), color)
+static func _along(shape: Shapes, line: Array[Vector2], height: float, color: Color, side := 0.0, parts := Shapes.TURNED_PARTS) -> void:
+	shape._turned(line, Transform3D(Shapes.ALONG, Vector3(0, height, side)), color, parts)
 
 static func _upright(shape: Shapes, line: Array[Vector2], x: float, color: Color) -> void:
 	shape._turned(line, Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), color)
@@ -79,7 +99,7 @@ static func _express(shape: Shapes, color: Color) -> void:
 	_on_both_sides(shape, Vector3(0.05, 0.262, 0.171), Vector3(0.64, 0.014, 0.004), Shapes.GOLD)
 	shape._box(Vector3(0.385, 0.215, 0), Vector3(0.03, 0.1, 0.32), SCARLET, 0.01)
 	for side in [-1, 1]:
-		_along(shape, [Vector2(0, 0.435), Vector2(0.03, 0.435), Vector2(0.03, 0.425), Vector2(0.014, 0.42), Vector2(0.014, 0.395)], 0.22, Shapes.STEEL, side * 0.105)
+		_along(shape, [Vector2(0, 0.435), Vector2(0.03, 0.435), Vector2(0.03, 0.425), Vector2(0.014, 0.42), Vector2(0.014, 0.395)], 0.22, Shapes.STEEL, side * 0.105, 8)
 		shape._turned([Vector2(0, 0.012), Vector2(0.1, 0.012), Vector2(0.1, -0.03)], Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(-0.0, 0.262, side * 0.135)), SCARLET)
 		shape._turned([Vector2(0.102, 0.014), Vector2(0.114, 0.014), Vector2(0.114, -0.03)], Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(-0.0, 0.262, side * 0.135)), Shapes.GOLD)
 	_along(shape, [Vector2(0.118, 0.2), Vector2(0.118, -0.14)], 0.385, SCARLET)
@@ -95,7 +115,7 @@ static func _express(shape: Shapes, color: Color) -> void:
 	_on_both_sides(shape, Vector3(-0.25, 0.47, 0.153), Vector3(0.1, 0.09, 0.004), BLACK)
 	_on_both_sides(shape, Vector3(-0.25, 0.33, 0.151), Vector3(0.2, 0.016, 0.004), Shapes.GOLD)
 	shape._box(Vector3(-0.255, 0.575, 0), Vector3(0.33, 0.03, 0.37), Shapes.GOLD, 0.012)
-	shape._box(Vector3(-0.255, 0.6, 0), Vector3(0.3, 0.06, 0.34), color, 0.028)
+	shape._box(Vector3(-0.255, 0.6, 0), Vector3(0.3, 0.06, 0.34), mark(color), 0.028)
 
 static func _tender(shape: Shapes) -> void:
 	shape._coat = Shapes.PAINT
@@ -109,7 +129,7 @@ static func _tender(shape: Shapes) -> void:
 	shape._box(Vector3(0, 0.48, 0), Vector3(0.63, 0.03, 0.25), COAL, 0.01)
 	for i in 14:
 		var place := Vector3(-0.25 + 0.083 * (i % 7), 0.5 + 0.018 * ((i * 3) % 4), -0.055 + 0.11 * (i / 7) + 0.018 * (i % 3 - 1))
-		shape._box(place, Vector3(0.1, 0.08, 0.1), COAL.lightened(0.05 * (i % 3)), 0.03, Basis(Vector3(0.3, 1, 0.2).normalized(), i * 1.1))
+		shape._box(place, Vector3(0.1, 0.08, 0.1), COAL.lightened(0.05 * (i % 3)), 0, Basis(Vector3(0.3, 1, 0.2).normalized(), i * 1.1))
 
 ## The color of the train is on top.
 static func _salon(shape: Shapes, color: Color) -> void:
@@ -123,7 +143,7 @@ static func _salon(shape: Shapes, color: Color) -> void:
 	shape._box(Vector3(0, 0.52, 0), Vector3(0.78, 0.022, 0.35), Shapes.GOLD, 0.008)
 	shape._box(Vector3(0, 0.545, 0), Vector3(0.76, 0.05, 0.33), MAROON.darkened(0.25), 0.024)
 	shape._box(Vector3(0, 0.585, 0), Vector3(0.64, 0.06, 0.13), WARM, 0.005)
-	shape._box(Vector3(0, 0.62, 0), Vector3(0.68, 0.025, 0.16), color, 0.011)
+	shape._box(Vector3(0, 0.62, 0), Vector3(0.68, 0.025, 0.16), mark(color), 0.011)
 
 ## A long body with a low nose, and no funnel.
 static func _diesel(shape: Shapes, color: Color) -> void:

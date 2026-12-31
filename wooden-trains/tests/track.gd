@@ -291,7 +291,7 @@ func _train_on_a_loop() -> void:
 	hands.up(1, Vector2(13, 9))
 	check.same([hands.trains.all.size(), hands.has_train_in_box()], [0, true], "a train dropped beside the track goes back into its box")
 	hands.carry(1, Vector2(-1, 3))
-	check.same([hands.carried[1].color, hands.next_color()], [0, 1], "the box offers the next color while the first train is carried")
+	check.same([hands.carried[1].color, hands.next_color()], [1, 2], "the box offers the next color while the first train is carried")
 	hands.up(1, Vector2(6, 3.1))
 	var train: Trains.Train = hands.trains.all[0]
 	var before := hands.trains.cars(train)
@@ -336,12 +336,12 @@ func _train_on_a_loop() -> void:
 	hands.down(1, stopped[0].origin)
 	hands.move(1, stopped[0].origin + Vector2(1, 0))
 	hands.up(1, stopped[0].origin)
-	check.same([train.goes, hands.trains.all.size(), hands.trains.all[0].goes, hands.trains.all[0].color], [false, 1, false, 0], "a drag from a train is not a tap: it moves the train along the track")
+	check.same([train.goes, hands.trains.all.size(), hands.trains.all[0].goes, hands.trains.all[0].color], [false, 1, false, 1], "a drag from a train is not a tap: it moves the train along the track")
 	hands.down(1, hands.trains.cars(hands.trains.all[0])[0].origin)
 	hands.move(1, Vector2(30, 30))
 	check.same([hands.trains.all.size(), hands.layout.busy, hands.carried.size()], [0, {}, 1], "a train that is lifted leaves its track free")
 	hands.up(1, Vector2(30, 30))
-	check.same([hands.trains.all.size(), hands.next_color()], [0, 0], "and goes back into the box if it is put down beside the track")
+	check.same([hands.trains.all.size(), hands.next_color()], [0, 1], "and goes back into the box if it is put down beside the track")
 
 func _nearest_train() -> void:
 	var hands := Hands.new()

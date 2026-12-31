@@ -42,7 +42,7 @@ const NO_TOUCH := ["Board cannot read touches.", "The game closes in 15 seconds.
 
 var hands := Hands.new()
 var boxes := Boxes.new()
-## By finger, where it came down in a box of trains.
+## By finger, where it came down in a box of trains, until it takes the train out.
 var box_taps := {}
 var eraser := Eraser.new()
 var view: View
@@ -182,7 +182,7 @@ func _cells() -> Array:
 
 func _toys() -> Array:
 	var trains := hands.trains.all + hands.trains.loose
-	return [hands.layout.version, trains, trains.map(func(train): return [train.pace, train.wagons]), hands.carried.keys()]
+	return [hands.layout.version, trains, trains.map(func(train): return [train.pace, train.wagons, train.kinds.duplicate()]), hands.carried.keys()]
 
 func _keep_table() -> void:
 	var toys := _toys()
@@ -301,10 +301,17 @@ func _take_toy(finger: int, at: Vector2) -> void:
 		return
 	boxes.down(finger, at)
 	if not boxes.has(finger):
-		var box := int(at.x > TableCamera.SCREEN.x / 2)
-		hands.carry(finger, view.camera.screen_to_ground(at), box)
-		if BOXES[box].has_point(at):
-			box_taps[finger] = at
+		box_taps[finger] = at
+
+## A finger that leaves its place in a box of trains takes the train out. Returns whether it is still there.
+func _rests_on_train(finger: int, at: Vector2) -> bool:
+	if box_taps.has(finger) and at.distance_to(box_taps[finger]) > Feel.REST_WIDTH:
+		hands.carry(finger, view.camera.screen_to_ground(at), _side_of(box_taps[finger]))
+		box_taps.erase(finger)
+	return box_taps.has(finger)
+
+static func _side_of(at: Vector2) -> int:
+	return int(at.x > TableCamera.SCREEN.x / 2)
 
 ## Returns whether the finger is still busy in a toy box.
 func _slide_toys(finger: int, at: Vector2) -> bool:
@@ -372,7 +379,7 @@ func _move(finger: int, at: Vector2) -> void:
 		if eraser.is_out():
 			_stop_following()
 		return
-	if _slide_toys(finger, at):
+	if _slide_toys(finger, at) or _rests_on_train(finger, at):
 		return
 	if resting.has(finger) and at.distance_to(landed[finger].at) > Feel.REST_WIDTH:
 		resting.erase(finger)
@@ -520,6 +527,11 @@ func _up(finger: int, at: Vector2) -> void:
 			_let_go(finger)
 			_press(switch)
 			return
+	if _rests_on_train(finger, at):
+		if hands.has_train_in_box():
+			hands.offer_next(_side_of(box_taps[finger]))
+		_let_go(finger)
+		return
 	if places.has(finger):
 		places[finger] = at
 		if _slide_toys(finger, at) and hands.is_out(boxes.below(finger)):
@@ -531,8 +543,6 @@ func _up(finger: int, at: Vector2) -> void:
 		# The floor may have track below the box.
 		if hands.has_toy(finger) and _is_in_box(at):
 			hands.put_away(finger)
-			if box_taps.has(finger) and at.distance_to(box_taps[finger]) <= Feel.REST_WIDTH:
-				hands.offer_next(int(at.x > TableCamera.SCREEN.x / 2))
 		else:
 			hands.up(finger, view.camera.screen_to_ground(at))
 	_let_go(finger)
@@ -612,6 +622,8 @@ func _press(button: String) -> void:
 			hands.trains.take_wagon(follow.selected)
 		"more":
 			hands.trains.add_wagon(follow.selected)
+		"kind":
+			hands.trains.change_wagon(follow.selected)
 		"deselect":
 			_deselect()
 		"eye 0", "eye 1":

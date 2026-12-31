@@ -77,6 +77,18 @@ func _run() -> void:
 	for i in 200:
 		main._process(1 / 60.0)
 	await _picture("red-express-near")
+	main.hands.trains.clear()
+	var mixed: RefCounted = main.hands.trains.Train.new()
+	mixed.engine = Stock.TANK_ENGINE
+	mixed.wagons = 7
+	mixed.kinds.assign([Stock.COACH, Stock.LOGS, Stock.TANKER, Stock.BOX, Stock.TENDER, Stock.SALON, Stock.LOGS])
+	mixed = main.hands.trains.landing(Vector2(4.5, 5.5), mixed)
+	mixed.color = 2
+	main.hands.trains.add(mixed)
+	main.follow.selected = mixed
+	main.hands.offered = [Stock.EXPRESS, Stock.DIESEL]
+	main.view.camera.look_at_floor(Vector2(4.5, 3.4), 140)
+	await _picture("wagon-kinds")
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
 	print("Stock pictures saved")

@@ -5,6 +5,7 @@ extends RefCounted
 const Feel := preload("res://feel.gd")
 const Paint := preload("res://paint.gd")
 const Shapes := preload("res://shapes.gd")
+const Stock := preload("res://stock.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const SIZE := Vector2(112, 88)
@@ -22,6 +23,7 @@ const MENU_BUTTONS := {
 	"pace 2": Rect2(687, 932, 116, 120),
 	"pace 3": Rect2(803, 932, 116, 120),
 	"fewer": Rect2(935, 932, 116, 120),
+	"kind": Rect2(1057, 932, 138, 120),
 	"more": Rect2(1201, 932, 116, 120),
 	"horn": Rect2(1333, 932, 130, 120),
 	"bell": Rect2(1479, 932, 130, 120),
@@ -30,8 +32,6 @@ const MENU_BUTTONS := {
 ## While the screen follows a train, a tap on an eye hides all else that lies over the table, or brings it back. Each long
 ## side of the table has one near it, at the same place for the people there, and above and below the train in the middle.
 const EYES: Array[Rect2] = [Rect2(256, 788, 88, 88), Rect2(1576, 204, 88, 88)]
-## Between the buttons for fewer and more wagons, a picture of the train as it is.
-const WAGONS := Rect2(1057, 932, 138, 120)
 
 ## By engine as numbered in Stock, the blocks and the wheels of its picture.
 const PICTURES := [
@@ -78,7 +78,7 @@ func menu() -> Dictionary:
 func shown(trains: Trains) -> Dictionary:
 	if not selected:
 		return {}
-	return {"heads": selected.heads(), "step": selected.step(), "pace": selected.pace, "wagons": selected.wagons, "has room": trains.has_room_for_wagon(selected)}
+	return {"heads": selected.heads(), "step": selected.step(), "pace": selected.pace, "wagons": selected.wagons, "kinds": range(selected.wagons).map(func(i): return selected.kind(i + 1)), "has room": trains.has_room_for_wagon(selected)}
 
 func start(new_train: Trains.Train, trains: Trains, camera: TableCamera) -> void:
 	if not train and not is_equal_approx(camera.cell, _left_at):
@@ -154,9 +154,9 @@ func _draw_menu(item: CanvasItem, held: Array, now: Dictionary) -> void:
 	Paint.box(item, MENU, Paint.DARK, 24)
 	Paint.box(item, MENU.grow(-5), color, 20)
 	_draw_lever(item, now.step, now.pace)
-	_draw_wagons(item, now.wagons, color, selected.engine)
+	_draw_wagons(item, MENU_BUTTONS.kind.grow(-5 if "kind" in held and now.wagons else 0), now.kinds, color, selected.engine)
 	for button: String in MENU_BUTTONS:
-		if button.begins_with("pace "):
+		if button.begins_with("pace ") or button == "kind":
 			continue
 		var works: bool = now.wagons > 0 if button == "fewer" else now["has room"] if button == "more" else true
 		var is_held := works and button in held
@@ -202,16 +202,49 @@ static func _draw_lever(item: CanvasItem, step: int, pace: int) -> void:
 	item.draw_circle(knob, 20, Paint.DARK, true, -1, true)
 	item.draw_circle(knob, 15, Paint.PICKED, true, -1, true)
 
-## The engine and a place for every wagon that it can pull, filled if one is there. They are in rows of five, so that people can count them.
-static func _draw_wagons(item: CanvasItem, wagons: int, color: Color, engine: int) -> void:
-	Paint.box(item, WAGONS, Paint.DARK)
+## The engine and a place for every wagon that it can pull, with a picture of the wagon if one is there. They are in rows of five, so that
+## people can count them. The last one has a frame, because a tap changes it.
+static func _draw_wagons(item: CanvasItem, rect: Rect2, wagons: Array, color: Color, engine: int) -> void:
+	Paint.box(item, rect, Paint.DARK)
 	var ink := Paint.CHALK if color.srgb_to_linear().get_luminance() < 0.05 else color
-	item.draw_set_transform(WAGONS.position + Vector2(109, 60), 0, Vector2(0.8, 0.8))
+	item.draw_set_transform(rect.get_center() + Vector2(42, -34), 0, Vector2(0.7, 0.7))
 	_draw_engine(item, Vector2.ZERO, ink, engine)
 	item.draw_set_transform(Vector2.ZERO)
+	if wagons:
+		Paint.next_sign(item, rect.get_center() + Vector2(42, 24), Paint.PICKED)
 	for i in Trains.MOST_WAGONS:
-		var place := Rect2(WAGONS.position + Vector2(71 - i % 5 * 15, 13 + i / 5 * 34), Vector2(12, 26))
-		item.draw_rect(place, ink if i < wagons else Color(Paint.CHALK, 0.3), i < wagons, -1.0 if i < wagons else 2.0)
+		var place := Rect2(rect.get_center() + Vector2(1 - i % 5 * 15, i / 5 * 35 - 47), Vector2(11, 25))
+		if i < wagons.size():
+			_draw_wagon(item, place, wagons[i], ink)
+		else:
+			item.draw_rect(place, Color(Paint.CHALK, 0.3), false, 2)
+		if i == wagons.size() - 1:
+			item.draw_rect(place.grow(3), Paint.PICKED, false, 2.5)
+
+## From above, with its front to the right.
+static func _draw_wagon(item: CanvasItem, place: Rect2, kind: int, ink: Color) -> void:
+	var middle := place.get_center()
+	match kind:
+		Stock.LOGS:
+			for x in [-4, 0, 4]:
+				item.draw_rect(Rect2(middle + Vector2(x - 1.5, -12.5), Vector2(3, 25)), ink)
+		Stock.TANKER:
+			for end in [-7, 7]:
+				item.draw_circle(middle + Vector2(0, end), 5.5, ink, true, -1, true)
+			item.draw_rect(Rect2(middle - Vector2(5.5, 7), Vector2(11, 14)), ink)
+			item.draw_circle(middle, 2.5, Paint.DARK, true, -1, true)
+		_:
+			item.draw_rect(place, ink)
+	match kind:
+		Stock.COACH:
+			for y in [-7, 0, 7]:
+				item.draw_circle(middle + Vector2(0, y), 2, Paint.DARK, true, -1, true)
+		Stock.TENDER:
+			item.draw_rect(place.grow(-2.5), Paint.DARK)
+			for y in [-6, 0, 6]:
+				item.draw_circle(middle + Vector2(0, y), 2, ink, true, -1, true)
+		Stock.SALON:
+			item.draw_rect(Rect2(middle - Vector2(1.5, 10), Vector2(3, 20)), Paint.DARK)
 
 ## The train between two arrows. The dark one is at the end that goes ahead.
 static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int, engine: int) -> void:
