@@ -43,6 +43,9 @@ const TRAY_NEARER := 2.2
 const LIFTED_SIZE := 1.12
 ## What is seen where no floor is drawn.
 const FLOOR := Color("8c5530")
+## The erasers slant toward the middle of the table. In a hand they are smaller, so that a piece is seen on both sides of them.
+const ERASER_TURN := 0.58
+const ERASER_IN_HAND := 0.7
 
 var camera := TableCamera.new()
 var sun := DirectionalLight3D.new()
@@ -253,8 +256,7 @@ func add_toy_boxes() -> void:
 	for box in Eraser.PLACES.size():
 		_add_box(Eraser.PLACES[box])
 		var eraser := _flat(Shapes.eraser())
-		var ahead := _on_tray(Eraser.TIPS[box]) - _on_tray(Vector2.ZERO)
-		eraser.rotation.y = atan2(-ahead.z, ahead.x)
+		eraser.rotation.y = [ERASER_TURN, PI - ERASER_TURN][box]
 		eraser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_tray.add_child(eraser)
 		_erasers.append(eraser)
@@ -262,8 +264,9 @@ func add_toy_boxes() -> void:
 func show_erasers(eraser: Eraser) -> void:
 	for box in _erasers.size():
 		# In a hand it is above all toys in the boxes.
-		var height := 0.8 if eraser.is_in_hand(box) else 0.11
-		_erasers[box].position = _on_tray(eraser.tip(box)) + Vector3(0, height, height * tan(TableCamera.TILT))
+		var height := 0.94 if eraser.is_in_hand(box) else 0.25
+		_erasers[box].scale = Vector3.ONE * (ERASER_IN_HAND if eraser.is_in_hand(box) else 1.0)
+		_erasers[box].position = _on_tray(eraser.middle(box)) + Vector3(0, height, height * tan(TableCamera.TILT))
 
 func show_toys(boxes: Boxes) -> void:
 	var now := [boxes.shown, boxes.slid, boxes.is_track_picked, boxes.is_road_picked]
@@ -530,7 +533,6 @@ func _show_held(hands: Hands) -> void:
 			places.append([place.kind, place.cell, place.turn])
 			if place.kind == "car" and hands.layout.street_at(place.cell):
 				places.back().append(driver_pose(hands.layout, hands.layout.spot_on_road(place.cell, place.turn)))
-	# The eraser covers half of a small piece, so a frame shows which one it is.
 	for id in hands.fading:
 		if hands.layout.pieces.has(id):
 			var place := _lies(hands, id)
@@ -549,8 +551,20 @@ func _show_marks(hands: Hands) -> void:
 func _fill(shapes: Dictionary, pieces: Array) -> void:
 	var poses := {}
 	for piece in pieces:
-		poses.get_or_add(piece[0], []).append(piece[3] if piece.size() > 3 else _pose(Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + _origin(piece[0], piece[2]))))
+		poses.get_or_add(piece[0], []).append(_pose_of(piece))
 	_set_poses(shapes, poses)
+
+static func _pose_of(piece: Array) -> Transform3D:
+	return piece[3] if piece.size() > 3 else _pose(Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + _origin(piece[0], piece[2])))
+
+## What a piece covers of the screen.
+func rect_of(hands: Hands, id: int) -> Rect2:
+	var piece := _lies(hands, id)
+	var room: AABB = _pose_of(piece) * _preview[piece[0]].multimesh.mesh.get_aabb()
+	var rect := Rect2(camera.unproject_position(room.position), Vector2.ZERO)
+	for corner in 8:
+		rect = rect.expand(camera.unproject_position(room.get_endpoint(corner)))
+	return rect
 
 func _set_poses(shapes: Dictionary, poses: Dictionary) -> void:
 	for shape in shapes:

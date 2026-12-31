@@ -76,7 +76,7 @@ const REACH_SEEN := 12
 
 ## A finger that stays on a piece of track for this many milliseconds, within REST_WIDTH, lifts it.
 const HOLD_TIME := 350
-## The eraser takes a piece once its tip has stayed on it for this many milliseconds, and the next one in the same place after a longer
+## The eraser takes a piece once the finger has stayed on it for this many milliseconds, and the next one in the same place after a longer
 ## time.
 const ERASE_TIME := 300
 const ERASE_NEXT_TIME := 1000

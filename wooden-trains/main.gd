@@ -601,7 +601,7 @@ func _press(button: String) -> void:
 
 ## The places on the floor below all fingers and erasers.
 func _pointers() -> Array:
-	return (places.values() + eraser.tips_out()).map(func(at): return view.camera.screen_to_ground(at))
+	return (places.values() + eraser.places_out()).map(func(at): return view.camera.screen_to_ground(at))
 
 func _leave_speed() -> void:
 	if speed:
@@ -617,7 +617,10 @@ func _process(delta: float) -> void:
 		_glide(delta)
 		for finger in places:
 			_point(finger)
+		var faded := hands.fading.duplicate()
 		eraser.advance(hands, view.camera, now.call(), func(at): return _is_in_box(at) or _button_at(at) != "")
+		if hands.fading != faded:
+			queue_redraw()
 	var active := speed.hands if speed else hands
 	# A long frame must not throw a train across the table.
 	active.trains.advance(minf(delta, 0.05))
@@ -662,6 +665,9 @@ func _draw() -> void:
 	if speed:
 		Paint.button(self, Speed.BACK, "Back", "back" in pressed.values())
 	else:
+		for id in hands.fading:
+			if hands.layout.pieces.has(id):
+				Paint.erase_frame(self, view.rect_of(hands, id))
 		Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
 		follow.draw(self, hands.trains, pressed.values())
 		for place in Boxes.TRACKS if boxes.is_track_picked else Boxes.ROADS if boxes.is_road_picked else []:

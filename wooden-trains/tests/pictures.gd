@@ -199,7 +199,7 @@ func _village() -> void:
 	main.boxes.slid[1] = 0.0
 	main.boxes.slid[0] = 3.0 * main.Boxes.TOY_HEIGHT
 	await _picture("village")
-	var finger: Vector2 = main.view.camera.screen_to_ground(main.view.camera.ground_to_screen(Vector2(11.5, 8.5)) - main.Eraser.TIPS[0])
+	var finger: Vector2 = Vector2(11.5, 8.5)
 	_touch(main.view.camera.screen_to_ground(main.Eraser.PLACES[0].get_center()), true)
 	for x in [9.5, 10.5]:
 		_drag(finger + Vector2(x - 11.5, 0))

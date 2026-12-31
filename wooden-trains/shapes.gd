@@ -701,14 +701,14 @@ func _window(middle: Vector3, facing: Basis) -> void:
 		for y in [-0.055, 0.055]:
 			_box(middle + facing * Vector3(x, y, 0.015), Vector3(0.09, 0.09, 0.006), GLASS, 0, facing)
 
-## Its tip is at the origin, and points along +x.
+## Its middle is at the origin, and its pink end points along +x.
 static func eraser() -> ArrayMesh:
 	var shape := new()
 	shape._coat = PAINT
-	shape._box(Vector3(-0.17, 0.13, 0), Vector3(0.34, 0.22, 0.34), ERASER, 0.07)
-	shape._box(Vector3(-0.36, 0.14, 0), Vector3(0.1, 0.27, 0.4), WAY, 0.02)
+	shape._box(Vector3(0.34, -0.01, 0), Vector3(0.34, 0.22, 0.34), ERASER, 0.07)
+	shape._box(Vector3(0.15, 0, 0), Vector3(0.1, 0.27, 0.4), WAY, 0.02)
 	shape._coat = BARE
-	shape._box(Vector3(-0.7, 0.14, 0), Vector3(0.64, 0.25, 0.37), WOOD, 0.05)
+	shape._box(Vector3(-0.19, 0, 0), Vector3(0.64, 0.25, 0.37), WOOD, 0.05)
 	return shape._finish()
 
 static func box(size: Vector3, color: Color) -> ArrayMesh:

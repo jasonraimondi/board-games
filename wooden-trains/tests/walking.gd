@@ -432,13 +432,13 @@ func _erase() -> void:
 		var stood := it.at
 		var tip := _seen(it.at, 0.3)
 		var finger := _down(Eraser.PLACES[0].get_center())
-		_touch(MOVED, finger, tip - Eraser.TIPS[0])
+		_touch(MOVED, finger, tip)
 		_frame()
-		check.same([main.hands.fading.size(), main.view._track.cow.multimesh.visible_instance_count, main.view._preview.cow.multimesh.visible_instance_count], [1, 0, 1], "a cow at the tip of an eraser is pale")
+		check.same([main.hands.fading.size(), main.view._track.cow.multimesh.visible_instance_count, main.view._preview.cow.multimesh.visible_instance_count], [1, 0, 1], "a cow below an eraser is pale")
 		check.same([main.view._shown[4][0][3].origin, it.at.distance_to(stood) < 0.02], [Vector3(it.at.x, 0, it.at.y), true], "where it stands")
 		_wait(Feel.ERASE_TIME)
 		check.same(main.hands.layout.pieces.size(), 0, "and goes")
-		_touch(ENDED, finger, tip - Eraser.TIPS[0])
+		_touch(ENDED, finger, tip)
 		if is_blocked:
 			main.hands.layout.put("straight", Vector2i(stood.floor()), 0)
 		check.same(main._button_at(main.TAKE_BACK.get_center()), "take back", "the arrow is there")

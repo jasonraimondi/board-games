@@ -24,7 +24,7 @@ var carried := {}
 ## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from the box.
 ## `grip` leads along the piece from the finger to its middle, and turns with it, and `aside` across.
 var held := {}
-## The ids of the pieces at the tip of an eraser, which will go in a moment.
+## The ids of the pieces below an eraser, which will go in a moment.
 var fading := {}
 ## The pieces that an eraser took, the last one at the end, and how many it ever took.
 var erased := []

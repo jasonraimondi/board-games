@@ -9,6 +9,8 @@ const PICKED := Color("ffd23f")
 const GO := Color("2f8f3a")
 const HALT := Color("c23b2e")
 const BAD := Color("ff9c7a")
+## At least, for a fingertip is 12 mm wide, which is 45 pixels.
+const ERASE_FRAME := Vector2(104, 104)
 ## The height of a digit or capital in Roboto, as a part of the font size.
 const CAPITAL := 0.711
 
@@ -35,6 +37,15 @@ static func frame(item: CanvasItem, rect: Rect2, color: Color) -> void:
 	style.set_border_width_all(8)
 	style.set_corner_radius_all(16)
 	item.draw_style_box(style, rect)
+
+## Around a piece that is about to go. A finger lies on it, so that the frame must be seen on all sides of the finger.
+static func erase_frame(item: CanvasItem, piece: Rect2) -> void:
+	frame(item, around(piece).grow(4), DARK)
+	frame(item, around(piece), PICKED)
+
+static func around(piece: Rect2) -> Rect2:
+	var size := (piece.size + Vector2(32, 32)).max(ERASE_FRAME)
+	return Rect2(piece.get_center() - size / 2, size)
 
 ## `middle` is the middle of the capitals' height. `align` says which side of the text is at its x.
 static func text(item: CanvasItem, middle: Vector2, message: String, size: int, weight: int, color: Color,
