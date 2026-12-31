@@ -29,6 +29,14 @@ func _run() -> void:
 	main.boxes.pick("road 0")
 	main.queue_redraw()
 	await _picture("roads-first")
+	for car in [[4, 2, 0], [10, 2, 2], [6, 5, 0], [11, 5, 2], [8, 3, 3], [5, 8, 1], [13, 3, 1], [3, 6, 3]]:
+		main.hands.layout.put("car", Vector2i(car[0], car[1]), car[2])
+	main.hands.layout.put("car", Vector2i(10, 3), 0)
+	for i in 100:
+		main._process(0.033)
+	await _picture("roads-cars")
+	main.view.camera.look_at_floor(Vector2(8, 5), 200)
+	await _picture("roads-close")
 	DirAccess.remove_absolute(Saved.path)
 	print("Road pictures saved")
 	quit()

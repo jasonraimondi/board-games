@@ -5,7 +5,6 @@ extends RefCounted
 const Feel := preload("res://feel.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
-const Trains := preload("res://trains.gd")
 const TRIES := 6
 ## In cells. Further away nobody would find them again.
 const JUMP_FAR := 30
@@ -107,7 +106,7 @@ func _jump_aside(id: int, it: Layout.Walker, pointers: Array) -> void:
 	var found := it.at
 	var ring := 0
 	while ring <= JUMP_FAR and ring - 1 < nearest:
-		for cell in Trains.ring(Vector2i(it.at.floor()), ring):
+		for cell in Layout.ring(Vector2i(it.at.floor()), ring):
 			var place := Vector2(cell) + Vector2(0.5, 0.5)
 			var distance := it.at.distance_to(place) + (Feel.SHY if _is_shy(place, pointers) else 0.0)
 			if distance < nearest and layout.is_open(kind, place) and not layout.is_crowded(Scenery.WALKERS[kind], place, place, id):

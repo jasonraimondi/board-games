@@ -111,6 +111,20 @@ const REACH_WALKER := 0.6
 const JUMP_TIME := 0.4
 const JUMP_HOP := 0.5
 
+## Cars on a road drive this fast, and keep this far apart. With much less, two would touch in a right turn.
+const CAR_SPEED := 1.2
+const CAR_SPEED_UP := 2.5
+const CAR_BRAKE := 4.0
+const CAR_GAP := 0.16
+## At a junction or a crossing that is not free, they look again after about this time, and turn round after a time between these.
+const CAR_LOOKS := 0.15
+const CAR_PATIENCE_LEAST := 8.0
+const CAR_PATIENCE_MOST := 12.0
+## Another car stands beside roads that have more than this many for each cell. With one for each, cars block each other for good.
+const CARS_PER_CELL := 0.6
+## A finger on a road takes a car that is this near.
+const REACH_CAR := 0.45
+
 ## The sails of a windmill go round once in this time.
 const SAILS_TIME := 7.0
 

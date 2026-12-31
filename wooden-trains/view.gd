@@ -7,6 +7,7 @@ const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Lanes := preload("res://lanes.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
 const Paint := preload("res://paint.gd")
@@ -76,6 +77,9 @@ var _erasers: Array[MeshInstance3D] = []
 var _shown := []
 ## By kind, the poses of the animals and people that were drawn last.
 var _walkers_shown := {}
+## The cars on roads.
+var _drivers: MultiMeshInstance3D
+var _drivers_shown := []
 var _sails: MultiMeshInstance3D
 ## By id, the poses of the windmills on the table.
 var _mills := {}
@@ -112,6 +116,7 @@ func _ready() -> void:
 			_held[kind] = _many(_track[kind].multimesh.mesh, _painted, 16, STANDING)
 	for part in PARTS:
 		_track[part] = _many(Shapes.piece(part), _lying, 16, STANDING)
+	_drivers = _many(Shapes.piece("car"), _painted, 16, STANDING)
 	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
 	var plain := Shapes.painted()
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -329,7 +334,7 @@ func _follow_camera() -> void:
 	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(TRAY_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_sails, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + [_drivers, _sails, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -348,6 +353,7 @@ func present(hands: Hands, with_boxes := true) -> void:
 	_follow_camera()
 	_show_track(hands)
 	_show_walkers(hands)
+	_show_drivers(hands)
 	_sails_shown = _mills.keys().map(func(id): return _mills[id] * Scenery.sails(hands.mills.angle(id)))
 	_show_held(hands)
 	_set_poses({"sails": _sails}, {"sails": _sails_shown})
@@ -414,7 +420,7 @@ func _show_track(hands: Hands) -> void:
 	var lying := []
 	_mills.clear()
 	for id in hands.layout.pieces:
-		if not leaving.has(id) and not hands.layout.walkers.has(id):
+		if not leaving.has(id) and not hands.layout.walkers.has(id) and not hands.layout.cars.has(id):
 			var piece: Dictionary = hands.layout.pieces[id]
 			if piece.kind in Kinds.MOVING:
 				var pose := _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
@@ -454,6 +460,27 @@ func _show_walkers(hands: Hands) -> void:
 			_walkers_shown[kind] = now
 			_set_poses({kind: _track[kind]}, poses)
 
+func _show_drivers(hands: Hands) -> void:
+	var now := hands.layout.cars.keys().filter(func(id): return not hands.fading.has(id)).map(func(id): return driver_pose(hands.layout, hands.layout.cars[id].place()))
+	if now != _drivers_shown:
+		_drivers_shown = now
+		_set_poses({"car": _drivers}, {"car": now})
+
+## A car on a road, which goes up and down over the track in a level crossing.
+static func driver_pose(layout: Layout, at: Transform2D) -> Transform3D:
+	var heights := [-1, 1].map(func(side): return _road_height(layout, at.origin + at.x * side * Lanes.CAR.x * 0.3))
+	var pose := _pose(at, (heights[0] + heights[1]) / 2)
+	pose.basis *= Basis(Vector3.BACK, atan2(heights[1] - heights[0], Lanes.CAR.x * 0.6))
+	pose.basis = pose.basis.scaled_local(Vector3.ONE * Lanes.SCALE)
+	return pose
+
+static func _road_height(layout: Layout, at: Vector2) -> float:
+	var cell := Vector2i(at.floor())
+	if not layout.track_across(cell):
+		return Shapes.STREET_HEIGHT
+	var along := (at - Vector2(cell) - Vector2(0.5, 0.5))[layout.pieces[layout.street_at(cell)].turn]
+	return clampf(remap(absf(along), 0.22, 0.5, Shapes.PAINT_ON_TOP, Shapes.STREET_HEIGHT), Shapes.STREET_HEIGHT, Shapes.PAINT_ON_TOP)
+
 ## Four legs rock forward and back, and two waddle from side to side.
 static func _walker_pose(it: Layout.Walker, has_four_legs: bool) -> Transform3D:
 	var swing := sin(it.gone / Feel.WALK_STEP * PI)
@@ -469,6 +496,8 @@ static func _lies(hands: Hands, id: int) -> Array:
 		var street := Shapes.street_of(hands.layout.arms(piece.cell))
 		return [street[0], piece.cell, street[1]]
 	var found := [_shape_of(piece), piece.cell, piece.turn]
+	if hands.layout.cars.has(id):
+		found.append(driver_pose(hands.layout, hands.layout.cars[id].place()))
 	if hands.layout.walkers.has(id):
 		found.append(_pose(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at)))
 	return found
@@ -496,6 +525,8 @@ func _show_held(hands: Hands) -> void:
 		# In a box the piece is put away.
 		if place and not _boxes.any(func(box): return box.has_point(camera.ground_to_screen(it.at))):
 			places.append([place.kind, place.cell, place.turn])
+			if place.kind == "car" and hands.layout.street_at(place.cell):
+				places.back().append(driver_pose(hands.layout, hands.layout.spot_on_road(place.cell, place.turn)))
 	# The eraser covers half of a small piece, so a frame shows which one it is.
 	for id in hands.fading:
 		if hands.layout.pieces.has(id):

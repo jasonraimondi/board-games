@@ -2,6 +2,7 @@ extends RefCounted
 
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
+const Lanes := preload("res://lanes.gd")
 const Scenery := preload("res://scenery.gd")
 ## Whatever lies on the ground in a cell has one of these layers.
 const GROUND := [0, 1, Kinds.RIM]
@@ -24,6 +25,32 @@ class Walker:
 	var jumps := 0.0
 	var from := Vector2.ZERO
 
+## A car on a road. It takes no room in its cell, like a Walker.
+class Car:
+	var cell := Vector2i.ZERO
+	## Its lane, from side to side, and how far its middle is along it.
+	var from := 0
+	var to := 0
+	var at := 0.0
+	var speed := 0.0
+	## How much of a turn it has done to go back on the other lane, or 0.
+	var turned := 0.0
+	## Its steps through the zones ahead and to the lane behind them: [cell, from, to].
+	var route := []
+	## The cell where its tail may still be.
+	var behind := Vector2i.MAX
+	## The seconds for which it has been blocked, how long it bears that, and until it looks again for a way.
+	var waits := 0.0
+	var patience := randf_range(Feel.CAR_PATIENCE_LEAST, Feel.CAR_PATIENCE_MOST)
+	var looks := 0.0
+
+	func place() -> Transform2D:
+		var here := Lanes.spot(cell, from, to, at)
+		if turned == 0:
+			return here
+		var middle := here.origin - here.y * Lanes.ASIDE
+		return Transform2D(here.get_rotation() - turned * PI, middle + (here.origin - middle).rotated(-turned * PI))
+
 ## The step on the floor from the place that a finger covers to the place below what it covers at the height of one cell. The camera
 ## decides it.
 static var lean := Vector2.ZERO
@@ -38,6 +65,8 @@ var busy := {}
 var loose_trains := []
 ## By id, the Walker of each piece that walks around.
 var walkers := {}
+## By id, the Car of each toy car on a road.
+var cars := {}
 ## Changes with every piece that comes or goes.
 var version := 0
 ## Changes when a train sets a switch.
@@ -53,6 +82,9 @@ var moves := {}
 ## From a joint that points out of a piece to Vector2i(id, number of the end).
 var _ends := {}
 var _last_id := 0
+## By cell, what leads() found since the last change.
+var _leads := {}
+var _leads_version := -1
 var _loose := []
 var _loose_version := -1
 
@@ -160,6 +192,10 @@ func _under_deck(cell: Vector2i) -> int:
 func piece_at(at: Vector2) -> int:
 	var raised := raised_at(at)
 	var id := raised if raised else _owner_at(at)
+	if not raised and (not id or street_at(Vector2i(at.floor()))):
+		var car := _car_beside(at)
+		if car:
+			return car
 	if not id:
 		return _walker_beside(at)
 	if raised or not lean:
@@ -182,6 +218,11 @@ func raised_at(at: Vector2) -> int:
 	var near := walkers.keys().filter(func(id): return walkers[id].at.distance_squared_to(at) < 4) if lean else []
 	for step in range(9, 0, -1) if lean else []:
 		var place: Vector2 = at + lean * step / 10.0
+		if step / 10.0 <= Kinds.TALL.car.y * Lanes.SCALE:
+			for car in cars:
+				var from_car: Vector2 = (place - cars[car].place().origin).rotated(-cars[car].place().get_rotation()).abs()
+				if from_car.x <= Lanes.CAR.x / 2 and from_car.y <= Lanes.CAR.y / 2:
+					return car
 		for walker in near:
 			var size: Vector3 = Kinds.TALL[pieces[walker].kind]
 			var aside: Vector2 = (place - walkers[walker].at).rotated(-walkers[walker].heading).abs()
@@ -191,6 +232,16 @@ func raised_at(at: Vector2) -> int:
 		if pieces.has(id) and Kinds.is_raised_at(pieces[id], place, step / 10.0):
 			return id
 	return 0
+
+func _car_beside(at: Vector2) -> int:
+	var nearest := Feel.REACH_CAR
+	var found := 0
+	for id in cars:
+		var distance: float = cars[id].place().origin.distance_to(at)
+		if distance <= nearest:
+			nearest = distance
+			found = id
+	return found
 
 func _walker_beside(at: Vector2) -> int:
 	var nearest := Feel.REACH_WALKER
@@ -218,8 +269,16 @@ func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
 		walkers[id].is_new = true
 		walkers[id].rest = randf_range(Feel.REST_NEW_LEAST, Feel.REST_NEW_MOST)
 		return id
+	if kind == "car" and street_at(cell):
+		_start_car(id, cell, _lane_to(cell, turn))
+		return id
+	var parked := _parked_at(cell) if kind == "street" else 0
+	if parked:
+		release(pieces[parked], parked)
 	for layer in Kinds.layers(kind, cell, turn):
 		_owners[layer] = id
+	if parked:
+		_start_car(parked, cell, _lane_to(cell, pieces[parked].turn))
 	var ends := Kinds.ends(kind, cell, turn)
 	for i in ends.size():
 		_ends[ends[i]] = Vector2i(id, i)
@@ -234,10 +293,126 @@ func stand(id: int, at: Vector2, heading: float) -> void:
 	it.crowds = is_crowded(Scenery.WALKERS[pieces[id].kind], at, at, id)
 	walkers[id] = it
 
-## Puts down a piece as `pieces` has it. An animal always finds room.
+func lay_on_road(id: int, cell: Vector2i, lane: Vector2i, along: float) -> void:
+	_put("car", cell, lane.y, id, 0)
+	cars[id].from = lane.x
+	cars[id].to = lane.y
+	cars[id].at = along
+
+func _start_car(id: int, cell: Vector2i, lane: Vector2i) -> void:
+	var car := Car.new()
+	car.cell = cell
+	car.from = lane.x
+	car.to = lane.y
+	car.at = Lanes.length(lane.x, lane.y) / 2
+	cars[id] = car
+
+## The toy car that stands beside all roads in this cell, or 0.
+func _parked_at(cell: Vector2i) -> int:
+	var id := owner(Vector3i(cell.x, cell.y, 0))
+	return id if pieces.has(id) and pieces[id].kind == "car" else 0
+
+## The road below a car has gone. It stands in the nearest free cell now.
+func park(id: int) -> void:
+	var from: Vector2 = cars[id].place().origin
+	var piece: Dictionary = pieces[id]
+	piece.turn = posmod(roundi(cars[id].place().get_rotation() / (PI / 2)), 4)
+	cars.erase(id)
+	var nearest := INF
+	var away := 0
+	while away - 1 < nearest:
+		for cell in ring(Vector2i(from.floor()), away):
+			var distance := from.distance_to(Vector2(cell) + Vector2(0.5, 0.5))
+			if distance < nearest and not street_at(cell) and fits("car", cell, piece.turn):
+				nearest = distance
+				piece.cell = cell
+		away += 1
+	for layer in Kinds.layers("car", piece.cell, piece.turn):
+		_owners[layer] = id
+	version += 1
+
+static func ring(middle: Vector2i, away: int) -> Array[Vector2i]:
+	if away == 0:
+		return [middle]
+	var found: Array[Vector2i] = []
+	for i in range(-away, away):
+		for step in [Vector2i(i, -away), Vector2i(away, i), Vector2i(-i, away), Vector2i(-away, -i)]:
+			found.append(middle + step)
+	return found
+
+## The headings, as bits, in which a road leads on from this cell to one where a car can stand: not to the end of a road on a track.
+func leads(cell: Vector2i) -> int:
+	if _leads_version != version:
+		_leads_version = version
+		_leads.clear()
+	if not _leads.has(cell):
+		var found := arms(cell)
+		for heading in 4:
+			var on: Vector2i = cell + Kinds.STEPS[heading]
+			while found & 1 << heading and track_across(on):
+				if not has_arm(on, heading):
+					found &= ~(1 << heading)
+				on += Kinds.STEPS[heading]
+		_leads[cell] = found
+	return _leads[cell]
+
+## The lanes in a cell on which a car can be put, each as the sides where it comes in and goes out.
+func lanes(cell: Vector2i) -> Array[Vector2i]:
+	var ways := leads(cell)
+	var sides := range(4).filter(func(side): return ways & 1 << side)
+	if sides.size() == 2 and not track_across(cell):
+		return [Vector2i(sides[0], sides[1]), Vector2i(sides[1], sides[0])]
+	if sides.size() < 3:
+		var along: int = sides[0] if sides else pieces[street_at(cell)].turn % 2
+		return [Vector2i(along, (along + 2) % 4), Vector2i((along + 2) % 4, along)]
+	var found: Array[Vector2i] = []
+	found.assign(sides.map(func(side): return Vector2i((side + 2) % 4, side)))
+	return found
+
+## The lane that leaves a cell on this side, or another one.
+func _lane_to(cell: Vector2i, side: int) -> Vector2i:
+	var all := lanes(cell)
+	var found := all.filter(func(lane): return lane.y == side)
+	return found[0] if found else all[0]
+
+## The middle of the lane that leaves a cell on this side.
+func spot_on_road(cell: Vector2i, side: int) -> Transform2D:
+	var lane := _lane_to(cell, side)
+	return Lanes.spot(cell, lane.x, lane.y, Lanes.length(lane.x, lane.y) / 2)
+
+## Whether the roads that lead here have as many cars as can still drive on them.
+func _is_full(cell: Vector2i) -> bool:
+	var seen := {cell: true}
+	var queue := [cell]
+	for on in queue:
+		for heading in 4:
+			var next: Vector2i = on + Kinds.STEPS[heading]
+			if has_arm(on, heading) and not seen.has(next):
+				seen[next] = true
+				queue.append(next)
+	return cars.values().filter(func(car): return seen.has(car.cell)).size() >= seen.size() * Feel.CARS_PER_CELL
+
+## Whether a car that is put here touches no other. Those on the lane beside it may pass.
+func has_room_on_road(spot: Transform2D, own := 0, reach := Lanes.CAR.x + Feel.CAR_GAP) -> bool:
+	if loose_trains.any(func(train): return train.cells.has(Vector2i(spot.origin.floor()))):
+		return false
+	for id in cars:
+		var place: Transform2D = cars[id].place()
+		var distance := spot.origin.distance_to(place.origin)
+		if id != own and distance < reach + (Lanes.CAR.x / 2 if cars[id].turned > 0 else 0.0):
+			var is_beside: bool = place.x.dot(spot.x) < -0.9 and absf((place.origin - spot.origin).dot(spot.y)) > Lanes.ASIDE * 1.8 and cars[id].turned == 0
+			if not is_beside:
+				return false
+	return true
+
+## Puts down a piece as `pieces` has it. An animal always finds room, and a car that comes back to a road does near it.
 func lay(piece: Dictionary, id := _last_id + 1) -> int:
 	if piece.kind in Scenery.WALKERS:
 		return _put(piece.kind, piece.cell, piece.turn, id, 0)
+	if piece.kind == "car" and street_at(piece.cell) and not fits("car", piece.cell, piece.turn):
+		_put("car", piece.cell, piece.turn, id, 0)
+		park(id)
+		return id
 	var laid := put(piece.kind, piece.cell, piece.turn, id, piece.get("way", 0))
 	if laid and piece.kind == "street":
 		for heading in 4:
@@ -251,7 +426,10 @@ func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
 	if kind in Scenery.WALKERS:
 		var at := Vector2(cell) + Kinds.middle(kind, turn)
 		return is_open(kind, at) and not is_crowded(Scenery.WALKERS[kind], at, at, own)
-	return _poses[kind][turn].layers.all(func(layer): return owner(layer + Vector3i(cell.x, cell.y, 0)) in [0, own])
+	if kind == "car" and street_at(cell):
+		return not track_across(cell) and _lane_to(cell, turn).y == turn and not _is_full(cell) and has_room_on_road(spot_on_road(cell, turn), own)
+	var may_go := [0, own, _parked_at(cell)] if kind == "street" else [0, own]
+	return _poses[kind][turn].layers.all(func(layer): return owner(layer + Vector3i(cell.x, cell.y, 0)) in may_go)
 
 ## The pieces that a new one here would take the place of, or nothing. It must cover each of them whole and lead on wherever they are
 ## joined to others, so that nothing changes outside of it and trains still find their way.
@@ -304,6 +482,10 @@ func lift(id: int) -> Dictionary:
 		piece.cell = Vector2i(walkers[id].at.floor())
 		piece.turn = posmod(roundi(walkers[id].heading / (PI / 2)), 4)
 		walkers.erase(id)
+	if cars.has(id):
+		piece.cell = cars[id].cell
+		piece.turn = cars[id].to
+		cars.erase(id)
 	for end in ends(id):
 		_ends.erase(end)
 	wishes.erase(id)
@@ -317,6 +499,10 @@ func release(piece: Dictionary, id: int) -> void:
 		if owner(layer) == id:
 			_owners.erase(layer)
 	version += 1
+	if piece.kind == "street" and not pieces.has(id):
+		for car in cars.keys():
+			if cars[car].cell == piece.cell:
+				park(car)
 
 func street_at(cell: Vector2i) -> int:
 	var id := owner(Vector3i(cell.x, cell.y, Kinds.STREET))
@@ -480,7 +666,7 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 					place.way = _way_of_deck(place, joints)
 				# A piece that joins nothing has nothing to turn for, except to fit at all. Only a straight and a road
 				# crossing turn to cross what lies there.
-				var distance := corner.distance_to(cell) + (0.0 if joints or kind in ["straight", "road"] else 10.0 * i)
+				var distance := spot_on_road(cell, turn).origin.distance_to(at) if kind == "car" and street_at(cell) else corner.distance_to(cell) + (0.0 if joints or kind in ["straight", "road"] else 10.0 * i)
 				found.append({"place": place, "joints": joints, "distance": distance, "middle": middle, "take": take, "is_near": is_near})
 	return found
 
@@ -501,7 +687,7 @@ func is_in_use(id: int) -> bool:
 
 ## Whether a train that lost its track stands on the piece. One that stood on a bridge which is gone stands on the floor.
 func has_loose_train(id: int) -> bool:
-	if loose_trains.is_empty() or walkers.has(id):
+	if loose_trains.is_empty() or walkers.has(id) or cars.has(id):
 		return false
 	var cells := ground_cells_of(id)
 	return loose_trains.any(func(train): return cells.any(func(cell): return train.cells.has(cell) or train.decks.has(cell) and not is_bridged(cell)))

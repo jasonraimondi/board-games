@@ -591,6 +591,7 @@ func _process(delta: float) -> void:
 	# A long frame must not throw a train across the table.
 	active.trains.advance(minf(delta, 0.05))
 	active.walkers.advance(minf(delta, 0.05), _pointers())
+	active.cars.advance(minf(delta, 0.05), active.waiting())
 	active.mills.advance(minf(delta, 0.05))
 	if not speed:
 		_follow(minf(delta, 0.05))

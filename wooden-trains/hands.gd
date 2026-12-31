@@ -2,6 +2,7 @@ extends RefCounted
 
 ## What every finger on the table does, from down to up. Places are cells.
 
+const Cars := preload("res://cars.gd")
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
@@ -15,6 +16,7 @@ const Walkers := preload("res://walkers.gd")
 var layout := Layout.new()
 var trains := Trains.new(layout)
 var walkers := Walkers.new(layout)
+var cars := Cars.new(layout, trains)
 var mills := Mills.new(layout)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
@@ -58,6 +60,11 @@ func hold(finger: int, at: Vector2) -> void:
 		return
 	strokes.erase(finger)
 	_pick_up(finger, id, at)
+
+## The pieces that wait for what a finger or an eraser does with them, so that nobody has to catch a car.
+func waiting() -> Array:
+	var fingers := _touched.keys().filter(func(finger): return not (strokes.has(finger) and strokes[finger].is_drawing))
+	return fingers.map(func(finger): return _touched[finger]) + fading.keys()
 
 ## Roads are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
@@ -238,7 +245,7 @@ func _tap(id: int) -> void:
 	if layout.pieces.has(id) and layout.pieces[id].kind in Kinds.MOVING:
 		layout.wishes[id] = true
 		return
-	if not _may_lift(id) or layout.is_in_use(id):
+	if not _may_lift(id) or layout.is_in_use(id) or layout.cars.has(id):
 		return
 	if not layout.is_joined(id):
 		for stroke in strokes.values():
@@ -269,7 +276,7 @@ func take_back() -> void:
 			return
 
 func _has_room(piece: Dictionary) -> bool:
-	return piece.kind in Scenery.WALKERS or layout.fits(piece.kind, piece.cell, piece.turn)
+	return piece.kind in Scenery.WALKERS or piece.kind == "car" and layout.street_at(piece.cell) or layout.fits(piece.kind, piece.cell, piece.turn)
 
 func has_toy(finger: int) -> bool:
 	return carried.has(finger) or held.has(finger)

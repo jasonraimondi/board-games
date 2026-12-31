@@ -415,21 +415,12 @@ func _nearest_room(from: Vector2, taken: Dictionary, known: Dictionary, covered:
 	var reach := float(Feel.REACH_SEEN) if seen.has_area() else INF
 	var away := 0
 	while away <= reach and away - 0.5 < nearest:
-		for cell in ring(Vector2i(from.floor()), away):
+		for cell in Layout.ring(Vector2i(from.floor()), away):
 			var distance := from.distance_to(Vector2(cell) + Vector2(0.5, 0.5))
 			if distance < nearest and is_free.call(cell):
 				nearest = distance
 				found = cell
 		away += 1
-	return found
-
-static func ring(middle: Vector2i, away: int) -> Array[Vector2i]:
-	if away == 0:
-		return [middle]
-	var found: Array[Vector2i] = []
-	for i in range(-away, away):
-		for step in [Vector2i(i, -away), Vector2i(away, i), Vector2i(-i, away), Vector2i(-away, -i)]:
-			found.append(middle + step)
 	return found
 
 func _drive(train: Train, delta: float) -> void:

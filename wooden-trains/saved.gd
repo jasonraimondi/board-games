@@ -4,6 +4,7 @@ extends RefCounted
 
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Lanes := preload("res://lanes.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
@@ -50,6 +51,9 @@ static func to_text(hands: Hands) -> String:
 			if hands.layout.walkers.has(id):
 				var it: Layout.Walker = hands.layout.walkers[id]
 				found.merge({"at": [it.at.x, it.at.y], "heading": rad_to_deg(it.heading)})
+			if hands.layout.cars.has(id):
+				var car: Layout.Car = hands.layout.cars[id]
+				found.merge({"cell": _pair(car.cell), "turn": car.to, "from": car.from, "along": car.at}, true)
 			return found),
 		"trains": trains.map(_describe),
 	}
@@ -104,7 +108,10 @@ static func from_text(text: String) -> Hands:
 		return null
 	var hands := Hands.new()
 	var taken := {}
-	if found.pieces.all(func(piece): return _lay(hands, piece)) and found.trains.all(func(train): return _stand(hands, taken, train, found.get("shared") is bool and found.shared)):
+	# A car may have driven onto a road that is younger than itself.
+	var drives := func(piece: Variant) -> bool: return piece is Dictionary and piece.has("from")
+	var pieces: Array = found.pieces.filter(func(piece): return not drives.call(piece)) + found.pieces.filter(drives)
+	if pieces.all(func(piece): return _lay(hands, piece)) and found.trains.all(func(train): return _stand(hands, taken, train, found.get("shared") is bool and found.shared)):
 		return hands
 	return null
 
@@ -122,7 +129,20 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 		return false
 	if found.kind in Scenery.WALKERS:
 		return _stand_walker(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
+	if found.kind == "car" and hands.layout.street_at(Vector2i(cell[0], cell[1])):
+		return _start_car(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	return hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0]) > 0
+
+static func _start_car(layout: Layout, found: Dictionary, cell: Vector2i, turn: int, id: int) -> bool:
+	var from := _whole([found.get("from", (turn + 2) % 4)], 1)
+	if not from or from[0] not in range(4) or from[0] == turn or not _are_numbers([found.get("along", 0)], 1):
+		return false
+	var along := clampf(found.get("along", 0), 0, Lanes.length(from[0], turn))
+	if layout.has_room_on_road(Lanes.spot(cell, from[0], turn, along), 0, Lanes.CAR.x * 0.75):
+		layout.lay_on_road(id, cell, Vector2i(from[0], turn), along)
+	else:
+		layout.lay({"kind": "car", "cell": cell, "turn": turn}, id)
+	return true
 
 ## In a table from before they walked, they have no place but their cell.
 static func _stand_walker(layout: Layout, found: Dictionary, cell: Vector2i, turn: int, id: int) -> bool:
