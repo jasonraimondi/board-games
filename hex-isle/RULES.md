@@ -1,5 +1,7 @@
 # Hex Isle: Board, Pieces, and Rules
 
+**Unchecked:** these rules name no source and have not been compared with a printed rulebook.
+
 ## Overview
 
 A game for 3–4 players, typically 60–90 minutes. Players colonize an island by building outposts and paths, collecting resources from the land, and trading with each other. The first player to reach **10 points on their own turn** wins.
