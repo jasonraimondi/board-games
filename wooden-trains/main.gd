@@ -11,6 +11,7 @@ const Layout := preload("res://layout.gd")
 const Paint := preload("res://paint.gd")
 const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
+const Sizes := preload("res://sizes.gd")
 const Sound := preload("res://sound.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
@@ -95,6 +96,7 @@ func _ready() -> void:
 	var settings := ConfigFile.new()
 	settings.load(Sound.path)
 	_let_crash(settings.get_value("trains", "crash", false))
+	Sizes.show(settings.get_value("toys", "size", Sizes.USUAL))
 
 func _start_board() -> void:
 	Board.initialize("00000000-0000-0000-0000-000000000000")
@@ -111,7 +113,8 @@ func _offer_menu() -> void:
 		return
 	menu_offered = true
 	var menu := MENU.duplicate(true)
-	# The speed test stays last. In play nobody would miss it if Board had no room for four.
+	# The speed test stays last. In play nobody would miss it if Board had no room for five.
+	menu.custom_buttons.insert(1, {"id": "sizes", "title": "Toys: " + Sizes.shown, "icon": "square"})
 	menu.custom_buttons.insert(1, sound.menu_button())
 	menu.custom_buttons.insert(1, {"id": "crashes", "title": "Turn crashes off" if hands.trains.crashes else "Turn crashes on", "icon": "square"})
 	Board.pause.set_context(menu)
@@ -556,11 +559,10 @@ func _press(button: String) -> void:
 			menu_offered = false
 		"crashes":
 			_let_crash(not hands.trains.crashes)
-			var settings := ConfigFile.new()
-			settings.load(Sound.path)
-			settings.set_value("trains", "crash", hands.trains.crashes)
-			settings.save(Sound.path)
-			menu_offered = false
+			_keep_setting("trains", "crash", hands.trains.crashes)
+		"sizes":
+			Sizes.show(Sizes.next())
+			_keep_setting("toys", "size", Sizes.shown)
 		"show all":
 			if not _is_floor_in_use():
 				_stop_following()
@@ -598,6 +600,14 @@ func _press(button: String) -> void:
 			elif button.begins_with("follow "):
 				_press_follow(int(button.trim_prefix("follow ")))
 	queue_redraw()
+
+## Board's menu shows it from now on.
+func _keep_setting(section: String, key: String, value: Variant) -> void:
+	var settings := ConfigFile.new()
+	settings.load(Sound.path)
+	settings.set_value(section, key, value)
+	settings.save(Sound.path)
+	menu_offered = false
 
 ## The places on the floor below all fingers and erasers.
 func _pointers() -> Array:

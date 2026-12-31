@@ -77,7 +77,11 @@ A train of up to two wagons that is dropped on the turntable stands in the middl
 
 `alternating.gd` finds the places of the buttons beside the switches and draws them, and `trains.gd` decides when a switch goes on.
 
-**The toys are in scale with each other:** a wagon is longer than a car, a car longer than a cow, and a cow longer than a sheep, and people are lower than the doors of the barn. Beside the train, 8 m of nature are one wagon. Trees, houses and the barn are true to that, and the small toys are larger than true, because a duck would be 2 mm long on Board and less from further away. A toy box shows each toy as large as it can. The sizes are in `sizes.gd`, and only what is seen and touched has them. Each toy takes the same cells, walking room and place in the traffic as a large one would, so an animal stays a little further from track and cars than it looks. On bare floor or a road, a finger near a small toy takes it too.
+**The toys are in scale with each other:** a wagon is longer than a car, a car longer than a cow, and a cow longer than a sheep, and people are lower than the doors of the barn. Beside the train, 8 m of nature are one wagon. Trees, houses and the barn are true to that, and the small toys are larger than true, because a duck would be 2 mm long on Board and less from further away. A toy box shows each toy as large as it can.
+
+**Other sizes:** touch Board's settings button at the top right. "Toys: in scale" names the size, and a tap on it goes on to the next, for the whole table at once. "Toys: smaller" makes the animals, people and houses smaller still, and "Toys: big" makes animals and people almost as large as a wagon, and a car beside a road larger than on it. Board remembers it in `user://settings.cfg`, not with the table.
+
+The sizes are in `sizes.gd`, and only what is seen and touched has them. Each toy takes the same cells, walking room and place in the traffic as a large one would, so an animal stays a little further from track and cars than it looks. On bare floor or a road, a finger near a small toy takes it too.
 
 `kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. A piece with parts that move has them in `Shapes.parts()`. One that should walk also needs its reach in `Scenery.WALKERS`.
 

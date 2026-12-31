@@ -79,6 +79,8 @@ var _picked: Array[MeshInstance3D] = []
 var _picked_road: Array[MeshInstance3D] = []
 var _erasers: Array[MeshInstance3D] = []
 var _shown := []
+## By shape, the poses of the pieces that were drawn last, without animals and cars on roads.
+var _lying_shown := {}
 ## By kind, the poses of the animals and people that were drawn last.
 var _walkers_shown := {}
 ## The cars on roads.
@@ -417,7 +419,7 @@ func _show_track(hands: Hands) -> void:
 		if hands.layout.pieces.has(id) and not leaving.has(id):
 			leaving[id] = true
 			coming.append(_lies(hands, id))
-	var now := [hands.layout.get_instance_id(), hands.layout.version, hands.layout.ways_version, leaving, coming, hands.layout.moves.duplicate()]
+	var now := [hands.layout.get_instance_id(), hands.layout.version, hands.layout.ways_version, leaving, coming, hands.layout.moves.duplicate(), Sizes.shown]
 	if now == _shown:
 		return
 	_shown = now
@@ -447,7 +449,7 @@ func _show_track(hands: Hands) -> void:
 				# Turned so that both of its pegs are where those of the two straights are.
 				var turns := [piece.turn, hands.layout.pieces[across].turn]
 				lying.append(["crossing", piece.cell, turns[0] if (turns[0] + 1) % 4 == turns[1] else turns[1]])
-	_fill(_track, lying)
+	_lying_shown = _fill(_track, lying)
 	_walkers_shown.clear()
 	_fill(_preview, coming)
 	_refresh_picture()
@@ -549,11 +551,12 @@ func _show_marks(hands: Hands) -> void:
 	_marks.multimesh.visible_instance_count = joins.size()
 
 ## Each piece is [shape, cell, turn], and for one that has left its cell or moves also its pose.
-func _fill(shapes: Dictionary, pieces: Array) -> void:
+func _fill(shapes: Dictionary, pieces: Array) -> Dictionary:
 	var poses := {}
 	for piece in pieces:
 		poses.get_or_add(piece[0], []).append(_pose_of(piece))
 	_set_poses(shapes, poses)
+	return poses
 
 static func _pose_of(piece: Array) -> Transform3D:
 	return piece[3] if piece.size() > 3 else _standing(piece[0], piece[1], piece[2])

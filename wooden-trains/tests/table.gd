@@ -133,6 +133,7 @@ func _menu_waits_for_the_services() -> void:
 		{"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
 		{"id": "crashes", "title": "Turn crashes on", "icon": "square"},
 		{"id": "sound", "title": "Turn sound off", "icon": "square"},
+		{"id": "sizes", "title": "Toys: in scale", "icon": "square"},
 		{"id": "speed", "title": "Speed test", "icon": "square"}]}], "Board's settings button has a menu, once")
 
 func _the_camera() -> void:

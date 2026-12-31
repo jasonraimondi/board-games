@@ -6,7 +6,7 @@ const Kinds := preload("res://kinds.gd")
 const Lanes := preload("res://lanes.gd")
 const Roads := preload("res://tests/roads.gd")
 const Saved := preload("res://saved.gd")
-const Shapes := preload("res://shapes.gd")
+const Sizes := preload("res://sizes.gd")
 
 var folder := ""
 var main: Node2D
@@ -31,6 +31,10 @@ func _run() -> void:
 	await _picture("scale-table")
 	main.view.camera.look_at_floor(Vector2(4.55, 4.4), 156)
 	await _picture("scale-close")
+	for size in ["smaller", "big"]:
+		Sizes.show(size)
+		await _picture("scale-close-" + size)
+	Sizes.show(Sizes.USUAL)
 	main.view.camera.look_at_floor(Vector2(7, 6), 40)
 	await _picture("scale-far")
 	main._press("clear")

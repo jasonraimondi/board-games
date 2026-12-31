@@ -1,12 +1,12 @@
 extends RefCounted
 
 ## How much smaller than its model each toy is, by scale. In the true scale of the train, whose cars are 8 m long, a duck would be no
-## larger than a grain of rice, so the small toys are larger than that. In every scale they keep the order of nature: a cow is shorter
-## than a car, and a car shorter than a wagon.
+## larger than a grain of rice, so the small toys are larger than that. The first two scales keep the order of nature: a cow is shorter
+## than a car, and a car shorter than a wagon. The names are those in Board's menu and in the settings file.
 ## Only what is seen and touched has these sizes. The cells of a toy, the room in which it walks and the traffic are the same in every
 ## scale, as the largest toys need them, so any table fits any scale.
 const SCALES := {
-	"large": {
+	"in scale": {
 		"car": Vector3.ONE * 0.55,
 		"horse": Vector3.ONE * 0.468,
 		"cow": Vector3.ONE * 0.453,
@@ -21,7 +21,35 @@ const SCALES := {
 		# As long as its cell, so that fences in a row are one.
 		"fence": Vector3(1, 0.65, 0.85),
 	},
+	"smaller": {
+		"car": Vector3.ONE * 0.55,
+		"horse": Vector3.ONE * 0.394,
+		"cow": Vector3.ONE * 0.379,
+		"pig": Vector3.ONE * 0.346,
+		"sheep": Vector3.ONE * 0.342,
+		"dog": Vector3.ONE * 0.306,
+		"duck": Vector3.ONE * 0.288,
+		"farmer": Vector3.ONE * 0.431,
+		"conductor": Vector3.ONE * 0.421,
+		"girl": Vector3.ONE * 0.429,
+		"bush": Vector3.ONE * 0.608,
+		"house": Vector3.ONE * 0.795,
+		"fence": Vector3(1, 0.45, 0.7),
+	},
+	# The models as they are. A car beside a road is larger than one on it.
+	"big": {},
 }
+const USUAL := "in scale"
+
+static var shown := USUAL
+
+## A settings file can hold anything.
+static func show(scale: Variant) -> void:
+	shown = scale if SCALES.has(scale) else USUAL
+
+static func next() -> String:
+	var all := SCALES.keys()
+	return all[(all.find(shown) + 1) % all.size()]
 
 static func of(kind: String) -> Vector3:
-	return SCALES.large.get(kind, Vector3.ONE)
+	return SCALES[shown].get(kind, Vector3.ONE)

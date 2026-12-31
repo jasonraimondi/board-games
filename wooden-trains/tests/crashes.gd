@@ -345,7 +345,7 @@ func _press(button: String) -> void:
 	_wait(400)
 
 func _menu() -> void:
-	check.same([main.hands.trains.crashes, _titles()], [false, ["Clear the table", "Turn crashes on", "Turn sound off", "Speed test"]], "at first trains wait, and Board's menu offers crashes")
+	check.same([main.hands.trains.crashes, _titles()], [false, ["Clear the table", "Turn crashes on", "Turn sound off", "Toys: in scale", "Speed test"]], "at first trains wait, and Board's menu offers crashes")
 	_press("crashes")
 	_press("sound")
 	check.same([main.hands.trains.crashes, _titles().slice(1, 3)], [true, ["Turn crashes off", "Turn sound on"]], "both can be changed")
