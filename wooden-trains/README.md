@@ -2,6 +2,15 @@
 
 A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
+[![A wooden floor with a loop of track, a station, a bridge, a tunnel, a drawbridge and a turntable. A red train crosses a road where toy cars wait. The toy boxes are at both sides.](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)
+
+<p>
+  <a href="../docs/screenshots/wooden-trains/2026-12-31-10-toys-in-scale.webp"><img src="../docs/screenshots/wooden-trains/2026-12-31-10-toys-in-scale.webp" width="49%" alt="Closer up: a red train on a level crossing, a blue one at the station, cars, houses, people and farm animals."></a>
+  <a href="../docs/screenshots/wooden-trains/2026-12-31-04-waiting-for-the-train.webp"><img src="../docs/screenshots/wooden-trains/2026-12-31-04-waiting-for-the-train.webp" width="49%" alt="A net of roads. A car waits before the track until the red train has gone."></a>
+</p>
+
+[More pictures, and how the game grew](../docs/screenshots/README.md#wooden-trains)
+
 It is a Godot game in GDScript alone, for fingers only.
 
 ## The track piece
