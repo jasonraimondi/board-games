@@ -1,6 +1,6 @@
 # Wooden Trains
 
-A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
+A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
 It is a Godot game in GDScript alone, for fingers only.
 
@@ -17,6 +17,18 @@ A straight piece lies in a box of its own above each toy box. A tap on either on
 | taps | starts a train, sets a switch, moves a turntable or a drawbridge, turns any other loose piece | the same |
 
 Two fingers slide and zoom the floor in both cases. A line that someone draws goes on when another person puts the piece away. The boxes are in `boxes.gd`, and what a finger does is in `main.gd` and `hands.gd`.
+
+## Roads and cars
+
+A road piece lies above the track piece in both boxes. It is picked and put away like the track piece, and only one of the two is picked at a time. While it is picked, a finger draws roads. Corners and junctions form by themselves where a finger joins roads. Two roads side by side stay apart, and the end of a road joins the one it points at. The finger that goes back takes the road up again. The eraser takes one cell at a time, and a road cannot be lifted. A road passes below bridges, but has none of its own.
+
+**A toy car drives by itself on a road**, on the right, a little smaller than beside it. The side of the road where it is dropped decides which way it goes first. At a junction it picks a way by chance, and at the end of a road it turns round. A rest or a drag lifts it at any time; a tap does nothing, and it waits below a finger or an eraser. A road that is drawn below a standing car makes it drive, and a car whose road is erased stands beside it. The roads that belong together take at most 0.6 cars for each cell, since with more the cars would block each other; the next one stands beside them.
+
+- A car goes into a junction only if no other car is in it and there is room behind it. One that cannot go on for 8 to 12 seconds turns round.
+- **Level crossing:** a road across straight track, or straight track across a straight road, makes one by itself. The road crossing piece from the box joins a road that goes through it. A car drives over only if it is gone 0.8 seconds before the next train, and never stops on the track. If someone holds a car there, or lays track below one, the train waits as before a gate, also with crashes on.
+- Cars stop before animals and people. These cross a road only where every car can still stop, and do not rest on it. One that is put on a road walks off it, and jumps aside if it has not found a way after five seconds.
+
+`paving.gd` draws roads, `lanes.gd` has the lanes, `cars.gd` drives, and the numbers are in `feel.gd`. A road is a piece `street` with its arms in `way`; the kind `road` is the crossing piece.
 
 ## Pieces
 
@@ -55,7 +67,7 @@ Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
 A train of up to two wagons that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
 
-**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. At most about half of them walk at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
 `kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. A piece with parts that move has them in `Shapes.parts()`. One that should walk also needs its reach in `Scenery.WALKERS`.
 

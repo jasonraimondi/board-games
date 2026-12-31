@@ -37,6 +37,32 @@ func _run() -> void:
 	await _picture("roads-cars")
 	main.view.camera.look_at_floor(Vector2(8, 5), 200)
 	await _picture("roads-close")
+	main._press("clear")
+	_village()
+	main.view.camera.look_at_floor(Vector2(8, 3), 200)
+	var layout: RefCounted = main.hands.layout
+	for car in [[8, 1, 3], [8, 6, 3], [6, 2, 0]]:
+		layout.put("car", Vector2i(car[0], car[1]), car[2])
+	var train: RefCounted = main.hands.trains.landing(Vector2(6, 0.5))
+	train.goes = true
+	main.hands.trains.add(train)
+	for i in 300:
+		main._process(0.033)
+		if layout.cars.values().any(func(car): return car.waits > 0) and train.track.any(func(entry): return entry.x == layout.track_across(Vector2i(8, 0))):
+			break
+	await _picture("roads-train")
+	main._press("clear")
+	_village()
+	main.view.camera.look_at_floor(Vector2(8, 5), 200)
+	layout.put("cow", Vector2i(11, 5), 1)
+	layout.put("girl", Vector2i(10, 3), 1)
+	layout.put("dog", Vector2i(6, 3), 0)
+	for car in [[9, 5, 0], [6, 5, 0], [10, 7, 2]]:
+		layout.put("car", Vector2i(car[0], car[1]), car[2])
+	for i in 30:
+		layout.walkers.values()[0].rest = 1
+		main._process(0.033)
+	await _picture("roads-cow")
 	DirAccess.remove_absolute(Saved.path)
 	print("Road pictures saved")
 	quit()
