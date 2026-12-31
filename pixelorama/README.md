@@ -2,6 +2,10 @@
 
 [Pixelorama](https://github.com/Orama-Interactive/Pixelorama), a pixel art editor, made ready for Board. Pixelorama is the work of Orama Interactive and its contributors, under the [MIT license](upstream/LICENSE). This folder is not by them and holds only our part: `fetch.sh` gets Pixelorama v1.2.5 itself.
 
+[![Pixelorama with a simple brown house on the canvas, large drawing tools on the left, and the colors and palettes on the right.](../docs/screenshots/pixelorama/2026-12-30-01-drawing.webp)](../docs/screenshots/pixelorama/2026-12-30-01-drawing.webp)
+
+The picture shows the screen of Pixelorama, by Orama Interactive and its contributors, under the same MIT license. [Date and version of this picture](../docs/screenshots/README.md#pixelorama)
+
 What our part adds: a pause menu with Quit behind Board's settings button, nothing under that button on the main screen, larger controls, a name for each new picture, a backup of unsaved work, and a way to copy pictures to a computer.
 
 ## Use it
