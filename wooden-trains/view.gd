@@ -7,6 +7,7 @@ const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
 const Shapes := preload("res://shapes.gd")
 const TableCamera := preload("res://table_camera.gd")
@@ -25,6 +26,9 @@ const PRESSED := {"bridge": Vector3(0.4, 1, 1)}
 const BOX_FLOOR := Color("7c5429")
 const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
+## How far a toy that walks leans with each step, and how high it hops.
+const SWING := 0.1
+const SWING_HOP := 0.05
 ## In cells. The windmill, the tallest toy, needs 2.1.
 const TRAY_NEARER := 2.2
 ## A piece in the hand is drawn this much larger, and so is its shadow.
@@ -60,6 +64,8 @@ var _toy_boxes := []
 var _toys_shown := []
 var _erasers: Array[MeshInstance3D] = []
 var _shown := []
+## By kind, the poses of the animals and people that were drawn last.
+var _walkers_shown := {}
 var _picture := SubViewport.new()
 var _picture_eye := TableCamera.new()
 var _backdrop := MeshInstance3D.new()
@@ -79,7 +85,8 @@ func _ready() -> void:
 	for kind in Kinds.ALL.keys() + OTHER_SHAPES:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in Kinds.LINES
-		_track[kind] = _many(mesh, _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
+		# The grain comes from the place, so it would run over a toy that walks.
+		_track[kind] = _many(mesh, _painted if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
 		if kind != "crossing":
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -310,6 +317,7 @@ func set_trees(places: Array) -> void:
 func present(hands: Hands, with_boxes := true) -> void:
 	_follow_camera()
 	_show_track(hands)
+	_show_walkers(hands)
 	_show_held(hands)
 	_show_marks(hands)
 	_car_count = 0
@@ -364,16 +372,15 @@ func _show_track(hands: Hands) -> void:
 			coming.append([_shape_of(piece), piece.cell, piece.turn])
 	for id in hands.fading:
 		if hands.layout.pieces.has(id) and not leaving.has(id):
-			var piece: Dictionary = hands.layout.pieces[id]
 			leaving[id] = true
-			coming.append([_shape_of(piece), piece.cell, piece.turn])
+			coming.append(_lies(hands, id))
 	var now := [hands.layout.get_instance_id(), hands.layout.version, hands.layout.ways_version, leaving, coming]
 	if now == _shown:
 		return
 	_shown = now
 	var lying := []
 	for id in hands.layout.pieces:
-		if not leaving.has(id):
+		if not leaving.has(id) and not hands.layout.walkers.has(id):
 			var piece: Dictionary = hands.layout.pieces[id]
 			var across := hands.layout.across(id)
 			if across == 0 or leaving.has(across):
@@ -383,8 +390,37 @@ func _show_track(hands: Hands) -> void:
 				var turns := [piece.turn, hands.layout.pieces[across].turn]
 				lying.append(["crossing", piece.cell, turns[0] if (turns[0] + 1) % 4 == turns[1] else turns[1]])
 	_fill(_track, lying)
+	_walkers_shown.clear()
 	_fill(_preview, coming)
 	_refresh_picture()
+
+func _show_walkers(hands: Hands) -> void:
+	var poses := {}
+	for id in hands.layout.walkers:
+		if not hands.fading.has(id):
+			var kind: String = hands.layout.pieces[id].kind
+			poses.get_or_add(kind, []).append(_walker_pose(hands.layout.walkers[id], kind in Scenery.FOUR_LEGS))
+	for kind in Scenery.WALKERS:
+		var now: Array = poses.get(kind, [])
+		if now != _walkers_shown.get(kind, []):
+			_walkers_shown[kind] = now
+			_set_poses({kind: _track[kind]}, poses)
+
+## Four legs rock forward and back, and two waddle from side to side.
+static func _walker_pose(it: Layout.Walker, has_four_legs: bool) -> Transform3D:
+	var swing := sin(it.gone / Feel.WALK_STEP * PI)
+	var part := it.jumps / Feel.JUMP_TIME
+	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), absf(swing) * SWING_HOP + 4 * part * (1 - part) * Feel.JUMP_HOP)
+	pose.basis *= Basis(Vector3.BACK if has_four_legs else Vector3.RIGHT, swing * SWING)
+	return pose
+
+## A piece as _fill() takes it.
+static func _lies(hands: Hands, id: int) -> Array:
+	var piece: Dictionary = hands.layout.pieces[id]
+	var found := [_shape_of(piece), piece.cell, piece.turn]
+	if hands.layout.walkers.has(id):
+		found.append(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at))
+	return found
 
 static func _shape_of(piece: Dictionary) -> String:
 	return piece.kind + (" %d" % piece.way if piece.get("way", 0) else "")
@@ -406,8 +442,9 @@ func _show_held(hands: Hands) -> void:
 	# The eraser covers half of a small piece, so a frame shows which one it is.
 	for id in hands.fading:
 		if hands.layout.pieces.has(id):
-			var piece: Dictionary = hands.layout.pieces[id]
-			places.append([piece.kind, piece.cell, piece.turn])
+			var place := _lies(hands, id)
+			place[0] = hands.layout.pieces[id].kind
+			places.append(place)
 	_set_poses(_held, lifted)
 	_fill(_outline, places)
 
@@ -417,11 +454,11 @@ func _show_marks(hands: Hands) -> void:
 		_marks.multimesh.set_instance_transform(i, _pose(Transform2D(0, Kinds.place_of(joins[i])), 0.12))
 	_marks.multimesh.visible_instance_count = joins.size()
 
-## Each piece is [shape, cell, turn].
+## Each piece is [shape, cell, turn], and for one that has left its cell also where it stands.
 func _fill(shapes: Dictionary, pieces: Array) -> void:
 	var poses := {}
 	for piece in pieces:
-		poses.get_or_add(piece[0], []).append(_pose(Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + _origin(piece[0], piece[2]))))
+		poses.get_or_add(piece[0], []).append(_pose(piece[3] if piece.size() > 3 else Transform2D(piece[2] * PI / 2, Vector2(piece[1]) + _origin(piece[0], piece[2]))))
 	_set_poses(shapes, poses)
 
 func _set_poses(shapes: Dictionary, poses: Dictionary) -> void:

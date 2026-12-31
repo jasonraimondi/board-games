@@ -4,6 +4,7 @@ extends SceneTree
 
 const Hands := preload("res://hands.gd")
 const Scenery := preload("res://scenery.gd")
+const Walker := preload("res://layout.gd").Walker
 const Shapes := preload("res://shapes.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
@@ -35,6 +36,7 @@ func _run() -> void:
 	await _picture("scenery-farm", farm)
 	view.camera.look_at_floor(Vector2(10, 6.5), TableCamera.CELL_NEAR)
 	await _picture("scenery-close", farm)
+	await _walk(farm)
 	var full := Speed.new(view)
 	full._lay_table(false)
 	view.set_trees(full._places_for_trees())
@@ -45,6 +47,32 @@ func _run() -> void:
 	full.free()
 	print("Scenery pictures saved")
 	quit()
+
+## The farm after a while, and six moments of one walk side by side.
+func _walk(farm: Hands) -> void:
+	seed(5)
+	for i in 60 * 40:
+		farm.walkers.advance(1 / 60.0)
+	view.camera.look_at_floor(Vector2(8.5, 5), TableCamera.CELL)
+	await _picture("walk-table", farm)
+	var hands := Hands.new()
+	for x in range(-1, 18):
+		hands.layout.put("straight", Vector2i(x, 4), 0)
+	for toy in [["cow", 7, 5], ["farmer", 7, 6], ["duck", 7, 7]]:
+		var it: Walker = hands.layout.walkers[hands.layout.put(toy[0], Vector2i(toy[1], toy[2]), 0)]
+		it.goal = it.at + Vector2(1.6, 0)
+		it.rest = 0
+	view.camera.look_at_floor(Vector2(8.3, 6), TableCamera.CELL_NEAR)
+	var part := Rect2i(740, 180, 440, 640)
+	var row := Image.create_empty(part.size.x * 6, part.size.y, false, Image.FORMAT_RGB8)
+	for i in 6:
+		await _picture("walk-frames", hands)
+		var seen := root.get_texture().get_image()
+		seen.convert(Image.FORMAT_RGB8)
+		row.blit_rect(seen, part, Vector2i(part.size.x * i, 0))
+		for frame in 45:
+			hands.walkers.advance(1 / 60.0)
+	row.save_png("%s/walk-frames.png" % folder)
 
 ## Every toy in every quarter turn.
 func _turns() -> Hands:

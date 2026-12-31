@@ -1,0 +1,116 @@
+extends RefCounted
+
+## Animals and people walk around near the place where they were put, one after the other and with long rests.
+
+const Feel := preload("res://feel.gd")
+const Layout := preload("res://layout.gd")
+const Scenery := preload("res://scenery.gd")
+const Trains := preload("res://trains.gd")
+const TRIES := 6
+## In cells. Further away nobody would find them again.
+const JUMP_FAR := 30
+
+var layout: Layout
+## What lay on the table at the last look: {version, loose trains}. Only a change of it can get in the way of an animal.
+var _known := []
+## How many walked in the last frame.
+var _walking := 0
+
+func _init(on: Layout) -> void:
+	layout = on
+
+## Must be called once in every frame, after the trains have moved. `pointers` are the places on the floor below fingers.
+func advance(delta: float, pointers := []) -> void:
+	if layout.walkers.is_empty():
+		return
+	var now := [layout.version, layout.loose_trains]
+	if now != _known:
+		_known = now.duplicate(true)
+		_make_room(pointers)
+	var may_choose := _walking <= layout.walkers.size() * Feel.WALK_SHARE
+	_walking = 0
+	for id in layout.walkers:
+		var it: Layout.Walker = layout.walkers[id]
+		it.jumps = maxf(0, it.jumps - delta)
+		it.rest -= delta
+		if it.rest > 0:
+			continue
+		if _is_shy(it.at, pointers):
+			_stop(it, Feel.SHY_TIME)
+		elif it.at != it.goal:
+			_walking += 1
+			_walk(it, delta)
+		elif may_choose:
+			# At most one in a frame, since this is the only slow step.
+			may_choose = false
+			_choose(id, it)
+			_walking += int(it.at != it.goal)
+		else:
+			it.rest = randf_range(0, Feel.REST_LEAST)
+
+static func _is_shy(at: Vector2, pointers: Array) -> bool:
+	for pointer in pointers:
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, pointer, pointer + Layout.lean / 2)) < Feel.SHY:
+			return true
+	return false
+
+static func _stop(it: Layout.Walker, rest: float) -> void:
+	it.goal = it.at
+	it.gone = 0
+	it.rest = rest
+
+func _walk(it: Layout.Walker, delta: float) -> void:
+	var ahead := (it.goal - it.at).angle()
+	it.heading = rotate_toward(it.heading, ahead, Feel.WALK_TURN * delta)
+	if absf(angle_difference(it.heading, ahead)) > 0.01:
+		return
+	it.at = it.at.move_toward(it.goal, Feel.WALK * delta)
+	it.gone += Feel.WALK * delta
+	if it.at == it.goal:
+		_stop(it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
+
+func _choose(id: int, it: Layout.Walker) -> void:
+	for i in TRIES:
+		var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
+		var way := home + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, Feel.WALK_HOME) - it.at
+		# Whole steps, so that it ends upright.
+		var goal := it.at + way.normalized() * floorf(way.length() / Feel.WALK_STEP) * Feel.WALK_STEP
+		if it.at.distance_to(goal) >= Feel.WALK_LEAST and _is_way_open(id, it.at, goal):
+			it.goal = goal
+			return
+	it.rest = randf_range(Feel.REST_LEAST, Feel.REST_MOST)
+
+func _is_way_open(id: int, from: Vector2, to: Vector2) -> bool:
+	var kind: String = layout.pieces[id].kind
+	return layout.is_open(kind, from, to) and not layout.is_crowded(Scenery.WALKERS[kind], from, to, id)
+
+func _make_room(pointers: Array) -> void:
+	for id in layout.walkers:
+		var it: Layout.Walker = layout.walkers[id]
+		if it.crowds or not layout.is_open(layout.pieces[id].kind, it.at):
+			_jump_aside(id, it, pointers)
+		elif it.at != it.goal and not _is_way_open(id, it.at, it.goal):
+			_stop(it, Feel.SHY_TIME)
+
+## To the nearest free cell, and rather not where a finger is about to lay more track. That is its new home.
+func _jump_aside(id: int, it: Layout.Walker, pointers: Array) -> void:
+	var kind: String = layout.pieces[id].kind
+	var nearest := INF
+	var found := it.at
+	var ring := 0
+	while ring <= JUMP_FAR and ring - 1 < nearest:
+		for cell in Trains.ring(Vector2i(it.at.floor()), ring):
+			var place := Vector2(cell) + Vector2(0.5, 0.5)
+			var distance := it.at.distance_to(place) + (Feel.SHY if _is_shy(place, pointers) else 0.0)
+			if distance < nearest and layout.is_open(kind, place) and not layout.is_crowded(Scenery.WALKERS[kind], place, place, id):
+				nearest = distance
+				found = place
+		ring += 1
+	if nearest == INF:
+		return
+	it.from = it.at
+	it.at = found
+	it.jumps = Feel.JUMP_TIME
+	it.crowds = false
+	layout.pieces[id].cell = Vector2i(found.floor())
+	_stop(it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))

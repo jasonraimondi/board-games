@@ -503,6 +503,10 @@ func _press(button: String) -> void:
 				_press_follow(int(button.trim_prefix("follow ")))
 	queue_redraw()
 
+## The places on the floor below all fingers and erasers.
+func _pointers() -> Array:
+	return (places.values() + eraser.tips_out()).map(func(at): return view.camera.screen_to_ground(at))
+
 func _leave_speed() -> void:
 	if speed:
 		speed.free()
@@ -521,6 +525,7 @@ func _process(delta: float) -> void:
 	var active := speed.hands if speed else hands
 	# A long frame must not throw a train across the table.
 	active.trains.advance(minf(delta, 0.05))
+	active.walkers.advance(minf(delta, 0.05), _pointers())
 	if not speed:
 		_follow(minf(delta, 0.05))
 	sound.follow(active, delta, speed == null)

@@ -2,6 +2,23 @@ extends RefCounted
 
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
+const Scenery := preload("res://scenery.gd")
+
+## An animal or a person on the table. It takes no cell, so that it never keeps anything from lying there. In `pieces`, its cell is
+## its home, near which it stays.
+class Walker:
+	var at := Vector2.ZERO
+	var heading := 0.0
+	var goal := Vector2.ZERO
+	## The seconds until it may walk again.
+	var rest := randf_range(Feel.REST_LEAST, Feel.REST_MOST)
+	## How far it has gone on this walk.
+	var gone := 0.0
+	## Whether it was put down too near to another one.
+	var crowds := false
+	## Only after it was in the way: the seconds until it has jumped aside, and where from.
+	var jumps := 0.0
+	var from := Vector2.ZERO
 
 ## The step on the floor from the place that a finger covers to the place below what it covers at the height of one cell. The camera
 ## decides it.
@@ -15,6 +32,8 @@ var pieces := {}
 var busy := {}
 ## The trains that lost their track. Each has its cells, and the decks that it stood on.
 var loose_trains := []
+## By id, the Walker of each piece that walks around.
+var walkers := {}
 ## Changes with every piece that comes or goes.
 var version := 0
 ## Changes when a train sets a switch.
@@ -46,6 +65,44 @@ func owner_of(cell: Vector2i) -> int:
 func owner(layer: Vector3i) -> int:
 	return _owners.get(layer, 0)
 
+## Whether an animal has room here and all the way to another place: on bare floor, not where a train lies, and a duck also on a pond.
+func is_open(kind: String, from: Vector2, to := from) -> bool:
+	var reach: float = Scenery.WALKERS[kind]
+	var first := Vector2i((from.min(to) - Vector2.ONE * reach).floor())
+	var last := Vector2i((from.max(to) + Vector2.ONE * reach).floor())
+	for x in range(first.x, last.x + 1):
+		for y in range(first.y, last.y + 1):
+			if _keeps_out(kind, Vector2i(x, y)) and _distance_to_cell(Vector2(x, y), from, to) < reach:
+				return false
+	return true
+
+func _keeps_out(kind: String, cell: Vector2i) -> bool:
+	for layer in 2:
+		var id := owner(Vector3i(cell.x, cell.y, layer))
+		if id and not (kind == "duck" and pieces.has(id) and pieces[id].kind == "pond"):
+			return true
+	return loose_trains.any(func(train): return train.cells.has(cell) or train.decks.has(cell))
+
+## From a cell to the line between two places.
+static func _distance_to_cell(corner: Vector2, from: Vector2, to: Vector2) -> float:
+	var nearest := from.distance_to(from.clamp(corner, corner + Vector2.ONE))
+	var corners := [corner, corner + Vector2.RIGHT, corner + Vector2.ONE, corner + Vector2.DOWN]
+	for i in 4 if from != to else 0:
+		var points := Geometry2D.get_closest_points_between_segments(from, to, corners[i], corners[i - 1])
+		nearest = minf(nearest, points[0].distance_to(points[1]))
+	return nearest
+
+## Whether something that reaches this far from its middle would touch an animal on its way from one place to another, or one that
+## crosses this way.
+func is_crowded(reach: float, from: Vector2, to: Vector2, own := 0) -> bool:
+	for id in walkers:
+		var other: Walker = walkers[id]
+		if id != own and other.at.distance_squared_to(from) < Feel.WALK_FAR ** 2:
+			var nearest := Geometry2D.get_closest_points_between_segments(from, to, other.at, other.goal)
+			if nearest[0].distance_to(nearest[1]) < reach + Scenery.WALKERS[pieces[id].kind] - 0.001:
+				return true
+	return false
+
 ## The pieces in a cell, one below the other or across.
 func owners_of(cell: Vector2i) -> Array:
 	var found := []
@@ -65,6 +122,8 @@ func cells() -> Array:
 	var found := {}
 	for layer in _owners:
 		found[Vector2i(layer.x, layer.y)] = true
+	for it in walkers.values():
+		found[Vector2i(it.at.floor())] = true
 	return found.keys()
 
 ## The other straight in the cell of a straight, or 0.
@@ -83,33 +142,57 @@ func below(id: int) -> int:
 	var found := owner(Vector3i(cell.x, cell.y, 1 - pieces[id].turn % 2))
 	return found if pieces.has(found) else 0
 
-## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them.
+## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them. On bare floor, a finger beside an
+## animal takes it too.
 func piece_at(at: Vector2) -> int:
 	var raised := raised_at(at)
 	var id := raised if raised else owner_of(Vector2i(at.floor()))
-	if raised or not lean or not id:
+	if not id:
+		return _walker_beside(at)
+	if raised or not lean:
 		return id
 	var under := below(id) if is_bridged(Vector2i(at.floor())) else 0
 	return under if under else id
 
 ## The piece whose raised part a finger covers, or 0.
 func raised_at(at: Vector2) -> int:
+	var near := walkers.keys().filter(func(id): return walkers[id].at.distance_squared_to(at) < 4) if lean else []
 	for step in range(9, 0, -1) if lean else []:
 		var place: Vector2 = at + lean * step / 10.0
+		for walker in near:
+			var size: Vector3 = Kinds.TALL[pieces[walker].kind]
+			var aside: Vector2 = (place - walkers[walker].at).rotated(-walkers[walker].heading).abs()
+			if aside.x <= size.x / 2 and aside.y <= size.z / 2 and step / 10.0 <= size.y:
+				return walker
 		var id := owner_of(Vector2i(place.floor()))
 		if pieces.has(id) and Kinds.is_raised_at(pieces[id], place, step / 10.0):
 			return id
 	return 0
 
+func _walker_beside(at: Vector2) -> int:
+	var nearest := Feel.REACH_WALKER
+	var found := 0
+	for id in walkers:
+		var top: Vector2 = at + lean * Kinds.TALL[pieces[id].kind].y
+		var distance: float = walkers[id].at.distance_to(Geometry2D.get_closest_point_to_segment(walkers[id].at, at, top))
+		if distance <= nearest:
+			nearest = distance
+			found = id
+	return found
+
 ## Returns the id of the new piece, or 0 if it does not fit.
 func put(kind: String, cell: Vector2i, turn: int, id := _last_id + 1, way := 0) -> int:
-	if not fits(kind, cell, turn):
-		return 0
+	return _put(kind, cell, turn, id, way) if fits(kind, cell, turn) else 0
+
+func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
 	_last_id = maxi(_last_id, id)
 	version += 1
 	pieces[id] = {"kind": kind, "cell": cell, "turn": turn}
 	if Kinds.ways(kind) > 1:
 		pieces[id].way = way
+	if kind in Scenery.WALKERS:
+		stand(id, Vector2(cell) + Kinds.middle(kind, turn), turn * PI / 2)
+		return id
 	for layer in Kinds.layers(kind, cell, turn):
 		_owners[layer] = id
 	var ends := Kinds.ends(kind, cell, turn)
@@ -117,12 +200,26 @@ func put(kind: String, cell: Vector2i, turn: int, id := _last_id + 1, way := 0) 
 		_ends[ends[i]] = Vector2i(id, i)
 	return id
 
-## Puts down a piece as `pieces` has it.
-func lay(piece: Dictionary) -> int:
-	return put(piece.kind, piece.cell, piece.turn, _last_id + 1, piece.get("way", 0))
+## Puts an animal on this place, from where it jumps aside if it has no room.
+func stand(id: int, at: Vector2, heading: float) -> void:
+	var it := Walker.new()
+	it.at = at
+	it.goal = at
+	it.heading = heading
+	it.crowds = is_crowded(Scenery.WALKERS[pieces[id].kind], at, at, id)
+	walkers[id] = it
+
+## Puts down a piece as `pieces` has it. An animal always finds room.
+func lay(piece: Dictionary, id := _last_id + 1) -> int:
+	if piece.kind in Scenery.WALKERS:
+		return _put(piece.kind, piece.cell, piece.turn, id, 0)
+	return put(piece.kind, piece.cell, piece.turn, id, piece.get("way", 0))
 
 ## `own` is a piece whose layers count as free.
 func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
+	if kind in Scenery.WALKERS:
+		var at := Vector2(cell) + Kinds.middle(kind, turn)
+		return is_open(kind, at) and not is_crowded(Scenery.WALKERS[kind], at, at, own)
 	return _poses[kind][turn].layers.all(func(layer): return owner(layer + Vector3i(cell.x, cell.y, 0)) in [0, own])
 
 ## The pieces that a new one here would take the place of, or nothing. It must cover each of them whole and lead on wherever they are
@@ -167,6 +264,10 @@ func take(id: int) -> bool:
 ## Takes a piece up but keeps its cells for it, so that it can always go back, until release().
 func lift(id: int) -> Dictionary:
 	var piece: Dictionary = pieces[id]
+	if walkers.has(id):
+		piece.cell = Vector2i(walkers[id].at.floor())
+		piece.turn = posmod(roundi(walkers[id].heading / (PI / 2)), 4)
+		walkers.erase(id)
 	for end in ends(id):
 		_ends.erase(end)
 	pieces.erase(id)
@@ -174,7 +275,7 @@ func lift(id: int) -> Dictionary:
 	return piece
 
 func release(piece: Dictionary) -> void:
-	for layer in Kinds.layers(piece.kind, piece.cell, piece.turn):
+	for layer in [] if piece.kind in Scenery.WALKERS else Kinds.layers(piece.kind, piece.cell, piece.turn):
 		_owners.erase(layer)
 	version += 1
 
@@ -196,6 +297,14 @@ func set_way(entry: Vector2i) -> void:
 ## Turns a piece a quarter around the cell nearest to its middle, if it fits, and otherwise around another or further.
 func turn(id: int) -> void:
 	var piece: Dictionary = pieces[id]
+	if walkers.has(id):
+		walkers[id].goal = walkers[id].at
+		walkers[id].gone = 0.0
+		walkers[id].heading += PI / 2
+		piece.turn = posmod(roundi(walkers[id].heading / (PI / 2)), 4)
+		version += 1
+		taps_version += 1
+		return
 	var pivots: Array = Kinds.ALL[piece.kind].cells.duplicate()
 	var distances := pivots.map(func(cell): return Kinds.ALL[piece.kind].middle.distance_to(cell))
 	pivots.push_front(pivots.pop_at(distances.find(distances.min())))
@@ -266,7 +375,7 @@ func is_in_use(id: int) -> bool:
 
 ## Whether a train that lost its track stands on the piece. One that stood on a bridge which is gone stands on the floor.
 func has_loose_train(id: int) -> bool:
-	if loose_trains.is_empty():
+	if loose_trains.is_empty() or walkers.has(id):
 		return false
 	var cells := ground_cells_of(id)
 	return loose_trains.any(func(train): return cells.any(func(cell): return train.cells.has(cell) or train.decks.has(cell) and not is_bridged(cell)))

@@ -4,6 +4,8 @@ extends RefCounted
 
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Layout := preload("res://layout.gd")
+const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
 const FORMAT := 1
 ## Joints are half cells in 32 bits, so no cell may lie further out.
@@ -45,6 +47,9 @@ static func to_text(hands: Hands) -> String:
 		"pieces": pieces.keys().map(func(id):
 			var found := {"id": id, "kind": pieces[id].kind, "cell": _pair(pieces[id].cell), "turn": pieces[id].turn}
 			found.merge({"way": pieces[id].way} if pieces[id].has("way") else {})
+			if hands.layout.walkers.has(id):
+				var it: Layout.Walker = hands.layout.walkers[id]
+				found.merge({"at": [it.at.x, it.at.y], "heading": rad_to_deg(it.heading)})
 			return found),
 		"trains": trains.map(_describe),
 	}
@@ -109,7 +114,19 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 	var way := _whole([found.get("way", 0)], 1)
 	if not way or way[0] not in range(Kinds.ways(found.kind)):
 		return false
+	if found.kind in Scenery.WALKERS:
+		return _stand_walker(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	return hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0]) > 0
+
+## In a table from before they walked, they have no place but their cell.
+static func _stand_walker(layout: Layout, found: Dictionary, cell: Vector2i, turn: int, id: int) -> bool:
+	var at: Variant = found.get("at", [cell.x + 0.5, cell.y + 0.5])
+	var heading: Variant = found.get("heading", turn * 90)
+	if not _are_numbers(at, 2) or not _are_numbers([heading], 1):
+		return false
+	layout.lay({"kind": found.kind, "cell": cell, "turn": turn}, id)
+	layout.stand(id, Vector2(at[0], at[1]), deg_to_rad(heading))
+	return true
 
 static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: bool) -> bool:
 	if found is not Dictionary or found.get("color") not in Trains.COLORS:

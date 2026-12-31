@@ -41,6 +41,9 @@ func drop() -> void:
 func is_out() -> bool:
 	return _touches.values().any(func(it): return it.is_out)
 
+func tips_out() -> Array:
+	return _touches.values().filter(func(it): return it.is_out).map(func(it): return tip(it.box))
+
 func is_in_hand(box: int) -> bool:
 	return _finger_with(box) != []
 

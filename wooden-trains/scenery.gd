@@ -54,6 +54,11 @@ const ALL := {
 		"size": Vector3(1.8, 1.2, 1.6)},
 }
 
+## These walk around, and take this much room around their middle whichever way they are turned: as far as the nose or the tail
+## reaches, and less than half a cell, so that they can stand in one.
+const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25}
+const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog"]
+
 static func sizes() -> Dictionary:
 	var found := {}
 	for kind in ALL:

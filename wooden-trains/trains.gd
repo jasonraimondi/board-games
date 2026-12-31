@@ -277,25 +277,26 @@ func _nearest_room(from: Vector2, ahead: Vector2, taken: Dictionary, covered: Ar
 		if not known.has(cell):
 			var place := Rect2(cell, Vector2.ONE)
 			known[cell] = not taken.has(cell) and layout.is_free(cell) and not layout.is_bridged(cell) and not layout.raised_at(place.get_center()) \
+				and not layout.is_crowded(CAR / 2, place.get_center(), place.get_center()) \
 				and (not seen.has_area() or seen.encloses(place)) and not covered.any(func(cover): return cover.intersects(place))
 		return known[cell]
 	var found: Array[Vector2i] = []
 	var nearest := INF
 	var reach := float(Feel.REACH_SEEN) if seen.has_area() else INF
-	var ring := 0
-	while ring <= reach and ring - 0.5 < nearest:
-		for cell in _ring(Vector2i(from.floor()), ring):
+	var away := 0
+	while away <= reach and away - 0.5 < nearest:
+		for cell in ring(Vector2i(from.floor()), away):
 			var middle := Vector2(cell) + Vector2(0.5, 0.5)
 			if from.distance_to(middle) < nearest and is_free.call(cell):
-				var beside := _ring(cell, 1).filter(is_free)
+				var beside := ring(cell, 1).filter(is_free)
 				if beside.size() > 1:
 					nearest = from.distance_to(middle)
 					var front := _take_nearest(beside, middle + ahead)
 					found = [front, cell, _take_nearest(beside, middle - ahead)]
-		ring += 1
+		away += 1
 	return found
 
-static func _ring(middle: Vector2i, away: int) -> Array[Vector2i]:
+static func ring(middle: Vector2i, away: int) -> Array[Vector2i]:
 	if away == 0:
 		return [middle]
 	var found: Array[Vector2i] = []

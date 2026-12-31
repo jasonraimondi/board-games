@@ -19,11 +19,13 @@ The boxes beside the trains hold all pieces that a finger does not draw. The two
 - **Bridge:** another track, and a train on it, can pass below the deck. Dropped onto a line, it goes into one that runs its own way, and over one that runs across. A tap turns a loose bridge.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the second tab. A tap turns one. They only stand there; none of them moves by itself.
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree and bush, behind the second tab. A tap turns one. The animals and people walk around.
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
-`kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group.
+**Animals and people walk by themselves**, slowly, at most 1.8 cells from where they were put, and rest most of the time. At most about a quarter of them walk at once. They go only over free floor, and a duck also swims on a pond. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+
+`kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. One that should walk also needs its reach in `Scenery.WALKERS`.
 
 ## Trains that meet
 

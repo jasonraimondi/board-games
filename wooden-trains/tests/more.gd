@@ -484,11 +484,14 @@ func _add(sum: Dictionary, more: Dictionary) -> void:
 	for key in more:
 		sum[key] = sum.get(key, 0) + more[key]
 
-## How many layers have no owner or two, and how many trains stand where another one is, at the same height.
+## How many layers have no owner or two, how many animals stand on something, and how many trains stand where another one is, at the same height.
 func _wrong(hands: Hands) -> Array:
 	var owners := {}
 	var wrong := 0
-	for piece in hands.layout.pieces.values() + hands.held.values().filter(func(held): return held.id).map(func(held): return held.piece):
+	for id in hands.layout.pieces:
+		if hands.layout.pieces[id].kind in Scenery.WALKERS:
+			wrong += int(not hands.layout.walkers.has(id) or not hands.layout.is_open(hands.layout.pieces[id].kind, hands.layout.walkers[id].at))
+	for piece in (hands.layout.pieces.values() + hands.held.values().filter(func(held): return held.id).map(func(held): return held.piece)).filter(func(piece): return piece.kind not in Scenery.WALKERS):
 		for layer in Kinds.layers(piece.kind, piece.cell, piece.turn):
 			wrong += int(owners.has(layer) or hands.layout.owner(layer) == 0)
 			owners[layer] = true
@@ -522,7 +525,7 @@ func _overlaps(hands: Hands) -> int:
 
 ## Four people who draw, tap, lift, drop and put away pieces of every kind, while the trains run.
 func _people() -> void:
-	seed(23)
+	seed(25)
 	var wrong := [0, 0, 0]
 	var seen := {}
 	for table in 4:
@@ -558,13 +561,14 @@ func _people() -> void:
 			for train in hands.trains.all:
 				train.goes = true
 			hands.trains.advance(1 / 30.0)
+			hands.walkers.advance(1 / 30.0, at.values())
 			var now := _wrong(hands)
 			for i in 3:
 				wrong[i] += now[i]
 			_add(seen, _count(hands))
 			seen.loose = seen.get("loose", 0) + hands.trains.loose.size()
 	print("%d events by four people; pieces that lay at each: %s" % [EVENTS, seen])
-	check.same(wrong, [0, 0, 0], "every layer has one owner, no train is in another, and no piece is below two")
+	check.same(wrong, [0, 0, 0], "every layer has one owner, every animal stands on open floor, no train is in another, and no piece is below two")
 	check.yes(Kinds.ALL.keys().all(func(kind): return seen.get(kind, 0) > 100) and seen.crossing > 100 and seen.loose > 100, "with every kind")
 
 func _any_track(hands: Hands) -> int:

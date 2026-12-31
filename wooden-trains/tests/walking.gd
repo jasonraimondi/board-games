@@ -1,0 +1,458 @@
+extends SceneTree
+
+## Animals and people that walk around: alone, among track and trains, below fingers, and in a file.
+
+const Eraser := preload("res://eraser.gd")
+const Feel := preload("res://feel.gd")
+const Fixture := preload("res://tests/board_fixture.gd")
+const Hands := preload("res://hands.gd")
+const Kinds := preload("res://kinds.gd")
+const Layout := preload("res://layout.gd")
+const Saved := preload("res://saved.gd")
+const Shapes := preload("res://shapes.gd")
+const Trains := preload("res://trains.gd")
+const BEGAN := 1
+const MOVED := 2
+const ENDED := 3
+const FRAME := 16
+const STEP := 1 / 30.0
+## How far the mesh of each reaches from its middle, at the nose or the tail.
+const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
+const KINDS := ["cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl"]
+const PLACES := [Vector2(3.5, 8.5), Vector2(11, 8.5), Vector2(12, 0.5), Vector2(7.5, 5)]
+
+var check := preload("res://tests/check.gd").new()
+var board := Fixture.new()
+var main: Node2D
+var clock := 0
+var next_id := 100
+
+func _init() -> void:
+	Engine.register_singleton("BoardSDK", board)
+	_run.call_deferred()
+
+func _run() -> void:
+	seed(11)
+	_reach()
+	_alone()
+	_calm()
+	_long_time(false)
+	_long_time(true)
+	_pond()
+	_crowd()
+	_falling_train()
+	await process_frame
+	root.size = Vector2i(1920, 1080)
+	await process_frame
+	Saved.path = "user://walking-test.json"
+	DirAccess.remove_absolute(Saved.path)
+	main = load("res://main.tscn").instantiate()
+	main.now = func(): return clock
+	root.add_child(main)
+	main.set_process(false)
+	for test in [_grab, _beside, _two_fingers, _draw_through, _drop_onto, _erase, _seen_walking, _save, _old_table]:
+		test.call()
+		main._press("clear")
+	DirAccess.remove_absolute(Saved.path)
+	check.finish(self, "Walking")
+
+func _put(hands: Hands, kind: String, x: int, y: int, turn := 0) -> Layout.Walker:
+	return hands.layout.walkers[hands.layout.put(kind, Vector2i(x, y), turn)]
+
+func _reach() -> void:
+	for kind in KINDS:
+		var most := 0.0
+		for place in Shapes.piece(kind).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			most = maxf(most, Vector2(place.x, place.z).length())
+		check.yes(most <= REACH[kind] and most > REACH[kind] - 0.002, "a %s reaches %.3f cells from its middle" % [kind, most])
+		var layout := Layout.new()
+		layout.put("straight", Vector2i(5, 5), 0)
+		check.same([layout.is_open(kind, Vector2(5.5, 6 + REACH[kind] - 0.01)), layout.is_open(kind, Vector2(5.5, 6.5))], [false, true], "and has no room where that would lie over track, whichever way it is turned")
+
+func _alone() -> void:
+	for kind in KINDS:
+		var hands := Hands.new()
+		var it := _put(hands, kind, 5, 5)
+		var version := hands.layout.version
+		var furthest := 0.0
+		var fastest := 0.0
+		var walks := 0
+		var walked := 0
+		var last := it.at
+		var was_walking := false
+		for i in 30 * 600:
+			hands.walkers.advance(STEP)
+			furthest = maxf(furthest, it.at.distance_to(Vector2(5.5, 5.5)))
+			fastest = maxf(fastest, it.at.distance_to(last) / STEP)
+			var is_walking := it.at != last
+			walked += int(is_walking)
+			walks += int(is_walking and not was_walking)
+			was_walking = is_walking
+			last = it.at
+		check.yes(walks >= 15 and furthest > 1 and furthest <= 1.801, "in ten minutes a %s goes for %d walks, at most %.2f cells from home" % [kind, walks, furthest])
+		check.yes(fastest <= 0.401, "slowly, found %.3f cells in a second" % fastest)
+		check.yes(walked < 6000, "and rests most of the time, found %d of 18000 frames" % walked)
+		check.same(hands.layout.version, version, "a walk is no change of the table that anything else has to look at")
+
+func _calm() -> void:
+	var hands := Hands.new()
+	for i in 20:
+		_put(hands, KINDS[i % 9], i % 5 * 3, i / 5 * 3)
+	var most := 0
+	var sum := 0
+	for i in 30 * 600:
+		hands.walkers.advance(STEP)
+		var walking := hands.layout.walkers.values().filter(func(it): return it.at != it.goal).size()
+		most = maxi(most, walking)
+		sum += walking
+	print("Of 20, %.1f walk at a time, and at most %d" % [sum / 18000.0, most])
+	check.yes(sum / 18000.0 > 1 and sum / 18000.0 < 6 and most <= 6, "of 20 animals most rest at any time")
+
+## Every cell with something on it, from the pieces alone.
+func _taken(hands: Hands) -> Dictionary:
+	var found := {}
+	for piece in hands.layout.pieces.values():
+		if piece.kind not in KINDS:
+			for cell in Kinds.cells(piece.kind, piece.cell, piece.turn):
+				found[cell] = piece.kind
+	return found
+
+## [over something, touching a car, touching another animal], in this moment.
+func _faults(hands: Hands, taken: Dictionary) -> Array:
+	var found := [0, 0, 0]
+	var ids := hands.layout.walkers.keys()
+	var cars := []
+	for train in hands.trains.all + hands.trains.loose:
+		for car in hands.trains.cars(train):
+			cars.append([car.origin, car * PackedVector2Array([Vector2(-0.41, -0.17), Vector2(0.41, -0.17), Vector2(0.41, 0.17), Vector2(-0.41, 0.17)])])
+	for i in ids.size():
+		var kind: String = hands.layout.pieces[ids[i]].kind
+		var at: Vector2 = hands.layout.walkers[ids[i]].at
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				var cell := Vector2i(at.floor()) + Vector2i(x, y)
+				if taken.has(cell) and not (kind == "duck" and taken[cell] == "pond") and at.distance_to(at.clamp(cell, cell + Vector2i.ONE)) < REACH[kind]:
+					found[0] += 1
+		for car in cars:
+			if at.distance_to(car[0]) < 1:
+				var body := PackedVector2Array(range(16).map(func(corner): return at + Vector2.from_angle(corner * TAU / 16) * REACH[kind]))
+				found[1] += int(not Geometry2D.intersect_polygons(car[1], body).is_empty())
+		for j in i:
+			if at.distance_to(hands.layout.walkers[ids[j]].at) < REACH[kind] + REACH[hands.layout.pieces[ids[j]].kind]:
+				found[2] += 1
+	return found
+
+## A farm in a ring with a line below its bridge, four trains, and someone who changes the table all the time.
+func _long_time(crashes: bool) -> void:
+	var hands := Hands.new()
+	var layout := hands.layout
+	for piece in [["curve", 14, 0, 0], ["curve", 15, 7, 1], ["curve", 1, 8, 2], ["curve", 0, 1, 3], ["bridge", 5, 0, 0], ["pond", 3, 3, 0], ["barn", 11, 3, 0], ["tree", 2, 6, 0]]:
+		layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3])
+	for x in range(2, 14):
+		layout.put("straight", Vector2i(x, 0), 0)
+		layout.put("straight", Vector2i(x, 8), 2)
+	for y in range(3, 7):
+		layout.put("straight", Vector2i(0, y), 1)
+	for y in range(2, 7):
+		layout.put("straight", Vector2i(15, y), 1)
+	layout.put("straight", Vector2i(0, 2), 1)
+	for y in range(-2, 11):
+		layout.put("straight", Vector2i(7, y), 1)
+	check.same(layout.loose_ends().size(), 2, "a ring, and a line below its bridge")
+	hands.trains.let_crash(crashes)
+	for place in PLACES:
+		var train := hands.trains.landing(place)
+		train.color = hands.trains.all.size()
+		train.goes = true
+		train.way = 1 if train.color % 2 else -1
+		hands.trains.add(train)
+	for i in 400:
+		if layout.walkers.size() < 24:
+			layout.put(KINDS[layout.walkers.size() % 9], Vector2i(randi_range(-2, 17), randi_range(-2, 10)), randi_range(0, 3))
+	check.same(layout.walkers.size(), 24, "24 animals stand among them")
+	var wrong := [0, 0, 0]
+	var walked := 0.0
+	var last := {}
+	var added := []
+	var jumps := 0
+	for i in 30 * 60 * 15:
+		hands.trains.advance(STEP)
+		if i % 90 == 0:
+			if added.size() > 6:
+				layout.take(added.pop_front())
+			var id := layout.put(["straight", "curve", "house", "fence", "switch_left"].pick_random(), Vector2i(randi_range(-2, 17), randi_range(-2, 10)), randi_range(0, 3))
+			if id:
+				added.append(id)
+		if crashes and i % 600 == 0:
+			for train in hands.trains.loose.duplicate():
+				hands.trains.remove(train)
+				var again: Trains.Train = hands.trains.landing(PLACES.pick_random())
+				if again:
+					again.color = train.color
+					again.goes = true
+					hands.trains.add(again)
+		hands.walkers.advance(STEP)
+		if i % 3 == 0:
+			var found := _faults(hands, _taken(hands))
+			for fault in 3:
+				wrong[fault] += found[fault]
+		for id in layout.walkers:
+			var it: Layout.Walker = layout.walkers[id]
+			if last.has(id) and it.at.distance_to(last[id]) > 0.1:
+				jumps += 1
+			else:
+				walked += it.at.distance_to(last.get(id, it.at))
+			last[id] = it.at
+	print("In 15 minutes 24 animals went %d cells and jumped aside %d times, with %d crashes" % [walked, jumps, hands.trains.crashes_version])
+	check.same([wrong, layout.walkers.size()], [[0, 0, 0], 24], "no nose or tail ever is over track or another piece, touches a train or another animal, and no animal gets lost")
+	check.yes(walked > 500 and jumps > 20 and (hands.trains.crashes_version > 1) == crashes, "while they walk and trains %s" % ("crash" if crashes else "run"))
+
+func _pond() -> void:
+	var hands := Hands.new()
+	hands.layout.put("pond", Vector2i(5, 5), 0)
+	check.same([hands.layout.put("cow", Vector2i(5, 5), 0), hands.layout.put("duck", Vector2i(5, 5), 0) > 0], [0, true], "a duck can go onto a pond, and a cow cannot")
+	var duck: Layout.Walker = hands.layout.walkers.values()[0]
+	var wet := 0
+	var dry := 0
+	for i in 30 * 1200:
+		hands.walkers.advance(STEP)
+		if duck.at.x > 5 and duck.at.x < 7 and duck.at.y > 5 and duck.at.y < 6:
+			wet += 1
+		else:
+			dry += 1
+	check.yes(wet > 1000 and dry > 1000, "it swims and walks, found %d and %d" % [wet, dry])
+
+func _crowd() -> void:
+	var hands := Hands.new()
+	for i in 3:
+		hands.layout.lay({"kind": "cow", "cell": Vector2i(5, 5), "turn": 0})
+	hands.walkers.advance(STEP)
+	check.same([hands.layout.walkers.size(), _faults(hands, {})], [3, [0, 0, 0]], "three cows on one place make room for each other at once")
+
+func _falling_train() -> void:
+	var hands := Hands.new()
+	for x in 12:
+		hands.layout.put("straight", Vector2i(x, 5), 0)
+	for x in 12:
+		for y in [4, 6]:
+			hands.layout.put("sheep", Vector2i(x, y), 0)
+	var train := hands.trains.landing(Vector2(6, 5.5))
+	hands.trains.add(train)
+	hands.trains._throw_off([train] as Array[Trains.Train])
+	check.same([hands.trains.loose.size(), _faults(hands, _taken(hands))], [1, [0, 0, 0]], "a train that falls off its track lies on no sheep")
+
+func _frame(contacts := []) -> void:
+	clock += FRAME
+	if contacts:
+		board.report(contacts)
+	main._process(FRAME / 1000.0)
+
+func _wait(milliseconds: int) -> void:
+	for i in ceili(float(milliseconds) / FRAME):
+		_frame()
+
+func _touch(phase: int, finger: int, at: Vector2) -> void:
+	_frame([[finger, phase, at.x, at.y]])
+
+func _down(at: Vector2) -> int:
+	next_id += 1
+	_touch(BEGAN, next_id, at)
+	return next_id
+
+func _seen(place: Vector2, height := 0.0) -> Vector2:
+	return main.view.camera.unproject_position(Vector3(place.x, height, place.y))
+
+## One that is on its way to the right, a second after it began.
+func _walking(kind := "cow", x := 7, y := 5) -> Layout.Walker:
+	var it := _put(main.hands, kind, x, y)
+	it.goal = it.at + Vector2(1.6, 0)
+	it.rest = 0
+	_wait(1000)
+	check.yes(it.at.x > x + 0.8 and it.at.x < x + 1.0, "a %s is on its way, found %s" % [kind, it.at])
+	return it
+
+func _grab() -> void:
+	for kind in KINDS:
+		var layout: Layout = main.hands.layout
+		var it := _walking(kind)
+		var head := _seen(it.at, Kinds.TALL[kind].y * 0.8)
+		var stood := it.at
+		var finger := _down(head)
+		_wait(100)
+		_touch(ENDED, finger, head)
+		check.same([it.at, snappedf(it.heading, 0.001), layout.pieces.values()[0].turn], [stood, 1.571, 1], "a tap on a walking %s stops it at once and turns it" % kind)
+		_wait(1500)
+		check.same(it.at, stood, "and it waits a moment")
+		it.goal = it.at + Vector2(0, 1.2)
+		it.rest = 0
+		_wait(500)
+		finger = _down(_seen(it.at, 0.2))
+		stood = it.at
+		_wait(Feel.HOLD_TIME + 2 * FRAME)
+		check.same([main.hands.held.size(), layout.walkers.size()], [1, 0], "a finger that rests on it lifts it")
+		_touch(MOVED, finger, _seen(Vector2(11.5, 8.5)))
+		_touch(ENDED, finger, _seen(Vector2(11.5, 8.5)))
+		check.same([layout.walkers.values()[0].at, layout.pieces.values()[0].cell], [Vector2(11.5, 8.5), Vector2i(11, 8)], "and sets it down elsewhere, where its home is now")
+		main._press("clear")
+
+func _beside() -> void:
+	var it := _walking()
+	var stood := it.at
+	var aside := _seen(it.at + Vector2(1.1, 0))
+	var finger := _down(aside)
+	_wait(3000)
+	check.same([it.at, main.hands.held.size()], [stood, 0], "a finger beside a cow stops it, and one that is a cell away does not take it")
+	_touch(ENDED, finger, aside)
+	aside = _seen(it.at + Vector2(-0.55, 0.1))
+	finger = _down(aside)
+	_wait(Feel.HOLD_TIME + 2 * FRAME)
+	check.same(main.hands.held.size(), 1, "one that just misses it does")
+	_touch(ENDED, finger, aside)
+	check.same(main.hands.layout.walkers.size(), 1, "and leaves it on the table")
+
+func _two_fingers() -> void:
+	var cow := _walking("cow", 4, 3)
+	var pig := _walking("pig", 10, 7)
+	var fingers := [next_id + 1, next_id + 2]
+	next_id += 2
+	var both := func(phase: int, places: Array) -> void:
+		_frame(range(2).map(func(i): return [fingers[i], phase, places[i].x, places[i].y]))
+	both.call(BEGAN, [_seen(cow.at, 0.3), _seen(pig.at, 0.3)])
+	_wait(400)
+	check.same(main.hands.held.size(), 2, "two people take two animals")
+	var goals := [_seen(Vector2(5.5, 8.5)), _seen(Vector2(12.5, 2.5))]
+	both.call(MOVED, goals)
+	both.call(ENDED, goals)
+	check.same(main.hands.layout.walkers.values().map(func(it): return it.at), [Vector2(5.5, 8.5), Vector2(12.5, 2.5)], "and put them down")
+	var at := _seen(Vector2(5.5, 8.5), 0.3)
+	var first := _down(at)
+	_wait(500)
+	var second := _down(at)
+	_wait(500)
+	_touch(ENDED, second, at)
+	_touch(ENDED, first, at)
+	check.same(main.hands.layout.walkers.size(), 2, "two fingers on one animal neither lose nor double it")
+
+func _draw(from: Vector2, to: Vector2) -> void:
+	var finger := _down(_seen(from))
+	_wait(200)
+	var faults := [0, 0, 0]
+	for i in range(1, 41):
+		_touch(MOVED, finger, _seen(from.lerp(to, i / 40.0)))
+		var found := _faults(main.hands, _taken(main.hands))
+		faults = range(3).map(func(fault): return faults[fault] + found[fault])
+	_touch(ENDED, finger, _seen(to))
+	check.same(faults, [0, 0, 0], "no animal is on the new track in any frame while it is drawn")
+
+func _track() -> Array:
+	var found: Array = main.hands.layout.pieces.values().filter(func(piece): return piece.kind not in KINDS).map(func(piece): return [piece.kind, piece.cell, piece.turn])
+	found.sort()
+	return found
+
+func _draw_through() -> void:
+	_draw(Vector2(3.5, 5.5), Vector2(12.5, 5.5))
+	var alone := _track()
+	check.yes(alone.size() >= 9, "a line of %d" % alone.size())
+	main._press("clear")
+	var resting := _put(main.hands, "horse", 6, 5)
+	resting.rest = 100
+	var walking := _walking("cow", 9, 5)
+	_draw(Vector2(3.5, 5.5), Vector2(12.5, 5.5))
+	check.same(_track(), alone, "goes down in the same way through a horse that rests and a cow that walks")
+	for it in [resting, walking]:
+		check.yes(absf(it.at.y - 5.5) >= 0.98 and absf(it.at.y - 5.5) < 2.1, "which step aside, found %s" % it.at)
+	check.same(main.hands.layout.walkers.size(), 2, "and are still there")
+	main._press("clear")
+	for x in [3, 4, 5, 9, 10, 11]:
+		main.hands.layout.put("straight", Vector2i(x, 5), 0)
+	var pig := _put(main.hands, "pig", 7, 5)
+	var finger := _down(_seen(Vector2(5.7, 5.5)))
+	_wait(200)
+	_touch(MOVED, finger, _seen(Vector2(6.6, 5.5)))
+	_touch(ENDED, finger, _seen(Vector2(6.6, 5.5)))
+	check.same([_track().size(), main.hands.layout.loose_ends().size()], [9, 2], "the game closes a gap in which a pig stands")
+	check.yes(absf(pig.at.y - 5.5) >= 0.95, "and the pig leaves it")
+
+func _drop_onto() -> void:
+	var it := _walking()
+	var stood := it.at
+	var finger := _down(Fixture.slot(main.boxes, "house"))
+	_touch(MOVED, finger, _seen(it.at))
+	_touch(ENDED, finger, _seen(it.at))
+	check.same(_track().map(func(piece): return piece[0]), ["house"], "a house can be dropped onto a cow")
+	check.yes((Vector2(_track()[0][1]) + Vector2(1, 0.5)).distance_to(stood) < 0.8, "and lands where the cow was")
+	check.same([_faults(main.hands, _taken(main.hands)), it.jumps > 0], [[0, 0, 0], true], "which jumps out from below it")
+	for x in range(3, 13):
+		main.hands.layout.put("straight", Vector2i(x, 9), 0)
+	finger = _down(Fixture.slot(main.boxes, "sheep"))
+	_touch(MOVED, finger, _seen(Vector2(8.5, 9.4)))
+	_touch(ENDED, finger, _seen(Vector2(8.5, 9.4)))
+	check.same([_track().size(), main.hands.layout.walkers.size(), _faults(main.hands, _taken(main.hands))], [11, 2, [0, 0, 0]], "a sheep that is dropped onto track lands beside it")
+
+func _erase() -> void:
+	var it := _walking()
+	for is_blocked in [false, true]:
+		var stood := it.at
+		var tip := _seen(it.at, 0.3)
+		var finger := _down(Eraser.PLACES[0].get_center())
+		_touch(MOVED, finger, tip - Eraser.TIPS[0])
+		_frame()
+		check.same([main.hands.fading.size(), main.view._track.cow.multimesh.visible_instance_count, main.view._preview.cow.multimesh.visible_instance_count], [1, 0, 1], "a cow at the tip of an eraser is pale")
+		check.same([main.view._shown[4][0][3].origin, it.at.distance_to(stood) < 0.02], [it.at, true], "where it stands")
+		_wait(Feel.ERASE_TIME)
+		check.same(main.hands.layout.pieces.size(), 0, "and goes")
+		_touch(ENDED, finger, tip - Eraser.TIPS[0])
+		if is_blocked:
+			main.hands.layout.put("straight", Vector2i(stood.floor()), 0)
+		check.same(main._button_at(main.TAKE_BACK.get_center()), "take back", "the arrow is there")
+		_touch(ENDED, _down(main.TAKE_BACK.get_center()), main.TAKE_BACK.get_center())
+		check.same([main.hands.layout.walkers.size(), _faults(main.hands, _taken(main.hands))], [1, [0, 0, 0]], "and brings it back, also where track lies now")
+		it = main.hands.layout.walkers.values()[0]
+		check.yes(it.at.distance_to(stood) < (1.8 if is_blocked else 0.71), "near its place, found %s and %s" % [it.at, stood])
+
+func _seen_walking() -> void:
+	var it := _walking("farmer")
+	var drawn: Transform3D = main.view._walkers_shown.farmer[0]
+	check.yes(absf(drawn.origin.x - it.at.x) < 0.001 and drawn.origin.z == 5.5, "a farmer is drawn where he is")
+	var tilts := []
+	for i in 30:
+		_frame()
+		tilts.append(main.view._walkers_shown.farmer[0].basis.y.angle_to(Vector3.UP))
+	check.yes(tilts.max() > 0.08 and tilts.min() < 0.03, "and waddles")
+	_wait(4000)
+	drawn = main.view._walkers_shown.farmer[0]
+	check.yes(it.at.distance_to(Vector2(9.1, 5.5)) < 0.001 and drawn.basis.y.angle_to(Vector3.UP) < 0.001 and absf(drawn.origin.y) < 0.001, "until he arrives and stands upright")
+
+func _save() -> void:
+	var it := _walking()
+	it.heading = 0.7
+	var other := _put(main.hands, "girl", 2, 2, 3)
+	Saved.write(main.hands)
+	var again := Saved.read()
+	check.same(again.layout.pieces, main.hands.layout.pieces, "after a restart the same animals are there")
+	var loaded: Array = again.layout.walkers.values()
+	check.yes(loaded[0].at.distance_to(it.at) < 0.001 and absf(loaded[0].heading - 0.7) < 0.001, "each where it had walked to")
+	check.same([loaded[1].at, loaded[1].goal], [other.at, other.at], "or where it stood")
+	var text := '{"format": 1, "pieces": [{"id": 1, "kind": "cow", "cell": [1, 1], "turn": 0, "at": %s, "heading": 0}], "trains": []}'
+	check.same(["[1.5, 1.5]", "[1.5]", '"here"', "[1e12, 0]"].map(func(place): return Saved.from_text(text % place) != null), [true, false, false, false], "a place that is none is refused")
+
+## Written by the game of 4a7c467, in which they stood still: two rows of every kind, side by side between two lines of track.
+func _old_table() -> void:
+	var hands := Saved.from_text(FileAccess.get_file_as_string("res://tests/table-4a7c467.json"))
+	check.yes(hands != null, "a table of the last game loads")
+	if not hands:
+		return
+	check.same([hands.layout.pieces.size(), hands.layout.walkers.size(), hands.trains.all.size()], [49, 18, 1], "with everything on it")
+	var ids := hands.layout.walkers.keys()
+	hands.walkers.advance(STEP)
+	for i in 9:
+		for row in 2:
+			var id: int = ids[i * 2 + row]
+			var it: Layout.Walker = hands.layout.walkers[id]
+			check.same([hands.layout.pieces[id].kind, it.at, roundi(rad_to_deg(it.heading))], [KINDS[i], Vector2(i + 0.5, 5.5 + row), (i + row) % 4 * 90], "a %s stands where it stood" % KINDS[i])
+	var starts := ids.map(func(id): return hands.layout.walkers[id].at)
+	for i in 30 * 300:
+		hands.walkers.advance(STEP)
+	check.yes(range(18).filter(func(i): return hands.layout.walkers[ids[i]].at != starts[i]).size() >= 3, "and then some of them begin to walk")
+	check.same(_faults(hands, _taken(hands)), [0, 0, 0], "between the tracks")
+	check.same(Saved.from_text(Saved.to_text(hands)).layout.pieces, hands.layout.pieces, "and the table is saved again")

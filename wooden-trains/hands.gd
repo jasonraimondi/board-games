@@ -6,10 +6,13 @@ const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
+const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
+const Walkers := preload("res://walkers.gd")
 
 var layout := Layout.new()
 var trains := Trains.new(layout)
+var walkers := Walkers.new(layout)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
@@ -224,7 +227,7 @@ func take_back() -> void:
 			return
 
 func _has_room(piece: Dictionary) -> bool:
-	return layout.fits(piece.kind, piece.cell, piece.turn)
+	return piece.kind in Scenery.WALKERS or layout.fits(piece.kind, piece.cell, piece.turn)
 
 func has_toy(finger: int) -> bool:
 	return carried.has(finger) or held.has(finger)

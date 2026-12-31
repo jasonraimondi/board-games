@@ -74,6 +74,28 @@ const REACH_PLACE := 1.25
 const REACH_ONTO := 0.9
 const REACH_BESIDE_CURVE := 2.1
 
+## Animals and people walk this fast, in steps of this length, and turn by this angle in a second.
+const WALK := 0.4
+const WALK_STEP := 0.2
+const WALK_TURN := 2.5
+## One walk leads at least this far, and at most this far from home.
+const WALK_LEAST := 0.6
+const WALK_HOME := 1.8
+## Two that are further apart than this do not cross each other's way.
+const WALK_FAR := 9.0
+## They rest between two walks for a time between these, and never more than this part of them, and one, walk at a time.
+const WALK_SHARE := 0.25
+const REST_LEAST := 3.0
+const REST_MOST := 25.0
+## They stop where a finger is this near, and for this time after it.
+const SHY := 1.3
+const SHY_TIME := 2.0
+## A finger on the floor takes one that is this near.
+const REACH_WALKER := 0.6
+## Out of the way of new track or a train that falls, they jump this high.
+const JUMP_TIME := 0.4
+const JUMP_HOP := 0.5
+
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150
 const HAND_WIDTH := 400.0
