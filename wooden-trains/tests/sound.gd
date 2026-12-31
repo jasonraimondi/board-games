@@ -353,18 +353,14 @@ func _waves() -> void:
 		check.yes(absf(sum / samples.size()) < 0.002, "%s has no offset" % sound)
 		if sound != "roll":
 			check.yes(absf(samples[0]) < 0.003 and absf(samples[-1]) < 0.003, "%s begins and ends at zero" % sound)
-			check.yes(stream.get_length() > 0.04 and stream.get_length() < 0.8, "%s is short" % sound)
+			var longest: float = {"horn": 2.2, "bell": 3.9}.get(sound, 0.8)
+			check.yes(stream.get_length() > 0.04 and stream.get_length() < longest, "%s is not longer than %.1f s" % [sound, longest])
 			check.yes(peaks[sound] >= peaks.get("roll", 0.0), "%s is not below the rolling" % sound)
 	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn - peaks.bell < 1, "all sounds at once without the horn and the bell, with two whistles, do not clip")
-	var level := func(from: float, to: float) -> float:
-		return Array(waves.horn.slice(int(from * 24000), int(to * 24000))).reduce(func(most, value): return maxf(most, absf(value)), 0.0)
-	check.yes(level.call(0.05, 0.15) > 0.1 and level.call(0.242, 0.318) == 0 and level.call(0.4, 0.6) > 0.1, "the horn hoots twice, with a pause between")
-	check.yes(absf(linear_to_db(loudest.bell / loudest.horn)) < 6, "the bell is about as loud as the horn")
-	var crossings := {}
-	for sound in ["horn", "bell"]:
-		var wave: PackedFloat32Array = waves[sound].slice(1200, 3600)
-		crossings[sound] = range(1, wave.size()).filter(func(i): return (wave[i] < 0) != (wave[i - 1] < 0)).size()
-	check.yes(crossings.bell > 1.5 * crossings.horn, "and rings much higher, found %s" % crossings)
+	check.yes(peaks.roll + 2 * peaks.whistle + peaks.click + peaks.horn + peaks.bell < 1, "nor do the horn and the bell over trains that start and roll")
+	check.yes(absf(linear_to_db(loudest.bell / loudest.horn)) < 1.5, "the bell is about as loud as the horn")
+	_horn_wave(waves.horn)
+	_bell_wave(waves.bell)
 	check.yes(peaks.click < peaks.knock and peaks.click < peaks.bump, "the click is the softest wood")
 	check.yes(loudest.roll < loudest.whistle / 2 and loudest.roll < loudest.knock / 2, "the rolling is quiet")
 	var roll: PackedFloat32Array = waves.roll
@@ -375,3 +371,37 @@ func _waves() -> void:
 	var seam := absf(roll[0] - roll[-1])
 	check.yes(seam <= steps[int(steps.size() * 0.95)], "the seam of the loop is a step like the others, found %.5f" % seam)
 	check.same([Sound.SOUNDS.roll.format, Sound.SOUNDS.roll.data.size()], [AudioStreamWAV.FORMAT_16_BITS, roll.size() * 2], "the game has it uncompressed")
+
+func _level(wave: PackedFloat32Array, from: float, to: float) -> float:
+	var part := wave.slice(int(from * 48000), int(to * 48000))
+	var power := 0.0
+	for value in part:
+		power += value * value
+	return sqrt(power / part.size())
+
+## How strong one pitch is in half a second.
+func _tone(wave: PackedFloat32Array, from: float, pitch: float) -> float:
+	var sum := Vector2.ZERO
+	for i in 24000:
+		sum += Vector2.from_angle(TAU * pitch * i / 48000) * wave[int(from * 48000) + i] * (0.5 - 0.5 * cos(TAU * i / 24000))
+	return sum.length() / 12000
+
+func _horn_wave(wave: PackedFloat32Array) -> void:
+	check.yes(_level(wave, 0.1, 0.25) > 0.05 and _level(wave, 0.85, 1.85) > 0.05, "the horn blows short and then long")
+	check.same(_level(wave, 0.51, 0.65), 0.0, "with a pause between")
+	var between: float = [450, 540, 660, 820].map(func(pitch): return _tone(wave, 1.0, pitch)).max()
+	for pitch in [494, 587, 740]:
+		check.yes(_tone(wave, 1.0, pitch) > 3 * between, "and %d Hz is one of its tones" % pitch)
+
+func _bell_wave(wave: PackedFloat32Array) -> void:
+	var strokes := []
+	for i in range(2, 370):
+		if _level(wave, i * 0.01, i * 0.01 + 0.02) > 1.5 * _level(wave, i * 0.01 - 0.02, i * 0.01):
+			if strokes.is_empty() or i * 0.01 - strokes[-1] > 0.1:
+				strokes.append(i * 0.01)
+	check.yes(_level(wave, 0, 0.05) > 0.05 and strokes.size() == 3 and range(3).all(func(i): return absf(strokes[i] - [0.52, 1.04, 1.56][i]) < 0.03), "the bell strikes at the start and three times after it, found %s" % [strokes])
+	var ring := _level(wave, 2.8, 2.9)
+	check.yes(ring > 0.003 and ring < _level(wave, 1.6, 1.7) / 4, "and rings on after the last stroke, ever softer, found %.4f" % ring)
+	var between: float = [450, 570, 700, 900].map(func(pitch): return _tone(wave, 0, pitch)).max()
+	for pitch in [520, 619, 1040]:
+		check.yes(_tone(wave, 0, pitch) > 10 * between, "and %d Hz is one of its tones" % pitch)

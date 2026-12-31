@@ -4,25 +4,47 @@ extends SceneTree
 
 const RATE := 24000
 ## By sound, its peak. All sounds at once without the horn and the bell, but with two whistles, must stay below 1.
-const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "bell": 0.18, "roll": 0.075}
-## Wood rings at a few pitches that fade fast, and the small brass bell of a train at purer ones that last. Each is [start in seconds, pitch in Hz, fade to a third in seconds, strength].
+const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "roll": 0.075}
+## Wood rings at a few pitches that fade fast. Each is [start in seconds, pitch in Hz, fade to a third in seconds, strength].
 const RINGS := {
 	"click": [[0, 880, 0.011, 1.0], [0, 2050, 0.006, 0.5], [0, 3300, 0.003, 0.2]],
 	"knock": [[0, 310, 0.032, 1.0], [0, 760, 0.018, 0.6], [0, 1420, 0.008, 0.3]],
 	"bump": [[0, 190, 0.045, 1.0], [0, 430, 0.03, 0.7], [0, 900, 0.01, 0.3], [0.07, 350, 0.025, 0.4], [0.07, 820, 0.012, 0.25]],
-	"bell": [[0, 1319, 0.1, 1.0], [0, 2638, 0.055, 0.3], [0, 3930, 0.025, 0.12], [0.17, 1319, 0.1, 0.9], [0.17, 2638, 0.055, 0.27], [0.17, 3930, 0.025, 0.1]],
 }
 const RINGS_FOR := 6
 const WHISTLE := [[659, 1.0], [831, 0.8], [988, 0.6]]
 const WHISTLE_OVERTONES := {1: 1.0, 3: 0.12}
 const BLOW_TIME := 0.5
-## Two soft hoots on a hollow wooden pipe, each [start in seconds, length]. The air rings longer the nearer PIPE is to 1.
-const HORN := [[440, 1.0], [554, 0.8]]
-const HORN_OVERTONES := {1: 1.0, 3: 0.08}
-const HOOTS := [[0.0, 0.24], [0.32, 0.46]]
-const PIPE := 0.985
-## The level of the loudest 50 milliseconds. The breath makes single peaks, which say little about how loud it is.
-const HORN_LEVEL := 0.0891
+## The breath of the horn and the strike of the bell need higher tones than the wood.
+const SIGNAL_RATE := 48000
+## The level of the loudest 50 milliseconds of the horn and the bell. Breath and strike make single peaks, which say little about how loud it is.
+const SIGNAL_LEVEL := 0.0891
+## A steam whistle with three chambers, each [pitch in Hz, strength], and its two blows, each [start in seconds, length].
+const HORN := [[494, 1.0], [587, 0.9], [740, 0.75]]
+const HORN_OVERTONES := [1.0, 0.22, 0.16, 0.05, 0.04]
+const BLOWS := [[0.0, 0.5], [0.66, 1.5]]
+const ATTACK := 0.08
+const FALL := 0.22
+## At the end of a blow the pitch sinks by this many half tones, in this time.
+const BEND := 0.7
+const BEND_TIME := 0.3
+const BREATH := 0.45
+const WAVER := 0.06
+const WAVER_RATE := 5.5
+const EDGE := 0.004
+## The nearer to 1, the longer the air rings in a chamber.
+const PIPE := 0.997
+const BELL := 520.0
+const BELL_TIME := 3.8
+## Each [start in seconds, strength].
+const STROKES := [[0.0, 1.0], [0.52, 0.85], [1.04, 0.95], [1.56, 0.8]]
+## Each [pitch as a multiple of BELL, strength, fade to a third in seconds]. No simple multiples: that is what makes metal sound like a bell.
+const PARTIALS := [[0.502, 0.35, 1.5], [1.0, 0.8, 1.0], [1.19, 0.75, 0.85], [1.506, 0.3, 0.6], [2.0, 1.0, 0.55], [2.52, 0.35, 0.35], [3.01, 0.4, 0.28], [4.17, 0.3, 0.17], [5.43, 0.2, 0.11], [6.8, 0.12, 0.07]]
+## Each partial is two pitches about this far apart, in Hz.
+const BEAT := 1.6
+## The clapper hits the far side of the bell softer in the high partials.
+const DULL := 0.25
+const CLAPPER := 0.18
 const ROLL_TIME := 4.0
 ## Two axles cross a joint, this often in one loop.
 const JOINTS := 8
@@ -42,7 +64,8 @@ func _init() -> void:
 		_save(sound, samples)
 	_save("whistle", _blow(WHISTLE, WHISTLE_OVERTONES, 0.25))
 	_save("roll", _roll())
-	_save("horn", _hoot())
+	_save("horn", _horn(), SIGNAL_RATE)
+	_save("bell", _bell(), SIGNAL_RATE)
 	print("Sounds made")
 	quit()
 
@@ -74,39 +97,75 @@ func _blow(tones: Array, overtones: Dictionary, breath_strength: float) -> Packe
 		samples[i] = value * smoothstep(0, 0.04, time) * smoothstep(0, 0.14, left)
 	return samples
 
-func _hoot() -> PackedFloat32Array:
+func _horn() -> PackedFloat32Array:
 	random.seed = 1
 	var samples := PackedFloat32Array()
-	samples.resize(int((HOOTS[-1][0] + HOOTS[-1][1]) * RATE) + 1)
-	for hoot in HOOTS:
-		var phase := 0.0
-		var rings := HORN.map(func(_tone): return [0.0, 0.0])
-		for i in int(hoot[1] * RATE):
-			var time := float(i) / RATE
-			var left: float = hoot[1] - time
-			phase += TAU / RATE * (1 - 0.05 * exp(-time / 0.035) - 0.03 * smoothstep(0.1, 0, left))
+	samples.resize(int((BLOWS[-1][0] + BLOWS[-1][1]) * SIGNAL_RATE))
+	for blow in BLOWS:
+		for tone in HORN:
+			_chamber(samples, blow, tone)
+	return samples
+
+## Each chamber has its own delay and its own waver, so that they do not sound like one organ pipe.
+func _chamber(samples: PackedFloat32Array, blow: Array, tone: Array) -> void:
+	var delay := random.randf_range(0, 0.25) * ATTACK
+	var waver_phase := random.randf_range(0, TAU)
+	var waver_rate := WAVER_RATE * random.randf_range(0.85, 1.15)
+	var drift := 0.0
+	var phase := 0.0
+	var air_gain := sqrt(2 * (1 - PIPE * PIPE)) * sin(TAU * tone[0] / SIGNAL_RATE)
+	var air := [0.0, 0.0]
+	var low := 0.0
+	var lower := 0.0
+	for i in int(blow[1] * SIGNAL_RATE):
+		var time := float(i) / SIGNAL_RATE
+		var left: float = blow[1] - time
+		var valve := smoothstep(0, ATTACK, time) * smoothstep(0, FALL, left)
+		var speech := smoothstep(delay, delay + ATTACK, time) * smoothstep(0, FALL, left - 0.02)
+		drift += 0.0006 * (random.randf_range(-1, 1) - drift)
+		var waver := WAVER * (3 - 2 * speech) * (sin(TAU * waver_rate * time + waver_phase) + 20 * drift)
+		var bend := BEND * smoothstep(BEND_TIME, 0, left)
+		var step: float = TAU * tone[0] / SIGNAL_RATE * 2 ** (-bend / 12) * (1 - 0.055 * (1 - speech) + 0.1 * waver)
+		phase += step
+		var value := 0.0
+		for o in HORN_OVERTONES.size():
+			value += HORN_OVERTONES[o] * speech ** (1 + 0.6 * o) * sin((o + 1) * phase)
+		value *= 1 + waver
+		var noise := random.randf_range(-1, 1)
+		var ring: float = noise * air_gain + 2 * PIPE * cos(step) * air[0] - PIPE * PIPE * air[1]
+		air = [ring, air[0]]
+		low += 0.45 * (noise - low)
+		lower += 0.12 * (low - lower)
+		# Steam is heard before the chamber speaks, and after it stops.
+		var steam := sqrt(valve) * (0.35 + 0.65 * (1 - speech))
+		value += BREATH * (0.9 * ring * sqrt(valve) + (low - lower) * steam)
+		samples[int(blow[0] * SIGNAL_RATE) + i] += tone[1] * value * smoothstep(0, EDGE, time) * smoothstep(0, EDGE, left)
+
+func _bell() -> PackedFloat32Array:
+	random.seed = 1
+	var samples := PackedFloat32Array()
+	samples.resize(int(BELL_TIME * SIGNAL_RATE))
+	# With one beat for all partials the whole bell would swell and fade like an organ.
+	var beats := PARTIALS.map(func(_partial): return BEAT * random.randf_range(0.3, 1.7))
+	for s in STROKES.size():
+		var stroke: Array = STROKES[s]
+		var start := int(stroke[0] * SIGNAL_RATE)
+		var dull := DULL if s % 2 else 0.0
+		for p in PARTIALS.size():
+			var partial: Array = PARTIALS[p]
+			var pitch: float = BELL * partial[0]
+			var strength: float = stroke[1] * partial[1] * (1 - dull * smoothstep(1, 3, partial[0]))
+			for i in mini(samples.size() - start, int(partial[2] * 8 * SIGNAL_RATE)):
+				var time := float(i) / SIGNAL_RATE
+				samples[start + i] += strength * exp(-time / partial[2]) * minf(1, time / 0.0008) * (0.75 * sin(TAU * pitch * time) + 0.25 * sin(TAU * (pitch + beats[p]) * time))
+		var low := 0.0
+		for i in int(0.02 * SIGNAL_RATE):
+			var time := float(i) / SIGNAL_RATE
 			var noise := random.randf_range(-1, 1)
-			var value := 0.0
-			for t in HORN.size():
-				var tone: Array = HORN[t]
-				for overtone in HORN_OVERTONES:
-					value += tone[1] * HORN_OVERTONES[overtone] * sin(overtone * phase * tone[0])
-				# Air that rings in the pipe: noise through a resonance at the tone.
-				var last: Array = rings[t]
-				var ring: float = noise * 0.17 + 2 * PIPE * cos(TAU * tone[0] / RATE) * last[0] - PIPE * PIPE * last[1]
-				rings[t] = [ring, last[0]]
-				value += ring * tone[1] * 0.125
-			value += noise * (0.03 + 0.15 * exp(-time / 0.03))
-			samples[int(hoot[0] * RATE) + i] += value * smoothstep(0, 0.035, time) * smoothstep(0, 0.09, left)
-	var loudest := 0.0
-	var part := RATE / 20
-	for from in range(0, samples.size(), part):
-		var power := 0.0
-		for value in samples.slice(from, from + part):
-			power += value * value
-		loudest = maxf(loudest, sqrt(power / part))
+			low += 0.3 * (noise - low)
+			samples[start + i] += CLAPPER * stroke[1] * (noise - low) * exp(-time / 0.003) * minf(1, time / 0.0005)
 	for i in samples.size():
-		samples[i] *= HORN_LEVEL / loudest
+		samples[i] *= smoothstep(0, 0.6, float(samples.size() - 1 - i) / SIGNAL_RATE)
 	return samples
 
 func _roll() -> PackedFloat32Array:
@@ -133,19 +192,31 @@ func _roll() -> PackedFloat32Array:
 			_ring(samples, [time, 980, 0.006, strength * 0.4])
 	return samples
 
-static func _save(sound: String, samples: PackedFloat32Array) -> void:
-	var strength := 1.0
+static func _loudest(samples: PackedFloat32Array) -> float:
+	var loudest := 0.0
+	var part := SIGNAL_RATE / 20
+	for from in range(0, samples.size() - part, part / 10):
+		var power := 0.0
+		for i in range(from, from + part):
+			power += samples[i] * samples[i]
+		loudest = maxf(loudest, sqrt(power / part))
+	return loudest
+
+static func _save(sound: String, samples: PackedFloat32Array, rate := RATE) -> void:
+	var strength := 0.0
 	if PEAKS.has(sound):
 		var peak := 0.0
 		for value in samples:
 			peak = maxf(peak, absf(value))
 		strength = PEAKS[sound] / peak
+	else:
+		strength = SIGNAL_LEVEL / _loudest(samples)
 	var bytes := PackedByteArray()
 	bytes.resize(samples.size() * 2)
 	for i in samples.size():
 		bytes.encode_s16(i * 2, roundi(samples[i] * strength * 32767))
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
+	stream.mix_rate = rate
 	stream.data = bytes
 	stream.save_to_wav("res://sounds/%s.wav" % sound)

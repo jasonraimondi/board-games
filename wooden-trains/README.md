@@ -79,11 +79,11 @@ Every train on the track has a button in its color at the side of the screen. A 
 | In the menu | What it does |
 |---|---|
 | The train between two arrows | Sends the train the other way. The green arrow is at the end that goes ahead. A train that drives brakes first, and one that stands stays there and starts in the new direction. Nothing turns around: the engine pushes the wagons. |
-| Horn | Hoots twice, softly |
-| Bell | Rings twice |
+| Horn | Blows a steam whistle, once short and once long |
+| Bell | Rings four times |
 | Cross | Deselects the train and closes the menu |
 
-The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap cuts off the last, so many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
+The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap on the horn cuts off the horn that still sounds and begins it again, for all trains, and so does the bell. So many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
 
 **The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left, which shows all track, above the menu if that is open. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
@@ -98,8 +98,8 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
 | A piece or a train is put down or put away, or a piece is erased | a knock |
 | A tap starts a train | a short wooden whistle |
-| A finger comes down on the horn | two soft hoots on a wooden pipe, lower than the whistle and louder |
-| A finger comes down on the bell | a small brass bell, twice, much higher than the horn |
+| A finger comes down on the horn | a steam whistle with three tones at once, a short blow and a long one, 2.2 seconds |
+| A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
 | A train hits the end of the track | a bump |
 | Trains crash | a knock |
 | Trains drive | one quiet rolling for the whole table, fuller with more trains, silent when all stand |
@@ -110,7 +110,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 **Under Board's menu** the sound rests. Board tells a game when the menu closes, but not when it opens. So the sound stops when a finger touches the settings button, and comes back when the menu closes or at the next touch on the table. The speed test is silent too.
 
-`sound.gd` watches the table and decides what is heard; only the buttons of the horn and the bell call for a sound themselves. The files in `sounds/` are made by `sounds/make.gd`. To change one, change its numbers there and run `bash build.sh sounds`.
+`sound.gd` watches the table and decides what is heard; only the buttons of the horn and the bell call for a sound themselves. The files in `sounds/` are made by `sounds/make.gd`. The lengths of the horn and the bell are those of the purple train in the middle of the scale; a higher train is shorter and a lower one longer. To change one, change its numbers there and run `bash build.sh sounds`.
 
 ## Speed test
 
