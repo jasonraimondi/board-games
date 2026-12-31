@@ -42,6 +42,7 @@ func _init() -> void:
 	_file()
 	_scales()
 	_everything()
+	_shepherd_at_a_lake()
 	check.finish(self, "Boats")
 
 ## The outline of the model that is drawn, seen from above, at its largest.
@@ -100,8 +101,10 @@ func _below_shut(layout: Layout) -> int:
 func _advance(hands: Hands) -> void:
 	hands.trains.advance(STEP)
 	hands.walkers.advance(STEP)
+	hands.visits.advance(STEP)
 	hands.cars.advance(STEP, hands.waiting())
 	hands.boats.advance(STEP, hands.waiting())
+	hands.woofs.advance(STEP)
 
 ## Whether a train is on the bridge in this cell.
 static func _is_on(hands: Hands, cell: Vector2i) -> bool:
@@ -206,6 +209,51 @@ func _crowd() -> void:
 	check.same(hands.layout.boats.size(), 15, "50 cells hold 15 boats")
 	hands.layout.put("duck", Vector2i(4, 2), 0)
 	_went_well(_watch(hands, 5 * MINUTE), 30, "15 boats and a duck")
+
+## Her woof sends ducks across the water on which boats sail, while she runs from one person to the next on its shore.
+func _shepherd_at_a_lake() -> void:
+	var hands := _lake_table()
+	var layout := hands.layout
+	for place in [[1, 1], [4, 2], [7, 1], [6, 4]]:
+		_boat(hands, place[0], place[1])
+	for duck in [[2, 1], [4, 1], [6, 1]]:
+		layout.put("duck", Vector2i(duck[0], duck[1]), 0)
+	var her: Layout.Walker = layout.walkers[layout.put("shepherd", Vector2i(4, -1), 0)]
+	for toy in [["girl", 2, -2], ["farmer", 6, -2], ["cow", 4, -4]]:
+		layout.put(toy[0], Vector2i(toy[1], toy[2]), 0)
+	var ducks := layout.walkers.keys().filter(func(id): return layout.pieces[id].kind == "duck").map(func(id): return layout.walkers[id])
+	var bad := {"on a duck": 0, "her in the water": 0}
+	var heard := []
+	var fled := []
+	var swam := [0]
+	var bows := [0, 0.0]
+	var last := [0]
+	var act := func(frame: int) -> void:
+		for duck in ducks:
+			swam[0] += int(duck.at != duck.goal and _is_wet(layout, duck.at))
+			for boat in layout.boats.values():
+				if boat.jumps == 0 and duck.jumps == 0:
+					bad["on a duck"] += int(_is_near(_outline(boat), duck.at, 0.2))
+		bad["her in the water"] += int(her.jumps == 0 and layout.water_at(Vector2i(her.at.floor())) > 0)
+		bows[0] += int(her.bow == 1 and bows[1] < 1)
+		bows[1] = her.bow
+		if hands.woofs.count != last[0]:
+			last[0] = hands.woofs.count
+			for duck in ducks.filter(func(it): return it.at.distance_to(hands.woofs.at) < Feel.WOOF_NEAR):
+				heard.append([frame, duck, duck.at.distance_to(hands.woofs.at), hands.woofs.at])
+		for it in heard.filter(func(it): return it[0] == frame - 150):
+			fled.append(it[1].at.distance_to(it[3]) - it[2])
+	var found := _watch(hands, 30 * MINUTE, act)
+	_went_well(found, 40, "boats, ducks and the shepherd at one lake")
+	check.same(bad, {"on a duck": 0, "her in the water": 0}, "no boat sails into a duck that swims away, and she stays on the shore")
+	check.yes(fled.size() > 5 and fled.filter(func(way): return way > 0.8).size() > fled.size() * 0.5, "ducks that hear her swim away between the boats: %d of %d" % [fled.filter(func(way): return way > 0.8).size(), fled.size()])
+	check.yes(swam[0] > 1000 and found.cells.size() >= 40 and bows[0] > 40, "and all go on: ducks swim, boats come to %d cells, and she visits people %d times" % [found.cells.size(), bows[0]])
+	check.same([layout.boats.size(), ducks.size()], [4, 3], "with all four boats")
+
+static func _is_near(outline: PackedVector2Array, at: Vector2, reach: float) -> bool:
+	if Geometry2D.is_point_in_polygon(at, outline):
+		return true
+	return range(outline.size()).any(func(i): return Geometry2D.get_closest_point_to_segment(at, outline[i], outline[(i + 1) % outline.size()]).distance_to(at) < reach)
 
 ## A ring of low track, 14 cells wide and 8 high, over a river that goes through its middle and another one beside it.
 func _ring(boats := 3) -> Hands:

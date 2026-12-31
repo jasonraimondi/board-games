@@ -49,6 +49,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(Saved.path)
 	_all_kinds_on_water()
 	_tables_of_the_parts()
+	_all_of_it_loads_again()
 	check.finish(self, "Joined")
 
 func _frame(contacts := []) -> void:
@@ -381,7 +382,8 @@ static func _describe(hands: RefCounted) -> Array:
 
 ## Written by the games before the join: one with engines and wagons, the other with water and boats.
 func _tables_of_the_parts() -> void:
-	for wanted in [["engines-a7e4d87", [[3, 2, 1, 0, 3], [15, 6, 3, 2, 0], 1, 0, 0]], ["water-48e76e8", [[0, 0], [3, 2], 0, 5, 64]]]:
+	for wanted in [["engines-a7e4d87", [[3, 2, 1, 0, 3], [15, 6, 3, 2, 0], 1, 0, 0]], ["water-48e76e8", [[0, 0], [3, 2], 0, 5, 64]],
+			["everything-a7e4d87", [[1, 2, 3], [3, 2, 5], 1, 0, 0]]]:
 		var text := FileAccess.get_file_as_string("res://tests/%s.json" % wanted[0])
 		var hands: RefCounted = Saved.from_text(text)
 		check.yes(hands != null, "%s loads" % wanted[0])
@@ -390,6 +392,61 @@ func _tables_of_the_parts() -> void:
 		var layout: RefCounted = hands.layout
 		check.same([hands.trains.all.map(func(train): return train.engine), hands.trains.all.map(func(train): return train.wagons), hands.trains.loose.size(), layout.boats.size(), layout.pieces.values().filter(func(piece): return piece.kind == "water").size()], wanted[1], "%s has its trains, boats and water" % wanted[0])
 		check.same(_rounded(Saved.to_text(hands)), _rounded(text), "%s is written back as it was" % wanted[0])
+
+## A table that the game before the join wrote, with switches that alternate beside a turntable and drawbridges, a shepherd, people and
+## cars, and then with water and boats on it, at many moments of play.
+func _all_of_it_loads_again() -> void:
+	seed(9)
+	var hands: RefCounted = Saved.from_text(FileAccess.get_file_as_string("res://tests/everything-a7e4d87.json"))
+	var layout: RefCounted = hands.layout
+	check.same(layout.pieces.values().filter(func(piece): return piece.get("alternates", false)).map(func(piece): return piece.kind), ["switch_right", "switch_left"], "both switches still alternate")
+	for y in range(-7, -2):
+		Pictures.flood(hands, [Vector2i(22, y), Vector2i(28, y)])
+	Pictures.flood(hands, [Vector2i(9, -2), Vector2i(9, 1), Vector2i(10, 1), Vector2i(10, 7)])
+	Pictures.flood(hands, [Vector2i(16, -2), Vector2i(16, 7)])
+	for place in [Vector2i(23, -6), Vector2i(27, -4), Vector2i(9, -2), Vector2i(16, -2)]:
+		check.yes(layout.put("boat", place, 0) > 0, "a boat lies on the water at %s" % place)
+	for train in hands.trains.all:
+		train.goes = true
+	var gates: Array = layout.pieces.keys().filter(func(id): return layout.pieces[id].kind in Kinds.MOVING)
+	var bad := []
+	var last: RefCounted = null
+	for moment in 60:
+		if moment % 3 == 0:
+			layout.wishes[gates.pick_random()] = true
+		for i in 170:
+			_play(hands)
+		last = Saved.from_text(Saved.to_text(hands))
+		if last == null or _summary(last) != _summary(hands):
+			bad.append([moment, last != null])
+	check.same(bad, [], "the table with all of it loads again at any moment as it was")
+	if not last:
+		return
+	for train in last.trains.all:
+		train.goes = true
+	var from: Array = last.trains.all.map(func(train): return train.gone)
+	for i in 3600:
+		_play(last)
+	check.same([range(from.size()).filter(func(i): return last.trains.all[i].gone == from[i]), last.layout.boats.size(), last.visits.heart < INF], [[], 4, true], "and play goes on: every train drives, the boats sail, and the shepherd visits someone")
+	for table in [hands, last]:
+		table.trains.clear()
+
+func _play(hands: RefCounted) -> void:
+	hands.trains.advance(1 / 60.0)
+	hands.walkers.advance(1 / 60.0)
+	hands.visits.advance(1 / 60.0)
+	hands.cars.advance(1 / 60.0, [])
+	hands.boats.advance(1 / 60.0, [])
+	hands.woofs.advance(1 / 60.0)
+
+## Everything on the table but the places of boats, since one below a bridge comes back beside it.
+static func _summary(hands: RefCounted) -> Array:
+	var pieces: Array = hands.layout.pieces.keys().map(func(id):
+		var piece: Dictionary = hands.layout.pieces[id]
+		var place: Variant = hands.layout.walkers[id].at.snappedf(0.001) if hands.layout.walkers.has(id) else piece.cell
+		return [id, piece.kind, place if piece.kind not in ["boat", "car"] else 0, piece.get("way"), piece.get("alternates", false)])
+	pieces.sort()
+	return [pieces, hands.layout.boats.size(), hands.layout.cars.size(), _describe(hands)]
 
 ## Turning degrees into an angle and back changes the last digits. Boats and cars come after what they are on.
 static func _rounded(text: String) -> Dictionary:
