@@ -1,0 +1,55 @@
+extends SceneTree
+
+## Opens a window and saves pictures of roads and cars to a folder.
+
+const Hands := preload("res://hands.gd")
+const Roads := preload("res://tests/roads.gd")
+const Saved := preload("res://saved.gd")
+
+var folder := ""
+var main: Node2D
+var clock := 1000
+
+func _init() -> void:
+	folder = OS.get_cmdline_user_args()[0]
+	_run.call_deferred()
+
+func _run() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.borderless = true
+	root.size = Vector2i(1920, 1080)
+	await process_frame
+	Saved.path = "user://road-pictures-test.json"
+	DirAccess.remove_absolute(Saved.path)
+	main = load("res://main.tscn").instantiate()
+	main.now = func(): return clock
+	root.add_child(main)
+	main.set_process(false)
+	_village()
+	main.boxes.pick("road 0")
+	main.queue_redraw()
+	await _picture("roads-first")
+	DirAccess.remove_absolute(Saved.path)
+	print("Road pictures saved")
+	quit()
+
+func _village() -> void:
+	var layout: RefCounted = main.hands.layout
+	for piece in [["curve", 14, 0, 0], ["curve", 15, 8, 1], ["curve", 2, 9, 2], ["curve", 1, 1, 3]]:
+		layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3])
+	for x in range(3, 14):
+		layout.put("straight", Vector2i(x, 0), 0)
+		layout.put("straight", Vector2i(x, 9), 0)
+	for y in range(2, 8):
+		layout.put("straight", Vector2i(1, y), 1)
+		layout.put("straight", Vector2i(15, y), 1)
+	for line in [[Vector2i(3, 2), Vector2i(13, 2), Vector2i(13, 7), Vector2i(3, 7), Vector2i(3, 2)], [Vector2i(8, -1), Vector2i(8, 7)], [Vector2i(3, 5), Vector2i(17, 5)], [Vector2i(5, 7), Vector2i(5, 11)]]:
+		Roads.draw(main.hands, line)
+
+func _picture(title: String) -> void:
+	main._process(0.0)
+	main.queue_redraw()
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [folder, title])

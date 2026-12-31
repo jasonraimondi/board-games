@@ -17,6 +17,9 @@ const CURVE_ASIDE := 2.2
 const TIGHT_SAVES := 2.0
 ## A line that is blocked this far behind the finger looks for another way.
 const LEFT_BEHIND := 2.0
+## A road goes on to the next cell once the finger is this far from the middle of the last one. With 0.5, a finger that wobbles between
+## two rows would draw steps.
+const NEXT_CELL := 0.7
 ## A finger must travel this far before track or a tap is decided.
 const START := 0.35
 ## A finger this near to the place half a cell ahead of an open end goes on from it.

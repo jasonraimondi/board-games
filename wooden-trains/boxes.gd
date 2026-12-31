@@ -7,6 +7,8 @@ const Feel := preload("res://feel.gd")
 const PLACES: Array[Rect2] = [Rect2(128, 228, 112, 552), Rect2(1680, 228, 112, 552)]
 ## Above them, the track piece that people pick to draw track. Board cannot tell whose finger it is, so the pick is for all.
 const TRACKS: Array[Rect2] = [Rect2(128, 116, 112, 104), Rect2(1680, 116, 112, 104)]
+## The same for the piece of road, right above that. Only one of the two is picked at a time.
+const ROADS: Array[Rect2] = [Rect2(128, 4, 112, 104), Rect2(1680, 4, 112, 104)]
 ## The first toy of a group is also the picture on its tab.
 const GROUPS := [
 	["tight_curve", "short_left", "short_right", "wide_curve", "switch_left", "switch_right", "switch_y", "switch_three", "cross"],
@@ -23,6 +25,7 @@ const TOY_HEIGHT := 112.0
 var shown := [0, 0]
 var slid := [0.0, 0.0]
 var is_track_picked := false
+var is_road_picked := false
 ## By finger in a list: {box, kind, from, at, slides}.
 var _touches := {}
 
@@ -39,7 +42,12 @@ static func buttons() -> Dictionary:
 		for group in GROUPS.size():
 			found["tab %d %d" % [box, group]] = tab(box, group)
 		found["track %d" % box] = TRACKS[box]
+		found["road %d" % box] = ROADS[box]
 	return found
+
+func pick(button: String) -> void:
+	is_track_picked = button.begins_with("track ") and not is_track_picked
+	is_road_picked = button.begins_with("road ") and not is_road_picked
 
 ## Tabs are small. One that is shown already gives the next, so that a finger that misses still changes the list.
 func press(button: String) -> void:

@@ -68,6 +68,9 @@ func owner_of(cell: Vector2i) -> int:
 	if is_bridged(cell):
 		return owner(Vector3i(cell.x, cell.y, Kinds.DECK))
 	var all := owners_of(cell)
+	# Track lies on top of a road.
+	if all.size() > 1:
+		all.erase(street_at(cell))
 	return all.max() if all else 0
 
 func owner(layer: Vector3i) -> int:
@@ -235,7 +238,13 @@ func stand(id: int, at: Vector2, heading: float) -> void:
 func lay(piece: Dictionary, id := _last_id + 1) -> int:
 	if piece.kind in Scenery.WALKERS:
 		return _put(piece.kind, piece.cell, piece.turn, id, 0)
-	return put(piece.kind, piece.cell, piece.turn, id, piece.get("way", 0))
+	var laid := put(piece.kind, piece.cell, piece.turn, id, piece.get("way", 0))
+	if laid and piece.kind == "street":
+		for heading in 4:
+			var other: Vector2i = piece.cell + Kinds.STEPS[heading]
+			if piece.way & 1 << heading and street_at(other) and takes_arm(other, (heading + 2) % 4):
+				join_street(piece.cell, heading)
+	return laid
 
 ## `own` is a piece whose layers count as free.
 func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
@@ -280,12 +289,17 @@ static func _path_between(kind: String, joints: Array[Vector3i], joined: Array, 
 func take(id: int) -> bool:
 	if not pieces.has(id) or busy.has(id):
 		return false
-	release(lift(id))
+	release(lift(id), id)
 	return true
 
 ## Takes a piece up but keeps its cells for it, so that it can always go back, until release().
 func lift(id: int) -> Dictionary:
 	var piece: Dictionary = pieces[id]
+	if piece.kind == "street":
+		# The piece itself keeps its arms, in case it comes back.
+		for heading in 4:
+			if has_arm(piece.cell, heading):
+				_drop_arm(piece.cell + Kinds.STEPS[heading], (heading + 2) % 4)
 	if walkers.has(id):
 		piece.cell = Vector2i(walkers[id].at.floor())
 		piece.turn = posmod(roundi(walkers[id].heading / (PI / 2)), 4)
@@ -298,10 +312,72 @@ func lift(id: int) -> Dictionary:
 	version += 1
 	return piece
 
-func release(piece: Dictionary) -> void:
-	for layer in [] if piece.kind in Scenery.WALKERS else Kinds.layers(piece.kind, piece.cell, piece.turn):
-		_owners.erase(layer)
+func release(piece: Dictionary, id: int) -> void:
+	for layer in Kinds.layers(piece.kind, piece.cell, piece.turn):
+		if owner(layer) == id:
+			_owners.erase(layer)
 	version += 1
+
+func street_at(cell: Vector2i) -> int:
+	var id := owner(Vector3i(cell.x, cell.y, Kinds.STREET))
+	return id if pieces.has(id) and pieces[id].kind == "street" else 0
+
+## The sides, as bits, on which the road in this cell goes on to that in the next. After its last neighbor has gone, a street that
+## track crosses still keeps its arm, but it leads nowhere.
+func arms(cell: Vector2i) -> int:
+	var id := street_at(cell)
+	var found := 0
+	for heading in 4 if id else 0:
+		var other := street_at(cell + Kinds.STEPS[heading])
+		if other and pieces[id].way & 1 << heading and pieces[other].way & 1 << (heading + 2) % 4:
+			found |= 1 << heading
+	return found
+
+## The track that crosses the road in this cell, or 0.
+func track_across(cell: Vector2i) -> int:
+	var id := street_at(cell)
+	var found := owner(Vector3i(cell.x, cell.y, 1 - pieces[id].turn)) if id and pieces[id].turn < 2 else 0
+	return found if pieces.has(found) and pieces[found].kind in ["straight", "road"] else 0
+
+func has_arm(cell: Vector2i, heading: int) -> bool:
+	return arms(cell) & 1 << heading > 0
+
+## Whether a road can start here, or lies here, and can turn: not across track or below a bridge.
+func may_turn_street(cell: Vector2i) -> bool:
+	return fits("street", cell, 2, street_at(cell))
+
+func may_pave(cell: Vector2i) -> bool:
+	return street_at(cell) == 0 and may_turn_street(cell)
+
+func takes_arm(cell: Vector2i, heading: int) -> bool:
+	return fits("street", cell, Kinds.street_turn(arms(cell) | 1 << heading), street_at(cell))
+
+## Lets the road go on from this cell to the next, and lays it where there is none yet.
+func join_street(cell: Vector2i, heading: int) -> void:
+	var next: Vector2i = cell + Kinds.STEPS[heading]
+	var both := [arms(cell) | 1 << heading, arms(next) | 1 << (heading + 2) % 4]
+	_set_arms(cell, both[0])
+	_set_arms(next, both[1])
+
+func part_street(cell: Vector2i, heading: int) -> void:
+	_drop_arm(cell, heading)
+	_drop_arm(cell + Kinds.STEPS[heading], (heading + 2) % 4)
+
+func _drop_arm(cell: Vector2i, heading: int) -> void:
+	var left := arms(cell) & ~(1 << heading)
+	if left or may_turn_street(cell):
+		_set_arms(cell, left)
+
+func _set_arms(cell: Vector2i, arms: int) -> void:
+	var id := street_at(cell)
+	if not id:
+		_put("street", cell, Kinds.street_turn(arms), _last_id + 1, arms)
+	elif pieces[id].way != arms:
+		release(pieces[id], id)
+		pieces[id].way = arms
+		pieces[id].turn = Kinds.street_turn(arms)
+		for layer in Kinds.layers("street", cell, pieces[id].turn):
+			_owners[layer] = id
 
 func is_joined(id: int) -> bool:
 	return ends(id).any(func(end): return next(end) != Vector2i.ZERO)
@@ -353,7 +429,7 @@ func turn(id: int) -> void:
 		for pivot in pivots:
 			var cell: Vector2i = piece.cell + Kinds.turned(pivot, piece.turn) - Kinds.turned(pivot, turn)
 			if fits(piece.kind, cell, turn, id):
-				release(lift(id))
+				release(lift(id), id)
 				put(piece.kind, cell, turn, id, piece.get("way", 0))
 				taps_version += 1
 				return
@@ -402,8 +478,9 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 					place.way = maxi(0, _path_between(kind, Kinds.ends(kind, cell, turn), joints, joints[0]))
 				if kind == "turntable" and joints:
 					place.way = _way_of_deck(place, joints)
-				# A piece that joins nothing has nothing to turn for, except to fit at all. Only a straight turns to cross another.
-				var distance := corner.distance_to(cell) + (0.0 if joints or kind == "straight" else 10.0 * i)
+				# A piece that joins nothing has nothing to turn for, except to fit at all. Only a straight and a road
+				# crossing turn to cross what lies there.
+				var distance := corner.distance_to(cell) + (0.0 if joints or kind in ["straight", "road"] else 10.0 * i)
 				found.append({"place": place, "joints": joints, "distance": distance, "middle": middle, "take": take, "is_near": is_near})
 	return found
 

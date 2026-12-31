@@ -7,6 +7,7 @@ const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
 const Mills := preload("res://mills.gd")
+const Paving := preload("res://paving.gd")
 const Scenery := preload("res://scenery.gd")
 const Trains := preload("res://trains.gd")
 const Walkers := preload("res://walkers.gd")
@@ -34,8 +35,9 @@ var _touched_at := {}
 ## The fingers that went down without the track piece.
 var _movers := {}
 
-## `raised` is the place that the finger points at on the height of a train. A finger that does not draw moves what is loose.
-func down(finger: int, at: Vector2, raised := at, draws := true) -> void:
+## `raised` is the place that the finger points at on the height of a train. A finger that does not draw moves what is loose, and one
+## that paves draws road.
+func down(finger: int, at: Vector2, raised := at, draws := true, paves := false) -> void:
 	cancel(finger)
 	var train := trains.train_at(raised)
 	if train:
@@ -44,7 +46,7 @@ func down(finger: int, at: Vector2, raised := at, draws := true) -> void:
 		_touched[finger] = layout.piece_at(at)
 		_touched_at[finger] = at
 		if draws:
-			_begin(finger, at)
+			_begin(finger, at, paves)
 		else:
 			_movers[finger] = true
 
@@ -52,10 +54,14 @@ func down(finger: int, at: Vector2, raised := at, draws := true) -> void:
 func hold(finger: int, at: Vector2) -> void:
 	var id: int = _touched.get(finger, 0)
 	_touched.erase(finger)
-	if not layout.pieces.has(id) or layout.piece_at(at) != id or strokes.has(finger) and strokes[finger].is_drawing:
+	if not _may_lift(id) or layout.piece_at(at) != id or strokes.has(finger) and strokes[finger].is_drawing:
 		return
 	strokes.erase(finger)
 	_pick_up(finger, id, at)
+
+## Roads are drawn and erased, but never carried.
+func _may_lift(id: int) -> bool:
+	return layout.pieces.has(id) and layout.pieces[id].kind != "street"
 
 ## Whether the finger went down on bare floor and does not draw.
 func is_on_floor(finger: int) -> bool:
@@ -112,7 +118,7 @@ func _lay(finger: int, place: Dictionary) -> void:
 
 func _forget_held(finger: int) -> void:
 	if held[finger].id:
-		layout.release(held[finger].piece)
+		layout.release(held[finger].piece, held[finger].id)
 	held.erase(finger)
 
 ## The open ends that a lift of any finger would join, and those that a line has just reached.
@@ -122,15 +128,20 @@ func joins() -> Array:
 		var plan: Dictionary = stroke.plan()
 		if plan:
 			found.append(plan.join)
-		elif stroke.is_drawing and layout.next(stroke.end()) != Vector2i.ZERO:
+		elif stroke is Laying and stroke.is_drawing and layout.next(stroke.end()) != Vector2i.ZERO:
 			found.append(stroke.end())
 	for finger in held:
 		found.append_array(drop_of(finger).joins)
 	return found
 
-func _begin(finger: int, at: Vector2) -> void:
+func _begin(finger: int, at: Vector2, paves: bool) -> void:
+	if paves:
+		var road := Paving.begin(layout, at)
+		if road:
+			strokes[finger] = road
+		return
 	var is_bare := layout.is_free(Vector2i(at.floor())) and not layout.raised_at(at)
-	var stroke := Laying.begin(layout, at, strokes.values(), is_bare)
+	var stroke := Laying.begin(layout, at, strokes.values().filter(func(other): return other is Laying), is_bare)
 	if stroke:
 		strokes[finger] = stroke
 
@@ -145,8 +156,9 @@ func floor_moved(finger: int, at: Vector2) -> void:
 	elif held.has(finger):
 		held[finger].at = at
 	elif strokes.has(finger):
+		var paves: bool = strokes[finger] is Paving
 		strokes.erase(finger)
-		_begin(finger, at)
+		_begin(finger, at, paves)
 	elif _taps.has(finger):
 		_taps[finger][1] = at
 
@@ -182,7 +194,7 @@ func move(finger: int, at: Vector2) -> void:
 		_lift(finger, at)
 	elif _movers.has(finger) and at.distance_to(_touched_at[finger]) > Feel.START:
 		var id: int = _touched.get(finger, 0)
-		if layout.pieces.has(id) and not layout.is_joined(id):
+		if _may_lift(id) and not layout.is_joined(id):
 			_touched.erase(finger)
 			_pick_up(finger, id, _touched_at[finger])
 			held[finger].at = at
@@ -226,7 +238,7 @@ func _tap(id: int) -> void:
 	if layout.pieces.has(id) and layout.pieces[id].kind in Kinds.MOVING:
 		layout.wishes[id] = true
 		return
-	if not layout.pieces.has(id) or layout.is_in_use(id):
+	if not _may_lift(id) or layout.is_in_use(id):
 		return
 	if not layout.is_joined(id):
 		for stroke in strokes.values():

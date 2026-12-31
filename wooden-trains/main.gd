@@ -142,7 +142,7 @@ func _seen_floor() -> Array:
 	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
 		var from := view.camera.screen_to_ground(rect.position, from_height)
 		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
-	var covers: Array = BOXES + TOY_BOXES + Boxes.TRACKS + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + [Follow.MENU]
+	var covers: Array = BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES + [KEPT, EXIT, SHOW_ALL, TAKE_BACK] + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + [Follow.MENU]
 	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), covers.map(func(cover): return on_floor.call(cover))]
 
 ## All that has something on it, also a loose train far from the track.
@@ -238,8 +238,8 @@ func _down(finger: int, at: Vector2) -> void:
 			sound.play_signal(button, follow.selected.color)
 		elif button.begins_with("pace "):
 			_pull_lever(button)
-		elif button.begins_with("track "):
-			boxes.is_track_picked = not boxes.is_track_picked
+		elif button.begins_with("track ") or button.begins_with("road "):
+			boxes.pick(button)
 	elif speed:
 		return
 	else:
@@ -247,7 +247,7 @@ func _down(finger: int, at: Vector2) -> void:
 		places[finger] = at
 		if partner < 0:
 			resting[finger] = true
-			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), boxes.is_track_picked)
+			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), boxes.is_track_picked or boxes.is_road_picked, boxes.is_road_picked)
 			if hands.is_on_floor(finger):
 				sliders[finger] = false
 		elif partner not in pair:
@@ -260,7 +260,7 @@ func _pull_lever(button: String) -> void:
 	follow.selected.set_step(int(button.trim_prefix("pace ")))
 
 func _is_in_box(at: Vector2) -> bool:
-	return (BOXES + TOY_BOXES + Boxes.TRACKS + Eraser.PLACES).any(func(box): return box.has_point(at))
+	return (BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Eraser.PLACES).any(func(box): return box.has_point(at))
 
 func _take_toy(finger: int, at: Vector2) -> void:
 	if eraser.down(finger, at):
@@ -604,14 +604,14 @@ func _needs_first_step() -> bool:
 
 ## What to do on an empty table, for people at both long sides.
 func _draw_first_step() -> void:
-	var words := ["Track is picked.", "Draw with a finger!"] if boxes.is_track_picked else ["Tap the track piece", "to build track."]
+	var words := ["%s is picked." % ("Track" if boxes.is_track_picked else "Road"), "Draw with a finger!"] if boxes.is_track_picked or boxes.is_road_picked else ["Tap the track piece", "to build track."]
 	Paint.box(self, Rect2(610, 340, 700, 400), Color(Paint.DARK, 0.85), 32)
 	for turn in [0.0, PI]:
 		draw_set_transform(TableCamera.SCREEN / 2, turn)
 		for line in 2:
 			Paint.text(self, Vector2(0, 65 + line * 75), words[line], 60, 700, Paint.CHALK)
 	draw_set_transform(Vector2.ZERO)
-	if not boxes.is_track_picked:
+	if not boxes.is_track_picked and not boxes.is_road_picked:
 		for place in Boxes.TRACKS:
 			var side := signf(place.position.x - 960)
 			var tip := Vector2(place.get_center().x - side * 74, place.get_center().y)
@@ -625,7 +625,7 @@ func _draw() -> void:
 	else:
 		Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
 		follow.draw(self, hands.trains, pressed.values())
-		for place in Boxes.TRACKS if boxes.is_track_picked else []:
+		for place in Boxes.TRACKS if boxes.is_track_picked else Boxes.ROADS if boxes.is_road_picked else []:
 			Paint.frame(self, place.grow(4), Paint.PICKED)
 		if _needs_first_step():
 			_draw_first_step()

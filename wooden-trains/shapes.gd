@@ -21,6 +21,12 @@ const CREAM := Color("efe0bf")
 const WALL := Color("dcb283")
 const GLASS := Color("4f7390")
 const ROAD := Color("5d5a58")
+## Half the width of a street with its wooden sides, and of the paint on it.
+const STREET_SIDE := 0.46
+const STREET_HALF := 0.39
+const STREET_HEIGHT := 0.036
+## By name of a street's shape, the sides on which it goes on.
+const STREETS := {"street": 5, "street_corner": 3, "street_tee": 7, "street_four": 15, "street_end": 1, "street_alone": 0}
 const TRAIN_COLORS := [Color("bf332d"), Color("2f66b0"), Color("3f9350"), Color("7148a8"),
 	Color("ffc800"), Color("e68fb4"), Color("2fb0ae"), Color("4b4c55")]
 ## Across the track: distance from the middle and height.
@@ -227,6 +233,10 @@ static func piece(name: String) -> ArrayMesh:
 			return tunnel()
 		"road":
 			return road()
+		"level":
+			return road(STREET_HALF, STREET_HEIGHT)
+		"street", "street_corner", "street_tee", "street_four", "street_end", "street_alone":
+			return street(STREETS[kind])
 		"station":
 			return station()
 		"switch_right", "switch_left", "switch_y", "switch_three":
@@ -343,24 +353,81 @@ func _vault(from: float, to: float, half: float, up: float, color: Color) -> voi
 			_quad([lines[0][part], lines[0][part + 1], lines[1][part + 1], lines[1][part]].map(func(at): return Vector3(x, at.y, at.x)),
 				Vector3.LEFT if x == from else Vector3.RIGHT, color.darkened(0.1))
 
-## A road climbs to the track on both sides. The grooves stay open for the wheels.
-static func road() -> ArrayMesh:
+## The shape and the turn of a street that goes on at these sides.
+static func street_of(arms: int) -> Array:
+	for name in STREETS:
+		for turn in 4:
+			if (STREETS[name] << turn | STREETS[name] << turn >> 4) & 15 == arms:
+				return [name, turn]
+	return []
+
+## Around the middle of a cell, the edge of a road that is this wide, rounded wherever it turns or ends. It is a little shorter than
+## the cell, so that the pieces are seen.
+static func _street_edge(arms: int, half: float) -> PackedVector2Array:
+	var found := PackedVector2Array()
+	var sides := range(4).filter(func(heading): return arms & 1 << heading)
+	if sides.is_empty():
+		return PackedVector2Array(range(24).map(func(i): return Vector2.from_angle(i * TAU / 24) * half))
+	for i in sides.size():
+		var out := Vector2(Kinds.STEPS[sides[i]])
+		var aside := out.rotated(PI / 2)
+		var next: int = posmod(sides[(i + 1) % sides.size()] - sides[i] - 1, 4) + 1
+		found.append_array([out * (0.5 - JOINT_GAP / 2) - aside * half, out * (0.5 - JOINT_GAP / 2) + aside * half])
+		for part in range(1, 12) if next != 2 else []:
+			var on := Vector2.from_angle(part / 12.0 * (PI if next == 4 else PI / 2))
+			if next == 1:
+				found.append((out + aside) / 2 - (aside * on.x + out * on.y) * (0.5 - half))
+			elif next == 3:
+				found.append((out - aside) / 2 + (aside * on.x - out * on.y) * (0.5 + half))
+			else:
+				found.append((aside * on.x - out * on.y) * half)
+	return found
+
+## A flat board with gray paint and a broken line in the middle.
+static func street(arms: int) -> ArrayMesh:
+	var shape := new()
+	var place := func(at: Vector2, height: float) -> Vector3: return Vector3(at.x, height, at.y)
+	var edge := _street_edge(arms, STREET_SIDE)
+	for i in edge.size():
+		var next := edge[(i + 1) % edge.size()]
+		var out := (next - edge[i]).orthogonal().normalized()
+		shape._quad([place.call(edge[i], 0), place.call(edge[i], STREET_HEIGHT), place.call(next, STREET_HEIGHT), place.call(next, 0)], Vector3(out.x, 0, out.y), WOOD.darkened(0.15))
+	shape._level(Transform2D(0, Vector2.ONE / 2) * edge, STREET_HEIGHT, WOOD)
+	shape._coat = PAINT
+	shape._level(Transform2D(0, Vector2.ONE / 2) * _street_edge(arms, STREET_HALF), STREET_HEIGHT + 0.004, ROAD)
+	for part in 2:
+		var from := part * 0.5 + 0.125
+		var line := []
+		for i in 5:
+			var along := from + i / 16.0
+			if arms == STREETS.street:
+				line.append(Transform2D(0, Vector2(along, 0.5)))
+			elif arms == STREETS.street_corner:
+				line.append(Transform2D((along - 1) * PI / 2, Vector2.ONE - Vector2.from_angle(along * PI / 2) * 0.5))
+		if arms == STREETS.street_end and part == 1:
+			line = [Transform2D(0, Vector2(0.625, 0.5)), Transform2D(0, Vector2(0.875, 0.5))]
+		if line:
+			shape._level(_band(line, -0.02, 0.02), STREET_HEIGHT + 0.008, CREAM)
+	return shape._finish()
+
+## A road climbs to the track on both sides. The grooves stay open for the wheels. `wide` is half its width, and `low` the height at
+## which it begins.
+static func road(wide := 0.34, low := 0.015) -> ArrayMesh:
 	var shape := new()
 	shape._sweep(_all_spots("road")[0])
 	shape._peg(_all_spots("road")[0].back())
 	shape._coat = PAINT
-	var wide := 0.34
 	for band in [[-0.22, -0.172], [-0.122, 0.122], [0.172, 0.22]]:
 		shape._level(PackedVector2Array([Vector2(0.5 - wide, 0.5 + band[0]), Vector2(0.5 + wide, 0.5 + band[0]), Vector2(0.5 + wide, 0.5 + band[1]), Vector2(0.5 - wide, 0.5 + band[1])]), PAINT_ON_TOP, ROAD)
 	for side in [-1, 1]:
 		var top: float = side * 0.22
 		var foot: float = side * 0.49
 		var facing := Vector3(0, 0.27, side * 0.09).normalized()
-		shape._quad([Vector3(-wide, PAINT_ON_TOP, top), Vector3(wide, PAINT_ON_TOP, top), Vector3(wide, 0.015, foot), Vector3(-wide, 0.015, foot)], facing, ROAD)
+		shape._quad([Vector3(-wide, PAINT_ON_TOP, top), Vector3(wide, PAINT_ON_TOP, top), Vector3(wide, low, foot), Vector3(-wide, low, foot)], facing, ROAD)
 		shape._quad([Vector3(-0.03, 0.09, side * 0.28), Vector3(0.03, 0.09, side * 0.28), Vector3(0.03, 0.053, side * 0.4), Vector3(-0.03, 0.053, side * 0.4)], facing, CREAM)
 		for x in [-wide, wide]:
-			shape._quad([Vector3(x, PAINT_ON_TOP, top), Vector3(x, 0.015, foot), Vector3(x, 0, foot), Vector3(x, 0, top)], Vector3(signf(x), 0, 0), ROAD)
-		var sign_at := Vector3(side * 0.41, 0, side * 0.38)
+			shape._quad([Vector3(x, PAINT_ON_TOP, top), Vector3(x, low, foot), Vector3(x, 0, foot), Vector3(x, 0, top)], Vector3(signf(x), 0, 0), ROAD)
+		var sign_at := Vector3(side * (wide + 0.07), 0, side * 0.38)
 		shape._box(sign_at + Vector3(0, 0.27, 0), Vector3(0.045, 0.54, 0.045), CREAM, 0.01)
 		for lean in [-1, 1]:
 			shape._box(sign_at + Vector3(0, 0.5, side * 0.03), Vector3(0.25, 0.055, 0.03), RED, 0.01, Basis(Vector3.BACK, lean * PI / 4))

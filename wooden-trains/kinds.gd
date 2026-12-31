@@ -12,6 +12,9 @@ extends RefCounted
 ## A curve and the wide curve around it also share a cell, and nothing else shares it with either. So the ground has two more layers,
 ## RIM along x and RIM along y: a straight has both layers of its direction, a curve in the shared cell only the first two, the wide
 ## curve only the last two, and all else has all four.
+## A street is a cell of road for cars. Its way has a bit for each side, by heading, where it goes on. Its turn says where it lies: 0
+## or 1 only along x or y, so that track can cross it, and 2 with a corner or a junction. STREET keeps the wide curve and other
+## streets out. The road crossing leaves only the ground across it free, which nothing but a street can use alone.
 
 const Scenery := preload("res://scenery.gd")
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
@@ -28,8 +31,9 @@ const RADII := {"curve": CURVE_RADIUS, "curve_left": CURVE_RADIUS, "tight_curve"
 	"bend_right": BEND_RADIUS, "bend_left": BEND_RADIUS, "short_right": SHORT_RADIUS, "short_left": SHORT_RADIUS}
 const DECK := 2
 const RIM := 3
+const STREET := 5
 ## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.
-const SHARED := {"curve": [Vector2i(1, 0), [0, 1]], "wide_curve": [Vector2i(1, 1), [RIM, RIM + 1]]}
+const SHARED := {"curve": [Vector2i(1, 0), [0, 1]], "wide_curve": [Vector2i(1, 1), [RIM, RIM + 1, STREET]]}
 ## By kind of bridge, its cells that have a deck.
 const DECKS := {"bridge": [2], "long_bridge": [2, 3, 4]}
 ## The deck lets a train pass below. Its ramps are straight, with a rounding at both ends.
@@ -180,6 +184,11 @@ const OWN := {
 		"paths": [[0, 1, "straight", 3.0], [2, 3, "across_table", 3.0]],
 		"middle": Vector2(1, 0),
 	},
+	"street": {
+		"cells": [Vector2i(0, 0)],
+		"ends": [],
+		"middle": Vector2.ZERO,
+	},
 	"tree": {
 		"cells": [Vector2i(0, 0)],
 		"ends": [],
@@ -214,9 +223,13 @@ static func _all_entries() -> Dictionary:
 			return ways[0] if ways.size() == 1 else 0)
 	return all
 
-## How many ways a switch or a moving piece can be set to, and 1 for other pieces.
+## How many ways a switch, a moving piece or a street can be set to, and 1 for other pieces.
 static func ways(kind: String) -> int:
-	return 2 if kind in MOVING else paths[kind].size() if 0 in entries[kind] else 1
+	return 16 if kind == "street" else 2 if kind in MOVING else paths[kind].size() if 0 in entries[kind] else 1
+
+## The turn of a street with these arms.
+static func street_turn(arms: int) -> int:
+	return 0 if arms in [1, 4, 5] else 1 if arms in [2, 8, 10] else 2
 
 static func is_deck(kind: String, number: int) -> bool:
 	return DECKS.has(kind) and number in DECKS[kind]
@@ -237,6 +250,10 @@ static func layers(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 	var all := cells(kind, cell, turn)
 	var along := [turn % 2, RIM + turn % 2]
 	for i in all.size():
+		if kind in ["street", "road"]:
+			for layer in [[0, STREET], [1, STREET], [0, 1, STREET], [0, 1, STREET]][turn] if kind == "street" else along + [RIM + 1 - turn % 2]:
+				found.append(Vector3i(all[i].x, all[i].y, layer))
+			continue
 		var is_shared: bool = SHARED.has(kind) and ALL[kind].cells[i] == SHARED[kind][0]
 		for layer in along if kind == "straight" else along + [DECK] if is_deck(kind, i) else SHARED[kind][1] if is_shared else [0, 1, RIM, RIM + 1]:
 			found.append(Vector3i(all[i].x, all[i].y, layer))

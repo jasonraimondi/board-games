@@ -19,6 +19,8 @@ const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
 const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
+## Roads have tests of their own.
+static var KINDS := Kinds.ALL.keys().filter(func(kind): return kind != "street")
 static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
 
 var check := preload("res://tests/check.gd").new()
@@ -39,7 +41,7 @@ func _init() -> void:
 	var seen := {}
 	for start in [23, 25]:
 		_people(start, seen)
-	check.yes(Kinds.ALL.keys().all(func(kind): return seen.get(kind, 0) > 100) and seen.crossing > 100 and seen.loose > 100, "with every kind")
+	check.yes(KINDS.all(func(kind): return seen.get(kind, 0) > 100) and seen.crossing > 100 and seen.loose > 100, "with every kind")
 	_saved_tables()
 	_traffic()
 	DirAccess.remove_absolute(Saved.path)
@@ -682,7 +684,7 @@ func _saved_tables() -> void:
 	print("%d tables: %s" % [TABLES, seen])
 	check.same(wrong, 0, "every random table with every kind is the same after save and load")
 	seen.erase("train above another")
-	check.yes(Kinds.ALL.keys().all(func(kind): return seen.has(kind)) and seen.values().all(func(count): return count >= 20), "with every kind")
+	check.yes(KINDS.all(func(kind): return seen.has(kind)) and seen.values().all(func(count): return count >= 20), "with every kind")
 
 func _sorted(seen: Array) -> Array:
 	return seen.map(func(part):
@@ -749,4 +751,4 @@ func _traffic() -> void:
 	print("%d layouts for %d minutes, %d of them with eight trains: %s; trains set switches %d times and people %d times, and people sent %d trains back; the longest wait with a free way was %.1f s" % [LAYOUTS, MINUTES, full, seen, sets, taps, turned, longest])
 	check.same([wrong, jumps], [[0, 0], 0], "no piece and no crossing with two trains, no two trains that touch, and no jump")
 	check.yes(longest <= 10, "no train with a free way stands still for ten seconds, found %.1f" % longest)
-	check.yes(full >= LAYOUTS / 2 and sets > 50 and taps > 50 and seen["train above another"] > 100 and Kinds.ALL.keys().all(func(kind): return seen.get(kind, 0) >= 5) and seen.crossing >= 5, "with every kind, and most tables full")
+	check.yes(full >= LAYOUTS / 2 and sets > 50 and taps > 50 and seen["train above another"] > 100 and KINDS.all(func(kind): return seen.get(kind, 0) >= 5) and seen.crossing >= 5, "with every kind, and most tables full")

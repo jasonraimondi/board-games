@@ -118,6 +118,8 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 	var way := _whole([found.get("way", 0)], 1)
 	if not way or way[0] not in range(Kinds.ways(found.kind)):
 		return false
+	if found.kind == "street" and numbers[1] != Kinds.street_turn(way[0]):
+		return false
 	if found.kind in Scenery.WALKERS:
 		return _stand_walker(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	return hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0]) > 0

@@ -208,7 +208,7 @@ func _lift_a_shared_piece() -> void:
 			check.yes(not hands.layout.take(id), "a piece stays in use when one of its two trains is taken")
 		else:
 			hands.trains.free_piece(id)
-			hands.layout.release(hands.layout.lift(id))
+			hands.layout.release(hands.layout.lift(id), id)
 			check.same([hands.trains.all.size(), hands.trains.loose, hands.trains.crashes_version], [0, trains, 1], "both trains on a bridge that is lifted become loose")
 			check.yes(not Traffic._touch(trains[0].stands, trains[1].stands), "without lying on each other")
 			check.yes(trains[0].cells.keys().all(func(cell): return not trains[1].cells.has(cell)), "or sharing a cell")

@@ -19,6 +19,8 @@ const PICTURE := 4
 static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1"]
+## The shapes of a road that turns or ends, and a level crossing.
+static var ROAD_SHAPES := Shapes.STREETS.keys().slice(1) + ["level"]
 ## A turntable and a drawbridge on the table are drawn as these.
 const PARTS := ["tray", "deck", "banks", "banks 1", "leaf", "arm"]
 ## The most of a toy box that a toy fills, in cells of the first zoom, and how it is on a tab.
@@ -69,6 +71,7 @@ var _toy_boxes := []
 var _toys_shown := []
 ## The bright floor below the track piece of each box, while it is picked.
 var _picked: Array[MeshInstance3D] = []
+var _picked_road: Array[MeshInstance3D] = []
 var _erasers: Array[MeshInstance3D] = []
 var _shown := []
 ## By kind, the poses of the animals and people that were drawn last.
@@ -94,11 +97,11 @@ func _ready() -> void:
 	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ground)
 	add_child(_tray)
-	for kind in Kinds.ALL.keys() + OTHER_SHAPES:
+	for kind in Kinds.ALL.keys() + OTHER_SHAPES + ROAD_SHAPES:
 		var mesh := Shapes.piece(kind)
-		var is_line: bool = kind in Kinds.LINES
+		var is_line: bool = kind in Kinds.LINES or kind.begins_with("street")
 		# The grain comes from the place, so it would run over a toy that walks.
-		_track[kind] = _many(Shapes.piece("tower") if kind == "windmill" else mesh, _painted if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED else FLAT)
+		_track[kind] = _many(Shapes.piece("tower") if kind == "windmill" else mesh, _painted if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED + ["level"] else FLAT)
 		if kind != "crossing":
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -238,6 +241,10 @@ func add_toy_boxes() -> void:
 		_add_box(place)
 		_picked.append(_add_plate(place.grow(-6), Paint.PICKED))
 		_add_toy("straight", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
+	for place in Boxes.ROADS:
+		_add_box(place)
+		_picked_road.append(_add_plate(place.grow(-6), Paint.PICKED))
+		_add_toy("street", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
 	for box in Eraser.PLACES.size():
 		_add_box(Eraser.PLACES[box])
 		var eraser := _flat(Shapes.eraser())
@@ -254,12 +261,14 @@ func show_erasers(eraser: Eraser) -> void:
 		_erasers[box].position = _on_tray(eraser.tip(box)) + Vector3(0, height, height * tan(TableCamera.TILT))
 
 func show_toys(boxes: Boxes) -> void:
-	var now := [boxes.shown, boxes.slid, boxes.is_track_picked]
+	var now := [boxes.shown, boxes.slid, boxes.is_track_picked, boxes.is_road_picked]
 	if now == _toys_shown:
 		return
 	_toys_shown = now.duplicate(true)
 	for plate in _picked:
 		plate.visible = boxes.is_track_picked
+	for plate in _picked_road:
+		plate.visible = boxes.is_road_picked
 	for box in _toy_boxes.size():
 		var list := Boxes.list(box)
 		for group in _toy_boxes[box].size():
@@ -393,7 +402,7 @@ func _show_track(hands: Hands) -> void:
 		for id in drop.take:
 			var piece: Dictionary = hands.layout.pieces[id]
 			leaving[id] = true
-			coming.append([_shape_of(piece), piece.cell, piece.turn])
+			coming.append(_lies(hands, id))
 	for id in hands.fading:
 		if hands.layout.pieces.has(id) and not leaving.has(id):
 			leaving[id] = true
@@ -414,6 +423,13 @@ func _show_track(hands: Hands) -> void:
 				continue
 			if piece.kind == "windmill":
 				_mills[id] = _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
+			if piece.kind == "street":
+				if not _is_level(hands.layout, piece.cell, leaving):
+					lying.append(_lies(hands, id))
+				continue
+			if piece.kind in ["straight", "road"] and _is_level(hands.layout, piece.cell, leaving):
+				lying.append(["level", piece.cell, piece.turn])
+				continue
 			var across := hands.layout.across(id)
 			if across == 0 or leaving.has(across):
 				lying.append([_shape_of(piece), piece.cell, piece.turn])
@@ -449,10 +465,17 @@ static func _walker_pose(it: Layout.Walker, has_four_legs: bool) -> Transform3D:
 ## A piece as _fill() takes it.
 static func _lies(hands: Hands, id: int) -> Array:
 	var piece: Dictionary = hands.layout.pieces[id]
+	if piece.kind == "street":
+		var street := Shapes.street_of(hands.layout.arms(piece.cell))
+		return [street[0], piece.cell, street[1]]
 	var found := [_shape_of(piece), piece.cell, piece.turn]
 	if hands.layout.walkers.has(id):
 		found.append(_pose(Transform2D(hands.layout.walkers[id].heading, hands.layout.walkers[id].at)))
 	return found
+
+## Whether track and a road cross in this cell, and none of the two is about to go.
+static func _is_level(layout: Layout, cell: Vector2i, leaving: Dictionary) -> bool:
+	return layout.track_across(cell) > 0 and not leaving.has(layout.track_across(cell)) and not leaving.has(layout.street_at(cell))
 
 static func _shape_of(piece: Dictionary) -> String:
 	return piece.kind + (" %d" % piece.way if piece.get("way", 0) else "")
