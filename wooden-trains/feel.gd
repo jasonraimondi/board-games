@@ -26,8 +26,8 @@ const REACH_TAKE_BACK := 2.5
 const REACH_CLOSE := 4.0
 ## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
 const REACH_JOIN := 2.0
-## The middle of a bridge is this much further from its ends than that of a straight.
-const REACH_JOIN_BRIDGE := REACH_JOIN + 2.0
+## The middle of these is so much further from their ends than that of a straight.
+const REACH_JOIN_MORE := {"bridge": 2.0, "station": 1.0}
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
 ## No more track than this is added to close a gap.
@@ -66,9 +66,8 @@ const REACH_SEEN := 12
 const HOLD_TIME := 350
 ## A held piece lands with its middle at most this far from the finger.
 const REACH_PLACE := 1.25
-## It takes the place of track that is this near to its middle. Curved track, which few pieces fit, sends it on to other track that is
-## this near.
-const REACH_ONTO := 0.3
+## It goes into track if its middle moves at most this far. Curved track, which few pieces fit, sends it on this far.
+const REACH_ONTO := 0.9
 const REACH_BESIDE_CURVE := 2.1
 
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
@@ -105,4 +104,4 @@ const SOUND_SOFTEST := -9.0
 const ROLL_FADE := 0.3
 
 static func reach_join(kind: String) -> float:
-	return REACH_JOIN_BRIDGE if kind == "bridge" else REACH_JOIN
+	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)

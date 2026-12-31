@@ -11,9 +11,9 @@ const Trains := preload("res://trains.gd")
 const FLAT := 1
 const STANDING := 2
 const PICTURE := 4
-const RAISED := ["bridge", "tree", "house"]
-## Shapes that are no kind of their own: two straights that cross, and switches that are set to their branch.
-const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1"]
+const RAISED := ["bridge", "end_stop", "tunnel", "road", "station", "tree", "house"]
+## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
+const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2"]
 ## How large a piece is in a toy box. A bridge is pressed together, so that its shape can still be seen.
 const TOY_SIZES := {"cross": Vector3.ONE * 0.8, "switch_right": Vector3.ONE * 0.44, "bridge": Vector3(0.185, 0.5, 0.5), "tree": Vector3.ONE, "house": Vector3.ONE * 0.55}
 const SUN := Vector3(0.55, -1, -0.4)
@@ -307,7 +307,7 @@ func _show_track(hands: Hands) -> void:
 	_refresh_picture()
 
 static func _shape_of(piece: Dictionary) -> String:
-	return piece.kind + (" 1" if piece.get("way", 0) else "")
+	return piece.kind + (" %d" % piece.way if piece.get("way", 0) else "")
 
 func _show_held(hands: Hands) -> void:
 	var lifted := {}

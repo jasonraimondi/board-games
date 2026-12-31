@@ -18,6 +18,7 @@ const GREEN := Color("4c7a34")
 const CREAM := Color("efe0bf")
 const WALL := Color("dcb283")
 const GLASS := Color("4f7390")
+const ROAD := Color("5d5a58")
 const TRAIN_COLORS := [Color("bf332d"), Color("2f66b0"), Color("3f9350"), Color("7148a8"),
 	Color("ffc800"), Color("e68fb4"), Color("2fb0ae"), Color("4b4c55")]
 ## Across the track: distance from the middle and height.
@@ -170,7 +171,7 @@ static func outline(kind: String) -> ArrayMesh:
 			shape._quad(corners, Vector3.UP, Color.WHITE)
 	return shape._finish()
 
-## The mesh of a piece by its name: a kind, a switch that is set to its branch, as in "switch_left 1", or "crossing".
+## The mesh of a piece by its name: a kind, a switch that is set to another way than its first, as in "switch_left 1", or "crossing".
 static func piece(name: String) -> ArrayMesh:
 	var kind := name.get_slice(" ", 0)
 	match kind:
@@ -187,8 +188,16 @@ static func piece(name: String) -> ArrayMesh:
 			return shape._finish()
 		"cross":
 			return cross()
-		"switch_right", "switch_left":
-			return _switch(kind, 1 if name.ends_with(" 1") else 0)
+		"end_stop":
+			return end_stop()
+		"tunnel":
+			return tunnel()
+		"road":
+			return road()
+		"station":
+			return station()
+		"switch_right", "switch_left", "switch_y", "switch_three":
+			return _switch(kind, int(name.get_slice(" ", 1)) if " " in name else 0)
 	return track(kind)
 
 static func _switch(kind: String, way: int) -> ArrayMesh:
@@ -254,6 +263,110 @@ static func cross() -> ArrayMesh:
 	for x in [-1, 1]:
 		for z in [-1, 1]:
 			shape._box(Vector3(x * 0.345, 0.04, z * 0.345), Vector3(0.25, 0.08, 0.25), RED, 0.02)
+	return shape._finish()
+
+## A train stops at the end of its path, just before the beam.
+static func end_stop() -> ArrayMesh:
+	var shape := new()
+	shape._sweep(_spots("end_stop", 0, JOINT_GAP, 0.9))
+	for side in [-1, 1]:
+		shape._box(Vector3(0.26, 0.24, side * 0.14), Vector3(0.07, 0.34, 0.07), WOOD.darkened(0.2), 0.015)
+		shape._box(Vector3(0.32, 0.2, side * 0.14), Vector3(0.05, 0.3, 0.05), WOOD.darkened(0.2), 0.01, Basis(Vector3.BACK, 0.6))
+	shape._coat = PAINT
+	shape._box(Vector3(0.235, 0.34, 0), Vector3(0.07, 0.15, 0.62), RED, 0.02)
+	for z in [-0.18, 0.18]:
+		shape._box(Vector3(0.235, 0.34, z), Vector3(0.076, 0.156, 0.1), CREAM, 0.02)
+	return shape._finish()
+
+## Two cells of a green hill with a rim at both openings.
+static func tunnel() -> ArrayMesh:
+	var shape := new()
+	shape._sweep(_all_spots("tunnel")[0])
+	shape._peg(_all_spots("tunnel")[0].back())
+	shape._coat = PAINT
+	shape._vault(-0.38, 1.38, 0.43, 0.49, GREEN)
+	for x in [-0.49, 1.36]:
+		shape._vault(x, x + 0.13, 0.46, 0.5, CREAM.darkened(0.12))
+	return shape._finish()
+
+## A solid arch over the track, as wide as twice `half`. `up` is where it begins to bend.
+func _vault(from: float, to: float, half: float, up: float, color: Color) -> void:
+	var lines := []
+	for size in [Vector2(half, up), Vector2(0.27, 0.51)]:
+		var line: Array[Vector2] = [Vector2(-size.x, 0)]
+		for i in 13:
+			line.append(Vector2(0, size.y) + Vector2.from_angle(PI - PI * i / 12) * size.x)
+		line.append(Vector2(size.x, 0))
+		lines.append(line)
+	for i in 2:
+		var line: Array[Vector2] = lines[i]
+		var slopes := _slopes(line)
+		var paint := color if i == 0 else color.darkened(0.55)
+		var facing := 1 if i == 0 else -1
+		for part in line.size() - 1:
+			var corners := []
+			for corner in [[from, 0], [to, 0], [to, 1], [from, 1]]:
+				var at := line[part + corner[1]]
+				var slope: Vector2 = slopes[part][corner[1]] * facing
+				corners.append(_point(Vector3(corner[0], at.y, at.x), Vector3(0, slope.y, slope.x), paint, Vector2(corner[0], (part + corner[1]) * 0.1)))
+			_four(corners)
+	for x in [from, to]:
+		for part in lines[0].size() - 1:
+			_quad([lines[0][part], lines[0][part + 1], lines[1][part + 1], lines[1][part]].map(func(at): return Vector3(x, at.y, at.x)),
+				Vector3.LEFT if x == from else Vector3.RIGHT, color.darkened(0.1))
+
+## A road climbs to the track on both sides. The grooves stay open for the wheels.
+static func road() -> ArrayMesh:
+	var shape := new()
+	shape._sweep(_all_spots("road")[0])
+	shape._peg(_all_spots("road")[0].back())
+	shape._coat = PAINT
+	var wide := 0.34
+	for band in [[-0.22, -0.172], [-0.122, 0.122], [0.172, 0.22]]:
+		shape._level(PackedVector2Array([Vector2(0.5 - wide, 0.5 + band[0]), Vector2(0.5 + wide, 0.5 + band[0]), Vector2(0.5 + wide, 0.5 + band[1]), Vector2(0.5 - wide, 0.5 + band[1])]), PAINT_ON_TOP, ROAD)
+	for side in [-1, 1]:
+		var top: float = side * 0.22
+		var foot: float = side * 0.49
+		var facing := Vector3(0, 0.27, side * 0.09).normalized()
+		shape._quad([Vector3(-wide, PAINT_ON_TOP, top), Vector3(wide, PAINT_ON_TOP, top), Vector3(wide, 0.015, foot), Vector3(-wide, 0.015, foot)], facing, ROAD)
+		shape._quad([Vector3(-0.03, 0.09, side * 0.28), Vector3(0.03, 0.09, side * 0.28), Vector3(0.03, 0.053, side * 0.4), Vector3(-0.03, 0.053, side * 0.4)], facing, CREAM)
+		for x in [-wide, wide]:
+			shape._quad([Vector3(x, PAINT_ON_TOP, top), Vector3(x, 0.015, foot), Vector3(x, 0, foot), Vector3(x, 0, top)], Vector3(signf(x), 0, 0), ROAD)
+		var sign_at := Vector3(side * 0.41, 0, side * 0.38)
+		shape._box(sign_at + Vector3(0, 0.27, 0), Vector3(0.045, 0.54, 0.045), CREAM, 0.01)
+		for lean in [-1, 1]:
+			shape._box(sign_at + Vector3(0, 0.5, side * 0.03), Vector3(0.25, 0.055, 0.03), RED, 0.01, Basis(Vector3.BACK, lean * PI / 4))
+	shape._level(PackedVector2Array([Vector2(0.47, 0.42), Vector2(0.53, 0.42), Vector2(0.53, 0.58), Vector2(0.47, 0.58)]), PAINT_ON_TOP + 0.002, CREAM)
+	return shape._finish()
+
+## Three cells of track, as long as a train, with a platform and a small building beside them.
+static func station() -> ArrayMesh:
+	var shape := new()
+	shape._sweep(_all_spots("station")[0])
+	shape._peg(_all_spots("station")[0].back())
+	shape._box(Vector3(1, 0.09, -0.88), Vector3(2.92, 0.18, 1.1), WALL.darkened(0.12))
+	shape._coat = PAINT
+	shape._box(Vector3(1, 0.183, -0.4), Vector3(2.8, 0.012, 0.07), CREAM, 0)
+	shape._coat = BARE
+	shape._box(Vector3(1, 0.41, -1.15), Vector3(1.5, 0.46, 0.44), WALL)
+	for x in [0.52, 1.48]:
+		shape._window(Vector3(x, 0.44, -0.93), Basis.IDENTITY)
+	shape._coat = PAINT
+	shape._box(Vector3(1, 0.36, -0.93), Vector3(0.24, 0.36, 0.02), BLUE, 0)
+	for x in [0.3, 1.7]:
+		shape._box(Vector3(x, 0.4, -0.66), Vector3(0.05, 0.46, 0.05), CREAM, 0.01)
+	for x in [-0.15, 2.15]:
+		shape._box(Vector3(x, 0.25, -0.95), Vector3(0.4, 0.05, 0.18), GREEN, 0.015)
+		shape._box(Vector3(x, 0.21, -0.95), Vector3(0.3, 0.07, 0.1), DARK, 0.01)
+	shape._coat = WORN
+	shape._box(Vector3(1, 0.67, -1.0), Vector3(1.74, 0.07, 0.86), BLUE, 0.025)
+	shape._coat = PAINT
+	shape._box(Vector3(1, 0.8, -0.95), Vector3(0.34, 0.26, 0.14), CREAM, 0.03)
+	var clock := Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(1, 0.81, -0.88))
+	shape._turned([Vector2(0, 0.02), Vector2(0.1, 0.02), Vector2(0.1, 0)], clock, DARK)
+	shape._turned([Vector2(0, 0.026), Vector2(0.08, 0.026), Vector2(0.08, 0.02)], clock, Color.WHITE)
+	shape._box(Vector3(1, 0.838, -0.85), Vector3(0.018, 0.06, 0.006), DARK, 0)
+	shape._box(Vector3(1.022, 0.81, -0.85), Vector3(0.05, 0.018, 0.006), DARK, 0)
 	return shape._finish()
 
 ## Track that climbs on two solid ramps to a deck, which a train can pass below.

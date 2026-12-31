@@ -43,14 +43,16 @@ func _wrong_places(kind: String, turn: int, path: int) -> int:
 	var wrong := 0
 	var cell := Vector2i(7, 5)
 	var way: Array = Kinds.paths[kind][path]
-	var ends := [Kinds.ends(kind, cell, turn)[way[0]], Kinds.ends(kind, cell, turn)[way[1]]]
+	var ends := Kinds.ends(kind, cell, turn)
 	var length: float = way[3]
-	for side in 2:
+	# The path of an end stop ends at its beam, and not at a joint.
+	for side in 2 if way[1] < ends.size() else 1:
+		var end := ends[way[side]]
 		var spot := Kinds.spot(kind, cell, turn, length * side, path)
-		var out := Vector2.RIGHT.rotated(ends[side].z * PI / 2) * (1 if side else -1)
-		if spot.origin.distance_to(Vector2(ends[side].x, ends[side].y) / 2) > 0.0001 or spot.x.distance_to(out) > 0.0001:
+		var out := Vector2.RIGHT.rotated(end.z * PI / 2) * (1 if side else -1)
+		if spot.origin.distance_to(Vector2(end.x, end.y) / 2) > 0.0001 or spot.x.distance_to(out) > 0.0001:
 			wrong += 1
-		if Kinds.cell_ahead(Kinds.opposite(ends[side])) not in Kinds.cells(kind, cell, turn):
+		if Kinds.cell_ahead(Kinds.opposite(end)) not in Kinds.cells(kind, cell, turn):
 			wrong += 1
 	for i in 20:
 		var before := Kinds.spot(kind, cell, turn, length * i / 20.0, path)

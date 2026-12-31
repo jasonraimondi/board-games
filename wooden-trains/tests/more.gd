@@ -17,7 +17,8 @@ const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
-const TOYS := ["cross", "switch_right", "bridge", "tree", "house"]
+const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "tunnel", "road", "station", "end_stop"]
+static var TOYS := TRACK + ["tree", "house"]
 
 var check := preload("res://tests/check.gd").new()
 
@@ -352,7 +353,7 @@ func _snapping() -> void:
 		_line(hands, Vector2i(1, 2 * side), Vector2i(1, 9 * side))
 		_drop(hands, "switch_right", Vector2(1.2, 0.5 + 0.7 * side))
 		sides[side] = hands.layout.pieces.values().filter(func(piece): return piece.has("way")).map(func(piece): return [piece.kind, hands.layout.loose_ends().size()])
-	check.same(sides, {1: [["switch_right", 3]], -1: [["switch_left", 3]]}, "one switch from the box becomes the kind that joins most")
+	check.same(sides, {1: [["switch_right", 3]], -1: [["switch_right", 5]]}, "a switch joins on all sides where it can, and stays the one that someone took where the other would join more")
 	var hands := Hands.new()
 	_line(hands, Vector2i(-10, 0), Vector2i(-1, 0))
 	_line(hands, Vector2i(3, 0), Vector2i(9, 0))
@@ -371,7 +372,7 @@ func _snapping() -> void:
 	drop = hands.drop_of(1)
 	check.yes(drop.put.size() > 0 and drop.joins.size() == 2, "and those behind a bridge, found %s" % drop)
 	check.yes(drop.put.all(func(piece): return piece[0] in ["straight", "curve", "bend_right", "bend_left"]), "with plain track alone")
-	for kind in ["cross", "switch_right", "switch_left", "bridge"]:
+	for kind in TRACK:
 		for turn in 4:
 			for end in Kinds.ends(kind, Vector2i.ZERO, turn):
 				hands = Hands.new()
@@ -534,7 +535,7 @@ func _people() -> void:
 				if what < 0.12:
 					hands.carry(finger, at[finger])
 				elif what < 0.3 and hands.layout.pieces.size() < 90:
-					hands.bring(finger, (TOYS + ["switch_left"]).pick_random(), at[finger])
+					hands.bring(finger, TOYS.pick_random(), at[finger])
 				else:
 					hands.down(finger, at[finger])
 					if randf() < 0.5:
@@ -622,6 +623,8 @@ func _random_table() -> Hands:
 		var others := hands.layout.loose_ends().filter(func(other): return other != end and Kinds.place_of(other).distance_to(start) < 9)
 		if others:
 			_drawn(hands, [start, start + Vector2(Kinds.STEPS[end.z]) * 2, Kinds.place_of(others.pick_random())])
+	for i in 12:
+		_drop(hands, TRACK.pick_random(), hands.layout.spot(_track_of(hands), 0.5).origin)
 	for i in 6:
 		_drop(hands, ["tree", "house"].pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
 	for attempt in 200:

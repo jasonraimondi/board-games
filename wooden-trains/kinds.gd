@@ -3,6 +3,7 @@ extends RefCounted
 ## The pieces. Places are cells. A joint is Vector3i(x, y, heading): the middle of a cell edge in half cells, and a quarter turn
 ## clockwise from east. The ends of a piece are joints that point out of it. The middle of a piece is seen from the center of its
 ## first cell.
+## An end stop has one end. Its path leads to a second one that is no joint, since nothing goes on there.
 ## A path leads from one end to another. A switch has several, all from its first end, the stem. A cross has two that share no end.
 ## Trees and houses have no ends.
 ## Every cell has three layers, Vector3i(x, y, layer): the ground along x, the ground along y, and the deck of a bridge. A straight
@@ -25,14 +26,15 @@ const RAMP := 2.0
 const RAMP_ROUNDING := 0.4
 ## The upper side of track above the ground that it lies on.
 const TRACK_HEIGHT := 0.1
-## Where a finger hits a raised piece: this far to the side of a bridge's track, and on trees and houses half of this size.
+## Where a finger hits a raised piece: this far to the side of a bridge's track, and on others half of this size.
 const BRIDGE_SIDE := 0.35
-const TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8)}
+const TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8)}
+## From the middle of a piece to that of its raised part.
+const TALL_ASIDE := {"station": Vector2(0, -0.5)}
 ## What a finger draws. All other pieces come from a box.
 const LINES := ["straight", "curve", "bend_right", "bend_left"]
 ## These look the same after so many quarter turns.
-const SAME_AFTER := {"cross": 1, "bridge": 2}
-const MIRRORED := {"switch_right": "switch_left", "switch_left": "switch_right"}
+const SAME_AFTER := {"cross": 1, "bridge": 2, "tunnel": 2, "road": 2}
 const ALL := {
 	"straight": {
 		"cells": [Vector2i(0, 0)],
@@ -75,6 +77,43 @@ const ALL := {
 		"ends": [Vector3i(0, 1, 2), Vector3i(2, 1, 0), Vector3i(1, 0, 3), Vector3i(1, 2, 1)],
 		"paths": [[0, 1, "straight", 1.0], [2, 3, "across", 1.0]],
 		"middle": Vector2.ZERO,
+	},
+	# The middle is off the middle of the straight, so that the finger decides which way these two lie in a line.
+	"switch_y": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, -1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(3, 4, 1), Vector3i(3, -2, 3)],
+		"paths": [[0, 1, "curve", CURVE_LENGTH], [0, 2, "curve_left", CURVE_LENGTH]],
+		"middle": Vector2(0.75, 0),
+	},
+	"switch_three": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, -1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(4, 1, 0), Vector3i(3, 4, 1), Vector3i(3, -2, 3)],
+		"paths": [[0, 1, "straight", 2.0], [0, 2, "curve", CURVE_LENGTH], [0, 3, "curve_left", CURVE_LENGTH]],
+		"middle": Vector2(0.75, 0),
+	},
+	"end_stop": {
+		"cells": [Vector2i(0, 0)],
+		"ends": [Vector3i(0, 1, 2)],
+		"paths": [[0, 1, "straight", 0.68]],
+		"middle": Vector2.ZERO,
+	},
+	"tunnel": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(4, 1, 0)],
+		"paths": [[0, 1, "straight", 2.0]],
+		"middle": Vector2(0.5, 0),
+	},
+	"road": {
+		"cells": [Vector2i(0, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(2, 1, 0)],
+		"paths": [[0, 1, "straight", 1.0]],
+		"middle": Vector2.ZERO,
+	},
+	"station": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, -1), Vector2i(1, -1), Vector2i(2, -1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
+		"paths": [[0, 1, "straight", 3.0]],
+		"middle": Vector2(1, -0.5),
 	},
 	"bridge": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)],
@@ -198,6 +237,7 @@ static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
 	var from_middle := (place - Vector2(piece.cell) - middle(piece.kind, piece.turn)).rotated(-piece.turn * PI / 2)
 	if TALL.has(piece.kind):
 		var size: Vector3 = TALL[piece.kind]
+		from_middle -= TALL_ASIDE.get(piece.kind, Vector2.ZERO)
 		return absf(from_middle.x) <= size.x / 2 and absf(from_middle.y) <= size.z / 2 and up <= size.y
 	if piece.kind != "bridge" or absf(from_middle.y) > BRIDGE_SIDE:
 		return false

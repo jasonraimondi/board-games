@@ -4,8 +4,12 @@ extends SceneTree
 
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
+const Saved := preload("res://saved.gd")
+const Shapes := preload("res://shapes.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 60.0
+## The pieces that lie along a line, and the cells that they take there.
+const ALONG := {"switch_left": 2, "switch_right": 2, "switch_three": 2, "cross": 1, "bridge": 5, "tunnel": 2, "road": 1, "station": 3}
 
 var check := preload("res://tests/check.gd").new()
 
@@ -17,6 +21,13 @@ func _init() -> void:
 	_cross()
 	_cross_in_use()
 	_cross_beside_curves()
+	_four_switches()
+	_taps()
+	_rides()
+	_end_stop()
+	_station()
+	_saved()
+	_boxes_take_all()
 	_random_drops()
 	check.finish(self, "Pieces")
 
@@ -215,6 +226,143 @@ func _cross_beside_curves() -> void:
 			var at := hands.layout.spot(1, hands.layout.length(1) * case[1]).origin
 			var drop := _drop(hands, "cross", at)
 			check.same([drop.take.size(), hands.layout.pieces[1].kind, ends.has(drop.joins[0]) or ends.has(Kinds.opposite(drop.joins[0])) or ends.has(Kinds.opposite(drop.joins[1]))], [1, case[0], true], "a cross on a %s goes to the straight beside it" % case[0])
+
+## The box has a left and a right switch. On which side of the line the finger is decides where the branch goes, and so which way
+## along the line it leaves.
+func _four_switches() -> void:
+	for is_upright in [false, true]:
+		var forms := {}
+		for kind in ["switch_left", "switch_right"]:
+			for side in [-1, 1]:
+				var hands := Hands.new()
+				_line(hands, Vector2i.ZERO, Vector2i(0, 12) if is_upright else Vector2i(12, 0))
+				# Seen along x. A line down the table is the same after a quarter turn.
+				var at := Vector2(6.2, side * 0.5)
+				var drop := _drop(hands, kind, (at.rotated(PI / 2) if is_upright else at) + Vector2(0.5, 0.5))
+				var ends := hands.layout.ends(_find(hands, kind))
+				var turn := 1 if is_upright else 0
+				forms[[kind, side]] = [drop.take.size(), "ahead" if (ends[1].z - turn + 4) % 4 == 0 else "back", "right" if (ends[2].z - turn + 4) % 4 == 1 else "left"]
+		check.same(forms, {["switch_left", -1]: [2, "ahead", "left"], ["switch_left", 1]: [2, "back", "right"], ["switch_right", -1]: [2, "back", "left"], ["switch_right", 1]: [2, "ahead", "right"]},
+			"both switches go into a line %s the table, each both ways, so that the branch can leave on either side and either way" % ("down" if is_upright else "across"))
+	var ways := {}
+	for i in 10:
+		var hands := Hands.new()
+		_line(hands, Vector2i.ZERO, Vector2i(12, 0))
+		_drop(hands, "switch_three", Vector2(6.05 + i * 0.1, 0.5))
+		ways[hands.layout.pieces[_find(hands, "switch_three")].turn] = true
+	check.same(ways.keys().size(), 2, "a switch with three ways lies either way too, once the finger moves along the line by half a cell")
+
+func _taps() -> void:
+	for case in [["switch_right", [1, 0, 1]], ["switch_y", [1, 0, 1]], ["switch_three", [1, 2, 0]]]:
+		var hands := Hands.new()
+		_line(hands, Vector2i(-6, 0), Vector2i(-1, 0))
+		var id := hands.layout.put(case[0], Vector2i.ZERO, 0)
+		var ways := []
+		for i in 3:
+			hands.down(1, Vector2(1.5, 0.5))
+			hands.up(1, Vector2(1.5, 0.5))
+			ways.append(hands.layout.pieces[id].way)
+		check.same(ways, case[1], "taps step through the ways of a %s" % case[0])
+	for kind in ["switch_y", "switch_three"]:
+		var tips := range(Kinds.ways(kind)).map(func(way): return _tip(kind if way == 0 else "%s %d" % [kind, way]))
+		check.same(tips, {"switch_y": [Vector2(1, 1), Vector2(1, -1)], "switch_three": [Vector2(1, 0), Vector2(1, 1), Vector2(1, -1)]}[kind], "the arrow of a %s points along each of them" % kind)
+
+## The cell in which the painted arrow ends.
+func _tip(shape: String) -> Vector2:
+	var arrays := Shapes.piece(shape).surface_get_arrays(0)
+	var found := Vector3.ZERO
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		if arrays[Mesh.ARRAY_COLOR][i].is_equal_approx(Shapes.WAY) and arrays[Mesh.ARRAY_VERTEX][i].length() > found.length():
+			found = arrays[Mesh.ARRAY_VERTEX][i]
+	return Vector2(found.x, found.z).round()
+
+## Along every path of every piece, both ways, with a line of track at each end.
+func _rides() -> void:
+	for kind in Kinds.ALL:
+		for path in Kinds.paths[kind].size():
+			var hands := Hands.new()
+			var id := hands.layout.put(kind, Vector2i.ZERO, 1, 1, path if Kinds.ways(kind) > 1 else 0)
+			for end in hands.layout.ends(id):
+				_line(hands, Kinds.cell_ahead(end), Kinds.cell_ahead(end) + Kinds.STEPS[end.z] * 5)
+			var numbers: Array = Kinds.paths[kind][path].slice(0, 2).filter(func(number): return number < hands.layout.ends(id).size())
+			for number in numbers:
+				var end: Vector3i = hands.layout.ends(id)[number]
+				var train := _train(hands, Kinds.place_of(end) + Vector2(Kinds.STEPS[end.z]) * 3.5)
+				var toward := Vector2(-Kinds.STEPS[end.z])
+				train.way = 1 if hands.trains.cars(train)[0].x.dot(toward) > 0 else -1
+				var last := hands.trains.cars(train)[1].origin
+				var jumps := 0
+				var been := {}
+				for i in 420:
+					hands.trains.advance(STEP)
+					var at := hands.trains.cars(train)[1].origin
+					jumps += int(at.distance_to(last) > 2 * STEP + 0.001)
+					last = at
+					been[Vector2i(at.floor())] = true
+				var goal := Kinds.cell_ahead(hands.layout.ends(id)[numbers[1 - numbers.find(number)]]) if numbers.size() > 1 else Kinds.cell_ahead(end)
+				check.same([jumps, been.has(goal)], [0, true], "%s: a train goes along path %d from end %d" % [kind, path, number])
+				hands.trains.clear()
+
+func _end_stop() -> void:
+	var hands := Hands.new()
+	_line(hands, Vector2i(0, 0), Vector2i(7, 0))
+	_line(hands, Vector2i(9, 0), Vector2i(14, 0))
+	_drop(hands, "end_stop", Vector2(8.4, 0.7))
+	var stop: Dictionary = hands.layout.pieces[_find(hands, "end_stop")]
+	check.same([stop.cell, hands.layout.loose_ends().size()], [Vector2i(8, 0), 3], "an end stop closes the end of a line, and joins nothing behind it")
+	var train := _train(hands, Vector2(4, 0.5))
+	var other := _train(hands, Vector2(12, 0.5), false)
+	var front := 0.0
+	var turns := 0
+	for i in 1500:
+		var way := train.way
+		hands.trains.advance(STEP)
+		turns += int(way != train.way)
+		for car in hands.trains.cars(train):
+			front = maxf(front, car.origin.x + 0.41)
+	check.yes(front > 8.6 and front < 8.7 and turns >= 2, "a train stops before its beam and goes back, found %.2f and %d turns" % [front, turns])
+	check.same(hands.trains.all, [train, other] as Array[Trains.Train], "and leaves the one behind it alone")
+
+func _station() -> void:
+	for side in [-1, 1]:
+		var hands := _ring()
+		_drop(hands, "station", Vector2(5.5, 0.5 + side * 0.8))
+		var id := _find(hands, "station")
+		check.same([hands.layout.ends(id).filter(func(end): return hands.layout.next(end) != Vector2i.ZERO).size(), hands.layout.cells_of(id).has(Vector2i(5, side))], [2, true], "a station goes into the line with its platform on the side of the finger")
+
+## Every kind on one table, with a train on each piece in turn.
+func _saved() -> void:
+	for kind in Kinds.ALL.keys().filter(func(kind): return Kinds.ALL[kind].ends):
+		for way in Kinds.ways(kind):
+			var hands := Hands.new()
+			hands.layout.put(kind, Vector2i(5, 5), 3, 7, way)
+			for end in hands.layout.ends(7):
+				_line(hands, Kinds.cell_ahead(end), Kinds.cell_ahead(end) + Kinds.STEPS[end.z] * 3)
+			var train := _train(hands, hands.layout.spot(7, 0.3).origin, false)
+			var again := Saved.from_text(Saved.to_text(hands))
+			check.same([again.layout.pieces, again.trains.all[0].track, again.trains.cars(again.trains.all[0])], [hands.layout.pieces, train.track, hands.trains.cars(train)], "a %s set to %d is saved with the train on it" % [kind, way])
+	var bad := '{"format": 1, "pieces": [{"id": 1, "kind": "switch_three", "cell": [0, 0], "turn": 0, "way": 3}], "trains": []}'
+	check.same([Saved.from_text(bad), Saved.from_text(bad.replace("3}", "2}")) != null], [null, true], "a switch with three ways has no fourth")
+	check.same(Saved.from_text(bad.replace("switch_three", "cross").replace("3}", "1}")), null, "and a cross has none to set")
+	for kind in ["switch_left", "switch_right", "switch_y", "switch_three"]:
+		var hands := Hands.new()
+		var id := hands.layout.put(kind, Vector2i(5, 5), 0)
+		var ends := hands.layout.ends(id)
+		for i in ends.size():
+			if Kinds.entries[kind][i]:
+				_line(hands, Kinds.cell_ahead(ends[i]), Kinds.cell_ahead(ends[i]) + Kinds.STEPS[ends[i].z] * 2)
+		var middle := Vector2(5, 5) + Kinds.middle(kind, 0)
+		hands.layout.take(id)
+		hands.layout.put("straight", Vector2i(5, 5) + Kinds.ALL[kind].cells[0], 0)
+		_drop(hands, kind, middle)
+		var again := Saved.from_text(Saved.to_text(hands))
+		check.same(again.layout.pieces if again else {}, hands.layout.pieces, "a %s that took the place of a straight and is joined at its far ends alone is saved" % kind)
+
+## Whatever the box gives goes into a line as one piece, without a gap.
+func _boxes_take_all() -> void:
+	for kind in ALONG:
+		var hands := _ring()
+		check.same([_drop(hands, kind, Vector2(5.6, 7.7)).take.size(), _ride(hands, _train(hands, Vector2(5.5, 0.5))).turns], [ALONG[kind], 0], "a %s goes into a ring, and trains still go around" % kind)
 
 ## On tables that grow by random drops, none may loosen a joint of a piece that stays, or change one that it did not announce.
 func _random_drops() -> void:
