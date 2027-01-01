@@ -31,6 +31,7 @@ func _init() -> void:
 	_table_before_the_loads()
 	_table_before_the_small_toys()
 	_table_before_the_cabooses()
+	_table_before_the_open_wagon()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -329,6 +330,29 @@ func _table_before_the_cabooses() -> void:
 	for train in written.trains + again.trains:
 		for stand in train.get("loose", []):
 			stand[2] = snappedf(stand[2], 0.001)
+	check.same(again, written, "and all is saved as it was")
+
+## Written by the last game without a truck and an open wagon: every engine and wagon, things that ride, and cars on a road and beside it.
+func _table_before_the_open_wagon() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/table-d18bcc8.json")
+	var hands := _read(text)
+	var names := func(train): return range(train.wagons + 1).map(func(car): return Trains.Stock.NAMES[train.kind(car)])
+	check.same((hands.trains.all + hands.trains.loose).map(names), [["steam", "box", "flat"], ["diesel", "coach", "coach"],
+		["tank_engine", "box", "coach", "logs", "tanker", "tender", "salon", "flat", "coal_car", "bullet_coach", "electric_coach"], ["express", "tender", "salon"],
+		["western", "coal_car", "flat"], ["bullet", "bullet_coach", "bullet_coach", "lookout"], ["electric", "electric_coach", "electric_coach", "balcony"],
+		["western", "coal_car", "flat", "lookout"]], "the trains of a table of d18bcc8 have their engines and wagons, and the smoke-stack engine its flat one")
+	check.same((hands.trains.all + hands.trains.loose).map(func(train): return train.loads.values().map(func(load): return load.kind)),
+		[["horse"], ["conductor"], ["boy", "farmer", "car", "traveler"], ["grandmother"], ["cow"], ["girl"], [], ["grandfather"]], "with all that rides on them")
+	check.same([hands.layout.cars.size(), hands.layout.pieces.values().filter(func(piece): return piece.kind == "car").size(), hands.trains.loose.size()], [3, 4, 1], "its cars drive, and one stands beside the road")
+	var written: Dictionary = JSON.parse_string(text)
+	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	for piece in written.pieces + again.pieces:
+		if piece.has("heading"):
+			piece.heading = snappedf(piece.heading, 0.001)
+	for train in written.trains + again.trains:
+		for stand in train.get("loose", []):
+			stand[2] = snappedf(stand[2], 0.001)
+	again.pieces.sort_custom(func(one, other): return one.id < other.id)
 	check.same(again, written, "and all is saved as it was")
 
 ## Written by the last game without roads, with all its kinds in every turn and way, and toy cars beside its road crossings.
