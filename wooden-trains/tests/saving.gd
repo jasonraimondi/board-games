@@ -353,7 +353,9 @@ func _table_before_the_open_wagon() -> void:
 		for stand in train.get("loose", []):
 			stand[2] = snappedf(stand[2], 0.001)
 	again.pieces.sort_custom(func(one, other): return one.id < other.id)
-	check.same(again, written, "and all is saved as it was")
+	check.same([written.trains[4].has("kinds"), again.trains[4].kinds], [false, ["coal_car", "flat"]], "the wagons of the smoke-stack engine had no names, and have them now")
+	again.trains[4].erase("kinds")
+	check.same(again, written, "and all else is saved as it was")
 
 ## Written by the last game without roads, with all its kinds in every turn and way, and toy cars beside its road crossings.
 func _table_before_the_roads() -> void:

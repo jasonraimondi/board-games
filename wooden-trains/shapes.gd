@@ -829,6 +829,19 @@ static func head(kind: String) -> ArrayMesh:
 		shape._indices.append(numbers[corner])
 	return shape._finish()
 
+## A person with a short body, who sits. Under the head, all is pressed together.
+static func seated(kind: String) -> ArrayMesh:
+	const BODY := 0.25
+	const NECK_TO_HEAD := 0.085
+	var shape := new()
+	Scenery.add(shape, kind)
+	var neck: float = range(0, shape._motions.size(), 4).filter(func(i): return shape._motions[i] == float(HEAD)).map(func(i): return shape._motions[i + 2])[0] - NECK_TO_HEAD
+	var pressed := func(height: float) -> float: return height * BODY / neck if height < neck else height - neck + BODY
+	for i in shape._vertices.size():
+		shape._vertices[i].y = pressed.call(shape._vertices[i].y)
+		shape._motions[i * 4 + 2] = pressed.call(shape._motions[i * 4 + 2])
+	return shape._finish()
+
 static func mark() -> ArrayMesh:
 	var shape := new()
 	for part in 32:

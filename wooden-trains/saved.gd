@@ -88,10 +88,13 @@ static func _describe(train: Trains.Train) -> Dictionary:
 	found.merge({"pace": Trains.STEPS[train.pace]} if train.pace != usual.pace else {})
 	found.merge({"wagons": train.wagons} if train.wagons != usual.wagons else {})
 	found.merge({"engine": Stock.NAMES[train.engine]} if train.engine != usual.engine else {})
-	found.merge({"kinds": train.kinds.map(func(kind): return Stock.NAMES[kind])} if train.kinds else {})
+	# The usual wagons of this engine were others once, so a file always names them.
+	if train.kinds or train.engine == Stock.WESTERN and train.wagons:
+		found.kinds = range(train.wagons).map(func(i): return Stock.NAMES[train.kind(i + 1)])
 	if train.loads:
 		found.loads = train.loads.keys().map(func(place):
 			var load := {"wagon": place.x, "kind": train.loads[place].kind}
+			load.merge({"seat": place.y} if place.y else {})
 			load.merge({"rides": true} if train.loads[place].get("rides", false) else {})
 			return load)
 	if train.stands:
@@ -233,6 +236,11 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 		if kind < Stock.ENGINES or Stock.is_caboose(kind) and train.kinds.size() < kinds.size() - 1:
 			return false
 		train.kinds.append(kind)
+	if engine == Stock.WESTERN:
+		if not train.kinds:
+			train.kinds.assign(range(train.wagons).map(func(i): return Stock.FLAT if i else Stock.COAL_CAR))
+		elif train.ordinary() == train.wagons and hands.trains.has_usual_wagons(train):
+			train.kinds.clear()
 	if not _read_loads(hands, train, found.get("loads", [])):
 		return false
 	if found.has("loose"):
@@ -251,10 +259,10 @@ static func _read_loads(hands: Hands, train: Trains.Train, found: Variant) -> bo
 	for load in found:
 		if load is not Dictionary or load.get("kind") is not String or load.get("rides", false) is not bool:
 			return false
-		var place := _whole([load.get("wagon")], 1)
+		var place := _whole([load.get("wagon"), load.get("seat", 0)], 2)
 		if not place or place[0] not in range(1, train.wagons + 1):
 			return false
-		if not hands.is_out(load.kind) and not hands.trains.put_on(train, Vector2i(place[0], 0), {"kind": load.kind, "rides": load.get("rides", false)}):
+		if not hands.is_out(load.kind) and not hands.trains.put_on(train, Vector2i(place[0], place[1]), {"kind": load.kind, "rides": load.get("rides", false)}):
 			return false
 	return true
 

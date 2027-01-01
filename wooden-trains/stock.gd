@@ -6,21 +6,21 @@ const Bodies := preload("res://bodies.gd")
 const Scenery := preload("res://scenery.gd")
 const Shapes := preload("res://shapes.gd")
 
-enum {STEAM, DIESEL, TANK_ENGINE, EXPRESS, WESTERN, BULLET, ELECTRIC, BOX, COACH, LOGS, TANKER, TENDER, SALON, FLAT, COAL_CAR, BULLET_COACH, ELECTRIC_COACH, LOOKOUT, BALCONY}
+enum {STEAM, DIESEL, TANK_ENGINE, EXPRESS, WESTERN, BULLET, ELECTRIC, BOX, COACH, LOGS, TANKER, TENDER, SALON, OPEN_WAGON, FLAT, COAL_CAR, BULLET_COACH, ELECTRIC_COACH, LOOKOUT, BALCONY}
 ## By number of the kind, its name in a file. The engines come first, and the cabooses last.
-const NAMES := ["steam", "diesel", "tank_engine", "express", "western", "bullet", "electric", "box", "coach", "logs", "tanker", "tender", "salon", "flat", "coal_car", "bullet_coach", "electric_coach",
-	"lookout", "balcony"]
+const NAMES := ["steam", "diesel", "tank_engine", "express", "western", "bullet", "electric", "box", "coach", "logs", "tanker", "tender", "salon", "open_wagon", "flat", "coal_car", "bullet_coach",
+	"electric_coach", "lookout", "balcony"]
 const ENGINES := 7
 ## The wagons before this one are the ordinary ones, which the wagon key goes through.
 const FIRST_CABOOSE := LOOKOUT
 const NO_CABOOSE := -1
-## What rides on a flat wagon, one on each. In a coach only people do.
+## What rides on a flat wagon, one on each. In a coach and on an open wagon only people do.
 static var LOADS := Scenery.WALKERS.keys() + Scenery.DRIVERS + ["boat", "tree", "round_tree", "bush"]
 ## Where a thing stands on a flat wagon, and the most that it takes there: along the wagon, up and across. It fits below a bridge.
 const LOAD_PLACE := Vector3(0, 0.282, 0)
 const LOAD_ROOM := Vector3(0.68, 0.44, 0.42)
 ## By engine, the wagons that a new train gets, over and over.
-const USUAL := [[BOX], [COACH], [LOGS, TANKER], [SALON], [FLAT], [BULLET_COACH], [ELECTRIC_COACH]]
+const USUAL := [[BOX], [COACH], [LOGS, TANKER], [SALON], [OPEN_WAGON], [BULLET_COACH], [ELECTRIC_COACH]]
 ## By engine, the wagon directly behind it, if that is another one.
 const FIRST := {EXPRESS: TENDER, WESTERN: COAL_CAR}
 ## By engine, where its smoke comes out, or null.
@@ -54,17 +54,27 @@ static func takes(wagon: int, thing: String) -> bool:
 
 ## How many things ride on a wagon.
 static func seats(wagon: int) -> int:
+	if wagon == OPEN_WAGON:
+		return Bodies.SEATS.size()
 	return int(wagon in [COACH, SALON, FLAT, BULLET_COACH, ELECTRIC_COACH])
+
+## How far before the middle of the wagon that place is.
+static func seat(wagon: int, number: int) -> float:
+	return Bodies.SEATS[number] if wagon == OPEN_WAGON else 0.0
 
 ## Whether a finger reaches what rides there.
 static func is_open(wagon: int) -> bool:
-	return wagon == FLAT
+	return wagon in [OPEN_WAGON, FLAT]
 
 static func next_wagon(kind: int) -> int:
 	return kind + 1 if kind + 1 < FIRST_CABOOSE else ENGINES
 
 static func is_caboose(kind: int) -> bool:
 	return kind >= FIRST_CABOOSE
+
+## Whether it looks the same in every train.
+static func has_own_color(kind: int) -> bool:
+	return is_caboose(kind) or kind == OPEN_WAGON
 
 static func next_caboose(kind: int) -> int:
 	if kind == NO_CABOOSE:
@@ -116,6 +126,7 @@ static func _shape(kind: int, color: Color) -> Shapes:
 		ELECTRIC_COACH:
 			_coach(shape, color)
 			Bodies.passengers(shape, 0.418, 0.162)
+		OPEN_WAGON: Bodies.open_wagon(shape)
 		COAL_CAR: Bodies.coal_car(shape, color)
 		LOOKOUT: Bodies.lookout(shape)
 		BALCONY: Bodies.balcony(shape)

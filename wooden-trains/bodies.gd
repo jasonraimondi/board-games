@@ -23,12 +23,25 @@ const COAL := Color("2a272b")
 const SOOT := Color("15120f")
 const SKIN := Color("e8c197")
 const LAMP := Color("ff5a3c")
+const SKY := Color("58a9d6")
+const SEAT := Color("f0b73a")
 const SHIRTS := [Color("e0a51e"), Color("cf6f78"), Color("b8302a"), Color("f3ead8"), Color("58a9d6"), Color("5d9434")]
 const HAIRS := [Color("6a3a1e"), Color("2b2624"), Color("c98b3a")]
 ## The windows of a coach, along it.
 const WINDOWS := [-0.255, -0.085, 0.085, 0.255]
 ## Turned a little to the side from which the players look.
 const LOOKING := -0.55
+## Of the open wagon, from its front back, where the seats are along it.
+const SEATS := [0.27, 0.1, -0.07]
+## How high its floor is, and the top of a seat.
+const DECK := 0.279
+const CUSHION := 0.344
+## The size of its people.
+const SITTER := 0.48
+## The middle of its doors along it, and how wide they are.
+const DOOR := -0.245
+const DOOR_WIDE := 0.16
+const SIDE_WALL := 0.15
 
 ## The color of a train on its vents.
 static func shaded(color: Color) -> Color:
@@ -122,6 +135,33 @@ static func _rail_wheel(s: Shapes, x: float, radius: float, motion: int) -> void
 			s._box(place * Vector3(0, 0.013, 0), Vector3(radius * 1.5, 0.008, 0.016), LINING, 0, place.basis * Basis(Vector3.UP, i * PI / 3))
 		_lathe(s, [Vector2(0, 0.032), Vector2(0.022, 0.028), Vector2(0.032, 0.012)], place, GOLD, 12)
 	s._moves(Shapes.ROCK, Shapes.ROCKS_ABOUT)
+
+## A low wagon with three seats in a row, and a door on each side at the back.
+static func open_wagon(s: Shapes) -> void:
+	_worn(s, 0, 0.215, 0, 0.74, 0.09, 0.32, RED, 0.02)
+	_bare(s, 0, 0.262, 0, 0.7, 0.034, 0.3)
+	for side in [-1, 1]:
+		_side_wall(s, -0.35, DOOR - DOOR_WIDE / 2, side * SIDE_WALL)
+		_side_wall(s, DOOR + DOOR_WIDE / 2, 0.35, side * SIDE_WALL)
+		_bare(s, DOOR, 0.222, side * 0.178, 0.16, 0.022, 0.03)
+		_door(s, Vector3(DOOR - DOOR_WIDE / 2, 0, side * SIDE_WALL))
+	for x in [-0.352, 0.352]:
+		_worn(s, x, 0.345, 0, 0.028, 0.15, 0.315, RED, 0.01)
+		_box(s, x, 0.425, 0, 0.036, 0.018, 0.322, CREAM, 0.007)
+	for x in SEATS:
+		_box(s, x, DECK + 0.032, 0, 0.14, 0.065, 0.25, SEAT, 0.014)
+		_box(s, x - 0.077, DECK + 0.1, 0, 0.026, 0.2, 0.25, SEAT, 0.011)
+
+static func _side_wall(s: Shapes, from: float, to: float, z: float) -> void:
+	_worn(s, (from + to) / 2, 0.345, z, to - from, 0.13, 0.024, RED, 0.008)
+	_box(s, (from + to) / 2, 0.417, z, to - from, 0.018, 0.034, CREAM, 0.007)
+
+## From its hinge forward.
+static func _door(s: Shapes, hinge: Vector3) -> void:
+	_box(s, hinge.x + DOOR_WIDE / 2, 0.345, hinge.z, DOOR_WIDE - 0.012, 0.15, 0.024, CREAM, 0.008)
+	_box(s, hinge.x + DOOR_WIDE / 2, 0.345, hinge.z, DOOR_WIDE - 0.05, 0.1, 0.03, SKY, 0.004)
+	for out in [-1, 1]:
+		_egg(s, hinge + Vector3(DOOR_WIDE - 0.035, 0.36, out * 0.02), Vector3.ONE * 0.014, GOLD)
 
 static func coal_car(s: Shapes, color: Color) -> void:
 	_box(s, 0, 0.2, 0, 0.76, 0.07, 0.25, DARK, 0.015)

@@ -24,6 +24,7 @@ const Trains := preload("res://trains.gd")
 const RIDER_SIZE := 0.5
 const RIDER_PLACES := {Stock.COACH: Vector3(0.085, 0.42, 0.18), Stock.SALON: Vector3(0, 0.42, 0.175), Stock.BULLET_COACH: Vector3(0.085, 0.42, 0.18),
 	Stock.ELECTRIC_COACH: Vector3(0.085, 0.42, 0.18)}
+enum {WHOLE, HEAD, SEATED}
 const FLAT := 1
 const STANDING := Cabinet.LAYER
 const PICTURE := 4
@@ -87,9 +88,10 @@ var _car_count := 0
 ## The poses of all cars in this frame.
 var _cars_shown: Array[Transform3D] = []
 var _car_meshes := {}
-## By kind, what rides on flat wagons, and the heads of those in a coach.
+## By kind, what rides on flat wagons, the heads of those in a coach, and those who sit on an open wagon.
 var _loads := {}
 var _riders := {}
+var _seated := {}
 var _ground: MeshInstance3D
 ## The racks, drawers and shelf, which stay where they are on the screen.
 var _cabinet: Cabinet
@@ -175,6 +177,7 @@ func _ready() -> void:
 		_loads[kind] = _many(_track[kind].multimesh.mesh, _alive, 16, STANDING, true)
 	for kind in Scenery.PEOPLE:
 		_riders[kind] = _many(Shapes.head(kind), _alive, 16, STANDING, true)
+		_seated[kind] = _many(Shapes.seated(kind), _alive, 16, STANDING, true)
 	for kind in Scenery.DRIVERS:
 		_drivers[kind] = _many(Shapes.piece(kind), _alive, 16, STANDING, true)
 	_boats = _many(Shapes.piece("boat"), _alive, 16, STANDING)
@@ -194,7 +197,7 @@ func _ready() -> void:
 	# Made now, because the first train of a kind and color must not cost a frame.
 	for kind in Stock.NAMES.size():
 		for shade in Stock.shades(kind):
-			var colors := Shapes.TRAIN_COLORS.slice(0, 1) if Stock.is_caboose(kind) else Shapes.TRAIN_COLORS
+			var colors := Shapes.TRAIN_COLORS.slice(0, 1) if Stock.has_own_color(kind) else Shapes.TRAIN_COLORS
 			var made := Stock.meshes(kind, colors.map(Stock.in_shade.bind(shade)))
 			for color in made.size():
 				var key := Vector3i(kind, color, shade)
@@ -357,7 +360,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _drivers.values() + [_boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + [_boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -393,7 +396,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	_cars_shown.clear()
 	var poses := {}
 	var angles := {}
-	var on_wagons := [{}, {}]
+	var on_wagons := [{}, {}, {}]
 	for train in hands.trains.all + hands.trains.loose:
 		if train.tumbles > 0:
 			_show_tumble(train)
@@ -405,12 +408,13 @@ func present(hands: Hands, with_controls := true) -> void:
 			poses.get_or_add(key, []).append(_place_car(cars[i], 0.0, heights[i]))
 			angles.get_or_add(key, []).append(_wheel_angle(train.gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
 			for place in train.places_on(i):
-				on_wagons[int(train.kind(i) != Stock.FLAT)].get_or_add(train.loads[place].kind, []).append(_load_pose(poses[key].back(), train, place))
+				on_wagons[_rides_as(train, place)].get_or_add(train.loads[place].kind, []).append(_load_pose(poses[key].back(), train, place))
 	_set_poses(_rolling, poses)
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
-	_show_loads(_loads, on_wagons[0])
-	_show_loads(_riders, on_wagons[1])
+	_show_loads(_loads, on_wagons[WHOLE])
+	_show_loads(_riders, on_wagons[HEAD])
+	_show_loads(_seated, on_wagons[SEATED])
 	for finger in hands.carried:
 		if hands.over_bin.has(finger):
 			continue
@@ -434,14 +438,24 @@ func _show_loads(shapes: Dictionary, poses: Dictionary) -> void:
 	for kind in poses:
 		_set_extras(shapes[kind], poses[kind].map(func(_pose): return 0.0))
 
+static func _rides_as(train: Trains.Train, place: Vector2i) -> int:
+	match train.kind(place.x):
+		Stock.FLAT:
+			return WHOLE
+		Stock.OPEN_WAGON:
+			return SEATED
+	return HEAD
+
 ## Where a thing is drawn that rides on this wagon. `on` is the pose of the wagon.
 func _load_pose(on: Transform3D, train: Trains.Train, place: Vector2i) -> Transform3D:
 	var load: Dictionary = train.loads[place]
 	var pose := on * Transform3D(Basis.from_scale(_size_on_wagon(load.kind)), Stock.LOAD_PLACE)
-	if train.kind(place.x) != Stock.FLAT:
+	# Where the train turns round, a head in a coach goes to the other side through it.
+	var side := clampf(on.basis.z.z * 5, -1, 1)
+	if train.kind(place.x) == Stock.OPEN_WAGON:
+		pose = on * Transform3D(Basis(Vector3.UP, Stock.Bodies.LOOKING * side).scaled(Vector3.ONE * Stock.Bodies.SITTER), Vector3(Stock.seat(Stock.OPEN_WAGON, place.y) + 0.004, Stock.Bodies.CUSHION, 0))
+	elif train.kind(place.x) != Stock.FLAT:
 		var window: Vector3 = RIDER_PLACES[train.kind(place.x)]
-		# Where the train turns round, the head goes to the other side through the coach.
-		var side := clampf(on.basis.z.z * 5, -1, 1)
 		pose = on * Transform3D(Basis(Vector3.UP, -side).scaled(Vector3.ONE * RIDER_SIZE), window * Vector3(1, 1, side))
 	var part: float = load.get("jumps", 0.0) / Feel.JUMP_TIME
 	if part > 0:
@@ -756,6 +770,8 @@ func _show_held(hands: Hands) -> void:
 			var on: Transform2D = hands.trains.cars(wagon[0])[wagon[1].x]
 			var below: Vector2 = hands.trains.heights(wagon[0])[wagon[1].x]
 			var size := Transform3D(Basis.from_scale(Vector3(0.9, 1, 0.5)), Stock.LOAD_PLACE - Vector3(0, Shapes.OUTLINE_HEIGHT - 0.02, 0))
+			if wagon[0].kind(wagon[1].x) == Stock.OPEN_WAGON:
+				size = Transform3D(Basis.from_scale(Vector3(0.24, 1, 0.34)), Vector3(Stock.seat(Stock.OPEN_WAGON, wagon[1].y), Stock.Bodies.CUSHION + 0.02 - Shapes.OUTLINE_HEIGHT, 0))
 			places.append(["bush", Vector2i.ZERO, 0, _pose(on, (below.x + below.y) / 2) * size])
 		if place:
 			places.append([place.kind, place.cell, place.turn])
@@ -831,7 +847,7 @@ func _show_train(cars: Array[Transform2D], train: Trains.Train, color: int, heig
 		var pose := _place_car(cars[i], height, heights[i] if heights else Vector2.ZERO, on, roll)
 		_show_car(_car_meshes[_car_key(train, i, color)], material, has_shadow, pose)
 		for place in train.places_on(i):
-			var shapes := _loads if train.kind(i) == Stock.FLAT else _riders
+			var shapes: Dictionary = [_loads, _riders, _seated][_rides_as(train, place)]
 			_show_car(shapes[train.loads[place].kind].multimesh.mesh, material, has_shadow, _load_pose(pose, train, place))
 
 func _show_car(mesh: Mesh, material: Material, has_shadow: bool, pose: Transform3D) -> void:
@@ -860,7 +876,7 @@ func _place_car(at: Transform2D, height: float, below: Vector2, on := Transform3
 ## Wagons of a kind with two shades are lighter by turns. A caboose has colors of its own, and so one mesh for all trains.
 static func _car_key(train: Trains.Train, car: int, color: int) -> Vector3i:
 	var kind := train.kind(car)
-	return Vector3i(kind, 0 if Stock.is_caboose(kind) else color, (car - 1) % Stock.shades(kind) if car else 0)
+	return Vector3i(kind, 0 if Stock.has_own_color(kind) else color, (car - 1) % Stock.shades(kind) if car else 0)
 
 static func _pose(at: Transform2D, height := 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -at.get_rotation()), Vector3(at.origin.x, height, at.origin.y))

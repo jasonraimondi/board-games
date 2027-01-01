@@ -290,6 +290,11 @@ static func _draw_wagon(item: CanvasItem, place: Rect2, kind: int, ink: Color) -
 				item.draw_circle(middle + Vector2(0, end), 5.5, ink, true, -1, true)
 			item.draw_rect(Rect2(middle - Vector2(5.5, 7), Vector2(11, 14)), ink)
 			item.draw_circle(middle, 2.5, Paint.DARK, true, -1, true)
+		Stock.OPEN_WAGON:
+			item.draw_rect(place.grow(-1.5), Stock.Bodies.RED, false, 3)
+			item.draw_rect(Rect2(place.position + Vector2(0, 17), Vector2(3, 5)), Paint.DARK)
+			for y in [-6, 0, 6]:
+				item.draw_rect(Rect2(middle + Vector2(-2.5, y - 1.5), Vector2(5, 3)), Stock.Bodies.YELLOW)
 		Stock.FLAT:
 			item.draw_rect(place.grow(-1.5), ink, false, 3)
 		Stock.BULLET_COACH:

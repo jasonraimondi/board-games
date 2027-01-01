@@ -22,7 +22,7 @@ const Woofs := preload("res://woofs.gd")
 ## By engine, the wagons of a new train, if they are not the usual two.
 const NEW_WAGONS := {
 	Trains.Stock.STEAM: [Trains.Stock.BOX, Trains.Stock.FLAT],
-	Trains.Stock.WESTERN: [Trains.Stock.COAL_CAR, Trains.Stock.FLAT, Trains.Stock.LOOKOUT],
+	Trains.Stock.WESTERN: [Trains.Stock.COAL_CAR, Trains.Stock.OPEN_WAGON, Trains.Stock.LOOKOUT],
 }
 ## By engine, the color that it takes first if that is free, as numbered in Trains.COLORS.
 const BEST_COLORS := {Trains.Stock.EXPRESS: 0, Trains.Stock.WESTERN: 6, Trains.Stock.BULLET: 3, Trains.Stock.ELECTRIC: 2}

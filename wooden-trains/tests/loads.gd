@@ -41,6 +41,8 @@ func _run() -> void:
 	_no_large_ones()
 	_only_on_flat_wagons()
 	_one_on_each()
+	_seats()
+	_front_person_first()
 	_off_again()
 	_off_while_it_drives()
 	_taps()
@@ -117,8 +119,8 @@ func _new_trains() -> void:
 		var train := Hands.new_train(engine)
 		return range(1, train.wagons + 1).map(train.kind)),
 		[[BOX, FLAT], [COACH, COACH], [Stock.LOGS, Stock.TANKER], [Stock.TENDER, Stock.SALON],
-			[Stock.COAL_CAR, FLAT, Stock.LOOKOUT], [Stock.BULLET_COACH, Stock.BULLET_COACH], [Stock.ELECTRIC_COACH, Stock.ELECTRIC_COACH]],
-		"a new steam engine brings a box wagon and a flat one at its end, the one with the smoke stack a coal car, a flat wagon and a caboose, and the others their usual ones")
+			[Stock.COAL_CAR, Stock.OPEN_WAGON, Stock.LOOKOUT], [Stock.BULLET_COACH, Stock.BULLET_COACH], [Stock.ELECTRIC_COACH, Stock.ELECTRIC_COACH]],
+		"a new steam engine brings a box wagon and a flat one at its end, the one with the smoke stack a coal car, an open wagon and a caboose, and the others their usual ones")
 	var hands := _table()
 	hands.carry(1, Vector2(5, 0.5))
 	hands.up(1, Vector2(5, 0.5))
@@ -135,11 +137,11 @@ func _change_wagons() -> void:
 		hands.up(1, Vector2(5, 0.5))
 		var train := hands.trains.all[0]
 		var seen := []
-		for i in 10:
+		for i in 11:
 			hands.trains.change_wagon(train)
 			seen.append(train.kind(2))
 		seen.sort()
-		check.same(seen, [BOX, COACH, Stock.LOGS, Stock.TANKER, Stock.TENDER, Stock.SALON, FLAT, Stock.COAL_CAR, Stock.BULLET_COACH, Stock.ELECTRIC_COACH], "the flat wagon is among those of every engine")
+		check.same(seen, [BOX, COACH, Stock.LOGS, Stock.TANKER, Stock.TENDER, Stock.SALON, Stock.OPEN_WAGON, FLAT, Stock.COAL_CAR, Stock.BULLET_COACH, Stock.ELECTRIC_COACH], "the flat wagon and the open one are among those of every engine")
 
 func _every_small_thing() -> void:
 	for kind in SMALL:
@@ -174,7 +176,7 @@ func _no_large_ones() -> void:
 func _only_on_flat_wagons() -> void:
 	var hands := _table()
 	for kind in range(Stock.ENGINES, Stock.NAMES.size()):
-		if kind != FLAT:
+		if kind not in [FLAT, Stock.OPEN_WAGON]:
 			hands.trains.clear()
 			var train := _train(hands, Vector2(5, 0.5), [kind, kind])
 			for car in 3:
@@ -195,6 +197,49 @@ func _one_on_each() -> void:
 	_drop(hands, "pig", _wagon(hands, train, 1))
 	_drop(hands, "duck", _wagon(hands, train, 2))
 	check.same(_loads(train), {1: "pig", 2: "duck"}, "each wagon takes one")
+
+## By seat, from the front.
+func _sitting(train: Trains.Train, car: int) -> Array:
+	return range(3).map(func(seat): return train.loads.get(Vector2i(car, seat), {}).get("kind", ""))
+
+func _seats() -> void:
+	for kind in ["cow", "car", "truck", "tree", "duck"]:
+		var hands := _table()
+		var train := _train(hands, Vector2(5, 0.5), [BOX, Stock.OPEN_WAGON])
+		_drop(hands, kind, _wagon(hands, train, 2))
+		check.same([train.loads, _on_floor(hands).size()], [{}, 1], "a %s does not go onto an open wagon, and lands on the floor" % kind)
+	for train_goes in [false, true]:
+		var hands := _table(30)
+		var train := _train(hands, Vector2(5, 0.5), [BOX, Stock.OPEN_WAGON])
+		train.goes = train_goes
+		for kind in ["grandmother", "farmer", "traveler"]:
+			for i in 10:
+				hands.trains.advance(STEP)
+			_drop(hands, kind, _wagon(hands, train, 2))
+		check.same([_sitting(train, 2), _on_floor(hands)], [["grandmother", "farmer", "traveler"], []], "three people sit on an open wagon, the first at its front, also while it drives")
+		_drop(hands, "boy", _wagon(hands, train, 2))
+		check.same([_sitting(train, 2), _on_floor(hands).size(), _all(hands)], [["grandmother", "farmer", "traveler"], 1, ["boy", "farmer", "grandmother", "traveler"]], "a fourth one stands on the floor")
+		for bad in [3, -1]:
+			check.yes(not hands.trains.put_on(train, Vector2i(2, bad), {"kind": "girl"}), "there is no seat %d" % bad)
+
+func _front_person_first() -> void:
+	# From the middle of the wagon to each seat.
+	for it in [[0.27, 0, "girl"], [0.1, 1, "farmer"], [-0.07, 2, "boy"], [-0.3, 2, "boy"]]:
+		var hands := _table()
+		var train := _train(hands, Vector2(5, 0.5), [BOX, Stock.OPEN_WAGON])
+		for kind in ["girl", "farmer", "boy"]:
+			_drop(hands, kind, _wagon(hands, train, 2))
+		var at: Vector2 = hands.trains.cars(train)[2] * Vector2(it[0], 0)
+		_pull(hands, at, Vector2(6.5, 5.5))
+		check.same(hands.held[1].piece.kind, it[2], "a drag at seat %d takes who sits there" % it[1])
+		var left := ["girl", "farmer", "boy"]
+		left[it[1]] = ""
+		check.same([_sitting(train, 2), train in hands.trains.all], [left, true], "and the others and the train stay")
+		hands.up(1, Vector2(6.5, 5.5))
+		check.same(_all(hands), ["boy", "farmer", "girl"], "and nobody is lost")
+		_drop(hands, "traveler", _wagon(hands, train, 2))
+		left[it[1]] = "traveler"
+		check.same(_sitting(train, 2), left, "the next one gets the free seat")
 
 func _off_again() -> void:
 	for kind in SMALL:
@@ -409,7 +454,7 @@ func _random_play() -> void:
 				hands.cancel(3)
 				hands.carry(3, Vector2(randf_range(0, 18), [0.5, 4.5].pick_random()))
 				hands.carried[3].new.wagons = 4
-				hands.carried[3].new.kinds.assign([FLAT, FLAT, COACH, FLAT])
+				hands.carried[3].new.kinds.assign([FLAT, Stock.OPEN_WAGON, COACH, FLAT])
 				hands.up(3, hands.carried[3].at)
 			if trains.is_empty():
 				continue
@@ -478,6 +523,14 @@ func _files() -> void:
 	check.same(found.trains.all[0].loads.values().map(func(load): return load.get("rides", false)), [false, true, true], "and who got on by himself")
 	hands.trains.free_piece(hands.layout.owner_of(Vector2i(6, 0)))
 	check.same(_again(hands).trains.loose.map(_loads), [{1: "cow", 2: "girl", 3: "conductor"}], "also on a loose train")
+	hands = _table()
+	train = _train(hands, Vector2(6, 0.5), [Stock.OPEN_WAGON, FLAT])
+	for it in [[1, 0, "girl", true], [1, 2, "farmer", false], [2, 0, "boy", true]]:
+		hands.trains.put_on(train, Vector2i(it[0], it[1]), {"kind": it[2], "rides": it[3]})
+	var written: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	check.same(written.trains[0].loads, [{"wagon": 1.0, "kind": "girl", "rides": true}, {"wagon": 1.0, "kind": "farmer", "seat": 2.0}, {"wagon": 2.0, "kind": "boy", "rides": true}], "a file has the seat of a person unless it is the first")
+	found = _again(hands)
+	check.same([_sitting(found.trains.all[0], 1), _sitting(found.trains.all[0], 2)], [["girl", "", "farmer"], ["boy", "", ""]], "where each is after a restart")
 	# The app is killed while the train is in a hand, and another one stands in its place.
 	hands = _table()
 	train = _train(hands, Vector2(6, 0.5), [FLAT, FLAT])
@@ -505,6 +558,14 @@ func _bad_files() -> void:
 			[{"wagon": 2, "kind": "cow"}], [{"wagon": 3, "kind": "girl"}], [{"wagon": 1, "kind": "cow"}, {"wagon": 1, "kind": "pig"}], [{"wagon": 1.5, "kind": "cow"}], [{"wagon": 1, "kind": "girl", "rides": 3}]]:
 		table.trains[0].loads = bad
 		check.yes(Saved.from_text(JSON.stringify(table)) == null, "a file with loads %s is none" % [bad])
+	table.trains[0].kinds = ["open_wagon", "coach", "box"]
+	table.trains[0].loads = [{"wagon": 1, "kind": "girl"}, {"wagon": 1, "kind": "girl", "seat": 2}, {"wagon": 2, "kind": "boy"}]
+	check.same(_all(Saved.from_text(JSON.stringify(table))), ["boy", "girl", "girl"], "a file with two people on an open wagon is good")
+	for bad in [[{"wagon": 1, "kind": "girl", "seat": 3}], [{"wagon": 1, "kind": "girl", "seat": -1}], [{"wagon": 1, "kind": "girl", "seat": 0.5}], [{"wagon": 1, "kind": "girl", "seat": "front"}], [{"wagon": 1, "kind": "cow", "seat": 1}],
+			[{"wagon": 1, "kind": "girl", "seat": 1}, {"wagon": 1, "kind": "boy", "seat": 1}], [{"wagon": 2, "kind": "girl", "seat": 1}]]:
+		table.trains[0].loads = bad
+		check.yes(Saved.from_text(JSON.stringify(table)) == null, "a file with the seats %s is none" % [bad])
+	table.trains[0].kinds = ["flat", "coach", "box"]
 	table.trains[0].loads = [{"wagon": 1, "kind": "shepherd"}]
 	table.pieces.append({"id": 900, "kind": "shepherd", "cell": [3, 5], "turn": 0})
 	check.same(_all(Saved.from_text(JSON.stringify(table))), ["shepherd"], "one with two shepherds comes up with one")

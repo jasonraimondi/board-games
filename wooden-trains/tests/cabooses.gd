@@ -174,7 +174,7 @@ func _long_trains() -> void:
 func _stays_last() -> void:
 	var hands := _table()
 	var train := _train(hands, Stock.WESTERN)
-	var wanted := ["coal_car", "flat", "lookout"]
+	var wanted := ["coal_car", "open_wagon", "lookout"]
 	var before: Vector2 = hands.trains.cars(train)[3].origin
 	hands.trains.reverse(train)
 	train.goes = true
@@ -199,15 +199,15 @@ func _files() -> void:
 	_train(hands, Stock.BULLET, [], Vector2(6, 0.5))
 	var text := Saved.to_text(hands)
 	check.same(JSON.parse_string(text).trains.map(func(train): return [train.color, train.engine, train.get("kinds", [])]),
-		[["turquoise", "western", ["coal_car", "flat", "lookout"]], ["green", "electric", ["electric_coach", "coal_car", "balcony"]], ["purple", "bullet", []]], "a file has the names of the new engines and wagons")
+		[["turquoise", "western", ["coal_car", "open_wagon", "lookout"]], ["green", "electric", ["electric_coach", "coal_car", "balcony"]], ["purple", "bullet", []]], "a file has the names of the new engines and wagons")
 	check.same(Saved.to_text(Saved.from_text(text)), text, "and is saved again as it was")
-	for bad in ['"lookout","coal_car","flat"', '"lookout","flat","balcony"', '"lookout","lookout","lookout"']:
-		check.yes(Saved.from_text(text.replace('"coal_car","flat","lookout"', bad)) == null, "a file with the wagons %s is refused" % bad)
+	for bad in ['"lookout","coal_car","open_wagon"', '"lookout","open_wagon","balcony"', '"lookout","lookout","lookout"']:
+		check.yes(Saved.from_text(text.replace('"coal_car","open_wagon","lookout"', bad)) == null, "a file with the wagons %s is refused" % bad)
 
 func _own_colors() -> void:
 	for kind in range(Stock.NAMES.size()):
 		var drawn := Stock.meshes(kind, [Shapes.TRAIN_COLORS[1], Shapes.TRAIN_COLORS[4]]).map(func(mesh): return mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR])
-		check.same(drawn[0] == drawn[1], Stock.NAMES[kind] in ["tender", "lookout", "balcony"], "only a caboose and the tender of the express look the same in every train, asked of a %s" % Stock.NAMES[kind])
+		check.same(drawn[0] == drawn[1], Stock.NAMES[kind] in ["tender", "open_wagon", "lookout", "balcony"], "only a caboose, the open wagon and the tender of the express look the same in every train, asked of a %s" % Stock.NAMES[kind])
 	var train := Trains.Train.new()
 	train.wagons = 2
 	train.kinds.assign([Stock.COAL_CAR, Stock.BALCONY])
@@ -235,14 +235,14 @@ func _faults(hands: Hands) -> Array:
 			found.append([train.kinds.size(), train.wagons])
 		for place in train.loads:
 			var on: String = names[place.x - 1] if place.x <= names.size() else "nothing"
-			if on not in ["flat", "coach", "salon", "bullet_coach", "electric_coach"] or on != "flat" and train.loads[place].kind not in RIDERS:
+			if on not in ["flat", "open_wagon", "coach", "salon", "bullet_coach", "electric_coach"] or on != "flat" and train.loads[place].kind not in RIDERS:
 				found.append([train.loads[place].kind, on])
 	return found
 
 ## Every step is one that a person can do with a train, and after each the caboose is the last and all things are still there.
 func _random_play() -> void:
 	var seen := {}
-	for table in 8:
+	for table in 32:
 		seed(table)
 		var hands := _table(20)
 		for x in 20:

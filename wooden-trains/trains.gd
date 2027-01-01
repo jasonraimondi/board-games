@@ -90,9 +90,13 @@ class Train:
 	func ordinary() -> int:
 		return wagons - int(wagons > 0 and Stock.is_caboose(kind(wagons)))
 
-	## The places on this wagon where something rides.
-	func places_on(wagon: int) -> Array:
-		return loads.keys().filter(func(place): return place.x == wagon)
+	## The places on this wagon where something rides, from the back.
+	func places_on(wagon: int) -> Array[Vector2i]:
+		var found: Array[Vector2i] = []
+		for seat in range(Stock.seats(kind(wagon)) - 1, -1, -1):
+			if loads.has(Vector2i(wagon, seat)):
+				found.append(Vector2i(wagon, seat))
+		return found
 
 	func length() -> float:
 		return CARS[wagons] + CAR / 2
@@ -226,7 +230,7 @@ func has_room_for_wagon(train: Train) -> bool:
 func add_wagon(train: Train) -> void:
 	var before := train.ordinary()
 	var has_caboose := before < train.wagons
-	var is_chosen := before > 0 and not train.kinds.is_empty() and not (has_caboose and _has_usual_wagons(train))
+	var is_chosen := before > 0 and not train.kinds.is_empty() and not (has_caboose and has_usual_wagons(train))
 	var kind := train.kind(before) if is_chosen else Stock.usual(train.engine, before)
 	if _lengthen(train) and train.kinds:
 		train.kinds.insert(before, kind)
@@ -270,14 +274,14 @@ func change_caboose(train: Train) -> void:
 	var next := Stock.next_caboose(train.kind(place) if has_caboose else Stock.NO_CABOOSE)
 	if next == Stock.NO_CABOOSE:
 		_unhook(train, place)
-		if _has_usual_wagons(train):
+		if has_usual_wagons(train):
 			train.kinds.clear()
 	elif has_caboose or _lengthen(train):
 		_name_kinds(train)
 		train.kinds.resize(place)
 		train.kinds[-1] = next
 
-func _has_usual_wagons(train: Train) -> bool:
+func has_usual_wagons(train: Train) -> bool:
 	return range(train.ordinary()).all(func(i): return train.kind(i + 1) == Stock.usual(train.engine, i))
 
 func _name_kinds(train: Train) -> void:
@@ -382,7 +386,11 @@ func loaded_at(at: Vector2, train: Train) -> Vector2i:
 	var ups := heights(train)
 	var away := func(car: int) -> float: return (at + Layout.lean * (ups[car].x + ups[car].y) / 2).distance_to(places[car].origin)
 	var nearest: int = range(places.size()).reduce(func(car, other): return other if away.call(other) < away.call(car) else car)
-	return Vector2i(nearest, 0) if train.loads.has(Vector2i(nearest, 0)) and Stock.is_open(train.kind(nearest)) else Vector2i.ZERO
+	var loaded := train.places_on(nearest)
+	if loaded.is_empty() or not Stock.is_open(train.kind(nearest)):
+		return Vector2i.ZERO
+	var along := (places[nearest].affine_inverse() * (at + Layout.lean * (ups[nearest].x + ups[nearest].y) / 2)).x
+	return loaded.reduce(func(best, other): return other if absf(Stock.seat(train.kind(nearest), other.y) - along) < absf(Stock.seat(train.kind(nearest), best.y) - along) else best)
 
 ## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there. A train that
 ## falls from a bridge onto another one goes back into its drawer.
