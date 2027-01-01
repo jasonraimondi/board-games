@@ -79,6 +79,7 @@ case "$mode" in
         run 'Loads passed' --headless --script res://tests/loads.gd
         run 'Riders passed' --headless --script res://tests/riders.gd
         run 'Stock passed' --headless --script res://tests/stock.gd --quit-after 60000
+        run 'Cabooses passed' --headless --script res://tests/cabooses.gd --quit-after 60000
         run 'Table passed' --headless --script res://tests/table.gd --quit-after 60000
         ;;
     play) "$godot" --import --headless; exec "$godot" ;;

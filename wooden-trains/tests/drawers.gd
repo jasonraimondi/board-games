@@ -9,6 +9,7 @@ const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Follow := preload("res://follow.gd")
 const Saved := preload("res://saved.gd")
+const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
 const BEGAN := 1
 const MOVED := 2
@@ -183,15 +184,22 @@ func _check_places(what: String) -> void:
 func _places() -> void:
 	_check_places("as it is")
 	check.same([Drawers.tool(0, "track").size.y >= 90, Drawers.front(0, 0).size.y >= 90], [true, true], "tools and fronts are 25 mm high")
+	var small := []
+	for number in Drawers.DRAWERS.size():
+		var slots := Drawers.slots(number)
+		for toy in slots:
+			if slots[toy].size.x < (200 if toy in Stock.NAMES else 100) or slots[toy].size.y < 100:
+				small.append([toy, slots[toy].size])
+	check.same([Stock.NAMES.slice(0, Stock.ENGINES).filter(func(name): return not Drawers.slots(RIDES).has(name)), small], [[], []], "every engine is in its drawer, each toy has at least 100 pixels, and an engine two places")
 	check.yes(Rect2(1824, 16, 80, 80).grow(7).intersects(Drawers.rack(1)) == false, "the button for Board's settings stays free")
 
-## Lists that are twice as long, apart from that of the fullest drawer, and ten trains, need no other code.
+## Lists that are twice as long, apart from those of the two fullest drawers, and ten trains, need no other code.
 func _twice_as_many() -> void:
 	var tools := Drawers.TOOLS
 	var chests := Drawers.DRAWERS
 	var wide := Drawers.WIDE
 	var colors: Array = main.view.Shapes.TRAIN_COLORS
-	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer.toys.size() < 11 else drawer)
+	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer not in [chests[ALIVE], chests[RIDES]] else drawer)
 	Drawers.WIDE = wide + wide.map(func(toy): return toy + "'")
 	_check_places("twice as many toys")
 	var size := Drawers.drawer_size(BIG)

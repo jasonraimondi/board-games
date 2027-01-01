@@ -39,6 +39,8 @@ const int LAMP = 15;
 const int ALARM = 16;
 const int OTHER_ALARM = 17;
 const int SEA = 18;
+const int BIG_WHEEL = 19;
+const int SMALL_WHEEL = 20;
 
 vec3 turned(vec3 from, vec3 axis, float angle) {
 	return from * cos(angle) + cross(axis, from) * sin(angle) + axis * dot(axis, from) * (1.0 - cos(angle));
@@ -87,6 +89,12 @@ void vertex() {
 			} else if (motion == WHEEL) {
 				axis = vec3(0.0, 0.0, 1.0);
 				angle = -way;
+			} else if (motion == BIG_WHEEL) {
+				axis = vec3(0.0, 0.0, 1.0);
+				angle = -way * 0.75;
+			} else if (motion == SMALL_WHEEL) {
+				axis = vec3(0.0, 0.0, 1.0);
+				angle = -way * 1.375;
 			} else if (motion == ROCK) {
 				angle = 0.022 * sin(way * 0.375);
 			} else if (motion == RIPPLE) {

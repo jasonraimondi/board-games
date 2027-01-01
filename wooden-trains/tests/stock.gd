@@ -53,7 +53,7 @@ func _open(is_new := true) -> void:
 	main.set_process(false)
 	if is_new:
 		for y in [1, 3, 5, 7]:
-			for x in range(2, 15):
+			for x in 16:
 				main.hands.layout.put("straight", Vector2i(x, y), 0)
 	_frame()
 
@@ -105,9 +105,14 @@ func _tap_in_drawer() -> void:
 			_tap(_slot(engine, side))
 	check.same([main.hands.trains.all.size(), main.hands.carried], [0, {}], "a tap on an engine in its drawer brings no train")
 	for engine in Stock.ENGINES:
-		_bring(engine, Vector2(6, 1.5 + engine * 2), engine % 2)
+		_bring(engine, _place(engine), engine % 2)
 	check.same(_engines(), range(Stock.ENGINES), "a drag brings the engine that it began on")
-	check.yes(main.hands.trains.all.all(func(train): return train.wagons == 2), "with two wagons")
+	check.same(main.hands.trains.all.map(func(train): return train.wagons), [2, 2, 2, 2, 3, 2, 2], "with two wagons, and the one with the smoke stack with three")
+	check.same(_colors(), [1, 2, 3, 0, 6, 4, 5], "in the color that is best for it, or the next free one")
+
+## Two trains fit in each row.
+func _place(number: int) -> Vector2:
+	return Vector2([6, 12][number % 2], 1.5 + number / 2 * 2)
 
 func _tap_is_no_drag() -> void:
 	var at := _slot(Stock.DIESEL)
@@ -158,7 +163,7 @@ func _red_comes_last() -> void:
 	for y in [1.5, 3.5]:
 		_bring(Stock.STEAM, Vector2(5, y))
 	_frame()
-	check.same(main.view._cabinet._drawn_for[1], [3, 3, 3, 0], "after two trains, the steam engine, the diesel and the tank engine are purple in the drawer, and the express is red")
+	check.same(main.view._cabinet._drawn_for[1], [3, 3, 3, 0, 6, 3, 3], "after two trains, the engines are purple in the drawer, but the express is red and the one with the smoke stack turquoise")
 	_bring(Stock.EXPRESS, Vector2(5, 5.5), 1)
 	check.same(_colors(), [1, 2, 0], "the first train is blue, the next green, and red waits for the express")
 	_bring(Stock.EXPRESS, Vector2(5, 7.5), 1)
@@ -184,12 +189,15 @@ func _no_more_trains() -> void:
 func _usual_wagons() -> void:
 	var found := []
 	for engine in Stock.ENGINES:
-		var train := _bring(engine, Vector2(7, 1.5 + engine * 2))
+		main.hands.trains.clear()
+		var train := _bring(engine, Vector2(9, 1.5))
 		for i in 2:
 			main.hands.trains.add_wagon(train)
 		found.append(_kinds(train))
 	check.same(found, [["steam", "box", "flat", "flat", "flat"], ["diesel", "coach", "coach", "coach", "coach"],
-		["tank_engine", "logs", "tanker", "logs", "tanker"], ["express", "tender", "salon", "salon", "salon"]], "each engine has its own wagons, also those that come later")
+		["tank_engine", "logs", "tanker", "logs", "tanker"], ["express", "tender", "salon", "salon", "salon"],
+		["western", "coal_car", "flat", "flat", "flat", "lookout"], ["bullet", "bullet_coach", "bullet_coach", "bullet_coach", "bullet_coach"],
+		["electric", "electric_coach", "electric_coach", "electric_coach", "electric_coach"]], "each engine has its own wagons, also those that come later")
 
 func _change_wagons() -> void:
 	var train := _bring(Stock.STEAM, Vector2(13, 1.5))
@@ -198,19 +206,19 @@ func _change_wagons() -> void:
 	main._stop_following()
 	_frame()
 	var heard := []
-	for i in 7:
+	for i in 10:
 		main.sound.players.click.stop()
 		for wait in 50:
 			_frame()
 		_tap(buttons.kind.get_center())
 		heard.append(main.sound.players.click.playing)
-	check.same([_kinds(train), heard.count(true)], [["steam", "box", "flat"], 7], "seven taps on the picture of the train go through all kinds of its last wagon, each with a click")
+	check.same([_kinds(train), heard.count(true)], [["steam", "box", "flat"], 10], "ten taps on the picture of the train go through all kinds of its last wagon, each with a click")
 	var seen := []
-	for i in 7:
+	for i in 10:
 		_tap(buttons.kind.get_center())
 		seen.append(_kinds(train)[2])
-	check.same(seen, ["box", "coach", "logs", "tanker", "tender", "salon", "flat"], "one after the other")
-	for i in 3:
+	check.same(seen, ["coal_car", "bullet_coach", "electric_coach", "box", "coach", "logs", "tanker", "tender", "salon", "flat"], "one after the other, and never a caboose")
+	for i in 6:
 		_tap(buttons.kind.get_center())
 	check.same(main.shown_menu.kinds, [Stock.BOX, Stock.LOGS], "which the menu shows")
 	_tap(buttons.more.get_center())
@@ -234,21 +242,22 @@ func _change_wagons() -> void:
 	_move(finger, Vector2(900, 700))
 	var before := _kinds(train)
 	_up(finger, Vector2(900, 700))
-	check.same([_kinds(train), main.hands.layout.pieces.size()], [before, 52], "a finger that slides off the button changes nothing")
+	check.same([_kinds(train), main.hands.layout.pieces.size()], [before, 64], "a finger that slides off the button changes nothing")
 
-## Gives a train at this place a wagon of every kind.
+## Gives a train at this place a wagon of every kind, and one caboose.
 func _mixed(at: Vector2) -> Trains.Train:
 	var train := _bring(Stock.EXPRESS, at)
-	for kind in range(Stock.ENGINES, Stock.NAMES.size()):
-		if train.wagons < kind - Stock.ENGINES + 1:
-			main.hands.trains.add_wagon(train)
-	train.kinds.assign(range(Stock.ENGINES, Stock.NAMES.size()))
+	var kinds := range(Stock.ENGINES, Stock.FIRST_CABOOSE) + [Stock.BALCONY]
+	while main.hands.trains.has_room_for_wagon(train) and train.wagons < kinds.size():
+		main.hands.trains.add_wagon(train)
+	check.same(train.wagons, kinds.size(), "there is track for a wagon of every kind")
+	train.kinds.assign(kinds)
 	return train
 
-const MIXED := ["express", "box", "coach", "logs", "tanker", "tender", "salon", "flat"]
+const MIXED := ["express", "box", "coach", "logs", "tanker", "tender", "salon", "flat", "coal_car", "bullet_coach", "electric_coach", "balcony"]
 
 func _in_hand_and_loose() -> void:
-	var train := _mixed(Vector2(11, 1.5))
+	var train := _mixed(Vector2(14, 1.5))
 	check.same(_kinds(train), MIXED, "one train can have all kinds of wagons")
 	var finger := _down(_seen(main.hands.trains.cars(train)[2].origin))
 	for i in 10:
@@ -262,9 +271,9 @@ func _in_hand_and_loose() -> void:
 	check.same([main.hands.trains.loose.size(), _kinds(main.hands.trains.loose[0])], [1, MIXED], "and after a crash")
 
 func _after_restart() -> void:
-	_mixed(Vector2(11, 1.5))
+	_mixed(Vector2(14, 1.5))
 	var usual := _bring(Stock.EXPRESS, Vector2(8, 3.5))
-	var loose := _mixed(Vector2(11, 5.5))
+	var loose := _mixed(Vector2(14, 5.5))
 	main.hands.trains.call("_throw_off", [loose] as Array[Trains.Train])
 	for i in 200:
 		_frame()
@@ -280,7 +289,7 @@ func _after_restart() -> void:
 		_frame()
 	main.free()
 	_open(false)
-	check.same(_kinds(main.hands.trains.all[0]), MIXED.slice(0, 7) + ["box"], "a wagon that is changed is saved by itself")
+	check.same(_kinds(main.hands.trains.all[0]), MIXED.slice(0, 10) + ["box", "balcony"], "a wagon that is changed is saved by itself")
 
 ## Written by the game before it had more than one kind.
 func _table_of_today() -> void:
@@ -288,10 +297,11 @@ func _table_of_today() -> void:
 	var hands := Saved.from_text(text)
 	check.same(Saved.to_text(hands), text, "a table from before there were kinds is written back as it was")
 	var looks := (hands.trains.all + hands.trains.loose).map(func(train): return range(train.wagons + 1).map(func(car): return View._car_key(train, car, train.color)))
+	var box := Stock.BOX
 	check.same(looks, [
-		[Vector3i(0, 1, 0), Vector3i(4, 1, 0), Vector3i(4, 1, 1), Vector3i(4, 1, 0), Vector3i(4, 1, 1), Vector3i(4, 1, 0)],
+		[Vector3i(0, 1, 0), Vector3i(box, 1, 0), Vector3i(box, 1, 1), Vector3i(box, 1, 0), Vector3i(box, 1, 1), Vector3i(box, 1, 0)],
 		[Vector3i(0, 4, 0)],
-		[Vector3i(0, 0, 0), Vector3i(4, 0, 0), Vector3i(4, 0, 1)]], "its trains have the same colors, and wagons that are lighter by turns")
+		[Vector3i(0, 0, 0), Vector3i(box, 0, 0), Vector3i(box, 0, 1)]], "its trains have the same colors, and wagons that are lighter by turns")
 	# Its own meshes, with the colors that they had.
 	var blue := Color("2f66b0")
 	for look in [[Stock.STEAM, 0, Shapes.engine(blue)], [Stock.BOX, 0, Shapes.wagon(blue)], [Stock.BOX, 1, Shapes.wagon(blue.lightened(0.12))]]:
@@ -302,7 +312,8 @@ func _bad_files() -> void:
 	var text := FileAccess.get_file_as_string("res://tests/wagons-60542fd.json")
 	var with := func(more: String) -> Hands: return Saved.from_text(text.replace('"wagons":0,', '"wagons":2,' + more).replace('[29,0,1]]', '[29,0,1],[28,0,1]]').replace('"at":0.4099999999999999', '"at":0.9'))
 	check.yes(with.call('"engine":"diesel","kinds":["logs","tanker"],') != null, "a train with two known wagons loads")
-	for bad in ['"engine":"zeppelin",', '"engine":"box",', '"engine":3,', '"kinds":["logs"],', '"kinds":["logs","logs","logs"],', '"kinds":["logs","steam"],', '"kinds":["logs","sofa"],', '"kinds":["logs",4],', '"kinds":"logs",']:
+	check.yes(with.call('"engine":"bullet","kinds":["bullet_coach","lookout"],') != null, "also with a caboose at its end")
+	for bad in ['"engine":"zeppelin",', '"engine":"box",', '"engine":3,', '"kinds":["logs"],', '"kinds":["logs","logs","logs"],', '"kinds":["logs","steam"],', '"kinds":["logs","sofa"],', '"kinds":["lookout","logs"],', '"kinds":["balcony","lookout"],', '"kinds":["logs",4],', '"kinds":"logs",']:
 		check.yes(with.call(bad) == null, "a file with %s is refused" % bad)
 
 func _smoke() -> void:
@@ -316,6 +327,12 @@ func _smoke() -> void:
 		var train := hands.trains.landing(Vector2(3, 0.5), like)
 		hands.trains.add(train)
 		train.goes = true
+		if Stock.NAMES[engine] in ["bullet", "electric"]:
+			for i in 300:
+				hands.trains.advance(1 / 60.0)
+				hands.motion.advance(1 / 60.0)
+			check.same([hands.motion.puffed, hands.motion.puffs.size(), train.gone > 1], [0, 0, true], "a %s drives without smoke" % Stock.NAMES[engine])
+			continue
 		var middle := []
 		for i in 60:
 			var before := hands.motion.puffed
@@ -329,10 +346,10 @@ func _smoke() -> void:
 				sizes.append(puff.size)
 				break
 		check.same(middle, [true, true], "smoke comes out of the top of a %s" % Stock.NAMES[engine])
-	check.same(sizes, [0.17, 0.08, 0.17, 0.17], "and a diesel makes less of it")
+	check.same(sizes, [0.17, 0.08, 0.17, 0.17, 0.17], "and a diesel makes less of it")
 
 func _sizes() -> void:
-	var most := Stock.mesh(Stock.STEAM, Color.RED).get_aabb().merge(Stock.mesh(Stock.BOX, Color.RED).get_aabb()).grow(0.011)
+	var most := Stock.mesh(Stock.STEAM, Color.RED).get_aabb().merge(Stock.mesh(Stock.BOX, Color.RED).get_aabb()).grow(0.012)
 	for kind in Stock.NAMES.size():
 		var bounds := Stock.mesh(kind, Color.RED).get_aabb()
 		check.yes(most.encloses(bounds) or kind < Stock.ENGINES and bounds.end.x <= 0.436 and bounds.position.x >= -0.45 and bounds.size.z <= 0.39 and bounds.end.y <= 0.73, "a %s is no larger than today's cars, found %s" % [Stock.NAMES[kind], bounds])

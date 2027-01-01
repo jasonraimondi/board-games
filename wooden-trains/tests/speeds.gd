@@ -831,7 +831,7 @@ func _menu() -> void:
 	var buttons: Dictionary = main.Follow.MENU_BUTTONS
 	main._press_follow(0)
 	_wait(1000)
-	check.same(main.shown_menu, {"heads": 1, "step": 0, "pace": 2, "wagons": 2, "kinds": [4, 4], "has room": true}, "the menu shows a train that stands")
+	check.same(main.shown_menu, {"heads": 1, "step": 0, "pace": 2, "wagons": 2, "kinds": [main.hands.trains.Stock.BOX, main.hands.trains.Stock.BOX], "ordinary": 2, "has room": true}, "the menu shows a train that stands")
 	for step in [3, 1, 0, 2]:
 		_tap(buttons["pace %d" % step].get_center())
 		_wait(1500)

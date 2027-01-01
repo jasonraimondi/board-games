@@ -86,6 +86,10 @@ class Train:
 	func heads() -> int:
 		return -way if turns else way
 
+	## Its wagons without the caboose, which is always the last one.
+	func ordinary() -> int:
+		return wagons - int(wagons > 0 and Stock.is_caboose(kind(wagons)))
+
 	func length() -> float:
 		return CARS[wagons] + CAR / 2
 
@@ -214,31 +218,67 @@ func _longer(train: Train) -> Array[Vector2i]:
 func has_room_for_wagon(train: Train) -> bool:
 	return not _longer(train).is_empty()
 
+## Hangs one more on, before the caboose. It is like the last one if someone chose that.
 func add_wagon(train: Train) -> void:
-	var track := _longer(train)
-	if track:
-		for entry in track.slice(train.track.size()):
-			train.came[entry.x] = -1
-		train.track = track
-		train.wagons += 1
-		if train.kinds:
-			train.kinds.append(train.kinds.back())
-		_claim_track(train)
+	var before := train.ordinary()
+	var has_caboose := before < train.wagons
+	var is_chosen := before > 0 and not train.kinds.is_empty() and not (has_caboose and _has_usual_wagons(train))
+	var kind := train.kind(before) if is_chosen else Stock.usual(train.engine, before)
+	if _lengthen(train) and train.kinds:
+		train.kinds.insert(before, kind)
 
+## The track below one more wagon is the train's from now on. Returns false if there is no room for it.
+func _lengthen(train: Train) -> bool:
+	var track := _longer(train)
+	if not track:
+		return false
+	for entry in track.slice(train.track.size()):
+		train.came[entry.x] = -1
+	train.track = track
+	train.wagons += 1
+	_claim_track(train)
+	return true
+
+## The caboose goes only when nothing else is left.
 func take_wagon(train: Train) -> void:
 	if train.wagons:
-		set_down(train, [train.wagons])
-		train.wagons -= 1
-		train.kinds = train.kinds.slice(0, train.wagons)
-		_leave_behind(train)
+		_unhook(train, maxi(1, train.ordinary()))
 
-## The last wagon becomes one of the next kind. From then on, a new wagon is like the last one.
+func _unhook(train: Train, wagon: int) -> void:
+	set_down(train, [wagon])
+	train.wagons -= 1
+	if train.kinds:
+		train.kinds.remove_at(wagon - 1)
+	_leave_behind(train)
+
+## The last wagon before the caboose becomes one of the next kind. From then on, a new wagon is like that one.
 func change_wagon(train: Train) -> void:
-	if train.wagons:
-		set_down(train, [train.wagons])
-		if not train.kinds:
-			train.kinds.assign(range(train.wagons).map(func(i): return train.kind(i + 1)))
-		train.kinds[-1] = Stock.next_wagon(train.kinds[-1])
+	var wagon := train.ordinary()
+	if wagon:
+		set_down(train, [wagon])
+		_name_kinds(train)
+		train.kinds[wagon - 1] = Stock.next_wagon(train.kinds[wagon - 1])
+
+## The train gets a caboose, then the next kind of it, and after the last one it has none again.
+func change_caboose(train: Train) -> void:
+	var place := train.ordinary() + 1
+	var has_caboose := place == train.wagons
+	var next := Stock.next_caboose(train.kind(place) if has_caboose else Stock.NO_CABOOSE)
+	if next == Stock.NO_CABOOSE:
+		_unhook(train, place)
+		if _has_usual_wagons(train):
+			train.kinds.clear()
+	elif has_caboose or _lengthen(train):
+		_name_kinds(train)
+		train.kinds.resize(place)
+		train.kinds[-1] = next
+
+func _has_usual_wagons(train: Train) -> bool:
+	return range(train.ordinary()).all(func(i): return train.kind(i + 1) == Stock.usual(train.engine, i))
+
+func _name_kinds(train: Train) -> void:
+	if not train.kinds:
+		train.kinds.assign(range(train.wagons).map(func(i): return train.kind(i + 1)))
 
 func _turn_if_still(train: Train) -> void:
 	if train.turns and train.speed == 0:

@@ -130,7 +130,7 @@ func _one_ride() -> void:
 	check.yes(_until(hands, func(): return _riding(hands) == ["girl"], 120) < INF, "but later she rides again")
 
 func _each_wagon() -> void:
-	for kind in [COACH, Stock.SALON, FLAT]:
+	for kind in [COACH, Stock.SALON, FLAT, Stock.BULLET_COACH, Stock.ELECTRIC_COACH]:
 		var hands := _ring()
 		_put(hands, "conductor", 12, -3)
 		_train(hands, Vector2(4, 12.5), [BOX, kind])
@@ -142,10 +142,16 @@ func _each_wagon() -> void:
 		check.yes(_until(hands, func(): return _riding(hands) == [person]) < INF, "a %s takes the train" % person)
 		check.same(hands.is_out(person), person == "red_haired_girl", "and only of the girl with red hair there is no second one meanwhile")
 		check.yes(_until(hands, func(): return _riding(hands) == []) < INF, "and gets off")
-	for kind in [BOX, Stock.LOGS, Stock.TANKER, Stock.TENDER]:
+	for kind in [BOX, Stock.LOGS, Stock.TANKER, Stock.TENDER, Stock.COAL_CAR]:
 		var hands := _ring()
 		var he := _put(hands, "conductor", 12, -3)
 		_train(hands, Vector2(4, 12.5), [kind, kind])
+		_until(hands, func(): return _riding(hands) != [], 40)
+		check.same([_riding(hands), he.at.distance_to(Vector2(12.5, -2.5)) < 3], [[], true], "nobody rides on %s, or goes to the station for it" % Stock.NAMES[kind])
+	for kind in [Stock.LOOKOUT, Stock.BALCONY]:
+		var hands := _ring()
+		var he := _put(hands, "conductor", 12, -3)
+		_train(hands, Vector2(4, 12.5), [BOX, kind])
 		_until(hands, func(): return _riding(hands) != [], 40)
 		check.same([_riding(hands), he.at.distance_to(Vector2(12.5, -2.5)) < 3], [[], true], "nobody rides on %s, or goes to the station for it" % Stock.NAMES[kind])
 

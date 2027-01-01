@@ -22,7 +22,8 @@ const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 ## In a coach only the head of a person is seen, at the window on the side toward the eye, this much smaller than the model.
 const RIDER_SIZE := 0.5
-const RIDER_PLACES := {Stock.COACH: Vector3(0.085, 0.42, 0.18), Stock.SALON: Vector3(0, 0.42, 0.175)}
+const RIDER_PLACES := {Stock.COACH: Vector3(0.085, 0.42, 0.18), Stock.SALON: Vector3(0, 0.42, 0.175), Stock.BULLET_COACH: Vector3(0.085, 0.42, 0.18),
+	Stock.ELECTRIC_COACH: Vector3(0.085, 0.42, 0.18)}
 const FLAT := 1
 const STANDING := Cabinet.LAYER
 const PICTURE := 4
@@ -192,7 +193,8 @@ func _ready() -> void:
 	# Made now, because the first train of a kind and color must not cost a frame.
 	for kind in Stock.NAMES.size():
 		for shade in Stock.shades(kind):
-			var made := Stock.meshes(kind, Shapes.TRAIN_COLORS.map(Stock.in_shade.bind(shade)))
+			var colors := Shapes.TRAIN_COLORS.slice(0, 1) if Stock.is_caboose(kind) else Shapes.TRAIN_COLORS
+			var made := Stock.meshes(kind, colors.map(Stock.in_shade.bind(shade)))
 			for color in made.size():
 				var key := Vector3i(kind, color, shade)
 				_car_meshes[key] = made[color]
@@ -848,10 +850,10 @@ func _place_car(at: Transform2D, height: float, below: Vector2, on := Transform3
 	_cars_shown.append(on * pose)
 	return _cars_shown.back()
 
-## Wagons of a kind with two shades are lighter by turns.
+## Wagons of a kind with two shades are lighter by turns. A caboose has colors of its own, and so one mesh for all trains.
 static func _car_key(train: Trains.Train, car: int, color: int) -> Vector3i:
 	var kind := train.kind(car)
-	return Vector3i(kind, color, (car - 1) % Stock.shades(kind) if car else 0)
+	return Vector3i(kind, 0 if Stock.is_caboose(kind) else color, (car - 1) % Stock.shades(kind) if car else 0)
 
 static func _pose(at: Transform2D, height := 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, -at.get_rotation()), Vector3(at.origin.x, height, at.origin.y))

@@ -71,6 +71,8 @@ func _smoke_from_trains() -> void:
 	var before := _puffed_at
 	_puffed_at = {}
 	for train in trains.all:
+		if Trains.Stock.FUNNELS[train.engine] == null:
+			continue
 		_puffed_at[train] = before.get(train, train.gone)
 		if absf(train.gone - _puffed_at[train]) < Feel.PUFF_STEP:
 			continue

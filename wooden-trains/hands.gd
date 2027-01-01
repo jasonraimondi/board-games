@@ -19,6 +19,13 @@ const Trains := preload("res://trains.gd")
 const Visits := preload("res://visits.gd")
 const Walkers := preload("res://walkers.gd")
 const Woofs := preload("res://woofs.gd")
+## By engine, the wagons of a new train, if they are not the usual two.
+const NEW_WAGONS := {
+	Trains.Stock.STEAM: [Trains.Stock.BOX, Trains.Stock.FLAT],
+	Trains.Stock.WESTERN: [Trains.Stock.COAL_CAR, Trains.Stock.FLAT, Trains.Stock.LOOKOUT],
+}
+## By engine, the color that it takes first if that is free, as numbered in Trains.COLORS.
+const BEST_COLORS := {Trains.Stock.EXPRESS: 0, Trains.Stock.WESTERN: 6, Trains.Stock.BULLET: 3, Trains.Stock.ELECTRIC: 2}
 
 var layout := Layout.new()
 var trains := Trains.new(layout)
@@ -217,8 +224,9 @@ func carry(finger: int, at: Vector2, engine := Trains.Stock.STEAM) -> void:
 static func new_train(engine: int) -> Trains.Train:
 	var train := Trains.Train.new()
 	train.engine = engine
-	if engine == Trains.Stock.STEAM:
-		train.kinds.assign([Trains.Stock.BOX, Trains.Stock.FLAT])
+	if NEW_WAGONS.has(engine):
+		train.kinds.assign(NEW_WAGONS[engine])
+		train.wagons = train.kinds.size()
 	return train
 
 ## Where the train that this finger holds would stand, or null.
@@ -226,10 +234,10 @@ func train_landing(finger: int) -> Trains.Train:
 	var it: Dictionary = carried[finger]
 	return trains.landing(it.at, it.get("train", it.get("new")))
 
-## The color of a new train with this engine, or -1 if all are in use. Red is the best color for the express, so others get it last.
+## The color of a new train with this engine, or -1 if all are in use. Others than the express get red last.
 func next_color(engine := Trains.Stock.STEAM) -> int:
 	var in_use := (trains.all + trains.loose + carried.values()).map(func(train): return train.color)
-	for color in range(Trains.MOST) if engine == Trains.Stock.EXPRESS else range(1, Trains.MOST) + [0]:
+	for color in [BEST_COLORS.get(engine, 1)] + range(1, Trains.MOST) + [0]:
 		if color not in in_use:
 			return color
 	return -1

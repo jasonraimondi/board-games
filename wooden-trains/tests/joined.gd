@@ -277,7 +277,8 @@ func _mixed(hands: RefCounted, at: Vector2, engine: int, wagons: int, color: int
 	like.engine = engine
 	like.wagons = wagons
 	like.pace = 3
-	like.kinds.assign(range(wagons).map(func(i): return Stock.ENGINES + (i + engine) % (Stock.NAMES.size() - Stock.ENGINES)))
+	like.kinds.assign(range(wagons).map(func(i): return Stock.ENGINES + (i + engine) % (Stock.FIRST_CABOOSE - Stock.ENGINES)))
+	like.kinds[-1] = [Stock.LOOKOUT, Stock.BALCONY][engine % 2]
 	var train: Trains.Train = hands.trains.landing(at, like)
 	train.color = color
 	hands.trains.add(train)
@@ -326,7 +327,7 @@ func _all_kinds_on_water() -> void:
 				for i in cars.size():
 					if Geometry2D.intersect_polygons(cars[i] * outlines[train.kind(i)], corners):
 						hit.append([frame, cell, Stock.NAMES[train.kind(i)]])
-		var what := "a %s with 15 wagons of all kinds" % Stock.NAMES[engine]
+		var what := "a %s with 15 wagons of all kinds and a caboose" % Stock.NAMES[engine]
 		check.same(hit.slice(0, 3), [], "%s: no car is on or over the edge of a bridge that is up" % what)
 		check.same([Vector2i(5, 0), Vector2i(17, 5), Vector2i(11, 0)].filter(func(cell): return not opened.has(cell)), [], "%s: each bridge opens when it is away" % what)
 		check.same([hands.trains.all, layout.boats.size(), train.wagons], [[train] as Array[Trains.Train], 5, 15], "%s: it stays on its track, and the boats on the water" % what)

@@ -116,7 +116,9 @@ func _new_trains() -> void:
 	check.same(range(Stock.ENGINES).map(func(engine):
 		var train := Hands.new_train(engine)
 		return range(1, train.wagons + 1).map(train.kind)),
-		[[BOX, FLAT], [COACH, COACH], [Stock.LOGS, Stock.TANKER], [Stock.TENDER, Stock.SALON]], "a new steam engine brings a box wagon and a flat one at its end, and the others their usual ones")
+		[[BOX, FLAT], [COACH, COACH], [Stock.LOGS, Stock.TANKER], [Stock.TENDER, Stock.SALON],
+			[Stock.COAL_CAR, FLAT, Stock.LOOKOUT], [Stock.BULLET_COACH, Stock.BULLET_COACH], [Stock.ELECTRIC_COACH, Stock.ELECTRIC_COACH]],
+		"a new steam engine brings a box wagon and a flat one at its end, the one with the smoke stack a coal car, a flat wagon and a caboose, and the others their usual ones")
 	var hands := _table()
 	hands.carry(1, Vector2(5, 0.5))
 	hands.up(1, Vector2(5, 0.5))
@@ -133,11 +135,11 @@ func _change_wagons() -> void:
 		hands.up(1, Vector2(5, 0.5))
 		var train := hands.trains.all[0]
 		var seen := []
-		for i in 7:
+		for i in 10:
 			hands.trains.change_wagon(train)
 			seen.append(train.kind(2))
 		seen.sort()
-		check.same(seen, [BOX, COACH, Stock.LOGS, Stock.TANKER, Stock.TENDER, Stock.SALON, FLAT], "the flat wagon is among those of every engine")
+		check.same(seen, [BOX, COACH, Stock.LOGS, Stock.TANKER, Stock.TENDER, Stock.SALON, FLAT, Stock.COAL_CAR, Stock.BULLET_COACH, Stock.ELECTRIC_COACH], "the flat wagon is among those of every engine")
 
 func _every_small_thing() -> void:
 	for kind in SMALL:

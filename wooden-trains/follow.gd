@@ -36,12 +36,21 @@ const TURN_SIZE := 0.68
 const KIND_SIZE := 0.72
 const HORN_SIZE := 0.66
 const BELL_SIZE := 0.72
-## By engine as numbered in Stock, the blocks and the wheels of its picture.
+## By engine as numbered in Stock, the blocks, the wheels and the other parts of its picture. A wheel is its middle and its radius.
 const PICTURES := [
-	[[Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)], [-16, 2, 19]],
-	[[Rect2(-31, -19, 44, 31), Rect2(12, -4, 20, 16), Rect2(-24, -24, 12, 6), Rect2(-7, -24, 12, 6)], [-20, 20]],
-	[[Rect2(-24, -23, 30, 6), Rect2(-21, -18, 6, 14), Rect2(-3, -18, 6, 14), Rect2(-24, -6, 44, 18), Rect2(9, -26, 9, 22)], [-13, 10]],
-	[[Rect2(-38, -17, 20, 5), Rect2(-36, -13, 5, 12), Rect2(-24, -13, 5, 12), Rect2(-36, -3, 72, 13), Rect2(-6, -9, 10, 8), Rect2(20, -19, 8, 18), Rect2(17, -22, 14, 5)], [-27, -9, 9, 27]],
+	[[Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)], [Vector3(-16, 15, 8), Vector3(2, 15, 8), Vector3(19, 15, 8)], []],
+	[[Rect2(-37, -20, 42, 22), Rect2(5, -20, 8, 4), Rect2(5, -8, 8, 10), Rect2(-38, 5, 77, 7), Rect2(-32, -25, 11, 4), Rect2(-17, -25, 11, 4)], [Vector3(-28, 16, 6), Vector3(-14, 16, 6), Vector3(14, 16, 6), Vector3(28, 16, 6)],
+		[[Vector2(13, -20), Vector2(16, -20), Vector2(16, 2), Vector2(13, 2)], [Vector2(19, -12), Vector2(31, -9), Vector2(37, -3), Vector2(38, 2), Vector2(19, 2)]]],
+	[[Rect2(-24, -23, 30, 6), Rect2(-21, -18, 6, 14), Rect2(-3, -18, 6, 14), Rect2(-24, -6, 44, 18), Rect2(9, -26, 9, 22)], [Vector3(-13, 15, 8), Vector3(10, 15, 8)], []],
+	[[Rect2(-38, -17, 20, 5), Rect2(-36, -13, 5, 12), Rect2(-24, -13, 5, 12), Rect2(-36, -3, 72, 13), Rect2(-6, -9, 10, 8), Rect2(20, -19, 8, 18), Rect2(17, -22, 14, 5)],
+		[Vector3(-27, 15, 8), Vector3(-9, 15, 8), Vector3(9, 15, 8), Vector3(27, 15, 8)], []],
+	[[Rect2(-35, -17, 27, 6), Rect2(-32, -11, 5, 10), Rect2(-17, -11, 5, 10), Rect2(-32, -2, 58, 12), Rect2(-12, -6, 38, 6), Rect2(11, -14, 8, 10)],
+		[Vector3(-22, 12, 11), Vector3(7, 17, 6), Vector3(21, 17, 6)],
+		[[Vector2(11, -13), Vector2(3, -23), Vector2(7, -29), Vector2(23, -29), Vector2(27, -23), Vector2(19, -13)], [Vector2(26, 0), Vector2(41, 19), Vector2(28, 19)]]],
+	[[Rect2(-38, 5, 50, 7)], [Vector3(-24, 15, 8), Vector3(13, 15, 8)], [[Vector2(-38, 1), Vector2(-38, -15), Vector2(-35, -18), Vector2(-5, -18), Vector2(2, 1)],
+		[Vector2(1, -17), Vector2(11, -12), Vector2(25, -4), Vector2(36, 2), Vector2(43, 8), Vector2(42, 12), Vector2(12, 12)]]],
+	[[Rect2(-12, -13, 24, 25), Rect2(-16, -17, 32, 5), Rect2(-38, -2, 26, 14), Rect2(12, -2, 26, 14), Rect2(-11, -32, 22, 4)], [Vector3(-26, 15, 8), Vector3(26, 15, 8)],
+		[[Vector2(-4, -17), Vector2(-15, -23), Vector2(-4, -29), Vector2(2, -29), Vector2(-8, -23), Vector2(2, -17)], [Vector2(4, -17), Vector2(15, -23), Vector2(4, -29), Vector2(-2, -29), Vector2(8, -23), Vector2(-2, -17)]]],
 ]
 
 ## The train that the menu is for, or null. It can be selected without being followed.
@@ -109,7 +118,8 @@ func eyes() -> Dictionary:
 func shown(trains: Trains) -> Dictionary:
 	if not selected:
 		return {}
-	return {"heads": selected.heads(), "step": selected.step(), "pace": selected.pace, "wagons": selected.wagons, "kinds": range(selected.wagons).map(func(i): return selected.kind(i + 1)), "has room": trains.has_room_for_wagon(selected)}
+	return {"heads": selected.heads(), "step": selected.step(), "pace": selected.pace, "wagons": selected.wagons, "kinds": range(selected.wagons).map(func(i): return selected.kind(i + 1)),
+		"ordinary": selected.ordinary(), "has room": trains.has_room_for_wagon(selected)}
 
 func start(new_train: Trains.Train, trains: Trains, camera: TableCamera) -> void:
 	if not train and not is_equal_approx(camera.cell, _left_at):
@@ -191,7 +201,7 @@ func _draw_menu(item: CanvasItem, held: Array, now: Dictionary) -> void:
 	Paint.box(item, MENU, Paint.DARK, 17)
 	Paint.box(item, MENU.grow(-3), color, 14)
 	_draw_lever(item, now.step, now.pace)
-	_draw_wagons(item, MENU_BUTTONS.kind.grow(-4 if "kind" in held and now.wagons else 0), now.kinds, color, selected.engine)
+	_draw_wagons(item, MENU_BUTTONS.kind.grow(-4 if "kind" in held and now.ordinary else 0), now.kinds, now.ordinary, color, selected.engine)
 	for button: String in MENU_BUTTONS:
 		if button in ["follow", "kind"] or button.begins_with("pace "):
 			continue
@@ -234,13 +244,13 @@ static func _draw_lever(item: CanvasItem, step: int, pace: int) -> void:
 		item.draw_arc(steps[pace].get_center(), 36, 0, TAU, 48, Paint.GO, 5, true)
 
 ## The engine and a place for every wagon that it can pull, with a picture of the wagon if one is there. They are in rows of five, so that
-## people can count them. The last one has a frame, because a tap changes it.
-static func _draw_wagons(item: CanvasItem, rect: Rect2, wagons: Array, color: Color, engine: int) -> void:
+## people can count them. The last one before the caboose has a frame, because a tap changes it.
+static func _draw_wagons(item: CanvasItem, rect: Rect2, wagons: Array, ordinary: int, color: Color, engine: int) -> void:
 	Paint.box(item, rect, Paint.DARK)
 	var ink := Paint.CHALK if color.srgb_to_linear().get_luminance() < 0.05 else color
 	_draw_engine(item, rect.get_center() + Vector2(30, -24), ink, engine, 0.5)
 	item.draw_set_transform(rect.get_center(), 0, Vector2.ONE * KIND_SIZE)
-	if wagons:
+	if ordinary:
 		Paint.next_sign(item, Vector2(42, 24), Paint.PICKED)
 	for i in Trains.MOST_WAGONS:
 		var place := Rect2(Vector2(1 - i % 5 * 15, i / 5 * 35 - 47), Vector2(11, 25))
@@ -248,7 +258,7 @@ static func _draw_wagons(item: CanvasItem, rect: Rect2, wagons: Array, color: Co
 			_draw_wagon(item, place, wagons[i], ink)
 		else:
 			item.draw_rect(place, Color(Paint.CHALK, 0.3), false, 2)
-		if i == wagons.size() - 1:
+		if i == ordinary - 1:
 			item.draw_rect(place.grow(3), Paint.PICKED, false, 2.5)
 	item.draw_set_transform(Vector2.ZERO)
 
@@ -266,6 +276,19 @@ static func _draw_wagon(item: CanvasItem, place: Rect2, kind: int, ink: Color) -
 			item.draw_circle(middle, 2.5, Paint.DARK, true, -1, true)
 		Stock.FLAT:
 			item.draw_rect(place.grow(-1.5), ink, false, 3)
+		Stock.BULLET_COACH:
+			for end in [-7, 7]:
+				item.draw_circle(middle + Vector2(0, end), 5.5, ink, true, -1, true)
+			item.draw_rect(Rect2(middle - Vector2(5.5, 7), Vector2(11, 14)), ink)
+			for side in [-2.5, 2.5]:
+				item.draw_line(middle + Vector2(side, -8), middle + Vector2(side, 8), Paint.DARK, 1.6)
+		Stock.LOOKOUT:
+			item.draw_rect(place, Stock.Bodies.RED)
+			item.draw_rect(Rect2(middle - Vector2(3.5, 7), Vector2(7, 10)), Paint.CHALK)
+		Stock.BALCONY:
+			item.draw_rect(place, Stock.Bodies.YELLOW)
+			for y in [-9.5, -3.5, 2.5]:
+				item.draw_rect(Rect2(middle + Vector2(-5.5, y), Vector2(11, 3)), Stock.Bodies.RED)
 		_:
 			item.draw_rect(place, ink)
 	match kind:
@@ -278,6 +301,11 @@ static func _draw_wagon(item: CanvasItem, place: Rect2, kind: int, ink: Color) -
 				item.draw_circle(middle + Vector2(0, y), 2, ink, true, -1, true)
 		Stock.SALON:
 			item.draw_rect(Rect2(middle - Vector2(1.5, 10), Vector2(3, 20)), Paint.DARK)
+		Stock.COAL_CAR:
+			item.draw_rect(place.grow(-2), Paint.DARK)
+			item.draw_colored_polygon([middle + Vector2(0, -8), middle + Vector2(3.5, 0), middle + Vector2(0, 8), middle + Vector2(-3.5, 0)], ink)
+		Stock.ELECTRIC_COACH:
+			item.draw_polyline([middle + Vector2(2.5, -9), middle + Vector2(-2.5, 1), middle + Vector2(2.5, -1), middle + Vector2(-2.5, 9)], Paint.DARK, 2)
 
 ## The train between two arrows. The dark one is at the end that goes ahead.
 static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int, engine: int) -> void:
@@ -325,7 +353,9 @@ static func _draw_engine(item: CanvasItem, middle: Vector2, color: Color, engine
 	for part in PICTURES[engine][0]:
 		item.draw_rect(part, color)
 	for wheel in PICTURES[engine][1]:
-		item.draw_circle(Vector2(wheel, 15), 8, color, true, -1, true)
+		item.draw_circle(Vector2(wheel.x, wheel.y), wheel.z, color, true, -1, true)
+	for part in PICTURES[engine][2]:
+		item.draw_colored_polygon(PackedVector2Array(part), color)
 	item.draw_set_transform(Vector2.ZERO)
 
 static func _draw_corners(item: CanvasItem, frame: Rect2, color: Color) -> void:

@@ -79,7 +79,7 @@ const BARE := Vector2(0, 0)
 const PAINT := Vector2(1, 0)
 const WORN := Vector2(1, 1)
 ## How a part moves, which the wood shader reads from CUSTOM0 with the place about which it does. The numbers are those of the shader.
-enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM, SEA}
+enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM, SEA, BIG_WHEEL, SMALL_WHEEL}
 const ROUND := 0.035
 ## Of a trash bin.
 const BIN_RIM := 0.45
@@ -94,6 +94,11 @@ const ALONG := Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1))
 ## The middle of a car's height, where a tap on it is judged.
 const CAR_MIDDLE := 0.33
 const WHEEL_RADIUS := 0.095
+## Of the engine with wheels of its own. Their motions turn by 6/8 and 11/8 of the angle of the others. That angle begins anew after eight
+## turns, so only eighths do not jump there.
+const BIG_WHEEL_RADIUS := 0.125
+const SMALL_WHEEL_RADIUS := 0.07
+const ROCKS_ABOUT := Vector3(0, 0.1, 0)
 ## Where smoke comes out of an engine and of a house.
 const FUNNEL := Vector3(0.23, 0.71, 0)
 const CHIMNEY := Vector3(0.42, 1.1, -0.12)

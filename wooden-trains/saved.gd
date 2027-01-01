@@ -230,7 +230,7 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 	train.engine = engine
 	for name in kinds:
 		var kind := Stock.NAMES.find(name)
-		if kind < Stock.ENGINES:
+		if kind < Stock.ENGINES or Stock.is_caboose(kind) and train.kinds.size() < kinds.size() - 1:
 			return false
 		train.kinds.append(kind)
 	if not _read_loads(hands, train, found.get("loads", [])):
