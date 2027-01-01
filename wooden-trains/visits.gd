@@ -8,7 +8,6 @@ const Feel := preload("res://feel.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
 const Walkers := preload("res://walkers.gd")
-const PEOPLE := ["farmer", "conductor", "girl"]
 enum {STROLLS, SEEKS, RUNS, TURNS, BOWS}
 ## She looks for a place beside someone at these angles, the nearest one first.
 const ASIDE := [0.0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]
@@ -102,7 +101,7 @@ func _leave(pause: float) -> void:
 	_route.clear()
 
 func _is_person(id: int) -> bool:
-	return layout.pieces[id].kind in PEOPLE
+	return layout.pieces[id].kind in Scenery.PEOPLE
 
 ## Whether someone took or moved one of the two, or one of them can not stay where it is.
 func _is_disturbed() -> bool:
@@ -125,7 +124,7 @@ func _look_around() -> void:
 		var kind: String = layout.pieces[id].kind
 		var it: Layout.Walker = layout.walkers[id]
 		var away := it.at.distance_to(_her.at)
-		if away > Feel.VISIT_NEAR or kind not in PEOPLE and kind != "dog":
+		if away > Feel.VISIT_NEAR or kind not in Scenery.PEOPLE and kind != "dog":
 			continue
 		if kind == "dog" and not _again.has(id):
 			_again[id] = _clock + randf_range(Feel.PLAY_FIRST_LEAST, Feel.PLAY_FIRST_MOST)

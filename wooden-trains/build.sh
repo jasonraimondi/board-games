@@ -76,6 +76,7 @@ case "$mode" in
         run 'Alternating passed' --headless --script res://tests/alternating.gd --quit-after 60000
         run 'Passing passed' --headless --script res://tests/passing.gd
         run 'Stations passed' --headless --script res://tests/stations.gd
+        run 'Loads passed' --headless --script res://tests/loads.gd
         run 'Stock passed' --headless --script res://tests/stock.gd --quit-after 60000
         run 'Table passed' --headless --script res://tests/table.gd --quit-after 60000
         ;;

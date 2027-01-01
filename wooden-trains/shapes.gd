@@ -807,6 +807,23 @@ static func frame(kind: String) -> ArrayMesh:
 				shape._quad(corners.map(func(corner): return Vector3(middle.x + corner.x, OUTLINE_HEIGHT, middle.y + corner.y)), Vector3.UP, Color.WHITE)
 	return shape._finish()
 
+## The head of a person with all that is on it, about its middle.
+static func head(kind: String) -> ArrayMesh:
+	var whole := new()
+	Scenery.add(whole, kind)
+	var shape := new()
+	var numbers := {}
+	for corner in whole._indices:
+		if whole._motions[corner * 4] != float(HEAD):
+			continue
+		if not numbers.has(corner):
+			var middle := Vector3(whole._motions[corner * 4 + 1], whole._motions[corner * 4 + 2], whole._motions[corner * 4 + 3])
+			shape._coat = whole._coats[corner]
+			shape._moves(HEAD)
+			numbers[corner] = shape._point(whole._vertices[corner] - middle, whole._normals[corner], whole._colors[corner], whole._places_on_wood[corner])
+		shape._indices.append(numbers[corner])
+	return shape._finish()
+
 static func mark() -> ArrayMesh:
 	var shape := new()
 	for part in 32:

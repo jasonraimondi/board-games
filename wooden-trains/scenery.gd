@@ -64,6 +64,7 @@ const ALL := {
 ## These walk around, and take this much room around their middle whichever way they are turned: as far as the nose or the tail
 ## reaches, and less than half a cell, so that they can stand in one.
 const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "shepherd": 0.48, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25}
+const PEOPLE := ["farmer", "conductor", "girl"]
 ## Of a windmill. They turn, so a windmill on the table is drawn as these.
 const PARTS := ["tower", "sails"]
 const CAR_WHEEL := 0.1

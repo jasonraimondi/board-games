@@ -2,12 +2,18 @@ extends RefCounted
 
 ## The kinds of engines and wagons, and their meshes. Shapes has those of the first engine and its wagons, "steam" and "box".
 
+const Scenery := preload("res://scenery.gd")
 const Shapes := preload("res://shapes.gd")
 
-enum {STEAM, DIESEL, TANK_ENGINE, EXPRESS, BOX, COACH, LOGS, TANKER, TENDER, SALON}
+enum {STEAM, DIESEL, TANK_ENGINE, EXPRESS, BOX, COACH, LOGS, TANKER, TENDER, SALON, FLAT}
 ## By number of the kind, its name in a file. The engines come first.
-const NAMES := ["steam", "diesel", "tank_engine", "express", "box", "coach", "logs", "tanker", "tender", "salon"]
+const NAMES := ["steam", "diesel", "tank_engine", "express", "box", "coach", "logs", "tanker", "tender", "salon", "flat"]
 const ENGINES := 4
+## What rides on a flat wagon, one on each. In a coach only people do.
+static var LOADS := Scenery.WALKERS.keys() + ["car", "boat", "tree", "round_tree", "bush"]
+## Where a thing stands on a flat wagon, and the most that it takes there: along the wagon, up and across. It fits below a bridge.
+const LOAD_PLACE := Vector3(0, 0.282, 0)
+const LOAD_ROOM := Vector3(0.68, 0.44, 0.42)
 ## By engine, the wagons that a new train gets, over and over.
 const USUAL := [[BOX], [COACH], [LOGS, TANKER], [SALON]]
 ## By engine, where its smoke comes out.
@@ -31,6 +37,9 @@ static func usual(engine: int, wagon: int) -> int:
 	if engine == EXPRESS and wagon == 0:
 		return TENDER
 	return USUAL[engine][wagon % USUAL[engine].size()]
+
+static func takes(wagon: int, thing: String) -> bool:
+	return thing in LOADS if wagon == FLAT else thing in Scenery.PEOPLE and wagon in [COACH, SALON]
 
 static func next_wagon(kind: int) -> int:
 	return kind + 1 if kind + 1 < NAMES.size() else ENGINES
@@ -71,6 +80,7 @@ static func _shape(kind: int, color: Color) -> Shapes:
 		TANKER: _tanker(shape, color)
 		TENDER: _tender(shape)
 		SALON: _salon(shape, color)
+		FLAT: _flat(shape, color)
 	return shape
 
 static func _couplings(shape: Shapes) -> void:
@@ -209,6 +219,15 @@ static func _logs(shape: Shapes, color: Color) -> void:
 		_along(shape, [Vector2(0, 0.345), Vector2(0.058, 0.345)], log[0], Shapes.WOOD, log[1])
 		_along(shape, [Vector2(0.058, 0.345), Vector2(0.072, 0.335), Vector2(0.072, -0.335), Vector2(0.058, -0.345)], log[0], LOG, log[1])
 		_along(shape, [Vector2(0.058, -0.345), Vector2(0, -0.345)], log[0], Shapes.WOOD, log[1])
+
+static func _flat(shape: Shapes, color: Color) -> void:
+	shape._coat = Shapes.WORN
+	shape._box(Vector3(0, 0.215, 0), Vector3(0.76, 0.09, 0.34), color, 0.02)
+	for x in [-0.37, 0.37]:
+		shape._box(Vector3(x, 0.285, 0), Vector3(0.025, 0.06, 0.34), color, 0.008)
+	shape._coat = Shapes.BARE
+	for i in 5:
+		shape._box(Vector3(-0.284 + i * 0.142, LOAD_PLACE.y - 0.0125, 0), Vector3(0.132, 0.025, 0.32), Shapes.WOOD, 0.006)
 
 static func _tanker(shape: Shapes, color: Color) -> void:
 	shape._coat = Shapes.BARE

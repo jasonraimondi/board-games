@@ -59,6 +59,9 @@ class Train:
 	var engine := Stock.STEAM
 	## The kinds of all its wagons, or empty while they are the usual ones behind this engine.
 	var kinds: Array[int] = []
+	## By number of a wagon, what rides on it: its `kind`, whether it `rides` because it got on by itself, and for the picture the seconds
+	## until its hop ends in `jumps` and where that began in `from`.
+	var loads := {}
 	## The step of the lever at which it goes, or went before it stopped.
 	var pace := 2
 	## Only for a loose train: where its cars stand, and the cells of the track that it stood on.
@@ -143,6 +146,7 @@ func landing(at: Vector2, like := Train.new()) -> Train:
 	train.pace = like.pace
 	train.engine = like.engine
 	train.kinds = like.kinds.duplicate()
+	train.loads = like.loads.duplicate()
 	train.track = [best]
 	# In the middle of a turntable, a train stands completely on the deck.
 	train.at = layout.length(best.x) / 2 if layout.pieces[best.x].kind == "turntable" else along
@@ -223,6 +227,7 @@ func add_wagon(train: Train) -> void:
 
 func take_wagon(train: Train) -> void:
 	if train.wagons:
+		set_down(train, [train.wagons])
 		train.wagons -= 1
 		train.kinds = train.kinds.slice(0, train.wagons)
 		_leave_behind(train)
@@ -230,6 +235,7 @@ func take_wagon(train: Train) -> void:
 ## The last wagon becomes one of the next kind. From then on, a new wagon is like the last one.
 func change_wagon(train: Train) -> void:
 	if train.wagons:
+		set_down(train, [train.wagons])
 		if not train.kinds:
 			train.kinds.assign(range(train.wagons).map(func(i): return train.kind(i + 1)))
 		train.kinds[-1] = Stock.next_wagon(train.kinds[-1])
@@ -261,6 +267,69 @@ func let_crash(is_on: bool) -> void:
 			_claim_track(train)
 	_throw_off(in_the_way)
 
+## Returns whether the wagon takes the thing, which is given by its kind. It may not be anywhere else then.
+func put_on(train: Train, wagon: int, thing: Dictionary) -> bool:
+	if wagon not in range(1, train.wagons + 1) or train.loads.has(wagon) or not Stock.takes(train.kind(wagon), thing.kind):
+		return false
+	train.loads[wagon] = thing
+	return true
+
+## Returns the thing that rode on the wagon. Whoever takes it must put it somewhere.
+func take_off(train: Train, wagon: int) -> Dictionary:
+	var thing: Dictionary = train.loads[wagon]
+	train.loads.erase(wagon)
+	return thing
+
+## Puts what rides on these wagons onto the floor, near the places of the cars.
+func set_down(train: Train, wagons := train.loads.keys(), places := cars(train)) -> void:
+	for wagon in wagons:
+		if train.loads.has(wagon):
+			lay_near(take_off(train, wagon).kind, places[wagon])
+
+## Puts a small thing onto the free floor that is nearest to this place, and returns its id.
+func lay_near(kind: String, at: Transform2D) -> int:
+	var cell := floor_near(at.origin)
+	var id := layout.lay({"kind": kind, "cell": cell, "turn": posmod(roundi(at.get_rotation() / (PI / 2)), 4)})
+	if layout.walkers.has(id):
+		layout.walkers[id].from = at.origin
+		layout.walkers[id].jumps = Feel.JUMP_TIME
+	return id
+
+## The nearest free cell, and rather one that is seen. `taken` has cells that are free but may not be used.
+func floor_near(from: Vector2, taken := {}) -> Vector2i:
+	taken = taken.duplicate()
+	for train in loose:
+		taken.merge(train.cells)
+		taken.merge(train.decks)
+	var seen: Array = seen_floor.call()
+	var cell := _nearest_room(from, taken, {}, seen[1], seen[0])
+	return cell if cell != Vector2i.MAX else _nearest_room(from, taken, {}, [], Rect2())
+
+## The empty flat wagon here, as [train, number], or nothing. `at` is as in train_at().
+func flat_at(at: Vector2) -> Array:
+	var nearest := Feel.REACH_WAGON
+	var found := []
+	for train in all + loose:
+		var empty := range(1, train.wagons + 1).filter(func(car): return train.kind(car) == Stock.FLAT and not train.loads.has(car))
+		if train.tumbles > 0 or empty.is_empty():
+			continue
+		var places := cars(train)
+		var ups := heights(train)
+		for car in empty:
+			var distance := (at + Layout.lean * (ups[car].x + ups[car].y) / 2).distance_to(places[car].origin)
+			if distance < nearest:
+				nearest = distance
+				found = [train, car]
+	return found
+
+## The number of the flat wagon of this train that has a thing on it here, or 0.
+func loaded_at(at: Vector2, train: Train) -> int:
+	var places := cars(train)
+	var ups := heights(train)
+	var away := func(car: int) -> float: return (at + Layout.lean * (ups[car].x + ups[car].y) / 2).distance_to(places[car].origin)
+	var nearest: int = range(places.size()).reduce(func(car, other): return other if away.call(other) < away.call(car) else car)
+	return nearest if train.loads.has(nearest) and train.kind(nearest) == Stock.FLAT else 0
+
 ## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there. A train that
 ## falls from a bridge onto another one goes back into its drawer.
 func free_piece(id: int) -> void:
@@ -280,6 +349,7 @@ func free_piece(id: int) -> void:
 	for under in layout.below(id):
 		if layout.has_loose_train(under) or stands_on(under):
 			for other in loose.filter(func(other): return other.decks.has(layout.pieces[under].cell)):
+				set_down(other)
 				loose.erase(other)
 
 func stands_on(id: int) -> bool:
@@ -354,6 +424,9 @@ func cars(train: Train) -> Array[Transform2D]:
 func advance(delta: float) -> void:
 	for train in loose:
 		train.tumbles = maxf(0, train.tumbles - delta)
+	for train in all + loose:
+		for load in train.loads.values():
+			load.jumps = maxf(0, load.get("jumps", 0.0) - delta)
 	for id in layout.moves.keys():
 		layout.moves[id] -= delta
 		if layout.moves[id] <= 0:
@@ -478,6 +551,8 @@ func _throw_off(trains: Array[Train]) -> void:
 			train.cells[cell] = true
 			taken[cell] = true
 		loose.append(train)
+	for train in trains:
+		set_down(train, train.loads.keys(), train.fell_from)
 
 ## The free cell for a car that falls here, or Vector2i.MAX if none is seen nearby. A car fits into a cell whichever way it is turned.
 ## `known` keeps for the next car which cells are free.

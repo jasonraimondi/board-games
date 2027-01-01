@@ -49,6 +49,8 @@ const CROSSING_COST := 3.0
 ## A train that is dropped this near to track lands on it.
 const REACH_TRACK := 1.25
 const REACH_TRAIN := 0.6
+## And from the middle of a flat wagon to a finger that drops a thing onto it.
+const REACH_WAGON := 0.55
 const CRUISE := 2.0
 ## By step of the lever in the menu of a train: stop, slow, normal and fast.
 const SPEEDS := [0.0, 1.0, CRUISE, 3.5]

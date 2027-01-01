@@ -44,7 +44,11 @@ static func to_text(hands: Hands) -> String:
 	# Where trains can crash, two of them can share a piece.
 	var is_shared := trains.filter(func(train): return not _claim(taken, train, pieces)).size() > 0
 	# The old place of a train in a hand may be gone or taken by now. Then it is back in its drawer.
-	trains.append_array(hands.carried.values().filter(func(it): return it.has("train") and _claim(taken, it.train, pieces)).map(func(it): return it.train))
+	for it in hands.carried.values().filter(func(it): return it.has("train")):
+		if _claim(taken, it.train, pieces):
+			trains.append(it.train)
+		else:
+			_add_loads(pieces, hands, it)
 	var table := {
 		"format": FORMAT,
 		"pieces": pieces.keys().map(func(id):
@@ -66,6 +70,17 @@ static func to_text(hands: Hands) -> String:
 	table.merge({"shared": true} if is_shared else {})
 	return JSON.stringify(table, "", false, true)
 
+## What rides on a train in a hand whose place is gone. It stands on the floor near that.
+static func _add_loads(pieces: Dictionary, hands: Hands, it: Dictionary) -> void:
+	var taken := {}
+	for id in pieces:
+		if not hands.layout.pieces.has(id):
+			taken[pieces[id].cell] = true
+	for wagon in it.train.loads:
+		var cell := hands.trains.floor_near(it.stood[wagon].origin, taken)
+		taken[cell] = true
+		pieces[pieces.keys().max() + 1 if pieces else 1] = {"kind": it.train.loads[wagon].kind, "cell": cell, "turn": 0}
+
 static func _describe(train: Trains.Train) -> Dictionary:
 	var found := {"color": Trains.COLORS[train.color], "way": train.heads()}
 	# As in a file from before trains had a lever and more or fewer wagons.
@@ -74,6 +89,11 @@ static func _describe(train: Trains.Train) -> Dictionary:
 	found.merge({"wagons": train.wagons} if train.wagons != usual.wagons else {})
 	found.merge({"engine": Stock.NAMES[train.engine]} if train.engine != usual.engine else {})
 	found.merge({"kinds": train.kinds.map(func(kind): return Stock.NAMES[kind])} if train.kinds else {})
+	if train.loads:
+		found.loads = train.loads.keys().map(func(wagon):
+			var load := {"wagon": wagon, "kind": train.loads[wagon].kind}
+			load.merge({"rides": true} if train.loads[wagon].get("rides", false) else {})
+			return load)
 	if train.stands:
 		found.loose = train.stands.map(func(car): return [car.origin.x, car.origin.y, rad_to_deg(car.get_rotation())])
 		found.cells = train.cells.keys().map(_pair)
@@ -213,6 +233,8 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 		if kind < Stock.ENGINES:
 			return false
 		train.kinds.append(kind)
+	if not _read_loads(hands, train, found.get("loads", [])):
+		return false
 	if found.has("loose"):
 		if not _read_loose(train, found) or not _claim(taken, train, {}) and not may_share:
 			return false
@@ -221,6 +243,19 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 	if not _read_track(train, found, hands.layout.pieces) or not _claim(taken, train, hands.layout.pieces) and not may_share or not hands.trains.is_on_track(train):
 		return false
 	hands.trains.add(train)
+	return true
+
+static func _read_loads(hands: Hands, train: Trains.Train, found: Variant) -> bool:
+	if found is not Array:
+		return false
+	for load in found:
+		if load is not Dictionary or load.get("kind") is not String or load.get("rides", false) is not bool:
+			return false
+		var wagon := _whole([load.get("wagon")], 1)
+		if not wagon or wagon[0] not in range(1, train.wagons + 1):
+			return false
+		if not hands.is_out(load.kind) and not hands.trains.put_on(train, wagon[0], {"kind": load.kind, "rides": load.get("rides", false)}):
+			return false
 	return true
 
 static func _read_loose(train: Trains.Train, found: Dictionary) -> bool:

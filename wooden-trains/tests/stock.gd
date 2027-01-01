@@ -188,7 +188,7 @@ func _usual_wagons() -> void:
 		for i in 2:
 			main.hands.trains.add_wagon(train)
 		found.append(_kinds(train))
-	check.same(found, [["steam", "box", "box", "box", "box"], ["diesel", "coach", "coach", "coach", "coach"],
+	check.same(found, [["steam", "box", "flat", "flat", "flat"], ["diesel", "coach", "coach", "coach", "coach"],
 		["tank_engine", "logs", "tanker", "logs", "tanker"], ["express", "tender", "salon", "salon", "salon"]], "each engine has its own wagons, also those that come later")
 
 func _change_wagons() -> void:
@@ -198,19 +198,19 @@ func _change_wagons() -> void:
 	main._stop_following()
 	_frame()
 	var heard := []
-	for i in 6:
+	for i in 7:
 		main.sound.players.click.stop()
 		for wait in 50:
 			_frame()
 		_tap(buttons.kind.get_center())
 		heard.append(main.sound.players.click.playing)
-	check.same([_kinds(train), heard.count(true)], [["steam", "box", "box"], 6], "six taps on the picture of the train go through all kinds of its last wagon, each with a click")
+	check.same([_kinds(train), heard.count(true)], [["steam", "box", "flat"], 7], "seven taps on the picture of the train go through all kinds of its last wagon, each with a click")
 	var seen := []
-	for i in 6:
+	for i in 7:
 		_tap(buttons.kind.get_center())
 		seen.append(_kinds(train)[2])
-	check.same(seen, ["coach", "logs", "tanker", "tender", "salon", "box"], "one after the other")
-	for i in 2:
+	check.same(seen, ["box", "coach", "logs", "tanker", "tender", "salon", "flat"], "one after the other")
+	for i in 3:
 		_tap(buttons.kind.get_center())
 	check.same(main.shown_menu.kinds, [Stock.BOX, Stock.LOGS], "which the menu shows")
 	_tap(buttons.more.get_center())
@@ -245,10 +245,10 @@ func _mixed(at: Vector2) -> Trains.Train:
 	train.kinds.assign(range(Stock.ENGINES, Stock.NAMES.size()))
 	return train
 
-const MIXED := ["express", "box", "coach", "logs", "tanker", "tender", "salon"]
+const MIXED := ["express", "box", "coach", "logs", "tanker", "tender", "salon", "flat"]
 
 func _in_hand_and_loose() -> void:
-	var train := _mixed(Vector2(8, 1.5))
+	var train := _mixed(Vector2(11, 1.5))
 	check.same(_kinds(train), MIXED, "one train can have all kinds of wagons")
 	var finger := _down(_seen(main.hands.trains.cars(train)[2].origin))
 	for i in 10:
@@ -262,9 +262,9 @@ func _in_hand_and_loose() -> void:
 	check.same([main.hands.trains.loose.size(), _kinds(main.hands.trains.loose[0])], [1, MIXED], "and after a crash")
 
 func _after_restart() -> void:
-	_mixed(Vector2(8, 1.5))
+	_mixed(Vector2(11, 1.5))
 	var usual := _bring(Stock.EXPRESS, Vector2(8, 3.5))
-	var loose := _mixed(Vector2(8, 5.5))
+	var loose := _mixed(Vector2(11, 5.5))
 	main.hands.trains.call("_throw_off", [loose] as Array[Trains.Train])
 	for i in 200:
 		_frame()
@@ -280,7 +280,7 @@ func _after_restart() -> void:
 		_frame()
 	main.free()
 	_open(false)
-	check.same(_kinds(main.hands.trains.all[0]), MIXED.slice(0, 6) + ["box"], "a wagon that is changed is saved by itself")
+	check.same(_kinds(main.hands.trains.all[0]), MIXED.slice(0, 7) + ["box"], "a wagon that is changed is saved by itself")
 
 ## Written by the game before it had more than one kind.
 func _table_of_today() -> void:

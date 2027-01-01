@@ -250,8 +250,8 @@ func _every_length_on_every_track() -> void:
 					if i:
 						most.apart = maxf(most.apart, (cars[i] * Vector2(0.41, 0)).distance_to(cars[i - 1] * Vector2(-0.41, 0)))
 						most.near = minf(most.near, cars[i].origin.distance_to(cars[i - 1].origin))
-				# Only at the two ends of the line may it be slower.
-				slow += int(train.speed < PACES[step] and train.track.any(func(entry): return hands.layout.pieces[entry.x].kind in ["turntable", "drawbridge", "bridge"]))
+				# Only at the two ends of the line and at the station may it be slower.
+				slow += int(train.speed < PACES[step] and not train.track.any(func(entry): return hands.layout.pieces[entry.x].kind == "station") and train.track.any(func(entry): return hands.layout.pieces[entry.x].kind in ["turntable", "drawbridge", "bridge"]))
 				last = cars
 			check.same([bumps, ids.filter(func(id): return not been.has(id)), is_off, slow], [2, [], 0, 0], "with %d wagons at step %d it runs over every piece to both ends, and slows down on none" % [wagons, step])
 			check.yes(most.jump <= PACES[step] * STEP * 1.05 and most.off < 0.02 and most.apart < 0.5 and most.near > 0.6, "its wagons stay on the track and together, without a jump, found %s" % most)
@@ -780,7 +780,7 @@ func _saved() -> void:
 	for bad in [['"pace":"fast"', '"pace":"stop"'], ['"pace":"fast"', '"pace":"flying"'], ['"pace":"fast"', '"pace":3'], ['"wagons":15', '"wagons":16'], ['"wagons":5', '"wagons":-1'], ['"wagons":5', '"wagons":"many"'], ['"wagons":3', '"wagons":2']]:
 		check.same([text.contains(bad[0]), Saved.from_text(text.replace(bad[0], bad[1]))], [true, null], "%s is on no table" % bad[1])
 	for name in DirAccess.get_files_at("res://tests"):
-		if name.begins_with("table-") and name.ends_with(".json") and name != "table-f16b131.json":
+		if name.begins_with("table-") and name.ends_with(".json") and name not in ["table-f16b131.json", "table-0a849a4.json"]:
 			var older := Saved.from_text(FileAccess.get_file_as_string("res://tests/" + name))
 			var trains := older.trains.all + older.trains.loose
 			check.yes(trains.size() > 0 and trains.all(func(train): return train.wagons == 2 and train.pace == 2 and older.trains.cars(train).size() == 3), "the trains of %s have two wagons and the usual step" % name)

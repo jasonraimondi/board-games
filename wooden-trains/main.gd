@@ -179,7 +179,7 @@ func _cells() -> Array:
 
 func _toys() -> Array:
 	var trains := hands.trains.all + hands.trains.loose
-	return [hands.layout.version, trains, trains.map(func(train): return [train.pace, train.wagons, train.kinds.duplicate()]), hands.carried.keys()]
+	return [hands.layout.version, trains, trains.map(func(train): return [train.pace, train.wagons, train.kinds.duplicate(), train.loads.keys(), train.loads.values().map(func(load): return load.kind)]), hands.carried.keys()]
 
 func _keep_table() -> void:
 	var toys := _toys()
@@ -312,11 +312,22 @@ func _take_out(finger: int, at: Vector2) -> bool:
 
 ## Shows the only one of this kind, instead of a second one. In a hand it is on the screen already.
 func _seek(kind: String) -> void:
-	var id := hands.layout.find(kind)
-	if not id:
+	var layout := hands.layout
+	var id := layout.find(kind)
+	if id:
+		_stop_following()
+		seek.start(func(): return layout.walkers[id].at if layout.walkers.has(id) else Vector2.INF, func(): layout.walkers[id].hop(), view.camera)
 		return
-	_stop_following()
-	seek.start(id, hands.layout, view.camera)
+	var trains := hands.trains
+	for train in trains.all + trains.loose:
+		for wagon in train.loads:
+			var load: Dictionary = train.loads[wagon]
+			if load.kind == kind:
+				_stop_following()
+				seek.start(func(): return trains.cars(train)[wagon].origin if train.loads.get(wagon) == load and (train in trains.all or train in trains.loose) else Vector2.INF,
+					func():
+						load.erase("from")
+						load.jumps = Feel.JUMP_TIME, view.camera)
 
 ## The touches that are one palm with a new touch at this place, or nothing.
 func _palm_with(at: Vector2) -> Array:
@@ -692,7 +703,7 @@ func _process(delta: float) -> void:
 	active.woofs.advance(minf(delta, 0.05))
 	if not speed:
 		_follow(minf(delta, 0.05))
-		if seek.advance(hands.layout, view.camera, minf(delta, 0.05), not _is_floor_in_use() and not follow.train):
+		if seek.advance(view.camera, minf(delta, 0.05), not _is_floor_in_use() and not follow.train):
 			_floor_moved()
 	if speed or follow.hides:
 		alternating.hide_all()

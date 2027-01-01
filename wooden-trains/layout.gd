@@ -31,6 +31,11 @@ class Walker:
 	var jumps := 0.0
 	var from := Vector2.ZERO
 
+	## On its place.
+	func hop() -> void:
+		from = at
+		jumps = Feel.JUMP_TIME
+
 ## A car on a road. It takes no room in its cell, like a Walker.
 class Car:
 	var cell := Vector2i.ZERO

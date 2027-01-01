@@ -13,6 +13,7 @@ const Mills := preload("res://mills.gd")
 const Motion := preload("res://motion.gd")
 const Paving := preload("res://paving.gd")
 const Scenery := preload("res://scenery.gd")
+const Shapes := preload("res://shapes.gd")
 const Trains := preload("res://trains.gd")
 const Visits := preload("res://visits.gd")
 const Walkers := preload("res://walkers.gd")
@@ -28,7 +29,8 @@ var motion := Motion.new(layout, trains)
 var visits := Visits.new(layout, walkers)
 var woofs := Woofs.new(layout, walkers, visits)
 var strokes := {}
-## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
+## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table, with the places
+## of its cars.
 var carried := {}
 ## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from a drawer.
 ## `grip` leads along the piece from the finger to its middle, and turns with it, and `aside` across.
@@ -40,6 +42,7 @@ var fading := {}
 ## The pieces that an eraser or a bin took, the last one at the end, and how many an eraser ever took.
 var erased := []
 var erases := 0
+## By finger, the train on which it went down, where, and the wagon below it if a thing is on that.
 var _taps := {}
 ## By finger, the id of the piece that it went down on.
 var _touched := {}
@@ -54,7 +57,7 @@ func down(finger: int, at: Vector2, raised := at, draws := true, paves := false,
 	cancel(finger)
 	var train := trains.train_at(raised)
 	if train:
-		_taps[finger] = [train, at]
+		_taps[finger] = [train, at, trains.loaded_at(raised, train)]
 	else:
 		_touched[finger] = layout.piece_at(at)
 		_touched_at[finger] = at
@@ -100,9 +103,13 @@ func _pick_up(finger: int, id: int, at: Vector2) -> void:
 		aside = to_middle - grip
 	held[finger] = {"at": at, "from": at, "id": id, "piece": piece, "grip": grip, "aside": aside, "known": {}}
 
-## Whether there is only one of this kind, and she is on the table or in a hand.
+## Whether there is only one of this kind, and she is on the table, on a train or in a hand.
 func is_out(kind: String) -> bool:
-	return kind in Scenery.ONLY_ONE and (layout.pieces.values() + held.values().map(func(it): return it.piece)).any(func(piece): return piece.kind == kind)
+	return kind in Scenery.ONLY_ONE and ((layout.pieces.values() + held.values().map(func(it): return it.piece)).any(func(piece): return piece.kind == kind) \
+		or (trains.all + trains.loose + _carried_trains()).any(func(train): return train.loads.values().any(func(load): return load.kind == kind)))
+
+func _carried_trains() -> Array:
+	return carried.values().filter(func(it): return it.has("train")).map(func(it): return it.train)
 
 ## A new piece from a drawer. Returns false if there is only one of it and it is out.
 func bring(finger: int, kind: String, at: Vector2) -> bool:
@@ -115,13 +122,17 @@ func bring(finger: int, kind: String, at: Vector2) -> bool:
 	held[finger] = {"at": at, "from": Vector2.INF, "id": 0, "piece": piece, "grip": Vector2.ZERO, "aside": Vector2.ZERO, "known": {}}
 	return true
 
-## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it.
+## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it. In `wagon` is
+## instead the train and the number of its wagon onto which it would go.
 func drop_of(finger: int) -> Dictionary:
 	var it: Dictionary = held[finger]
 	if over_bin.has(finger):
 		return {"place": {}, "take": [], "put": [], "joins": []}
 	if it.at.distance_to(it.from) < Feel.START:
 		return {"place": it.piece, "take": [], "put": [], "joins": []}
+	var wagon: Array = trains.flat_at(it.at + it.aside + Layout.lean * Shapes.CAR_MIDDLE) if it.piece.kind in Trains.Stock.LOADS else []
+	if wagon:
+		return {"place": {}, "take": [], "put": [], "joins": [], "wagon": wagon}
 	# Asked several times in every frame, and a finger often rests.
 	var asked := [it.at, layout.version, layout.busy.keys(), layout.loose_trains.duplicate()]
 	if it.get("asked") != asked:
@@ -200,6 +211,8 @@ func carry(finger: int, at: Vector2, engine := Trains.Stock.STEAM) -> void:
 static func new_train(engine: int) -> Trains.Train:
 	var train := Trains.Train.new()
 	train.engine = engine
+	if engine == Trains.Stock.STEAM:
+		train.kinds.assign([Trains.Stock.BOX, Trains.Stock.FLAT])
 	return train
 
 ## Where the train that this finger holds would stand, or null.
@@ -231,13 +244,21 @@ func move(finger: int, at: Vector2) -> void:
 			_pick_up(finger, id, _touched_at[finger])
 			held[finger].at = at
 
-## Takes the train off the track. From here on it is like one from a drawer.
+## Takes the train off the track. From here on it is like one from a drawer. A thing on a flat wagon comes off alone.
 func _lift(finger: int, at: Vector2) -> void:
 	var train: Trains.Train = _taps[finger][0]
+	var wagon: int = _taps[finger][2]
 	_taps.erase(finger)
-	if train in trains.all or train in trains.loose:
+	if train not in trains.all and train not in trains.loose:
+		return
+	var stood := trains.cars(train)
+	if train.loads.has(wagon):
+		# It counts as standing beside the train, so that it can always go back.
+		_pick_up(finger, trains.lay_near(trains.take_off(train, wagon).kind, stood[wagon]), at)
+		held[finger].from = Vector2.INF
+	else:
 		trains.remove(train)
-		carried[finger] = {"at": at, "color": train.color, "train": train}
+		carried[finger] = {"at": at, "color": train.color, "train": train, "stood": stood}
 
 func up(finger: int, at: Vector2) -> void:
 	move(finger, at)
@@ -252,8 +273,18 @@ func up(finger: int, at: Vector2) -> void:
 			train.color = carried[finger].color
 			trains.add(train)
 			motion.knock(at)
+			carried.erase(finger)
+		elif carried[finger].has("train"):
+			for i in carried[finger].stood.size():
+				carried[finger].stood[i].origin = at
 	elif held.has(finger):
 		var drop := drop_of(finger)
+		if drop.has("wagon"):
+			trains.put_on(drop.wagon[0], drop.wagon[1], {"kind": held[finger].piece.kind})
+			motion.knock(trains.cars(drop.wagon[0])[drop.wagon[1]].origin)
+			_forget_held(finger)
+			cancel(finger)
+			return
 		for id in drop.take:
 			for stroke in strokes.values():
 				stroke.lose(id)
@@ -322,21 +353,23 @@ func throw_away(finger: int) -> void:
 		erased.append(held[finger].piece)
 	put_away(finger)
 
-## Track that is already laid stays, a carried train goes back into its drawer, and a held piece to its old place or its drawer.
+## Track that is already laid stays, a carried train goes back into its drawer without the things on it, and a held piece to its old
+## place or its drawer.
 func cancel(finger: int) -> void:
 	if held.has(finger):
 		_lay(finger, held[finger].piece if held[finger].id else {})
 	strokes.erase(finger)
+	if carried.has(finger) and carried[finger].has("train"):
+		trains.set_down(carried[finger].train, carried[finger].train.loads.keys(), carried[finger].stood)
 	carried.erase(finger)
 	_taps.erase(finger)
 	_touched.erase(finger)
 	_movers.erase(finger)
 
 func drop() -> void:
-	for finger in held.keys():
+	for finger in held.keys() + carried.keys():
 		cancel(finger)
 	strokes.clear()
-	carried.clear()
 	_taps.clear()
 	_touched.clear()
 	_movers.clear()

@@ -458,7 +458,7 @@ func _nothing_left() -> void:
 	check.same([_lying(), cabinet.toys.shepherd.material_override == cabinet._pale, cabinet.toys.cow.material_override == cabinet._wood], [["shepherd"], true, true], "once he is out, his place is pale")
 	finger = _down(shepherd)
 	_touch(MOVED, finger, MIDDLE)
-	check.same([_held(), main.seek._id != 0], [[], true], "a second one is not to be had, and the first shows itself")
+	check.same([_held(), main.seek.is_on], [[], true], "a second one is not to be had, and the first shows itself")
 	_touch(ENDED, finger, MIDDLE)
 	var steam := Fixture.slot(main.drawers, "steam")
 	check.yes(cabinet._engines.all(func(cars): return cars[0].material_override == cabinet._wood), "the engines are there")

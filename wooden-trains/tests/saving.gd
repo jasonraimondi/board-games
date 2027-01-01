@@ -28,6 +28,7 @@ func _init() -> void:
 	_table_before_the_moving_pieces()
 	_table_before_the_turns()
 	_table_before_the_roads()
+	_table_before_the_loads()
 	_table_before_the_small_toys()
 	_random_tables()
 	_forget()
@@ -291,6 +292,24 @@ func _table_before_the_turns() -> void:
 			piece.heading = snappedf(piece.heading, 0.001)
 	check.same([again.pieces, again.trains], [written.pieces, written.trains], "and is saved as it was")
 
+## Written by the last game without loads, with all its kinds of scenery, usual and changed wagons, and a train beside its track.
+func _table_before_the_loads() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/table-0a849a4.json")
+	var hands := _read(text)
+	check.same(hands.trains.all.map(func(train): return [train.color, train.engine, train.wagons, train.goes, train.loads.size()]),
+		[[1, 0, 2, false, 0], [2, 1, 2, false, 0], [3, 2, 3, false, 0], [0, 3, 2, false, 0]], "the trains of a table of 0a849a4 have their engines and wagons")
+	check.same(hands.trains.all.map(func(train): return train.kinds.size()), [0, 2, 0, 0], "and no wagon of a steam engine turns into a flat one")
+	check.same(hands.trains.loose.map(func(train): return train.color), [4], "the loose one is there too")
+	var written: Dictionary = JSON.parse_string(text)
+	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	# Turning degrees into an angle and back changes the last digits.
+	for piece in written.pieces + again.pieces:
+		if piece.has("heading"):
+			piece.heading = snappedf(piece.heading, 0.001)
+	# A boat comes after the water on which it floats.
+	again.pieces.sort_custom(func(one, other): return one.id < other.id)
+	check.same([again.pieces, again.trains], [written.pieces, written.trains], "and all is saved as it was")
+
 ## Written by the last game without roads, with all its kinds in every turn and way, and toy cars beside its road crossings.
 func _table_before_the_roads() -> void:
 	var text := FileAccess.get_file_as_string("res://tests/table-18ff237.json")
@@ -381,7 +400,7 @@ func _random_table() -> Hands:
 
 func _take_in_hand(hands: Hands) -> void:
 	if hands.trains.all + hands.trains.loose:
-		hands._taps[2] = [(hands.trains.all + hands.trains.loose).pick_random(), Vector2.ZERO]
+		hands._taps[2] = [(hands.trains.all + hands.trains.loose).pick_random(), Vector2.ZERO, 0]
 		hands._lift(2, Vector2.ZERO)
 	var free := hands.layout.pieces.keys().filter(func(id): return not hands.layout.busy.has(id))
 	if free:

@@ -20,6 +20,9 @@ const Sizes := preload("res://sizes.gd")
 const Stock := preload("res://stock.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
+## In a coach only the head of a person is seen, at the window on the side toward the eye, this much smaller than the model.
+const RIDER_SIZE := 0.5
+const RIDER_PLACES := {Stock.COACH: Vector3(0.085, 0.42, 0.18), Stock.SALON: Vector3(0, 0.42, 0.175)}
 const FLAT := 1
 const STANDING := Cabinet.LAYER
 const PICTURE := 4
@@ -83,6 +86,9 @@ var _car_count := 0
 ## The poses of all cars in this frame.
 var _cars_shown: Array[Transform3D] = []
 var _car_meshes := {}
+## By kind, what rides on flat wagons, and the heads of those in a coach.
+var _loads := {}
+var _riders := {}
 var _ground: MeshInstance3D
 ## The racks, drawers and shelf, which stay where they are on the screen.
 var _cabinet: Cabinet
@@ -164,6 +170,10 @@ func _ready() -> void:
 		_track[shape] = _many(Shapes.piece(shape), _alive if shape == "waves" else _lying, 16, FLAT)
 	for part in PARTS:
 		_track[part] = _many(Shapes.piece(part), _lying, 16, STANDING)
+	for kind in Stock.LOADS:
+		_loads[kind] = _many(_track[kind].multimesh.mesh, _alive, 16, STANDING, true)
+	for kind in Scenery.PEOPLE:
+		_riders[kind] = _many(Shapes.head(kind), _alive, 16, STANDING, true)
 	_drivers = _many(Shapes.piece("car"), _alive, 16, STANDING, true)
 	_boats = _many(Shapes.piece("boat"), _alive, 16, STANDING)
 	_wakes = _many(Shapes.wake(), _alive, 16, STANDING)
@@ -344,7 +354,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + [_drivers, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + [_drivers, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -380,6 +390,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	_cars_shown.clear()
 	var poses := {}
 	var angles := {}
+	var on_wagons := [{}, {}]
 	for train in hands.trains.all + hands.trains.loose:
 		if train.tumbles > 0:
 			_show_tumble(train)
@@ -390,9 +401,13 @@ func present(hands: Hands, with_controls := true) -> void:
 			var key := _car_key(train, i, train.color)
 			poses.get_or_add(key, []).append(_place_car(cars[i], 0.0, heights[i]))
 			angles.get_or_add(key, []).append(_wheel_angle(train.gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
+			if train.loads.has(i):
+				on_wagons[int(train.kind(i) != Stock.FLAT)].get_or_add(train.loads[i].kind, []).append(_load_pose(poses[key].back(), train, i))
 	_set_poses(_rolling, poses)
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
+	_show_loads(_loads, on_wagons[0])
+	_show_loads(_riders, on_wagons[1])
 	for finger in hands.carried:
 		if hands.over_bin.has(finger):
 			continue
@@ -410,6 +425,32 @@ func present(hands: Hands, with_controls := true) -> void:
 	for i in range(_above_count, _above.size()):
 		_above[i].visible = false
 	_car_blobs.multimesh.visible_instance_count = _cars_shown.size()
+
+func _show_loads(shapes: Dictionary, poses: Dictionary) -> void:
+	_set_poses(shapes, poses)
+	for kind in poses:
+		_set_extras(shapes[kind], poses[kind].map(func(_pose): return 0.0))
+
+## Where a thing is drawn that rides on this wagon. `on` is the pose of the wagon.
+func _load_pose(on: Transform3D, train: Trains.Train, wagon: int) -> Transform3D:
+	var load: Dictionary = train.loads[wagon]
+	var pose := on * Transform3D(Basis.from_scale(_size_on_wagon(load.kind)), Stock.LOAD_PLACE)
+	if train.kind(wagon) != Stock.FLAT:
+		var place: Vector3 = RIDER_PLACES[train.kind(wagon)]
+		# Where the train turns round, the head goes to the other side through the coach.
+		var side := clampf(on.basis.z.z * 5, -1, 1)
+		pose = on * Transform3D(Basis(Vector3.UP, -side).scaled(Vector3.ONE * RIDER_SIZE), place * Vector3(1, 1, side))
+	var part: float = load.get("jumps", 0.0) / Feel.JUMP_TIME
+	if part > 0:
+		if load.has("from"):
+			pose.origin = pose.origin.lerp(Vector3(load.from.x, 0, load.from.y), part)
+		pose.origin.y += 4 * part * (1 - part) * Feel.JUMP_HOP
+	return pose
+
+func _size_on_wagon(kind: String) -> Vector3:
+	var size := Sizes.of(kind)
+	var room: Vector3 = Stock.LOAD_ROOM / (_loads[kind].multimesh.mesh.get_aabb().size * size)
+	return size * minf(1, room[room.min_axis_index()])
 
 func _is_above_controls(at: Vector2) -> bool:
 	var on_screen := camera.ground_to_screen(at)
@@ -701,6 +742,12 @@ func _show_held(hands: Hands) -> void:
 		lifted.get_or_add(_shape_of(shown), []).append(_sized(pose, shown.kind))
 		if shown.kind == "windmill":
 			_sails_shown.append(pose * Scenery.sails(hands.mills.angle(it.id)))
+		var wagon: Array = hands.drop_of(finger).get("wagon", [])
+		if wagon:
+			var on: Transform2D = hands.trains.cars(wagon[0])[wagon[1]]
+			var below: Vector2 = hands.trains.heights(wagon[0])[wagon[1]]
+			var size := Transform3D(Basis.from_scale(Vector3(0.9, 1, 0.5)), Stock.LOAD_PLACE - Vector3(0, Shapes.OUTLINE_HEIGHT - 0.02, 0))
+			places.append(["bush", Vector2i.ZERO, 0, _pose(on, (below.x + below.y) / 2) * size])
 		if place:
 			places.append([place.kind, place.cell, place.turn])
 			if place.kind == "car" and hands.layout.street_at(place.cell):
@@ -770,19 +817,27 @@ static func _lone_train(middle: Vector2, train := Trains.Train.new()) -> Array[T
 
 func _show_train(cars: Array[Transform2D], train: Trains.Train, color: int, height: float, material: Material, on := Transform3D.IDENTITY,
 		heights: Array[Vector2] = [], roll := 0.0) -> void:
+	var has_shadow := material != _pale and on == Transform3D.IDENTITY
 	for i in cars.size():
-		if _car_count == _cars.size():
-			var made := MeshInstance3D.new()
-			made.layers = STANDING
-			add_child(made)
-			_cars.append(made)
-		var node := _cars[_car_count]
-		node.visible = true
-		node.mesh = _car_meshes[_car_key(train, i, color)]
-		node.material_override = material
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if material == _pale or on != Transform3D.IDENTITY else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		node.transform = _place_car(cars[i], height, heights[i] if heights else Vector2.ZERO, on, roll)
-		_car_count += 1
+		var pose := _place_car(cars[i], height, heights[i] if heights else Vector2.ZERO, on, roll)
+		_show_car(_car_meshes[_car_key(train, i, color)], material, has_shadow, pose)
+		if train.loads.has(i):
+			var shapes := _loads if train.kind(i) == Stock.FLAT else _riders
+			_show_car(shapes[train.loads[i].kind].multimesh.mesh, material, has_shadow, _load_pose(pose, train, i))
+
+func _show_car(mesh: Mesh, material: Material, has_shadow: bool, pose: Transform3D) -> void:
+	if _car_count == _cars.size():
+		var made := MeshInstance3D.new()
+		made.layers = STANDING
+		add_child(made)
+		_cars.append(made)
+	var node := _cars[_car_count]
+	node.visible = true
+	node.mesh = mesh
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if has_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.transform = pose
+	_car_count += 1
 
 ## Where a car is drawn, with its shadow below it. `below` has the heights of its axles.
 func _place_car(at: Transform2D, height: float, below: Vector2, on := Transform3D.IDENTITY, roll := 0.0) -> Transform3D:
