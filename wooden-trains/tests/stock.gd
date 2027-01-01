@@ -38,6 +38,7 @@ func _run() -> void:
 		main.free()
 	DirAccess.remove_absolute(Saved.path)
 	_table_of_today()
+	_smoke_stack_without_names()
 	_bad_files()
 	_smoke()
 	_sizes()
@@ -331,6 +332,27 @@ func _table_of_today() -> void:
 	for look in [[Stock.STEAM, 0, Shapes.engine(blue)], [Stock.BOX, 0, Shapes.wagon(blue)], [Stock.BOX, 1, Shapes.wagon(blue.lightened(0.12))]]:
 		var made: ArrayMesh = Stock.meshes(look[0], Shapes.TRAIN_COLORS.map(Stock.in_shade.bind(look[1])))[1]
 		check.yes(made.surface_get_arrays(0) == look[2].surface_get_arrays(0), "a blue %s, shade %d, looks as before" % [Stock.NAMES[look[0]], look[1]])
+
+## As the game wrote them before there was an open wagon: without the names of their wagons.
+func _smoke_stack_without_names() -> void:
+	for it in [[2, 1, ["western", "coal_car", "open_wagon"]], [1, 0, ["western", "coal_car", "open_wagon"]], [3, 1, ["western", "coal_car", "flat", "flat"]]]:
+		var hands := Hands.new()
+		for x in 14:
+			hands.layout.put("straight", Vector2i(x, 0), 0)
+		var like := Trains.Train.new()
+		like.engine = Stock.WESTERN
+		like.wagons = it[0]
+		hands.trains.add(hands.trains.landing(Vector2(7, 0.5), like))
+		var table: Dictionary = JSON.parse_string(Saved.to_text(hands))
+		table.trains[0].erase("kinds")
+		hands = Saved.from_text(JSON.stringify(table))
+		var train := hands.trains.all[0]
+		check.same(_kinds(train), ["western", "coal_car", "flat", "flat"].slice(0, it[0] + 1), "an old smoke-stack train with %d wagons has a coal car and flat ones" % it[0])
+		for i in it[1]:
+			hands.trains.take_wagon(train)
+		hands.trains.add_wagon(train)
+		check.same(_kinds(train), it[2], "after minus, %d times, and plus" % it[1])
+		check.same(_kinds(Saved.from_text(Saved.to_text(hands)).trains.all[0]), it[2], "and after a restart")
 
 func _bad_files() -> void:
 	var text := FileAccess.get_file_as_string("res://tests/wagons-60542fd.json")

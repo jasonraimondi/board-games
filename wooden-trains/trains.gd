@@ -265,6 +265,9 @@ func _unhook(train: Train, wagon: int) -> void:
 	train.wagons -= 1
 	if train.kinds:
 		train.kinds.remove_at(wagon - 1)
+	# The file of such a train names all its wagons, also those that nobody chose.
+	if train.engine == Stock.WESTERN and train.ordinary() == train.wagons and has_usual_wagons(train):
+		train.kinds.clear()
 	_leave_behind(train)
 
 ## The last wagon before the caboose becomes one of the next kind. From then on, a new wagon is like that one.

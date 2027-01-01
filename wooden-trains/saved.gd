@@ -239,7 +239,7 @@ static func _stand(hands: Hands, taken: Dictionary, found: Variant, may_share: b
 	if engine == Stock.WESTERN:
 		if not train.kinds:
 			train.kinds.assign(range(train.wagons).map(func(i): return Stock.FLAT if i else Stock.COAL_CAR))
-		elif train.ordinary() == train.wagons and hands.trains.has_usual_wagons(train):
+		if train.ordinary() == train.wagons and hands.trains.has_usual_wagons(train):
 			train.kinds.clear()
 	if not _read_loads(hands, train, found.get("loads", [])):
 		return false
