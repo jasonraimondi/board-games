@@ -205,7 +205,7 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 **People take the train by themselves.** If a train drives that has a place for them, people within 9 cells of a station walk to it, one after the other, and wait there for up to a minute. When a train stops, they get on the wagons that are at the platform, and off at the next station where their wagon is at a platform. That is the same one if there is no other. They sit at the window of a coach, or stand on a flat wagon. Afterwards they stay on the floor there for 20 to 40 seconds before they go again. The farmer stays with his animals, and the shepherd and the animals never go. Nobody leaves who is below a finger or has a visit from the shepherd, and nobody gets on a parked train.
 
-**A flat wagon carries one thing:** an animal, a person, a car, a boat, a tree or a bush. Drop it on the wagon, also while the train drives. It is drawn small enough to go below a bridge. A rest or a drag takes it off again. What a finger put there stays until a finger takes it.
+**A flat wagon carries one thing:** an animal, a person, a car, a boat, a tree or a bush. Drop it on the wagon, also while the train drives. It is drawn small enough to go below a bridge. A drag takes it off again, and a tap there starts or stops the train. What a finger put there stays until a finger takes it.
 
 **Nothing that rides is lost.** If trains crash, if the wagon goes or changes its kind, or if the train has no room to land or is put away or thrown away, all that rode on it stands on the floor nearby. Only what is thrown away by itself goes.
 
