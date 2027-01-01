@@ -101,7 +101,7 @@ func _sizes() -> void:
 	var layout: RefCounted = main.hands.layout
 	for wanted in [["car", 0.48], ["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["shepherd", 0.37], ["duck", 0.25], ["house", 1.76]]:
 		check.yes(absf(_drawn(wanted[0]).size.x - wanted[1]) < 0.005, "a %s is %.2f cells long" % wanted)
-	for wanted in [["farmer", 0.42], ["conductor", 0.43], ["girl", 0.34], ["house", 1.11], ["tree", 1.18]]:
+	for wanted in [["farmer", 0.42], ["conductor", 0.43], ["girl", 0.34], ["boy", 0.325], ["red_haired_girl", 0.313], ["grandmother", 0.395], ["grandfather", 0.384], ["traveler", 0.413], ["house", 1.11], ["tree", 1.18]]:
 		check.yes(absf(_drawn(wanted[0]).size.y - wanted[1]) < 0.005, "a %s is %.2f cells high" % wanted)
 	check.same(snappedf(_drawn("fence").size.x, 0.001), 1.0, "fences in a row are one")
 	layout.put("street", Vector2i(3, 3), 0, 100, 5)

@@ -131,6 +131,13 @@ func _each_wagon() -> void:
 		_put(hands, "conductor", 12, -3)
 		_train(hands, Vector2(4, 12.5), [BOX, kind])
 		check.yes(_until(hands, func(): return _riding(hands) == ["conductor"]) < INF, "somebody rides on %s" % Stock.NAMES[kind])
+	for person in ["boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]:
+		var hands := _ring()
+		_put(hands, person, 12, -3)
+		_train(hands, Vector2(4, 12.5), [COACH])
+		check.yes(_until(hands, func(): return _riding(hands) == [person]) < INF, "a %s takes the train" % person)
+		check.same(hands.is_out(person), person == "red_haired_girl", "and only of the girl with red hair there is no second one meanwhile")
+		check.yes(_until(hands, func(): return _riding(hands) == []) < INF, "and gets off")
 	for kind in [BOX, Stock.LOGS, Stock.TANKER, Stock.TENDER]:
 		var hands := _ring()
 		var he := _put(hands, "conductor", 12, -3)
@@ -350,7 +357,7 @@ func _long_play() -> void:
 		var hands := _ring()
 		hands.trains.let_crash(table % 2 == 1)
 		for i in 9:
-			_put(hands, ["girl", "conductor", "girl", "farmer", "girl", "cow", "conductor", "duck", "girl"][i], 4 + i % 5 * 3, [-3, 4, 8, 15][i % 4])
+			_put(hands, ["girl", "conductor", "traveler", "farmer", "red_haired_girl", "cow", "grandfather", "duck", "boy"][i], 4 + i % 5 * 3, [-3, 4, 8, 15][i % 4])
 		_put(hands, "shepherd", 9, -5)
 		var wanted := _walking(hands)
 		_train(hands, Vector2(4, 12.5), [COACH, FLAT, COACH])

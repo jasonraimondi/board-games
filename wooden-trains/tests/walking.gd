@@ -17,8 +17,8 @@ const ENDED := 3
 const FRAME := 16
 const STEP := 1 / 30.0
 ## How far the mesh of each reaches from its middle, at the nose or the tail.
-const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "shepherd": 0.471, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
-const KINDS := ["cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl", "shepherd"]
+const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "shepherd": 0.471, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206, "boy": 0.186, "grandmother": 0.172, "grandfather": 0.17, "traveler": 0.246, "red_haired_girl": 0.188}
+const KINDS := ["cow", "horse", "sheep", "pig", "dog", "duck", "farmer", "conductor", "girl", "shepherd", "boy", "grandmother", "grandfather", "traveler", "red_haired_girl"]
 const PLACES := [Vector2(3.5, 8.5), Vector2(11, 8.5), Vector2(12, 0.5), Vector2(7.5, 5)]
 
 var check := preload("res://tests/check.gd").new()

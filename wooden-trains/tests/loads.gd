@@ -17,7 +17,7 @@ const FRAME := 16
 const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
-const SMALL := ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer", "conductor", "girl", "car", "boat", "tree", "round_tree", "bush"]
+const SMALL := ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler", "car", "boat", "tree", "round_tree", "bush"]
 const LARGE := ["house", "barn", "windmill", "pond", "fence", "station", "bridge"]
 const FLAT := Stock.FLAT
 const BOX := Stock.BOX
@@ -50,7 +50,7 @@ func _run() -> void:
 	_crash()
 	_below_a_bridge()
 	_full_floor()
-	_only_one_shepherd()
+	_only_one_of_these()
 	_random_play()
 	_files()
 	_bad_files()
@@ -370,20 +370,21 @@ func _full_floor() -> void:
 	check.same(_all(hands), before, "on a full floor things go further away")
 	_on_floor(hands)
 
-func _only_one_shepherd() -> void:
-	var hands := _table()
-	var train := _train(hands, Vector2(5, 0.5), [BOX, FLAT])
-	_drop(hands, "shepherd", _wagon(hands, train, 2))
-	check.same([_loads(train), hands.is_out("shepherd"), hands.bring(2, "shepherd", Vector2(3, 5))], [{2: "shepherd"}, true, false], "while the shepherd rides, there is no second one")
-	_pull(hands, _wagon(hands, train, 0), Vector2(6, 9))
-	check.yes(hands.is_out("shepherd"), "also while the train is in a hand")
-	hands.put_away(1)
-	check.same([_all(hands), hands.is_out("shepherd")], [["shepherd"], true], "and she stays when it goes")
-	var id := hands.layout.find("shepherd")
-	hands.down(1, hands.layout.walkers[id].at, hands.layout.walkers[id].at, false)
-	hands.hold(1, hands.layout.walkers[id].at)
-	hands.throw_away(1)
-	check.same([_all(hands), hands.can_take_back()], [[], true], "only thrown away herself she goes")
+func _only_one_of_these() -> void:
+	for kind in ["shepherd", "red_haired_girl"]:
+		var hands := _table()
+		var train := _train(hands, Vector2(5, 0.5), [BOX, FLAT])
+		_drop(hands, kind, _wagon(hands, train, 2))
+		check.same([_loads(train), hands.is_out(kind), hands.bring(2, kind, Vector2(3, 5))], [{2: kind}, true, false], "while a %s rides, there is no second one" % kind)
+		_pull(hands, _wagon(hands, train, 0), Vector2(6, 9))
+		check.yes(hands.is_out(kind), "also while the train is in a hand")
+		hands.put_away(1)
+		check.same([_all(hands), hands.is_out(kind)], [[kind], true], "and she stays when it goes")
+		var id := hands.layout.find(kind)
+		hands.down(1, hands.layout.walkers[id].at, hands.layout.walkers[id].at, false)
+		hands.hold(1, hands.layout.walkers[id].at)
+		hands.throw_away(1)
+		check.same([_all(hands), hands.can_take_back()], [[], true], "only thrown away herself she goes")
 
 ## Fingers do all that they can with wagons and things, and nothing is ever lost or there twice.
 func _random_play() -> void:

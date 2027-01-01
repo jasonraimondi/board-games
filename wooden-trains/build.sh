@@ -98,6 +98,7 @@ case "$mode" in
         run 'Visit pictures saved' --script res://tests/visit_pictures.gd -- "$2"
         run 'Bin pictures saved' --script res://tests/bin_pictures.gd -- "$2"
         run 'Drawer pictures saved' --script res://tests/drawer_pictures.gd -- "$2"
+        run 'Job pictures saved' --script res://tests/job_pictures.gd -- "$2"
         ;;
     apk)
         apk="$PWD/build/wooden-trains-debug.apk"

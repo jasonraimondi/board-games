@@ -20,7 +20,7 @@ const ENDED := 3
 const FRAME := 16
 const STEP := 1 / 30.0
 ## How far the mesh of each reaches from its middle, at the nose or the tail, also when the shepherd plays.
-const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "shepherd": 0.471, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206}
+const REACH := {"cow": 0.48, "horse": 0.48, "sheep": 0.393, "pig": 0.424, "dog": 0.39, "shepherd": 0.471, "duck": 0.321, "farmer": 0.193, "conductor": 0.176, "girl": 0.206, "boy": 0.186, "grandmother": 0.172, "grandfather": 0.17, "traveler": 0.246, "red_haired_girl": 0.188}
 ## The moments of a visit.
 const PHASES := ["runs", "goes down", "is down", "has a heart", "gets up"]
 

@@ -1,6 +1,7 @@
 extends SceneTree
 
-## The shepherd: that there is only one, that a second one shows the first, and when she woofs, and who walks away then.
+## The shepherd: that there is only one, that a second one shows the first, and when she woofs, and who walks away then. Of the girl with
+## red hair there is only one too.
 
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
@@ -21,6 +22,8 @@ var board := Fixture.new()
 var main: Node2D
 var clock := 0
 var next_id := 100
+## The one of which there is no second.
+var only := "shepherd"
 
 func _init() -> void:
 	Engine.register_singleton("BoardSDK", board)
@@ -33,14 +36,20 @@ func _run() -> void:
 	_stays_on_the_floor()
 	_turns_to_the_dog()
 	_never_stops_on_a_road()
-	_saved()
+	for kind in ["red_haired_girl", "shepherd"]:
+		only = kind
+		_saved()
 	await process_frame
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://shepherd-test.json"
 	Sound.path = "user://shepherd-test.cfg"
 	board.bound = true
-	for test in [_from_the_box, _shows_her, _from_far_away, _leaves_a_train, _two_at_once, _in_a_hand, _erased, _while_someone_draws, _someone_slides, _heard, _held_is_silent]:
+	var of_each := [_from_the_box, _shows_her, _from_far_away, _leaves_a_train, _two_at_once, _in_a_hand, _erased, _pale]
+	var tests := of_each + [_both, _while_someone_draws, _someone_slides, _heard, _held_is_silent] + of_each
+	for i in tests.size():
+		var test: Callable = tests[i]
+		only = "red_haired_girl" if i >= tests.size() - of_each.size() else "shepherd"
 		_forget()
 		main = load("res://main.tscn").instantiate()
 		main.now = func(): return clock
@@ -80,7 +89,7 @@ func _tap(at: Vector2) -> void:
 	_touch(ENDED, finger, at + Vector2(3, 0))
 
 func _slot(box := 0) -> Vector2:
-	return Fixture.slot(main.drawers, "shepherd", box)
+	return Fixture.slot(main.drawers, only, box)
 
 func _seen(place: Vector2) -> Vector2:
 	return main.view.camera.ground_to_screen(place)
@@ -91,10 +100,10 @@ func _drag(from: Vector2, to: Vector2) -> void:
 	_touch(ENDED, finger, to)
 
 func _shepherds(hands: Hands) -> int:
-	return hands.layout.pieces.values().filter(func(piece): return piece.kind == "shepherd").size()
+	return hands.layout.pieces.values().filter(func(piece): return piece.kind == only).size()
 
 func _her(hands: Hands) -> Layout.Walker:
-	return hands.layout.walkers.get(hands.layout.find("shepherd"))
+	return hands.layout.walkers.get(hands.layout.find(only))
 
 ## Stands there and does not walk, but may turn.
 func _stand(hands: Hands, kind: String, at: Vector2) -> Layout.Walker:
@@ -249,8 +258,8 @@ func _never_stops_on_a_road() -> void:
 	check.yes(stops == 0 and hands.layout.is_on_road("shepherd", her.at), "on a road, where cars wait for her, she woofs without a stop")
 
 func _saved() -> void:
-	var one := '{"id": %d, "kind": "shepherd", "cell": [%d, 3], "turn": 0}'
-	var found := Saved.from_text('{"format": 1, "pieces": [%s, {"id": 3, "kind": "dog", "cell": [9, 3], "turn": 0}, %s], "trains": []}' % [one % [1, 2], one % [2, 6]])
+	var one := '{"id": %d, "kind": "%s", "cell": [%d, 3], "turn": 0}'
+	var found := Saved.from_text('{"format": 1, "pieces": [%s, {"id": 3, "kind": "dog", "cell": [9, 3], "turn": 0}, %s], "trains": []}' % [one % [1, only, 2], one % [2, only, 6]])
 	check.same(found != null, true, "a table with two of her loads")
 	check.same([_shepherds(found), found.layout.pieces.size(), _her(found).at], [1, 2, Vector2(2.5, 3.5)], "with the first of them, and with all else")
 	var again := Saved.from_text(Saved.to_text(found))
@@ -290,7 +299,7 @@ func _shows_her() -> void:
 	for way in ["tap", "drag"]:
 		for box in 2:
 			main._press("clear")
-			var her := _stand(main.hands, "shepherd", Vector2(20.5, 9.5))
+			var her := _stand(main.hands, only, Vector2(20.5, 9.5))
 			main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
 			# Far from her cell, as after a long walk.
 			_pin(her, Vector2(22.1, 10.4))
@@ -310,7 +319,7 @@ func _shows_her() -> void:
 			_wait(500)
 			check.same(main.view.camera.middle, before, "and it does not follow her from then on")
 	main._press("clear")
-	var walker := _stand(main.hands, "shepherd", Vector2(14.5, 5.5))
+	var walker := _stand(main.hands, only, Vector2(14.5, 5.5))
 	main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
 	walker.rest = 0
 	walker.goal = Vector2(16.0, 5.5)
@@ -326,7 +335,7 @@ func _shows_her() -> void:
 func _from_far_away() -> void:
 	for wanted in [[40.0, 104.0], [150.0, 150.0]]:
 		main._press("clear")
-		_stand(main.hands, "shepherd", Vector2(14.5, 5.5))
+		_stand(main.hands, only, Vector2(14.5, 5.5))
 		main.view.camera.look_at_floor(Vector2(8, 5.5), wanted[0])
 		_tap(_slot())
 		_until_still()
@@ -338,7 +347,7 @@ func _leaves_a_train() -> void:
 	main.hands.carry(1, Vector2(1, 1))
 	main.hands.up(1, Vector2(5.5, 2.5))
 	main.hands.trains.all[0].goes = true
-	var her := _stand(main.hands, "shepherd", Vector2(20.5, 9.5))
+	var her := _stand(main.hands, only, Vector2(20.5, 9.5))
 	main._press("follow 1")
 	_wait(1500)
 	check.same(main.follow.train, main.hands.trains.all[0], "the picture follows a train")
@@ -363,7 +372,7 @@ func _in_a_hand() -> void:
 		main.view.camera.look_at_floor(Vector2(8, 5.5), 104)
 		var finger := 0
 		if from_table:
-			_stand(main.hands, "shepherd", Vector2(6.5, 5.5))
+			_stand(main.hands, only, Vector2(6.5, 5.5))
 			finger = _down(_seen(Vector2(6.5, 5.5)))
 			_wait(Feel.HOLD_TIME + 100)
 		else:
@@ -388,17 +397,30 @@ func _erased() -> void:
 	check.same(_shepherds(main.hands), 0, "the eraser takes her")
 	_tap(Fixture.button(main, "take back"))
 	check.same(_shepherds(main.hands), 1, "the arrow brings her back")
-	main.hands.erase(main.hands.layout.find("shepherd"))
+	main.hands.erase(main.hands.layout.find(only))
 	_drag(_slot(1), _seen(Vector2(9.5, 5.5)))
 	check.same(_shepherds(main.hands), 1, "and once erased she can be taken from the box again")
 	_tap(Fixture.button(main, "take back"))
 	check.same([_shepherds(main.hands), main.hands.can_take_back()], [1, false], "then the arrow brings no second one")
-	main.hands.erase(main.hands.layout.find("shepherd"))
+	main.hands.erase(main.hands.layout.find(only))
 	finger = _down(_slot())
 	_touch(MOVED, finger, Vector2(900, 500))
 	main.hands.take_back()
 	_touch(ENDED, finger, Vector2(900, 500))
 	check.same(_shepherds(main.hands), 1, "nor while a new one is in a hand")
+
+func _pale() -> void:
+	var cabinet: Node3D = main.view._cabinet
+	_frame()
+	check.yes(cabinet.toys[only].material_override == cabinet._wood, "she lies in her drawer")
+	_drag(_slot(), _seen(Vector2(7.5, 5.5)))
+	_frame()
+	check.yes(cabinet.toys[only].material_override == cabinet._pale, "and while she is out, she is pale there")
+
+func _both() -> void:
+	_drag(_slot(), _seen(Vector2(7.5, 5.5)))
+	_drag(Fixture.slot(main.drawers, "red_haired_girl"), _seen(Vector2(10.5, 5.5)))
+	check.same(main.hands.layout.pieces.values().map(func(piece): return piece.kind), ["shepherd", "red_haired_girl"], "the girl with red hair is there beside the shepherd")
 
 func _while_someone_draws() -> void:
 	var her := _stand(main.hands, "shepherd", Vector2(20.5, 9.5))

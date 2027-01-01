@@ -19,6 +19,7 @@ const BEAK := Color("e8701c")
 const LEAF := Color("5d9434")
 const LIGHT_LEAF := Color("7fae3c")
 const RED := Color("b8302a")
+const GREEN := Color("4c8a3c")
 const BLUE := Color("2c5f9e")
 const SKY := Color("58a9d6")
 const GLASS := Color("33485a")
@@ -29,6 +30,13 @@ const BANK := Color("6d9a3e")
 const GOLD := Color("e0a51e")
 const STRAW := Color("e9c765")
 const HAIR := Color("6a3a1e")
+const BLOND := Color("d9a441")
+const RED_HAIR := Color("d1521b")
+const GRAY_HAIR := Color("c9c5bd")
+const BROWN := Color("7a5232")
+const LILAC := Color("8d6bb0")
+const TEAL := Color("2c8a86")
+const EYE_BLUE := Color("2f7fd6")
 const NAVY := Color("2f4478")
 ## Of the shepherd. Darker than BLACK, so that she is black beside the wood, and her nose still shows on it.
 const COAT := Color("211f22")
@@ -50,6 +58,11 @@ const ALL := {
 	"farmer": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.8, 0.6)},
 	"conductor": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.8, 0.6)},
 	"girl": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.65, 0.6)},
+	"boy": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.65, 0.6)},
+	"red_haired_girl": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.6, 0.6)},
+	"grandmother": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.72, 0.6)},
+	"grandfather": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.75, 0.6)},
+	"traveler": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 0.78, 0.6)},
 	"round_tree": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.7, 1.05, 0.7)},
 	"bush": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.45, 0.7)},
 	"fence": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.45, 0.5)},
@@ -63,8 +76,9 @@ const ALL := {
 
 ## These walk around, and take this much room around their middle whichever way they are turned: as far as the nose or the tail
 ## reaches, and less than half a cell, so that they can stand in one.
-const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "shepherd": 0.48, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25}
-const PEOPLE := ["farmer", "conductor", "girl"]
+const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "shepherd": 0.48, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25,
+	"boy": 0.25, "red_haired_girl": 0.25, "grandmother": 0.25, "grandfather": 0.25, "traveler": 0.25}
+const PEOPLE := ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]
 ## Of a windmill. They turn, so a windmill on the table is drawn as these.
 const PARTS := ["tower", "sails"]
 const CAR_WHEEL := 0.1
@@ -72,7 +86,7 @@ const CAR_WHEEL := 0.1
 const HIP := Vector3(-0.2, 0.31, 0)
 const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog", "shepherd"]
 ## The table never has a second one of these.
-const ONLY_ONE := ["shepherd"]
+const ONLY_ONE := ["shepherd", "red_haired_girl"]
 
 ## Where the sails of a windmill turn. They look between two sides of the cell, so they are never seen from their edge.
 static var hub := _hub()
@@ -120,6 +134,16 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_conductor(shape)
 		"girl":
 			_girl(shape)
+		"boy":
+			_boy(shape)
+		"red_haired_girl":
+			_red_haired_girl(shape)
+		"grandmother":
+			_grandmother(shape)
+		"grandfather":
+			_grandfather(shape)
+		"traveler":
+			_traveler(shape)
 		"round_tree":
 			_round_tree(shape)
 		"bush":
@@ -276,7 +300,7 @@ static func _duck(shape: RefCounted) -> void:
 	_pair(shape, Vector3(-0.06, 0.17, 0.125), Vector3(0.13, 0.07, 0.035), GOLD)
 
 ## A turned peg with a head and a foot of bare wood. What is added next moves with the head.
-static func _person(shape: RefCounted, height: float, wide: float, color: Color) -> void:
+static func _person(shape: RefCounted, height: float, wide: float, color: Color, eyes := BLACK, eye := 0.016) -> void:
 	shape._turned([Vector2(0.05, height), Vector2(wide * 0.72, height - 0.035), Vector2(wide * 0.86, height * 0.7), Vector2(wide, height * 0.2),
 		Vector2(wide, 0.05)] as Array[Vector2], Transform3D.IDENTITY, color, 16)
 	var head := Vector3(0, height + 0.085, 0)
@@ -285,7 +309,7 @@ static func _person(shape: RefCounted, height: float, wide: float, color: Color)
 	shape._moves(shape.HEAD, head)
 	_egg(shape, head, Vector3.ONE * 0.115, shape.WOOD, 14)
 	shape._coat = shape.PAINT
-	_pair(shape, head + Vector3(0.106, 0.012, 0.042), Vector3.ONE * 0.016, BLACK, 6)
+	_pair(shape, head + Vector3(0.106, 0.012, 0.042), Vector3.ONE * eye, eyes, 6)
 
 ## The arms swing with the steps.
 static func _arms(shape: RefCounted, middle: Vector3, half: Vector3, color: Color) -> void:
@@ -316,6 +340,54 @@ static func _girl(shape: RefCounted) -> void:
 	_egg(shape, Vector3(-0.022, 0.44, 0), Vector3(0.115, 0.115, 0.125), HAIR, 12)
 	_pair(shape, Vector3(-0.03, 0.44, 0.155), Vector3(0.05, 0.055, 0.05), HAIR)
 	_pair(shape, Vector3(-0.03, 0.455, 0.118), Vector3(0.03, 0.035, 0.014), WHITE, 6)
+
+static func _boy(shape: RefCounted) -> void:
+	_arms(shape, Vector3(0, 0.24, 0.125), Vector3(0.045, 0.085, 0.042), GREEN)
+	_person(shape, 0.33, 0.145, GREEN)
+	_egg(shape, Vector3(-0.03, 0.42, 0), Vector3(0.1, 0.09, 0.117), BLOND, 12)
+	shape._turned([Vector2(0, 0.535), Vector2(0.06, 0.53), Vector2(0.105, 0.5), Vector2(0.126, 0.455), Vector2(0.12, 0.445)] as Array[Vector2], Transform3D.IDENTITY, BLUE, 18)
+	_egg(shape, Vector3(0.115, 0.462, 0), Vector3(0.07, 0.012, 0.075), BLUE, 12)
+
+## Two plaits, and large eyes, since she is small.
+static func _red_haired_girl(shape: RefCounted) -> void:
+	_arms(shape, Vector3(0, 0.215, 0.12), Vector3(0.04, 0.08, 0.04), GOLD)
+	_person(shape, 0.29, 0.15, GOLD, EYE_BLUE, 0.024)
+	_egg(shape, Vector3(-0.024, 0.404, 0), Vector3(0.118, 0.118, 0.13), RED_HAIR, 14)
+	_pair(shape, Vector3(-0.02, 0.37, 0.14), Vector3(0.038, 0.045, 0.036), RED_HAIR)
+	_pair(shape, Vector3(-0.02, 0.305, 0.155), Vector3(0.034, 0.045, 0.033), RED_HAIR)
+	_pair(shape, Vector3(-0.02, 0.262, 0.16), Vector3(0.022, 0.016, 0.022), SKY, 6)
+
+static func _grandmother(shape: RefCounted) -> void:
+	_arms(shape, Vector3(0, 0.3, 0.13), Vector3(0.048, 0.095, 0.045), LILAC)
+	_egg(shape, Vector3(0.09, 0.19, 0), Vector3(0.075, 0.14, 0.09), WHITE, 12)
+	_person(shape, 0.4, 0.155, LILAC)
+	_egg(shape, Vector3(-0.026, 0.515, 0), Vector3(0.113, 0.113, 0.123), GRAY_HAIR, 12)
+	_egg(shape, Vector3(-0.055, 0.635, 0), Vector3.ONE * 0.058, GRAY_HAIR, 10)
+	for side in [-1, 1]:
+		shape._turned([Vector2(0.022, 0.006), Vector2(0.031, 0.006), Vector2(0.031, 0), Vector2(0.022, 0)] as Array[Vector2],
+			Transform3D(Basis(Vector3.BACK, -PI / 2), Vector3(0.112, 0.497, side * 0.042)), GOLD, 12)
+
+static func _grandfather(shape: RefCounted) -> void:
+	_arms(shape, Vector3(0, 0.32, 0.128), Vector3(0.048, 0.1, 0.045), WHITE)
+	_person(shape, 0.43, 0.15, BROWN)
+	_egg(shape, Vector3(0.062, 0.455, 0), Vector3(0.062, 0.07, 0.085), WHITE, 12)
+	_pair(shape, Vector3(-0.02, 0.51, 0.098), Vector3(0.05, 0.04, 0.03), WHITE)
+	shape._turned([Vector2(0, 0.64), Vector2(0.08, 0.632), Vector2(0.135, 0.605), Vector2(0.135, 0.592), Vector2(0.11, 0.575)] as Array[Vector2],
+		Transform3D(Basis.IDENTITY, Vector3(0.01, 0, 0)), SLATE, 18)
+
+static func _traveler(shape: RefCounted) -> void:
+	_arms(shape, Vector3(0, 0.34, 0.125), Vector3(0.046, 0.1, 0.044), TEAL)
+	shape._coat = shape.PAINT
+	shape._box(Vector3(0.01, 0.13, 0.185), Vector3(0.23, 0.17, 0.065), RED, 0.015)
+	for x in [-0.055, 0.075]:
+		shape._box(Vector3(x, 0.13, 0.185), Vector3(0.018, 0.174, 0.069), STRAW, 0.004)
+	shape._box(Vector3(0.01, 0.225, 0.185), Vector3(0.07, 0.02, 0.018), BLACK, 0.006)
+	_person(shape, 0.45, 0.148, TEAL)
+	_egg(shape, Vector3(-0.03, 0.55, 0), Vector3(0.112, 0.12, 0.125), BLACK, 12)
+	_egg(shape, Vector3(-0.07, 0.47, 0), Vector3(0.07, 0.09, 0.1), BLACK, 10)
+	shape._turned([Vector2(0, 0.7), Vector2(0.075, 0.695), Vector2(0.1, 0.67), Vector2(0.104, 0.625), Vector2(0.15, 0.615), Vector2(0.15, 0.603), Vector2(0.09, 0.603)] as Array[Vector2],
+		HAT, WHITE, 18)
+	shape._turned([Vector2(0.108, 0.65), Vector2(0.11, 0.628)] as Array[Vector2], HAT, RED, 18)
 
 static func _round_tree(shape: RefCounted) -> void:
 	shape._moves(shape.SWAY)

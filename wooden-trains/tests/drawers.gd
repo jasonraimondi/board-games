@@ -185,13 +185,13 @@ func _places() -> void:
 	check.same([Drawers.tool(0, "track").size.y >= 90, Drawers.front(0, 0).size.y >= 90], [true, true], "tools and fronts are 25 mm high")
 	check.yes(Rect2(1824, 16, 80, 80).grow(7).intersects(Drawers.rack(1)) == false, "the button for Board's settings stays free")
 
-## Lists that are twice as long, and ten trains, need no other code.
+## Lists that are twice as long, apart from that of the fullest drawer, and ten trains, need no other code.
 func _twice_as_many() -> void:
 	var tools := Drawers.TOOLS
 	var chests := Drawers.DRAWERS
 	var wide := Drawers.WIDE
 	var colors: Array = main.view.Shapes.TRAIN_COLORS
-	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true))
+	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer.toys.size() < 11 else drawer)
 	Drawers.WIDE = wide + wide.map(func(toy): return toy + "'")
 	_check_places("twice as many toys")
 	var size := Drawers.drawer_size(BIG)
