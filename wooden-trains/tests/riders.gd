@@ -40,6 +40,7 @@ func _run() -> void:
 	_over_a_road()
 	_in_a_hand()
 	_touched_at_the_platform()
+	_lifted_at_the_platform()
 	_other_end_ahead()
 	_visited()
 	_only_at_the_platform()
@@ -239,6 +240,23 @@ func _touched_at_the_platform() -> void:
 	hands.down(1, he.at, he.at, false)
 	var got_on := _until(hands, func(): return _riding(hands) != [], 4)
 	check.same(got_on, INF, "someone who waits below a finger does not get on")
+
+## Nobody else may get on for him, since the train is full.
+func _lifted_at_the_platform() -> void:
+	var hands := _ring()
+	_put(hands, "conductor", 12, -3)
+	_put(hands, "girl", 14, -3)
+	var train := _train(hands, Vector2(4, 12.5), [COACH])
+	_train(hands, Vector2(12, 12.5), [COACH])
+	_until(hands, func(): return train.stops_for > 0 and train.served == hands.layout.owner_of(UPPER) and train.loads.size() == 1)
+	_until(hands, func(): return train.stops_for < 3)
+	var riding := _riding(hands)
+	check.yes(hands.layout.walkers.size() == 1 and hands.riders._guests.size() == 1, "one more waits beside a full train")
+	var at: Vector2 = hands.layout.walkers.values()[0].at
+	hands.down(1, at, at, false)
+	hands.hold(1, at)
+	_until(hands, func(): return train.stops_for == 0)
+	check.same([hands.held.size(), _riding(hands)], [1, riding], "a finger lifts someone who waits while a train stands there")
 
 ## The end that goes ahead is not at the platform any more, and the train still stands there.
 func _other_end_ahead() -> void:

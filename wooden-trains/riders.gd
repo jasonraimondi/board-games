@@ -91,7 +91,7 @@ func _serve(train: Trains.Train, delta: float, waiting: Array) -> void:
 			return
 	for id in _guests.keys():
 		var guest: Guest = _guests[id]
-		if guest.station != station or not guest.is_there or _is_busy(id, waiting):
+		if layout.walkers.get(id) != guest.it or guest.station != station or not guest.is_there or _is_busy(id, waiting):
 			continue
 		var free := here.filter(func(car): return not train.loads.has(car) and Stock.takes(train.kind(car), layout.pieces[id].kind))
 		if free.is_empty():
