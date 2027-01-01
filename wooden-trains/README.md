@@ -2,7 +2,7 @@
 
 A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train out of a drawer at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. Draw rivers and lakes, and boats sail on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
-[![A wooden floor with a loop of track, a station, a bridge, a tunnel, a drawbridge and a turntable. A red train crosses a road where toy cars wait. The toy boxes are at both sides.](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)
+[![A wooden floor with a loop of track, a station, a tunnel, a bridge and three trains. At each end is a chest with two open drawers full of toys, and below are the buttons of the trains.](../docs/screenshots/wooden-trains/2026-12-31-24-four-drawers-open.webp)](../docs/screenshots/wooden-trains/2026-12-31-24-four-drawers-open.webp)
 
 <p>
   <a href="../docs/screenshots/wooden-trains/2026-12-31-10-toys-in-scale.webp"><img src="../docs/screenshots/wooden-trains/2026-12-31-10-toys-in-scale.webp" width="49%" alt="Closer up: a red train on a level crossing, a blue one at the station, cars, houses, people and farm animals."></a>
