@@ -371,6 +371,7 @@ func _two_fingers() -> void:
 	check.same(main.hands.layout.walkers.size(), 2, "two fingers on one animal neither lose nor double it")
 
 func _draw(from: Vector2, to: Vector2) -> void:
+	main.drawers.picked = "track"
 	var finger := _down(_seen(from))
 	_wait(200)
 	var faults := [0, 0, 0]

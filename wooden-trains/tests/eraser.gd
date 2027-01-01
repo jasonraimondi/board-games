@@ -188,6 +188,7 @@ func _erase_and_draw() -> void:
 	var goal := _seen(Vector2(7.5, 3.5))
 	var eraser := _take_eraser(goal)
 	var other := _take_eraser(_seen(Vector2(9.5, 3.5)), 1)
+	main.drawers.picked = "track"
 	var pencil := _down(_seen(Vector2(4.5, 7.5)))
 	for i in 40:
 		_frame([[eraser, MOVED, goal.x + i % 3, goal.y], [pencil, MOVED, _seen(Vector2(4.5 + i / 8.0, 7.5)).x, _seen(Vector2(4.5, 7.5)).y]])

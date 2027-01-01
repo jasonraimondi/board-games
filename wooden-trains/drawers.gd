@@ -134,7 +134,8 @@ func pick(button: String) -> bool:
 	picked = "" if picked == name else name
 	return true
 
-## A tap on the front of a drawer opens or closes it. One that someone uses stays open.
+## A tap on the front of a drawer opens or closes it. One that someone uses stays open. One that opens puts the tool away, since whoever wants a
+## toy does not want to draw.
 func press(side: int, number: int, time: int) -> void:
 	var out := 0.0
 	for it in open:
@@ -154,6 +155,7 @@ func press(side: int, number: int, time: int) -> void:
 		unused.sort_custom(func(one, other): return one.used < other.used)
 		unused[0].closes = true
 		free = [unused[0].rail]
+	picked = ""
 	open.append({"side": side, "number": number, "rail": free.back(), "used": time, "out": out, "closes": false})
 
 func _is_in_use(it: Dictionary) -> bool:
@@ -189,12 +191,13 @@ static func _toy_at(it: Dictionary, at: Vector2) -> String:
 func has(finger: int) -> bool:
 	return _touches.has(finger) and not _touches[finger].is_taken
 
-## Returns the toy that the finger takes out now, or "".
+## Returns the toy that the finger takes out now, or "". That puts the tool away.
 func move(finger: int, at: Vector2) -> String:
 	var it: Dictionary = _touches[finger]
 	if not it.toy or at.distance_to(it.from) <= Feel.REST_WIDTH:
 		return ""
 	it.is_taken = true
+	picked = ""
 	return it.toy
 
 ## The toy that a finger rests on, or "".

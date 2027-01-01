@@ -20,6 +20,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with six painted drawers: yellow has curves and switches, red has bridges, the station and other large track pieces, green has plants and buildings, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
+- A drawer that opens, and a toy that a finger takes out of one, put the picked track, road or water piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
 - Two drawers can be open at each side, the first one in the lower place. A third one takes the place of the one that nobody has touched for longer.
 - A drawer closes by itself after 20 seconds without a touch. While a finger is in it or holds a toy from it, it stays open, whatever else is tapped.
 - What lies on the table below a drawer stays there, and no finger on the drawer reaches it. A toy that is let go over a rack, a chest or a drawer, open or closed, is put away.
@@ -30,7 +31,7 @@ On a shelf in the middle of the lower side lie a button that shows all track, a 
 
 ## The track piece
 
-A tap on the piece of track in either rack picks it, and the next tap puts it away. Board cannot tell whose finger it is, so the pick is for the whole table: the piece lies on yellow in both racks, and the edge of the table has the color of the tool. After a start no track is picked. An empty table says in large words what to do first.
+A tap on the piece of track in either rack picks it, and the next tap puts it away. So does a drawer that opens, at either side, a toy that a finger takes out of an open one, and the eraser when it leaves its rack. Board cannot tell whose finger it is, so the pick is for the whole table: the piece lies on yellow in both racks, and the edge of the table has the color of the tool. After a start no track is picked. An empty table says in large words what to do first.
 
 | A finger that | with the track piece | without it, as at the start |
 |---|---|---|
@@ -40,11 +41,11 @@ A tap on the piece of track in either rack picks it, and the next tap puts it aw
 | rests on joined track | lifts the piece | lifts the piece |
 | taps | starts a train, sets a switch, moves a turntable or a drawbridge, turns any other loose piece | the same |
 
-Two fingers slide and zoom the floor in both cases. A line that someone draws goes on when another person puts the piece away. What a finger does is in `main.gd` and `hands.gd`.
+Two fingers slide and zoom the floor in both cases. A line that someone draws goes on until the finger lifts, also when another person puts the piece away or opens a drawer. Only the next finger draws nothing. What a finger does is in `main.gd` and `hands.gd`.
 
 ## Roads and cars
 
-The road piece lies below the track piece in both racks. It is picked and put away like the track piece, and only one of them is picked at a time. While it is picked, a finger draws roads. Corners and junctions form by themselves where a finger joins roads. Two roads side by side stay apart, and the end of a road joins the one it points at. The finger that goes back takes the road up again. The eraser takes one cell at a time, and a road cannot be lifted. A road passes below bridges, but has none of its own.
+The road piece lies below the track piece in both racks. It is picked and put away like the track piece, also by a drawer that opens, and only one of them is picked at a time. While it is picked, a finger draws roads. Corners and junctions form by themselves where a finger joins roads. Two roads side by side stay apart, and the end of a road joins the one it points at. The finger that goes back takes the road up again. The eraser takes one cell at a time, and a road cannot be lifted. A road passes below bridges, but has none of its own.
 
 **A toy car drives by itself on a road**, on the right, as large as beside it. The side of the road where it is dropped decides which way it goes first. At a junction it picks a way by chance, and at the end of a road it turns round. A rest or a drag lifts it at any time; a tap does nothing, and it waits below a finger or an eraser. A road that is drawn below a standing car makes it drive, and a car whose road is erased stands beside it. The roads that belong together take at most 0.6 cars for each cell, since with more the cars would block each other; the next one stands beside them.
 
@@ -60,7 +61,7 @@ The road piece lies below the track piece in both racks. It is picked and put aw
 
 ## Water and boats
 
-The water piece lies below the road piece in both racks. It is picked and put away like the track piece and the road piece, and only one of the three is picked at a time. While it is picked, a finger draws a river, and rows of water side by side join to a lake with round corners. Water goes on behind a house or a tree in its way. Track and roads go over it; buildings, turntables, animals and people stay out, but a duck swims. The eraser takes water away cell by cell, after what lies on it.
+The water piece lies below the road piece in both racks. It is picked and put away like the track piece and the road piece, also by a drawer that opens, and only one of the three is picked at a time. While it is picked, a finger draws a river, and rows of water side by side join to a lake with round corners. Water goes on behind a house or a tree in its way. Track and roads go over it; buildings, turntables, animals and people stay out, but a duck swims. The eraser takes water away cell by cell, after what lies on it.
 
 **A boat sails by itself on water.** It comes from the purple drawer, and needs no tap. A rest or a drag lifts it at any time, and it waits below a finger or an eraser. Beside water it lies on the floor, and sails off when water comes below it. About every third cell of joined water has room for a boat; the next one lies on the floor beside it. Two that meet in a narrow river turn round, and all of them keep off ducks. If the water below a boat goes, or track or a road comes over it, it hops to the nearest water, or lies on the floor if there is none within 30 cells.
 

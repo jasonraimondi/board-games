@@ -322,6 +322,7 @@ func _slide() -> void:
 
 func _draw_track() -> void:
 	_follow_red()
+	main.drawers.picked = "track"
 	var before := _lying().size()
 	var at := Vector2(1100, 800)
 	while main.hands.layout.owner_of(Vector2i(main.view.camera.screen_to_ground(at).floor())):

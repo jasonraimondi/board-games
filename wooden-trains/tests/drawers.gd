@@ -42,7 +42,7 @@ func _run() -> void:
 	await process_frame
 	Saved.path = "user://drawers-test.json"
 	for test in [_places, _twice_as_many, _every_toy, _open_and_close, _closes_by_itself, _third_drawer, _all_in_use, _many_hands, _closed_gives_nothing, _closing_gives_nothing,
-			_gaps, _tools, _no_line_from_a_control, _table_below, _let_go, _nothing_left, _edge_of_table, _while_hidden, _after_restart, _another_app, _gliding]:
+			_gaps, _tools, _opening_puts_the_tool_away, _taking_puts_the_tool_away, _the_eraser_puts_the_tool_away, _a_line_goes_on, _no_line_from_a_control, _table_below, _let_go, _nothing_left, _edge_of_table, _while_hidden, _after_restart, _another_app, _gliding]:
 		_open()
 		test.call()
 		main.free()
@@ -384,16 +384,112 @@ func _tools() -> void:
 		for tool in Drawers.TOOLS:
 			_tap(Drawers.tool(side, tool).get_center())
 			check.same([main.drawers.picked, main.view._cabinet._picks.keys().filter(func(name): return main.view._cabinet._picks[name].visible)], [tool, [tool]], "a tap picks %s, and only that is seen" % tool)
-			_press(side, TRACK)
-			var finger := _down(_toy(side, TRACK, "cross"))
-			_touch(MOVED, finger, MIDDLE)
-			check.same([main.drawers.picked, _held(), main.hands.strokes], [tool, ["cross"], {}], "with it, drawers open, and a finger still takes toys out of them")
-			_touch(CANCELED, finger, MIDDLE)
-			_press(side, TRACK)
-			check.same([main.drawers.picked, _lying()], [tool, []], "and the tool stays picked")
+			check.same(_shown(), [[side, GARDEN, 1]], "and the drawer stays open")
 		_tap(Drawers.tool(1 - side, "water").get_center())
 		check.same(main.drawers.picked, "", "a tap at the other side puts it away")
 		_press(side, GARDEN)
+
+## What both racks and the edge of the table show as picked.
+func _picked() -> Array:
+	var cabinet: Node3D = main.view._cabinet
+	return [main.drawers.picked, cabinet._picks.keys().filter(func(name): return cabinet._picks[name].visible), cabinet._edge.visible]
+
+func _opening_puts_the_tool_away() -> void:
+	for side in 2:
+		for tool in Drawers.TOOLS:
+			for at in 2:
+				_tap(Drawers.tool(at, tool).get_center())
+				check.same(_picked(), [tool, [tool], true], "%s is picked at side %d" % [tool, at])
+				_press(side, GARDEN)
+				check.same([_picked(), _shown()], [["", [], false], [[side, GARDEN, 1]]], "a drawer that opens at side %d puts it away" % side)
+				_tap(Drawers.tool(at, tool).get_center())
+				_press(side, GARDEN)
+				check.same([_picked(), _shown()], [[tool, [tool], true], []], "a drawer that a tap closes does not")
+				_press(side, GARDEN)
+				_tap(Drawers.tool(at, tool).get_center())
+				_wait(20500)
+				check.same([_picked(), _shown()], [[tool, [tool], true], []], "nor does one that closes by itself")
+				_tap(Drawers.tool(at, tool).get_center())
+		_press(side, TRACK)
+		_press(side, BIG)
+		var fingers := [_down(_toy(side, TRACK, "cross")), _down(_toy(side, BIG, "station"))]
+		_tap(Drawers.tool(side, "road").get_center())
+		_press(side, GARDEN)
+		check.same([main.drawers.picked, _shown().size()], ["road", 2], "nor a tap on a front that has no room to open")
+		for finger in fingers:
+			_touch(ENDED, finger, MIDDLE)
+		_tap(Drawers.tool(side, "road").get_center())
+		for number in [TRACK, BIG]:
+			_press(side, number)
+
+func _taking_puts_the_tool_away() -> void:
+	for side in 2:
+		for it in [[TRACK, "cross"], [RIDES, "steam"], [VEHICLES, "ferry"]]:
+			_press(side, it[0])
+			for tool in Drawers.TOOLS:
+				_tap(Drawers.tool(side, tool).get_center())
+				var at := _toy(side, it[0], it[1])
+				_tap(at)
+				check.same(_picked(), [tool, [tool], true], "a tap on a %s leaves %s picked" % [it[1], tool])
+				var finger := _down(at)
+				_touch(MOVED, finger, MIDDLE)
+				check.same([_picked(), main.hands.held.size() + main.hands.carried.size()], [["", [], false], 1], "a finger that takes it out puts %s away" % tool)
+				_tap(Drawers.tool(1 - side, tool).get_center())
+				_touch(MOVED, finger, MIDDLE + Vector2(40, 0))
+				check.same(main.drawers.picked, tool, "someone can pick it again meanwhile")
+				_touch(ENDED, finger, _front(side, it[0]))
+				_tap(Drawers.tool(1 - side, tool).get_center())
+			_press(side, it[0])
+
+func _the_eraser_puts_the_tool_away() -> void:
+	for side in 2:
+		for tool in Drawers.TOOLS:
+			_tap(Drawers.tool(side, tool).get_center())
+			var at := Drawers.eraser(side).get_center()
+			_tap(at)
+			check.same(_picked(), [tool, [tool], true], "a tap on the eraser leaves %s picked" % tool)
+			var finger := _down(at)
+			_touch(MOVED, finger, MIDDLE)
+			check.same(_picked(), ["", [], false], "the eraser at side %d puts %s away when it leaves its rack" % [side, tool])
+			_tap(Drawers.tool(1 - side, tool).get_center())
+			_touch(MOVED, finger, MIDDLE + Vector2(40, 0))
+			check.same(main.drawers.picked, tool, "someone can pick it again meanwhile")
+			_touch(ENDED, finger, MIDDLE)
+			_tap(Drawers.tool(side, tool).get_center())
+
+func _a_line_goes_on() -> void:
+	for side in 2:
+		for it in [["track", "straight"], ["road", "street"], ["water", "water"]]:
+			for by in ["drawer", "toy", "eraser"]:
+				if by == "toy":
+					_press(side, TRACK)
+				_tap(Drawers.tool(side, it[0]).get_center())
+				var line := _down(_seen(Vector2(6.5, 4.5)))
+				_wait(200)
+				_touch(MOVED, line, _seen(Vector2(7.5, 4.5)))
+				var other := -1
+				if by == "drawer":
+					_press(side, TRACK)
+				else:
+					other = _down(_toy(side, TRACK, "cross") if by == "toy" else Drawers.eraser(side).get_center())
+					_touch(MOVED, other, MIDDLE + Vector2(0, 300))
+				check.same(main.drawers.picked, "", "%s is put away by the %s during a line" % [it[0], by])
+				for x in [8.5, 9.5, 10.5, 11.5]:
+					_touch(MOVED, line, _seen(Vector2(x, 4.5)))
+				_touch(ENDED, line, _seen(Vector2(11.5, 4.5)))
+				check.same(range(6, 11).map(func(x): return main.hands.layout.pieces.values().any(func(piece): return piece.kind == it[1] and piece.cell == Vector2i(x, 4))), [true, true, true, true, true], "the line of %s goes on to its end" % it[0])
+				if other >= 0:
+					_touch(CANCELED, other, MIDDLE)
+				var count: int = main.hands.layout.pieces.size()
+				var next := _down(_seen(Vector2(7.5, 7.5)))
+				_wait(200)
+				_touch(MOVED, next, _seen(Vector2(9.5, 7.5)))
+				_touch(ENDED, next, _seen(Vector2(9.5, 7.5)))
+				check.same(main.hands.layout.pieces.size(), count, "and the next finger draws none")
+				main._press("clear")
+				main.view.camera.look_at_floor(Drawers.TableCamera.START, Drawers.TableCamera.CELL)
+				if by != "eraser":
+					_press(side, TRACK)
 
 func _no_line_from_a_control() -> void:
 	for side in 2:

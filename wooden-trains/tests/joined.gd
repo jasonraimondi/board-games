@@ -208,6 +208,7 @@ func _glide_beside_drawers() -> void:
 		main.hands.clear()
 		if side[3]:
 			Fixture.slot(main.drawers, side[3], int(side[2] > 0))
+			main.drawers.picked = "track"
 		main.view.camera.show_all([])
 		var from := Vector2(960, 640)
 		var finger := _down(from)

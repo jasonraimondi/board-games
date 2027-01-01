@@ -25,10 +25,14 @@ func down(finger: int, at: Vector2) -> bool:
 func has(finger: int) -> bool:
 	return _touches.has(finger)
 
-func move(finger: int, at: Vector2) -> void:
+## Returns whether the eraser leaves its rack now.
+func move(finger: int, at: Vector2) -> bool:
 	var it: Dictionary = _touches[finger]
 	it.at = at
-	it.is_out = it.is_out or not PLACES[it.side].has_point(at)
+	if it.is_out or PLACES[it.side].has_point(at):
+		return false
+	it.is_out = true
+	return true
 
 func let_go(finger: int) -> void:
 	_touches.erase(finger)

@@ -375,7 +375,8 @@ func _move(finger: int, at: Vector2) -> void:
 	places[finger] = at
 	bins.move(finger, at)
 	if eraser.has(finger):
-		eraser.move(finger, at)
+		if eraser.move(finger, at):
+			drawers.picked = ""
 		# On a floor that moves, pieces would come to the tip by themselves.
 		if eraser.is_out():
 			_stop_following()

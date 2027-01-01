@@ -71,11 +71,12 @@ func _open() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
-	main.drawers.picked = "track"
 
+## Every finger here has the track piece picked, also after a drawer has put it away.
 func _frame(contacts := []) -> void:
 	clock += FRAME
 	if contacts:
+		main.drawers.picked = "track"
 		board.report(contacts)
 	main._process(FRAME / 1000.0)
 
