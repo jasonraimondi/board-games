@@ -38,6 +38,12 @@ class Train:
 	## It waits for a turntable or a drawbridge.
 	var is_at_gate := false
 	var speed := 0.0
+	## The seconds that are left at the platform, or 0 if it does not stand at a station.
+	var stops_for := 0.0
+	## The station below its front at which it has stopped already, or 0.
+	var served := 0
+	## It stands, or brakes, behind a train that stands at a station, or behind another one in this line.
+	var is_in_line := false
 	var waits := 0.0
 	## While it waits: the train in its way, if any, and whether it waits for that one at a switch that alternates.
 	var held_by: Train = null
@@ -169,6 +175,8 @@ func remove(train: Train) -> void:
 	train.way = train.heads()
 	train.turns = false
 	train.ahead.clear()
+	train.stops_for = 0
+	train.served = 0
 	_forget_wait(train)
 	# One that waited for this train goes on, and does not keep it in memory.
 	for other in all:
@@ -236,6 +244,7 @@ func _turn_if_still(train: Train) -> void:
 func _forget_wait(train: Train) -> void:
 	train.held_by = null
 	train.is_at_switch = false
+	train.is_in_line = false
 	train.waited = 0
 
 ## With crashes, trains can share a piece. Those that do when it ends could never pass each other, so only the first stays on it.
@@ -496,6 +505,19 @@ func _nearest_room(from: Vector2, taken: Dictionary, known: Dictionary, covered:
 func _drive(train: Train, delta: float) -> void:
 	if layout.moves.has(train.track[0].x):
 		return
+	var head := _head(train).x
+	if train.served != head:
+		train.served = 0
+	if not train.goes:
+		train.stops_for = 0
+		train.is_in_line = false
+		# One that is parked at a platform leaves at once when someone starts it.
+		if train.speed == 0 and _is_station(head):
+			train.served = head
+	if train.stops_for > 0:
+		train.stops_for = maxf(0, train.stops_for - delta)
+		if train.stops_for > 0:
+			return
 	# One that was stopped does not turn round by itself.
 	if train.waits > 0 and (not train.goes or train.is_at_gate and not layout.is_closed(layout.next(_joint_ahead(train)))):
 		train.waits = 0
@@ -520,11 +542,19 @@ func _drive(train: Train, delta: float) -> void:
 	if train.speed == 0:
 		return
 	var way := _look_ahead(train)
+	var to_line := INF
+	if crashes:
+		var line := _line_ahead(train)
+		if line.by and line.room < way.room:
+			to_line = line.room
+			way.end = Vector2i.ZERO
+			way.by = line.by
 	train.is_at_gate = layout.is_closed(way.end)
+	var to_platform := _to_platform(train)
 	# The front can come onto a switch in this step, before the train claims it.
-	if not crashes and way.pieces and not _is_under(train, way.pieces[0].x):
+	if not crashes and to_platform == INF and way.pieces and not _is_under(train, way.pieces[0].x):
 		layout.set_way(way.pieces[0])
-	var room := minf(_room(train, way), to_middle)
+	var room := minf(_room(train, way) if to_platform == INF else to_platform, minf(to_middle, to_line))
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
 	train.gone += step * train.way
@@ -535,13 +565,93 @@ func _drive(train: Train, delta: float) -> void:
 	# Rounding can leave a tiny step to one that stands, and it would never lose its patience.
 	if step > 0.0001:
 		_forget_wait(train)
+		if to_line < INF:
+			train.held_by = way.by
+			train.is_in_line = true
 	if room - step < 0.0001:
 		train.speed = 0
-		if to_middle == INF and not _is_left_free(way.end.x):
-			train.waits = Feel.WAIT_AT_GATE if train.is_at_gate else Feel.WAIT_FOR_TRAIN if way.end.x else Feel.TURN_BACK_AFTER
+		if to_platform - step < 0.0001:
+			_forget_wait(train)
+			train.stops_for = Feel.STATION_STOP
+			train.served = head
+		elif to_middle == INF and not _is_left_free(way.end.x):
 			train.held_by = way.by if way.by or not way.end.x else _taker(way.end.x, train)
 			train.is_at_switch = not crashes and train.held_by != null and _is_at_switch(train, way.end.x)
+			train.is_in_line = not train.is_at_gate and not train.is_at_switch and _time_in_line(train) < INF
+			if not train.is_in_line:
+				train.waits = Feel.WAIT_AT_GATE if train.is_at_gate else Feel.WAIT_FOR_TRAIN if way.end.x or way.by else Feel.TURN_BACK_AFTER
 		_turn_if_still(train)
+
+func _is_station(id: int) -> bool:
+	return layout.pieces[id].kind == "station"
+
+## How far a train still goes until it stops at the platform below its front, or INF if it does not stop there. A short train stands in
+## the middle.
+func _to_platform(train: Train) -> float:
+	var id := _head(train).x
+	if not train.goes or train.turns or train.served == id or not _is_station(id):
+		return INF
+	return maxf(0, _to_joint(train) - maxf(Feel.PLATFORM_END, (layout.length(id) - train.length()) / 2))
+
+## The seconds until the train at the front of a line leaves its station, for one that waits in this line, and otherwise INF.
+func _time_in_line(train: Train) -> float:
+	var line: Array[Train] = [train]
+	var other := train.held_by
+	while other and other.goes and other not in line and not _comes_toward(other, line.back()):
+		if other.stops_for > 0:
+			return other.stops_for
+		# One that stands without a wait has the train before it just driving off.
+		if other.speed > 0 and (crashes or line.size() > 1) or other.speed == 0 and other.waits <= 0 and not other.is_in_line:
+			return 0.0
+		if not other.is_in_line:
+			break
+		line.append(other)
+		other = other.held_by
+	return INF
+
+func _comes_toward(other: Train, train: Train) -> bool:
+	var entry := layout.next(_joint_ahead(train))
+	var over := _way_on(other, entry.x)
+	return over != Vector2i.ZERO and layout.far_joint(over) == layout.far_joint(_back(entry))
+
+## With crashes on, the train ahead on the same way that is at a station or in a line there, and how far this one may go behind it.
+## Nothing else makes one wait then.
+func _line_ahead(train: Train) -> Dictionary:
+	var found := {"room": INF, "by": null}
+	var others := all.filter(func(other): return other != train and (other.is_in_line or other.track.any(func(entry): return _is_station(entry.x))))
+	if others.is_empty():
+		return found
+	var entry := _head(train) if train.way > 0 else _back(_head(train))
+	var joint := layout.far_joint(entry)
+	var room := _to_joint(train)
+	for other in others:
+		var end := _way_of_tail(other)
+		var apart := room - _from_tail(other)
+		if end.x == entry.x and layout.far_joint(end) == joint and apart > 0 and apart < found.room:
+			found = {"room": apart, "by": other}
+	var speed := maxf(train.speed, Feel.SPEEDS[train.pace])
+	while found.by == null and room <= speed * speed / (2 * Feel.BRAKE) + Feel.KEEP_OFF_LINE:
+		entry = layout.next(joint)
+		if not entry.x or layout.is_closed(entry):
+			break
+		joint = layout.far_joint(entry)
+		for other in others:
+			if not other.track.any(func(on): return on.x == entry.x) or layout.far_joint(_way_on(other, entry.x)) != joint:
+				continue
+			var apart := room + (_length(entry) - _from_tail(other) if _way_of_tail(other) == entry else 0.0)
+			if apart < found.room:
+				found = {"room": apart, "by": other}
+		room += _length(entry)
+	found.room = maxf(0, found.room - Feel.KEEP_OFF_LINE)
+	return found
+
+## The piece below the end that goes last, and the way in which the train goes over it.
+func _way_of_tail(train: Train) -> Vector2i:
+	return train.track.back() if train.heads() > 0 else _back(train.track[0])
+
+## How far that end is from where the train leaves the piece.
+func _from_tail(train: Train) -> float:
+	return _length(train.track.back()) - _covered(train) + train.length() if train.heads() > 0 else train.at
 
 ## How far a train can go on this way, as _look_ahead() gives it, before it must stop.
 func _room(train: Train, way: Dictionary) -> float:
@@ -604,13 +714,20 @@ func arrivals() -> Dictionary:
 			if train.is_at_gate:
 				found[layout.next(joint).x] = 0.0
 			continue
+		var stands := train.stops_for
+		if train.is_in_line and _time_in_line(train) < INF:
+			stands = _time_in_line(train)
+		if stands == 0 and _to_platform(train) < INF:
+			stands = Feel.STATION_STOP
 		var speed := maxf(train.speed, Feel.SPEEDS[train.pace])
 		var room := _to_joint(train)
-		while room < speed * Feel.TRAIN_IN_SIGHT:
+		while room / speed + stands < Feel.TRAIN_IN_SIGHT:
 			var entry := layout.next(joint)
 			if not entry.x:
 				break
-			found[entry.x] = minf(found.get(entry.x, INF), room / speed)
+			found[entry.x] = minf(found.get(entry.x, INF), room / speed + stands)
+			if _is_station(entry.x):
+				stands += Feel.STATION_STOP
 			room += _length(entry)
 			joint = layout.far_joint(entry)
 	return found
@@ -687,7 +804,7 @@ func _beyond(train: Train, over: Vector2i) -> Dictionary:
 				return {"is_free": BLOCKED if is_near else MEETS, "is_short": false, "by": other}
 			if goes and layout.far_joint(goes) == layout.far_joint(entry):
 				before = other
-			if not other or not other.goes or other.speed == 0:
+			if not other or not other.goes or other.speed == 0 and other.stops_for == 0 and not other.is_in_line:
 				if room < train.length() + _keep_off(joint):
 					return {"is_free": BLOCKED, "is_short": false, "by": other}
 				is_free = HAS_ROOM
@@ -848,7 +965,8 @@ func _claim_track(train: Train) -> void:
 			_take(train, entry)
 
 func _claim_ahead(train: Train) -> void:
-	if train.speed == 0:
+	# What lies behind the platform at which it stops stays free, for other trains and for cars.
+	if train.speed == 0 or _to_platform(train) < INF:
 		train.ahead.clear()
 		return
 	var pieces: Array[Vector2i] = _look_ahead(train).pieces

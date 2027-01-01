@@ -47,7 +47,7 @@ var _erases := 0
 var _woofs := 0
 ## By finger that holds something, where it is.
 var _holding := {}
-## By train: {goes, waits, wagons, kinds}.
+## By train: {goes, stops, waits, wagons, kinds}.
 var _trains := {}
 
 func _ready() -> void:
@@ -166,13 +166,13 @@ func _changes(hands: Hands) -> Array:
 	var before := _trains
 	_trains = {}
 	for train in hands.trains.all:
-		var was: Dictionary = before.get(train, {"goes": false, "waits": false, "wagons": train.wagons, "kinds": train.kinds})
-		_trains[train] = {"goes": train.goes, "waits": train.waits > 0, "wagons": train.wagons, "kinds": train.kinds.duplicate()}
+		var was: Dictionary = before.get(train, {"goes": false, "stops": false, "waits": false, "wagons": train.wagons, "kinds": train.kinds})
+		_trains[train] = {"goes": train.goes, "stops": train.stops_for > 0, "waits": train.waits > 0, "wagons": train.wagons, "kinds": train.kinds.duplicate()}
 		if train.wagons != was.wagons:
 			heard.append(["click" if train.wagons > was.wagons else "knock", hands.trains.cars(train)[-1].origin])
 		elif train.kinds != was.kinds:
 			heard.append(["click", hands.trains.cars(train)[-1].origin])
-		if train.goes and not was.goes:
+		if train.goes and (not was.goes or was.stops and train.stops_for == 0):
 			heard.append(["whistle", hands.trains.cars(train)[0].origin])
 		# A train that waits for another one has not hit anything, and waits longer.
 		if train.waits > 0 and not was.waits and train.waits <= Feel.TURN_BACK_AFTER:

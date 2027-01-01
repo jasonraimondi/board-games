@@ -62,6 +62,11 @@ const KEEP_OFF := 0.17
 ## The same where two tight curves meet. With less, the corners of two cars touch there.
 const KEEP_OFF_TIGHT := 0.19
 const WAIT_FOR_TRAIN := 2.0
+## A train stands at a station for this time, with its front this far before the end of the platform. With crashes on, the next one stops
+## this far behind it.
+const STATION_STOP := 4.0
+const PLATFORM_END := 0.2
+const KEEP_OFF_LINE := 0.3
 ## At a switch that alternates, a train that waits for another one looks again after this time whether it can go on. If the switch is
 ## free but trains keep coming from beyond it, it goes back after the longer one.
 const SWITCH_LOOKS := 0.2
