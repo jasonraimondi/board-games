@@ -78,7 +78,9 @@ func _is_wet(layout: Layout, at: Vector2) -> bool:
 	var place := at - Vector2(cell) - Vector2(0.5, 0.5)
 	return _waters[shores].any(func(corners):
 		var middle: Vector2 = (corners[0] + corners[1] + corners[2]) / 3
-		return Geometry2D.is_point_in_polygon(place, PackedVector2Array(corners.map(func(corner): return middle + (corner - middle) * 1.03))))
+		var grown: Array = corners.map(func(corner): return middle + (corner - middle) * 1.03)
+		# is_point_in_polygon() misses a point that is in line with a corner.
+		return Geometry2D.point_is_inside_triangle(place, grown[0], grown[1], grown[2]))
 
 func _is_afloat(layout: Layout, boat: Layout.Boat) -> bool:
 	return Array(_outline(boat)).all(func(point): return _is_wet(layout, point))
