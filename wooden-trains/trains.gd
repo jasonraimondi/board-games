@@ -202,7 +202,7 @@ func reverse(train: Train) -> void:
 
 ## The pieces under the train with one more wagon at its end, or nothing if there is no room for one.
 func _longer(train: Train) -> Array[Vector2i]:
-	if train.wagons == MOST_WAGONS or layout.moves.has(train.track[0].x):
+	if train not in all or train.wagons == MOST_WAGONS or layout.moves.has(train.track[0].x):
 		return []
 	var longer := Train.new()
 	longer.track = train.track.duplicate()

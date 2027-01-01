@@ -39,6 +39,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	_key()
+	_lifted_meanwhile()
 	check.finish(self, "Cabooses")
 
 func _table(length := 24) -> Hands:
@@ -371,3 +372,26 @@ func _key() -> void:
 	check.same(main.hands.trains.all.map(_names), [["box", "flat", "lookout"]], "the caboose is there after a restart, without anything else that changed")
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
+
+## One finger drags the selected train off its track in the same frame in which another lifts from a key.
+func _lifted_meanwhile() -> void:
+	for key in ["more", "caboose"]:
+		main = load("res://main.tscn").instantiate()
+		main.now = func(): return clock
+		root.add_child(main)
+		main.set_process(false)
+		for x in range(0, 16):
+			main.hands.layout.put("straight", Vector2i(x, 3), 0)
+		var train := _train(main.hands, Stock.DIESEL, [], Vector2(9, 3.5))
+		main.follow.selected = train
+		_frame()
+		var at: Vector2 = main.Follow.MENU_BUTTONS[key].get_center()
+		var from: Vector2 = main.view.camera.ground_to_screen(main.hands.trains.cars(train)[1].origin)
+		for contact in [[1, 1, from.x, from.y], [2, 1, at.x, at.y]]:
+			_frame([contact])
+			for wait in 20:
+				_frame()
+		_frame([[1, 2, from.x, from.y + 150], [2, 3, at.x, at.y]])
+		check.same([main.hands.carried.size(), main.hands.layout.busy.size()], [1, 0], "a train that is lifted during a tap on %s leaves its track free" % key)
+		main.free()
+		DirAccess.remove_absolute(Saved.path)
