@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with five painted drawers: yellow has curves and switches, red has bridges, the station and other large track pieces, green has plants and buildings, pink has animals and people, and blue has all four engines, a car and a boat.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with five painted drawers: yellow has curves and switches, red has bridges, the station and other large track pieces, green has plants and buildings, pink has animals and people, and blue has all seven engines, a car and a boat.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - Two drawers can be open at each side, the first one in the lower place. A third one takes the place of the one that nobody has touched for longer.
@@ -152,7 +152,7 @@ Every toy on the table has some small motion. It is only in the picture: no toy 
 | Toy | What moves |
 |---|---|
 | Trees, bushes, and the two small trees on a tunnel | sway, in waves that go over the table |
-| Trains | puffs of smoke for each half cell that the engine goes, so more when it is fast and none when it stands, but not in a tunnel or below a bridge. The wheels turn and the wagons rock. |
+| Trains | puffs of smoke for each half cell that the engine goes, so more when it is fast and none when it stands, but not in a tunnel or below a bridge. The bullet train and the electric engine make none. The wheels turn and the wagons rock, and who stands on a caboose rocks with it. |
 | House | thin smoke from the chimney |
 | Animals | move the head and the tail, and step with their legs while they walk. The shepherd also stretches down to play, and wags fast. |
 | People | look around, and swing their arms while they walk |
@@ -203,7 +203,7 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 **Every driving train stops at every station** for 4 seconds (`STATION_STOP` in `feel.gd`), whistles and drives on the way it was going. It stops again at its next visit. Its front stands at the end of the platform, and a train that is longer stands with its front part there. A tap stops or starts it at any time, and a parked train stays parked. A train that comes from behind waits in line, also with crashes on, and the barriers of a level crossing know when the train will leave. Trains that come toward each other at a station do as everywhere else, so with crashes on they crash.
 
-**People take the train by themselves.** If a train drives that has a place for them, people within 9 cells of a station walk to it, one after the other, and wait there for up to a minute. When a train stops, they get on the wagons that are at the platform, and off at the next station where their wagon is at a platform. That is the same one if there is no other. They sit at the window of a coach, or stand on a flat wagon. Afterwards they stay on the floor there for 20 to 40 seconds before they go again. The farmer stays with his animals, and the shepherd and the animals never go. Nobody leaves who is below a finger or has a visit from the shepherd, and nobody gets on a parked train.
+**People take the train by themselves.** If a train drives that has a place for them, people within 9 cells of a station walk to it, one after the other, and wait there for up to a minute. When a train stops, they get on the wagons that are at the platform, and off at the next station where their wagon is at a platform. That is the same one if there is no other. They sit at the window of a coach of any kind, or stand on a flat wagon. Nobody gets on a coal car or a caboose: the people who stand there belong to it. Afterwards they stay on the floor there for 20 to 40 seconds before they go again. The farmer stays with his animals, and the shepherd and the animals never go. Nobody leaves who is below a finger or has a visit from the shepherd, and nobody gets on a parked train.
 
 **A flat wagon carries one thing:** an animal, a person, a car, a boat, a tree or a bush. Drop it on the wagon, also while the train drives. It is drawn small enough to go below a bridge. A drag takes it off again, and a tap there starts or stops the train. What a finger put there stays until a finger takes it.
 
@@ -218,15 +218,20 @@ In a file, a train has `loads` if something rides on it. So a table from before 
 | Engine | What it looks like | Its usual wagons |
 |---|---|---|
 | Steam engine | A round boiler with a black funnel | A box, and a flat wagon at the end |
-| Diesel | Long and flat, with a low nose and small puffs of smoke | Coaches with a cream roof |
+| Diesel | A high cab behind a short yellow nose, with fans on the roof and small puffs of smoke | Coaches with a cream roof |
 | Tank engine | Short, with a high cream cab and water tanks at its sides | Logs and tankers by turns |
 | Red express | Scarlet and black with gold trim | A tender with coal, then dark red coaches with warm windows |
+| Engine with the smoke stack | A wide black stack that puffs, a red cab roof, a cowcatcher, and red wheels of two sizes | A coal car, a flat wagon, and the red caboose at the end |
+| Bullet train | White, with a long sloping nose, and no smoke | White coaches with passengers at the windows |
+| Electric engine | A cab in the middle with a current collector on its roof, and no smoke | Coaches with a cream roof and passengers at the windows |
 
-**To mix wagons**, tap the picture of the train between minus and plus in its menu: the last wagon, in the yellow frame, becomes the next of the seven kinds. The seventh is the flat wagon. Plus then hangs on one more of the same kind.
+**To mix wagons**, tap the picture of the train between minus and plus in its menu: the last wagon, in the yellow frame, becomes the next of the ten kinds: box, coach, logs, tanker, tender, dark red coach, flat wagon, coal car, bullet coach and electric coach. Plus then hangs on one more of the same kind.
 
-**Color and kind:** the color says which train it is, for its button, its horn and its bell. Every engine can have every color, and the button shows its shape. The red express is always scarlet and shows the color of its train on the roofs. Red goes to other engines only when no other color is left, so an express gets it as long as it is free, and the first other train is blue.
+**The caboose** has its own key beside plus. A tap hangs on the red one with the lookout on its roof and the conductor at its railing, the next tap makes it the yellow one with the striped awning, the girl and her dog, and the next takes it off. A train has at most one, and it is always the last wagon: plus hangs new wagons before it, minus takes the wagon before it, and the picture between them changes that one too. Only when no other wagon is left does minus take the caboose. It is one of the 15 wagons, so its key is pale if the train has none and there is no room for one more. Both keep their own colors in every train.
 
-A table from before there were kinds loads as it was. In a file, a train has `engine` if it is no steam engine, and `kinds` if someone chose a wagon. Which drawers are open is not saved. `stock.gd` has the kinds, their usual wagons and their meshes; the paint of the express is in `SCARLET`, `MAROON` and `mark()`. To add a kind, add it to the numbers, names and meshes there, and its picture to `follow.gd`. The blue drawer then has it too.
+**Color and kind:** the color says which train it is, for its button, its horn and its bell. Every engine can have every color, and the button shows its shape. The red express is always scarlet and shows the color of its train on the roofs. Red goes to other engines only when no other color is left, so an express gets it as long as it is free, and the first other train is blue. In the same way the engine with the smoke stack takes turquoise if that is free, the bullet train purple and the electric engine green.
+
+A table from before there were kinds loads as it was. In a file, a train has `engine` if it is no steam engine, and `kinds` if someone chose a wagon or the train has a caboose. A game from before refuses a table with a new engine or wagon, and starts with an empty one. Which drawers are open is not saved. `stock.gd` has the kinds, their usual wagons and their meshes, and `bodies.gd` draws the new ones; the wagons of a new train are in `NEW_WAGONS` in `hands.gd`. The paint of the express is in `SCARLET`, `MAROON` and `mark()`. To add a kind, add it to the numbers, names and meshes there, and its picture to `follow.gd`. The blue drawer then has it too.
 
 ## Following a train, and its menu
 
@@ -237,14 +242,15 @@ Every train on the track has a button in its color on the shelf. A tap on it sel
 | The train in a frame | Brings the screen back to the train. While the screen follows it, a tap deselects it. |
 | The train between two arrows | Sends the train the other way. The green arrow is at the end that goes ahead. A train that drives brakes first, and one that stands stays there and starts in the new direction. Nothing turns around: the engine pushes the wagons. |
 | Lever | Four steps: stop, slow, normal and fast. The color shows the step. A tap on a step sets it at once, and a finger can slide along. |
-| Minus and plus | Take the last wagon off, or hang one more on the end, none to 15. The picture between them shows how many there are and of which kind, in rows of five. A tap on it changes the kind of the last one. Plus is pale while there is no free track behind the train for one more. |
+| Minus and plus | Take the last wagon off, or hang one more on the end, none to 15. The picture between them shows how many there are and of which kind, in rows of five. A tap on it changes the kind of the last one before the caboose. Plus is pale while there is no free track behind the train for one more. |
+| Caboose | Gives the train a red caboose, then the yellow one, then none. It shows the one that the train has, or a pale one. |
 | Horn | Blows a steam whistle, once short and once long |
 | Bell | Rings four times |
 | Cross | Deselects the train and closes the menu |
 
 **Speed.** Slow is 1 cell in a second, normal 2 and fast 3.5 (`SPEEDS` in `feel.gd`). Each train keeps its step when the menu closes, when someone lifts it and puts it back, and after a restart. A tap on a train and the lever do the same: a tap that stops it moves the lever to stop, where a ring marks the old step, and the next tap sends it off at that step. A train that is parked stays where it is and does not turn round by itself. After a restart all trains are parked, as before.
 
-**Wagons.** A new train from the drawer has two. A train keeps its wagons in a hand, but it needs enough track to land: 5.5 cells with five wagons, 15 with 15. In the drawer it becomes a new one again, also if it is dropped where it has no room.
+**Wagons.** A new train from the drawer has two, and the one with the smoke stack three. A train keeps its wagons in a hand, but it needs enough track to land: 5.5 cells with five wagons, 15 with 15. In the drawer it becomes a new one again, also if it is dropped where it has no room.
 
 A very long train goes round a ring that is at least 15.3 cells long. Turntables and drawbridges in its way move only once its last wagon is off them, so in a ring that is not much longer than the train they never do. At slow, it takes 15 seconds to go over a level crossing, so some of the cars that wait there turn round.
 
@@ -290,7 +296,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, two with each engine, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these and the engines came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these and the newest engines came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
 
 ## Build on this Mac
 
