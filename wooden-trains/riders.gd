@@ -50,8 +50,9 @@ func _init(on: Layout, with: Trains, walk: Walkers, she_visits: Visits) -> void:
 	walkers = walk
 	visits = she_visits
 
-## Must be called once in every frame, after the visits. `waiting` has the ids of those that are below a finger.
-func advance(delta: float, waiting := []) -> void:
+## Must be called once in every frame, after the visits. `waiting` has the ids of those that are below a finger, and `touched` the
+## wagons whose things are, each as [train, number].
+func advance(delta: float, waiting := [], touched := []) -> void:
 	_clock += delta
 	_looks -= delta
 	for train in _doors.keys():
@@ -59,7 +60,7 @@ func advance(delta: float, waiting := []) -> void:
 			_doors.erase(train)
 	for train in trains.all:
 		if train.stops_for > 0:
-			_serve(train, delta, waiting)
+			_serve(train, delta, waiting, touched)
 		else:
 			for load in train.loads.values():
 				load.erase("is_new")
@@ -76,7 +77,7 @@ func _is_busy(id: int, waiting: Array) -> bool:
 	return id in waiting or visits.partner == layout.walkers[id] or layout.walkers[id].jumps > 0
 
 ## First they get off, one after the other, and then others get on.
-func _serve(train: Trains.Train, delta: float, waiting: Array) -> void:
+func _serve(train: Trains.Train, delta: float, waiting: Array, touched: Array) -> void:
 	_doors[train] = _doors.get(train, Feel.RIDER_NEXT) - delta
 	if _doors[train] > 0 or train.stops_for < Feel.JUMP_TIME:
 		return
@@ -86,7 +87,7 @@ func _serve(train: Trains.Train, delta: float, waiting: Array) -> void:
 	var here := range(1, train.wagons + 1).filter(func(car):
 		return absf((middle.affine_inverse() * places[car].origin).x) < layout.length(station) / 2 and absf((middle.affine_inverse() * places[car].origin).y) < 0.5)
 	for car in here:
-		if train.loads.has(car) and train.loads[car].get("rides", false) and not train.loads[car].has("is_new") and _get_off(train, car, places[car]):
+		if train.loads.has(car) and train.loads[car].get("rides", false) and not train.loads[car].has("is_new") and [train, car] not in touched and _get_off(train, car, places[car]):
 			_doors[train] = Feel.RIDER_NEXT
 			return
 	for id in _guests.keys():

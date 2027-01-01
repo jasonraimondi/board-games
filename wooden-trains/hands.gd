@@ -82,6 +82,10 @@ func waiting() -> Array:
 	var fingers := _touched.keys().filter(func(finger): return not (strokes.has(finger) and strokes[finger].is_drawing))
 	return fingers.map(func(finger): return _touched[finger]) + fading.keys()
 
+## The flat wagons with something on them on which a finger went down, each as [train, number].
+func touched_wagons() -> Array:
+	return _taps.values().filter(func(tap): return tap[2] > 0).map(func(tap): return [tap[0], tap[2]])
+
 ## Roads and water are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
 	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water"]

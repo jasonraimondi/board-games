@@ -10,6 +10,7 @@ const Layout := preload("res://layout.gd")
 const Roads := preload("res://tests/roads.gd")
 const Saved := preload("res://saved.gd")
 const Scenery := preload("res://scenery.gd")
+const Sound := preload("res://sound.gd")
 const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 30.0
@@ -41,6 +42,7 @@ func _run() -> void:
 	_in_a_hand()
 	_touched_at_the_platform()
 	_lifted_at_the_platform()
+	_touched_on_a_wagon()
 	_other_end_ahead()
 	_visited()
 	_only_at_the_platform()
@@ -85,7 +87,7 @@ func _step(hands: Hands, pointers := []) -> void:
 	hands.trains.advance(STEP)
 	hands.walkers.advance(STEP, pointers)
 	hands.visits.advance(STEP)
-	hands.riders.advance(STEP, hands.waiting())
+	hands.riders.advance(STEP, hands.waiting(), hands.touched_wagons())
 	hands.cars.advance(STEP, hands.waiting())
 
 func _riding(hands: Hands) -> Array:
@@ -257,6 +259,49 @@ func _lifted_at_the_platform() -> void:
 	hands.hold(1, at)
 	_until(hands, func(): return train.stops_for == 0)
 	check.same([hands.held.size(), _riding(hands)], [1, riding], "a finger lifts someone who waits while a train stands there")
+
+func _touched_on_a_wagon() -> void:
+	Saved.path = "user://riders-test.json"
+	Sound.path = "user://riders-test.cfg"
+	for file in [Saved.path, Sound.path]:
+		DirAccess.remove_absolute(file)
+	root.size = Vector2i(1920, 1080)
+	board.bound = true
+	var clock := [0]
+	var main: Node2D = load("res://main.tscn").instantiate()
+	main.now = func(): return clock[0]
+	root.add_child(main)
+	main.set_process(false)
+	main.exit_at = 1 << 40
+	var hands: Hands = main.hands
+	hands.layout.put("station", Vector2i(8, 5), 0)
+	for x in 20:
+		hands.layout.put("straight", Vector2i(x, 5), 0)
+	var train := _train(hands, Vector2(4, 5.5), [FLAT, FLAT])
+	hands.trains.put_on(train, 1, {"kind": "girl", "rides": true})
+	var frame := func(contacts: Array) -> void:
+		clock[0] += 16
+		if contacts:
+			board.report(contacts)
+		main._process(0.016)
+	for i in 600:
+		if train.stops_for > 0:
+			break
+		frame.call([])
+	var at: Vector2 = main.view.camera.ground_to_screen(hands.trains.cars(train)[1].origin, 0.33)
+	frame.call([[1, 1, at.x, at.y]])
+	for i in 120:
+		frame.call([])
+	check.yes(train.stops_for > 0 and _riding(hands) == ["girl"], "someone on a flat wagon below a finger does not get off")
+	frame.call([[1, 2, at.x, at.y + 90]])
+	check.same([hands.held.size(), hands.carried, train in hands.trains.all], [1, {}, true], "and the finger takes her off, not the train")
+	frame.call([[1, 3, at.x, at.y + 90]])
+	hands.trains.put_on(train, 2, {"kind": "conductor", "rides": true})
+	_until(hands, func(): return _riding(hands).is_empty(), 30)
+	check.same(_riding(hands), [], "without a finger somebody gets off there")
+	main.free()
+	for file in [Saved.path, Sound.path]:
+		DirAccess.remove_absolute(file)
 
 ## The end that goes ahead is not at the platform any more, and the train still stands there.
 func _other_end_ahead() -> void:
