@@ -654,6 +654,17 @@ func take(id: int) -> bool:
 	release(lift(id), id)
 	return true
 
+## Takes an animal or a person from the floor. Like arrive(), it makes no new version, because nobody asks for the track again after it.
+func leave(id: int) -> void:
+	walkers.erase(id)
+	pieces.erase(id)
+
+func arrive(kind: String, at: Vector2, heading: float) -> int:
+	_last_id += 1
+	pieces[_last_id] = {"kind": kind, "cell": Vector2i(at.floor()), "turn": posmod(roundi(heading / (PI / 2)), 4)}
+	stand(_last_id, at, heading)
+	return _last_id
+
 ## Takes a piece up but keeps its cells for it, so that it can always go back, until release().
 func lift(id: int) -> Dictionary:
 	var piece: Dictionary = pieces[id]

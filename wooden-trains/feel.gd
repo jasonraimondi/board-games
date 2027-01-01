@@ -150,6 +150,18 @@ const VISIT_MOST := 40.0
 const VISIT_BLOCKED := 8.0
 ## Whoever is visited goes on after this time.
 const VISIT_WAITS := 0.5
+## People this near to a station go to it, at this pace, and wait there for so many seconds.
+const RIDER_NEAR := 9.0
+const RIDER_PACE := 1.2
+const RIDER_WAITS := 60.0
+## The seconds between two looks for someone who likes to ride, and after a ride until the same one does again.
+const RIDER_LOOKS := 0.5
+const RIDER_LEAST := 20.0
+const RIDER_MOST := 40.0
+## At a platform, one gets off or on after the other.
+const RIDER_NEXT := 0.35
+## So many cells of a way are tried in each frame.
+const RIDER_CELLS := 3
 ## She plays with a dog for the first time after a time between the first two, and again after one between the others.
 const PLAY_FIRST_LEAST := 8.0
 const PLAY_FIRST_MOST := 25.0

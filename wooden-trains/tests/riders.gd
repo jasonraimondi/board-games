@@ -1,0 +1,378 @@
+extends SceneTree
+
+## People who walk to a station by themselves, ride in a train and get off again, in long games.
+
+const Feel := preload("res://feel.gd")
+const Fixture := preload("res://tests/board_fixture.gd")
+const Hands := preload("res://hands.gd")
+const Kinds := preload("res://kinds.gd")
+const Layout := preload("res://layout.gd")
+const Roads := preload("res://tests/roads.gd")
+const Saved := preload("res://saved.gd")
+const Scenery := preload("res://scenery.gd")
+const Stock := preload("res://stock.gd")
+const Trains := preload("res://trains.gd")
+const STEP := 1 / 30.0
+const FLAT := Stock.FLAT
+const BOX := Stock.BOX
+const COACH := Stock.COACH
+## Where the two stations of a ring begin, in row 0 and in row 12.
+const UPPER := Vector2i(8, 0)
+const LOWER := Vector2i(10, 12)
+
+var check := preload("res://tests/check.gd").new()
+
+var board := Fixture.new()
+
+func _init() -> void:
+	Engine.register_singleton("BoardSDK", board)
+	_run.call_deferred()
+
+func _run() -> void:
+	seed(3)
+	_one_ride()
+	_each_wagon()
+	_same_station()
+	_who_goes()
+	_no_train_for_them()
+	_far_away()
+	_around_things()
+	_over_a_road()
+	_in_a_hand()
+	_touched_at_the_platform()
+	_visited()
+	_only_at_the_platform()
+	_things_stay()
+	_full_platform()
+	_parked()
+	_restart()
+	_no_new_version()
+	_long_play()
+	check.finish(self, "Riders")
+
+## A ring with two stations, whose platforms lie outside.
+func _ring() -> Hands:
+	var hands := Hands.new()
+	hands.layout.put("station", UPPER, 0)
+	hands.layout.put("station", LOWER + Vector2i(2, 0), 2)
+	for corner in [["curve", 18, 0, 0], ["curve", 19, 11, 1], ["curve", 1, 12, 2], ["curve", 0, 1, 3]]:
+		hands.layout.put(corner[0], Vector2i(corner[1], corner[2]), corner[3])
+	for x in range(2, 18):
+		for y in [0, 12]:
+			hands.layout.put("straight", Vector2i(x, y), 0)
+	for y in range(2, 11):
+		for x in [0, 19]:
+			hands.layout.put("straight", Vector2i(x, y), 1)
+	check.same(hands.layout.loose_ends(), [], "the ring is closed")
+	return hands
+
+func _train(hands: Hands, at: Vector2, kinds: Array, goes := true) -> Trains.Train:
+	var like := Trains.Train.new()
+	like.wagons = kinds.size()
+	like.kinds.assign(kinds)
+	var train := hands.trains.landing(at, like)
+	train.color = hands.next_color()
+	hands.trains.add(train)
+	train.goes = goes
+	return train
+
+func _put(hands: Hands, kind: String, x: int, y: int) -> Layout.Walker:
+	return hands.layout.walkers[hands.layout.put(kind, Vector2i(x, y), 0)]
+
+func _step(hands: Hands, pointers := []) -> void:
+	hands.trains.advance(STEP)
+	hands.walkers.advance(STEP, pointers)
+	hands.visits.advance(STEP)
+	hands.riders.advance(STEP, hands.waiting())
+	hands.cars.advance(STEP, hands.waiting())
+
+func _riding(hands: Hands) -> Array:
+	var found := []
+	for train in hands.trains.all + hands.trains.loose:
+		found.append_array(train.loads.values().map(func(load): return load.kind))
+	found.sort()
+	return found
+
+func _walking(hands: Hands) -> Array:
+	var found := hands.layout.walkers.keys().map(func(id): return hands.layout.pieces[id].kind)
+	found.sort()
+	return found
+
+## Plays on until this is true and returns the seconds, or INF if it does not come.
+func _until(hands: Hands, is_so: Callable, seconds := 90.0, pointers := []) -> float:
+	for i in roundi(seconds / STEP):
+		if is_so.call():
+			return i * STEP
+		_step(hands, pointers)
+	return INF
+
+func _one_ride() -> void:
+	var hands := _ring()
+	var girl := _put(hands, "girl", 13, -3)
+	var train := _train(hands, Vector2(4, 12.5), [COACH, COACH])
+	var id: int = hands.layout.walkers.keys()[0]
+	check.yes(_until(hands, func(): return Vector2(UPPER).distance_to(girl.at) < 4 and girl.goal == girl.at and girl.rest > 0 and girl.at.distance_to(Vector2(13.5, -2.5)) > 1, 20) < 20, "a girl near a station goes to it")
+	check.yes(hands.layout.walkers.get(id) == girl, "and waits there")
+	check.yes(_until(hands, func(): return _riding(hands) == ["girl"]) < INF, "she gets on a train that stops")
+	check.yes(train.stops_for > 0 and train.served == hands.layout.owner_of(UPPER), "while it stands at her station")
+	check.same([_walking(hands), train.loads.values()[0].rides], [[], true], "and is not on the floor any more")
+	check.yes(_until(hands, func(): return train.stops_for == 0, 5) < 5 and train.goes, "the train drives on")
+	check.yes(_until(hands, func(): return _walking(hands) == ["girl"]) < INF, "she gets off")
+	check.yes(train.stops_for > 0 and train.served == hands.layout.owner_of(LOWER), "at the other station")
+	girl = hands.layout.walkers.values()[0]
+	check.yes(girl.at.distance_to(Vector2(LOWER) + Vector2(1.5, 0.5)) < 3.5 and _riding(hands).is_empty(), "and stands beside it")
+	_until(hands, func(): return false, 10)
+	check.yes(_walking(hands) == ["girl"], "she does not get on again at once")
+	check.yes(_until(hands, func(): return _riding(hands) == ["girl"], 120) < INF, "but later she rides again")
+
+func _each_wagon() -> void:
+	for kind in [COACH, Stock.SALON, FLAT]:
+		var hands := _ring()
+		_put(hands, "conductor", 12, -3)
+		_train(hands, Vector2(4, 12.5), [BOX, kind])
+		check.yes(_until(hands, func(): return _riding(hands) == ["conductor"]) < INF, "somebody rides on %s" % Stock.NAMES[kind])
+	for kind in [BOX, Stock.LOGS, Stock.TANKER, Stock.TENDER]:
+		var hands := _ring()
+		var he := _put(hands, "conductor", 12, -3)
+		_train(hands, Vector2(4, 12.5), [kind, kind])
+		_until(hands, func(): return _riding(hands) != [], 40)
+		check.same([_riding(hands), he.at.distance_to(Vector2(12.5, -2.5)) < 3], [[], true], "nobody rides on %s, or goes to the station for it" % Stock.NAMES[kind])
+
+func _same_station() -> void:
+	var hands := _ring()
+	hands.layout.take(hands.layout.owner_of(LOWER))
+	for x in 3:
+		hands.layout.put("straight", LOWER + Vector2i(x, 0), 0)
+	_put(hands, "girl", 12, -3)
+	_train(hands, Vector2(4, 12.5), [COACH])
+	check.yes(_until(hands, func(): return _riding(hands) == ["girl"]) < INF, "with only one station she rides too")
+	var rode := _until(hands, func(): return _walking(hands) == ["girl"])
+	check.yes(rode > 15 and rode < INF, "one round, found %.0f s" % rode)
+
+func _who_goes() -> void:
+	var hands := _ring()
+	for kind in ["farmer", "shepherd", "cow", "dog", "duck"]:
+		_put(hands, kind, 7 + 2 * ["farmer", "shepherd", "cow", "dog", "duck"].find(kind), -3)
+	_train(hands, Vector2(4, 12.5), [COACH, FLAT, COACH])
+	_until(hands, func(): return _riding(hands) != [], 150)
+	check.same(_riding(hands), [], "the farmer, the shepherd and animals never get on by themselves")
+
+func _no_train_for_them() -> void:
+	for kinds in [[], null]:
+		var hands := _ring()
+		var girl := _put(hands, "girl", 13, -4)
+		if kinds == null:
+			_train(hands, Vector2(4, 12.5), [COACH], false)
+		else:
+			_train(hands, Vector2(4, 12.5), kinds)
+		var far := 0.0
+		for i in roundi(40 / STEP):
+			_step(hands)
+			far = maxf(far, girl.at.distance_to(Vector2(13.5, -3.5)))
+		check.yes(far < 2.5, "with no train that could take her she stays where she is, %.1f" % far)
+
+func _far_away() -> void:
+	var hands := _ring()
+	var girl := _put(hands, "girl", 9, -14)
+	_train(hands, Vector2(4, 12.5), [COACH])
+	_until(hands, func(): return _riding(hands) != [], 60)
+	check.yes(girl.at.distance_to(Vector2(9.5, -13.5)) < 3, "someone far from every station stays there")
+
+func _around_things() -> void:
+	var hands := _ring()
+	for x in range(4, 15):
+		if x != 5:
+			hands.layout.put("fence", Vector2i(x, -4), 0)
+	_put(hands, "girl", 10, -6)
+	_train(hands, Vector2(4, 12.5), [COACH])
+	check.yes(_until(hands, func(): return _riding(hands) == ["girl"], 150) < INF, "she finds a way round a long fence")
+	hands = _ring()
+	for x in range(8, 13):
+		for y in range(-8, -3):
+			if x in [8, 12] or y in [-8, -4]:
+				hands.layout.put("fence", Vector2i(x, y), 0)
+	var girl := _put(hands, "girl", 10, -6)
+	_train(hands, Vector2(4, 12.5), [COACH])
+	_until(hands, func(): return _riding(hands) != [], 60)
+	check.yes(girl.at.distance_to(Vector2(10.5, -5.5)) < 1.5, "but not out of a closed one")
+
+func _over_a_road() -> void:
+	var hands := _ring()
+	Roads.draw(hands, [Vector2i(-2, -4), Vector2i(24, -4)])
+	for x in [2, 20]:
+		hands.layout.put("car", Vector2i(x, -4), 0)
+	_put(hands, "girl", 10, -6)
+	_train(hands, Vector2(4, 12.5), [COACH])
+	check.yes(_until(hands, func(): return _riding(hands) == ["girl"], 150) < INF, "she crosses a road")
+
+func _in_a_hand() -> void:
+	# A finger lies on him, and then it holds him.
+	var hands := _ring()
+	var he := _put(hands, "conductor", 12, -3)
+	var train := _train(hands, Vector2(4, 12.5), [COACH])
+	var at := he.at
+	hands.down(1, at, at, false)
+	_until(hands, func(): return _riding(hands) != [], 50, [at])
+	check.same([he.at, _riding(hands)], [at, []], "someone below a finger does not leave")
+	hands.hold(1, at)
+	check.same(hands.held.size(), 1, "the finger holds him")
+	hands.move(1, Vector2(UPPER) + Vector2(1.5, -2.5))
+	_until(hands, func(): return _riding(hands) != [], 50)
+	check.same([hands.held.size(), _riding(hands)], [1, []], "nor does one in a hand")
+	hands.up(1, Vector2(UPPER) + Vector2(1.5, -2.5))
+	check.yes(_until(hands, func(): return _riding(hands) == ["conductor"]) < INF and train.goes, "once he is down he rides")
+
+func _touched_at_the_platform() -> void:
+	var hands := _ring()
+	_put(hands, "conductor", 12, -3)
+	var train := _train(hands, Vector2(4, 12.5), [COACH])
+	_until(hands, func(): return train.stops_for > 0 and train.served == hands.layout.owner_of(UPPER))
+	var he: Layout.Walker = hands.layout.walkers.values()[0]
+	hands.down(1, he.at, he.at, false)
+	var got_on := _until(hands, func(): return _riding(hands) != [], 4)
+	check.same(got_on, INF, "someone who waits below a finger does not get on")
+
+func _visited() -> void:
+	var hands := _ring()
+	var he := _put(hands, "conductor", 11, -4)
+	_put(hands, "shepherd", 13, -4)
+	_train(hands, Vector2(4, 12.5), [COACH])
+	var visits := 0
+	var left := 0
+	var was_visited := false
+	for i in roundi(240 / STEP):
+		var is_visited: bool = hands.visits.partner != null and hands.visits._state != hands.visits.STROLLS
+		var partner: Layout.Walker = hands.visits.partner
+		var at := partner.at if is_visited else Vector2.ZERO
+		_step(hands)
+		if is_visited and hands.visits.partner == partner:
+			left += int(partner.at != at or partner not in hands.layout.walkers.values())
+		visits += int(is_visited and not was_visited)
+		was_visited = is_visited
+		if he not in hands.layout.walkers.values() and hands.layout.walkers.size() == 2:
+			he = hands.layout.walkers.values()[1]
+	check.yes(visits >= 1, "the shepherd visits him, found %d" % visits)
+	check.same(left, 0, "and meanwhile he never leaves")
+	hands = _ring()
+	_put(hands, "conductor", 12, -3)
+	var train := _train(hands, Vector2(4, 12.5), [COACH])
+	_until(hands, func(): return train.stops_for > 0 and train.served == hands.layout.owner_of(UPPER))
+	hands.visits.partner = hands.layout.walkers.values()[0]
+	check.same(_until(hands, func(): return _riding(hands) != [], 50), INF, "nor does he get on a train while she visits him")
+	hands.visits.partner = null
+	check.yes(_until(hands, func(): return _riding(hands) != []) < INF, "only after it")
+
+func _only_at_the_platform() -> void:
+	var hands := _ring()
+	for i in 5:
+		_put(hands, "girl", 7 + i * 2, -3)
+	var train := _train(hands, Vector2(4, 12.5), range(8).map(func(_i): return COACH))
+	var wrong := 0
+	var got_on := 0
+	var before := {}
+	for i in roundi(120 / STEP):
+		before = train.loads.duplicate()
+		var was_on_floor := hands.layout.walkers.size()
+		_step(hands)
+		for car in train.loads:
+			if not before.has(car):
+				got_on += 1
+				wrong += int(not _is_at_platform(hands, train, car))
+		for car in before:
+			if not train.loads.has(car):
+				wrong += int(not _is_at_platform(hands, train, car) or hands.layout.walkers.size() != was_on_floor + before.size() - train.loads.size())
+	check.yes(got_on >= 2, "people get on a long train, found %d" % got_on)
+	check.same(wrong, 0, "and off it, only at wagons at the platform")
+
+func _is_at_platform(hands: Hands, train: Trains.Train, car: int) -> bool:
+	var at := hands.trains.cars(train)[car].origin
+	return [UPPER, LOWER].any(func(station): return Rect2(Vector2(station), Vector2(3, 1)).has_point(at))
+
+func _things_stay() -> void:
+	var hands := _ring()
+	var train := _train(hands, Vector2(4, 12.5), [FLAT, FLAT])
+	hands.trains.put_on(train, 1, {"kind": "girl"})
+	hands.trains.put_on(train, 2, {"kind": "cow"})
+	_until(hands, func(): return _riding(hands).size() < 2, 120)
+	check.same(_riding(hands), ["cow", "girl"], "what a finger puts on a wagon stays there until a finger takes it off")
+
+func _full_platform() -> void:
+	var hands := _ring()
+	hands.layout.take(hands.layout.owner_of(UPPER))
+	for x in 3:
+		hands.layout.put("straight", UPPER + Vector2i(x, 0), 0)
+	for x in range(LOWER.x - 3, LOWER.x + 6):
+		for y in range(LOWER.y - 4, LOWER.y + 6):
+			hands.layout.put("bush", Vector2i(x, y), 0)
+	var train := _train(hands, Vector2(4, 0.5), [COACH])
+	hands.trains.put_on(train, 1, {"kind": "girl", "rides": true})
+	_until(hands, func(): return _riding(hands).is_empty(), 90)
+	check.same([_riding(hands), train.goes], [["girl"], true], "where no room is free she stays on, and the train drives on")
+	hands.layout.take(hands.layout.owner_of(LOWER + Vector2i(1, -1)))
+	check.yes(_until(hands, func(): return _walking(hands) == ["girl"]) < INF, "and gets off where there is some again")
+
+func _parked() -> void:
+	var hands := _ring()
+	_put(hands, "girl", 12, -3)
+	_train(hands, Vector2(UPPER) + Vector2(1.5, 0.5), [COACH], false)
+	_train(hands, Vector2(4, 12.5), [BOX])
+	_until(hands, func(): return _riding(hands) != [], 40)
+	check.same(_riding(hands), [], "nobody gets on a train that is parked")
+
+func _restart() -> void:
+	var hands := _ring()
+	_put(hands, "girl", 12, -3)
+	_train(hands, Vector2(4, 12.5), [COACH, FLAT])
+	_until(hands, func(): return _riding(hands) == ["girl"])
+	hands = Saved.from_text(Saved.to_text(hands))
+	check.same([_riding(hands), _walking(hands)], [["girl"], []], "who rides still does after a restart")
+	hands.trains.all[0].goes = true
+	check.yes(_until(hands, func(): return _walking(hands) == ["girl"]) < INF, "and gets off at a station then")
+
+## Each new version of the table costs a frame.
+func _no_new_version() -> void:
+	var hands := _ring()
+	_put(hands, "girl", 12, -3)
+	_train(hands, Vector2(4, 12.5), [COACH])
+	var version := hands.layout.version
+	var changes := 0
+	var was := []
+	for i in roundi(150 / STEP):
+		_step(hands)
+		changes += int(_riding(hands) != was)
+		was = _riding(hands)
+	check.yes(changes >= 2, "she gets on and off")
+	check.same(hands.layout.version, version, "and the track is not drawn again for her")
+
+func _long_play() -> void:
+	for table in 6:
+		seed(table)
+		var hands := _ring()
+		hands.trains.let_crash(table % 2 == 1)
+		for i in 9:
+			_put(hands, ["girl", "conductor", "girl", "farmer", "girl", "cow", "conductor", "duck", "girl"][i], 4 + i % 5 * 3, [-3, 4, 8, 15][i % 4])
+		_put(hands, "shepherd", 9, -5)
+		var wanted := _walking(hands)
+		_train(hands, Vector2(4, 12.5), [COACH, FLAT, COACH])
+		if table % 2 == 0:
+			_train(hands, Vector2(12, 0.5), [FLAT, COACH]).pace = 3
+		var rides := 0
+		var was := []
+		var wrong := 0
+		for i in roundi(400 / STEP):
+			_step(hands)
+			if i % 3000 == 2999 and hands.trains.all:
+				hands.trains.change_wagon(hands.trains.all.pick_random())
+			if i == 9000 and table == 3 and hands.trains.all:
+				hands.trains.free_piece(hands.trains.all[0].track[0].x)
+			var now := _riding(hands)
+			rides += int(now.size() > was.size())
+			was = now
+			var here := _walking(hands) + now
+			here.sort()
+			wrong += int(here != wanted)
+			for id in hands.layout.walkers:
+				var it: Layout.Walker = hands.layout.walkers[id]
+				wrong += int(not hands.layout.is_open(hands.layout.pieces[id].kind, it.at))
+		check.same(wrong, 0, "in long play everyone is there once and stands in nothing")
+		check.yes(rides >= 4, "and people ride, found %d" % rides)
