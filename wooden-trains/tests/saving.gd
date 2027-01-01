@@ -30,6 +30,7 @@ func _init() -> void:
 	_table_before_the_roads()
 	_table_before_the_loads()
 	_table_before_the_small_toys()
+	_table_before_the_cabooses()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -309,6 +310,26 @@ func _table_before_the_loads() -> void:
 	# A boat comes after the water on which it floats.
 	again.pieces.sort_custom(func(one, other): return one.id < other.id)
 	check.same([again.pieces, again.trains], [written.pieces, written.trains], "and all is saved as it was")
+
+## Written by the last game with four engines and seven wagons, with every one of those, and things that ride.
+func _table_before_the_cabooses() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/table-1ec1f6d.json")
+	var hands := _read(text)
+	var names := func(train): return range(train.wagons + 1).map(func(car): return Trains.Stock.NAMES[train.kind(car)])
+	check.same((hands.trains.all + hands.trains.loose).map(names), [["steam", "box", "flat"], ["diesel", "coach", "coach"],
+		["tank_engine", "box", "coach", "logs", "tanker", "tender", "salon", "flat"], ["express", "tender", "salon", "salon"], ["diesel", "coach", "salon", "flat"]], "the trains of a table of 1ec1f6d have their engines and wagons")
+	check.same(hands.trains.all.map(func(train): return train.loads), [{2: {"kind": "cow", "rides": false}}, {1: {"kind": "conductor", "rides": true}},
+		{2: {"kind": "boy", "rides": true}, 6: {"kind": "farmer", "rides": false}, 7: {"kind": "car", "rides": false}}, {2: {"kind": "grandmother", "rides": true}}], "with all that rides on them")
+	var written: Dictionary = JSON.parse_string(text)
+	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	# Turning degrees into an angle and back changes the last digits.
+	for piece in written.pieces + again.pieces:
+		if piece.has("heading"):
+			piece.heading = snappedf(piece.heading, 0.001)
+	for train in written.trains + again.trains:
+		for stand in train.get("loose", []):
+			stand[2] = snappedf(stand[2], 0.001)
+	check.same(again, written, "and all is saved as it was")
 
 ## Written by the last game without roads, with all its kinds in every turn and way, and toy cars beside its road crossings.
 func _table_before_the_roads() -> void:
