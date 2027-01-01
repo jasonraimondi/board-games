@@ -397,11 +397,13 @@ func loaded_at(at: Vector2, train: Train) -> Vector2i:
 	var ups := heights(train)
 	var away := func(car: int) -> float: return (at + Layout.lean * (ups[car].x + ups[car].y) / 2).distance_to(places[car].origin)
 	var nearest: int = range(places.size()).reduce(func(car, other): return other if away.call(other) < away.call(car) else car)
-	var loaded := train.places_on(nearest)
-	if loaded.is_empty() or not Stock.is_open(train.kind(nearest)):
-		return Vector2i.ZERO
-	var along := (places[nearest].affine_inverse() * (at + Layout.lean * (ups[nearest].x + ups[nearest].y) / 2)).x
-	return loaded.reduce(func(best, other): return other if absf(Stock.seat(train.kind(nearest), other.y) - along) < absf(Stock.seat(train.kind(nearest), best.y) - along) else best)
+	var beside := func(place: Vector2i) -> float:
+		var below := ups[place.x]
+		var person := Vector2(Stock.seat(train.kind(place.x), place.y), Stock.Bodies.SITTER_FACE).rotated(atan2(below.x - below.y, 2 * AXLE))
+		return (at + Layout.lean * ((below.x + below.y) / 2 + person.y - Shapes.CAR_MIDDLE)).distance_to(places[place.x] * Vector2(person.x, 0))
+	# On the ramp of a bridge, someone can be seen before the next car.
+	var near := train.loads.keys().filter(func(place): return Stock.is_open(train.kind(place.x)) and (place.x == nearest or beside.call(place) < Feel.REACH_SEAT))
+	return near.reduce(func(best, other): return other if beside.call(other) < beside.call(best) else best) if near else Vector2i.ZERO
 
 ## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there. A train that
 ## falls from a bridge onto another one goes back into its drawer.

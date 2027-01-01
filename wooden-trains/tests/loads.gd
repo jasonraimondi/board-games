@@ -58,6 +58,8 @@ func _run() -> void:
 	_files()
 	_bad_files()
 	_with_fingers()
+	_who_is_seen("on the floor", "straight")
+	_who_is_seen("on bridges", "bridge")
 	check.finish(self, "Loads")
 
 ## Ten cells of track along x in row 0.
@@ -727,5 +729,81 @@ func _with_fingers() -> void:
 		hopped = hopped or train.loads[Vector2i(2, 0)].get("jumps", 0.0) > 0
 	check.yes(main.view.camera.middle != before and main.view.camera.middle.distance_to(_wagon(main.hands, train, 2)) < 1, "the view goes to the shepherd on a wagon")
 	check.yes(hopped, "and she hops")
+	main.free()
+	DirAccess.remove_absolute(Saved.path)
+
+## The person who hides all others at this place, as the camera looks at it.
+func _who_is_before(train: Trains.Train, at: Vector3) -> String:
+	var eye: Vector3 = main.view.camera.basis.z
+	var nearest := -INF
+	var found := ""
+	for place in train.loads:
+		var kind: String = train.loads[place].kind
+		var pose: Transform3D = main.view._load_pose(main.view._cars_shown[place.x], train, place)
+		var body: TriangleMesh = main.view._seated[kind].multimesh.mesh.generate_triangle_mesh()
+		var hit := body.intersect_ray(pose.affine_inverse() * (at + eye * 9), pose.basis.inverse() * -eye)
+		if hit and (pose * hit.position).dot(eye) > nearest:
+			nearest = (pose * hit.position).dot(eye)
+			found = kind
+	return found
+
+## A train goes round a ring with four curves, past the same piece in the middle of each side. A finger on anybody takes that one, where
+## the tilted camera shows that one: near the feet, in the middle and on the face.
+func _who_is_seen(where: String, in_sides: String) -> void:
+	root.size = Vector2i(1920, 1080)
+	DirAccess.remove_absolute(Saved.path)
+	board.bound = true
+	_open()
+	var hands: Hands = main.hands
+	for corner in [["curve", 9, 0, 0], ["curve", 10, 9, 1], ["curve", 1, 10, 2], ["curve", 0, 1, 3]]:
+		hands.layout.put(corner[0], Vector2i(corner[1], corner[2]), corner[3])
+	for side in [0, 10]:
+		hands.layout.put(in_sides, Vector2i(3, side), 0)
+		hands.layout.put(in_sides, Vector2i(side, 3), 1)
+		for i in range(2, 9):
+			hands.layout.put("straight", Vector2i(i, side), 0)
+			hands.layout.put("straight", Vector2i(side, i), 1)
+	check.same(hands.layout.loose_ends(), [], "the ring is closed")
+	var people := ["girl", "farmer", "boy", "conductor", "grandmother", "traveler", "grandfather", "red_haired_girl"]
+	var train := _train(hands, Vector2(5, 0.5), [Stock.OPEN_WAGON, Stock.OPEN_WAGON, Stock.OPEN_WAGON])
+	for i in people.size():
+		hands.trains.put_on(train, Vector2i(1 + i / 3, i % 3), {"kind": people[i]})
+	var loads := train.loads.duplicate()
+	var tried := {}
+	var wrong := []
+	for stop in 60:
+		train.goes = true
+		while train.gone < stop * 0.62:
+			hands.trains.advance(STEP)
+		train.goes = false
+		train.speed = 0
+		for place in loads:
+			var car := hands.trains.cars(train)[place.x]
+			var heads := posmod(roundi(car.get_rotation() / (PI / 4)), 8)
+			main.view.camera.look_at_floor(car.origin, 104)
+			for part in [0.25, 0.5, 0.75]:
+				_frame()
+				var body: AABB = main.view._seated[loads[place].kind].multimesh.mesh.get_aabb()
+				var at: Vector3 = main.view._load_pose(main.view._cars_shown[place.x], train, place) * Vector3(0, body.end.y * part, 0)
+				if _who_is_before(train, at) != loads[place].kind:
+					continue
+				var on_screen := _seen(Vector2(at.x, at.z), at.y)
+				_touch(BEGAN, 1, on_screen)
+				clock += 200
+				_touch(MOVED, 1, on_screen + Vector2(0, 90))
+				var taken := "/".join(hands.held.values().map(func(it): return it.piece.kind) + hands.carried.keys().map(func(_finger): return "the train"))
+				tried[[loads[place].kind, heads, part]] = true
+				if taken != loads[place].kind:
+					wrong.append("%s for %s at %s, %.2f of the height, heading %d" % [taken if taken else "nobody", loads[place].kind, place, part, roundi(rad_to_deg(car.get_rotation()))])
+				for finger in hands.held.keys():
+					hands.put_away(finger)
+				if hands.carried:
+					hands.carried.clear()
+					hands.trains.add(train)
+				_touch(ENDED, 1, on_screen)
+				train.loads = loads.duplicate()
+	check.same(tried.keys().filter(func(it): return it[2] > 0.25).size(), 128, "%s: all eight people are touched in the middle and on the face, on a train that heads to each side and round each curve" % where)
+	check.yes(tried.size() > 180, "%s: and nearly all near the feet, where a taller one does not hide them, found %d" % [where, tried.size()])
+	check.same([wrong.size(), wrong.slice(0, 5)], [0, []], "%s: a finger takes the person whom it touches" % where)
 	main.free()
 	DirAccess.remove_absolute(Saved.path)

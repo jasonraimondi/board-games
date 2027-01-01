@@ -51,6 +51,8 @@ const REACH_TRACK := 1.25
 const REACH_TRAIN := 0.6
 ## And from the middle of a flat wagon to a finger that drops a thing onto it.
 const REACH_WAGON := 0.55
+## A finger this near to someone in a seat takes that one, also where another car is nearer. It is half the way to the next seat.
+const REACH_SEAT := 0.085
 const CRUISE := 2.0
 ## By step of the lever in the menu of a train: stop, slow, normal and fast.
 const SPEEDS := [0.0, 1.0, CRUISE, 3.5]

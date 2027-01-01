@@ -38,6 +38,8 @@ const DECK := 0.279
 const CUSHION := 0.344
 ## The size of its people.
 const SITTER := 0.48
+## How high the face of someone in a seat is.
+const SITTER_FACE := 0.505
 ## The middle of its doors along it, and how wide they are.
 const DOOR := -0.245
 const DOOR_WIDE := 0.16
