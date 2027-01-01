@@ -50,6 +50,8 @@ func _run() -> void:
 	_things_stay()
 	_through_the_door()
 	_door_times()
+	_too_late()
+	_place_is_taken()
 	_three_off_three_on()
 	_one_too_many()
 	_who_leaves()
@@ -479,6 +481,37 @@ func _door_times() -> void:
 	check.same([train.loads[Vector2i(1, 0)].walks, train.doors.size()], [0.0, 1], "soon she sits")
 	var shut := _until(hands, func(): return train.doors.is_empty(), 3)
 	check.yes(shut > 0.7 and shut < 0.95 and train.stops_for > 1, "and 0.6 s later the door shuts, found %.2f" % shut)
+
+## To hop, to walk to the seat and to shut the door takes 0.95 s. The first one begins 0.35 s after the train has stopped.
+func _too_late() -> void:
+	for it in [[1.2, false], [1.5, true]]:
+		var waiting := _three_wait([Stock.OPEN_WAGON])
+		var hands: Hands = waiting[0]
+		var train: Trains.Train = waiting[1]
+		_until(hands, func(): return train.stops_for > 0 and train.served == hands.layout.owner_of(UPPER))
+		train.stops_for = it[0]
+		_until(hands, func(): return train.stops_for == 0)
+		check.same(train.loads.size() > 0, it[1], "whether someone gets on in a stop of %.1f s" % it[0])
+		hands = _ring()
+		train = _train(hands, Vector2(4, 12.5), [Stock.OPEN_WAGON])
+		hands.trains.put_on(train, Vector2i(1, 0), {"kind": "girl", "rides": true})
+		_until(hands, func(): return train.stops_for > 0)
+		train.stops_for = it[0]
+		var has_left := _until(hands, func(): return train.loads.is_empty() or train.loads[Vector2i(1, 0)].has("leaves"), it[0]) < INF
+		check.same(has_left, it[1], "whether someone goes to the door in a stop of %.1f s" % it[0])
+
+func _place_is_taken() -> void:
+	var hands := _ring()
+	var train := _train(hands, Vector2(4, 12.5), [Stock.OPEN_WAGON])
+	var girl := {"kind": "girl", "rides": true}
+	hands.trains.put_on(train, Vector2i(1, 0), girl)
+	check.yes(_until(hands, func(): return girl.has("leaves") and girl.get("walks", 0.0) > 0.1) < INF, "a girl walks to the door")
+	var taken := Vector2i(girl.leaves.floor())
+	hands.layout.put("bush", taken, 0)
+	_step(hands)
+	check.same([girl.has("leaves"), _riding(hands)], [false, ["girl"]], "and turns back when a bush is put where she wanted to go")
+	check.yes(_until(hands, func(): return _walking(hands) == ["girl"]) < INF, "she gets off")
+	check.yes(Vector2i(hands.layout.walkers.values()[0].at.floor()) != taken, "at another place")
 
 func _three_off_three_on() -> void:
 	var it := _three_wait([Stock.OPEN_WAGON])

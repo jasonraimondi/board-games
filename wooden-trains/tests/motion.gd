@@ -28,6 +28,8 @@ func _init() -> void:
 
 func _run() -> void:
 	_every_kind()
+	_wheels_of_the_truck()
+	_seated_heads()
 	_numbers()
 	_smoke_from_engines()
 	_smoke_in_a_tunnel()
@@ -68,6 +70,26 @@ func _every_kind() -> void:
 	for kind in ["cow", "horse", "pig", "sheep", "dog", "shepherd"]:
 		check.yes([Shapes.NOD, Shapes.LEG, Shapes.OTHER_LEG].all(func(motion): return motion in _motions(kind)), "a %s moves its head and its legs" % kind)
 	check.same([_motions("drawbridge").has(Shapes.LAMP), _motions("banks 1").has(Shapes.LAMP)], [false, true], "the lamps of a drawbridge blink only while it is open")
+
+## The points about which the parts with this motion turn.
+func _centers(mesh: ArrayMesh, motion: int) -> Array:
+	var custom: PackedFloat32Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+	var found := {}
+	for i in range(0, custom.size(), 4):
+		if int(custom[i]) == motion:
+			found[Vector3(custom[i + 1], custom[i + 2], custom[i + 3]).snappedf(0.001)] = true
+	var centers := found.keys()
+	centers.sort()
+	return centers
+
+func _wheels_of_the_truck() -> void:
+	var wanted := [Vector3(-0.27, 0.105, -0.18), Vector3(-0.27, 0.105, 0.18), Vector3(0.29, 0.105, -0.18), Vector3(0.29, 0.105, 0.18)]
+	check.same(_centers(Shapes.piece("truck"), Shapes.WHEEL), wanted.map(func(center): return center.snappedf(0.001)), "the four wheels of a truck turn, each about its middle")
+
+func _seated_heads() -> void:
+	for kind in ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]:
+		var centers := _centers(Shapes.seated(kind), Shapes.HEAD)
+		check.yes(centers.size() == 1 and absf(centers[0].y - 0.335) < 0.002, "the head of a %s who sits turns just above the short body, found %s" % [kind, centers])
 
 ## The shader has its own copy of the numbers.
 func _numbers() -> void:

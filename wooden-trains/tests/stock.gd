@@ -32,7 +32,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://stock-test.json"
-	for test in [_tap_in_drawer, _tap_is_no_drag, _drag_is_no_tap, _both_sides, _red_comes_last, _no_more_trains, _usual_wagons, _wagons_of_the_smoke_stack, _change_wagons, _in_hand_and_loose, _after_restart]:
+	for test in [_tap_in_drawer, _tap_is_no_drag, _drag_is_no_tap, _both_sides, _red_comes_last, _no_more_trains, _usual_wagons, _wagons_of_the_smoke_stack, _change_wagons, _open_door, _on_the_way_to_a_seat, _in_hand_and_loose, _after_restart]:
 		_open()
 		test.call()
 		main.free()
@@ -270,6 +270,29 @@ func _change_wagons() -> void:
 	check.same([_kinds(train), main.hands.layout.pieces.size()], [before, 64], "a finger that slides off the button changes nothing")
 
 ## Gives a train at this place a wagon of every kind, and one caboose.
+func _open_door() -> void:
+	var train := _bring(Stock.WESTERN, Vector2(9, 1.5))
+	for side in [-1, 1]:
+		train.doors = {Vector2i(2, side): {"open": 1.0, "stays": 1.0}}
+		main.view.present(main.hands, true)
+		var wagon: Transform3D = main.view._cars_shown[2]
+		# From the middle of the track to the end of each door, which is 0.16 wide.
+		var ends: Array = main.view._doors_shown.map(func(door): return snappedf((wagon.affine_inverse() * door * Vector3(0.16, 0.345, 0)).z, 0.01))
+		check.same(ends, [-0.28, 0.15] if side < 0 else [-0.15, 0.28], "the door on side %d opens to the outside, and the other one is shut" % side)
+
+## She is drawn standing until she sits.
+func _on_the_way_to_a_seat() -> void:
+	var train := _bring(Stock.WESTERN, Vector2(9, 1.5))
+	var girl := {"kind": "girl", "from": Vector2(9, 3)}
+	main.hands.trains.put_on(train, Vector2i(2, 0), girl)
+	for it in [[0.3, -0.245, [1, 0]], [0.15, 0.0125, [1, 0]], [0.0, 0.274, [0, 1]]]:
+		girl.walks = it[0]
+		main.view.present(main.hands, true)
+		var wagon: Transform3D = main.view._cars_shown[2]
+		var at: Vector3 = wagon.affine_inverse() * main.view._load_pose(wagon, train, Vector2i(2, 0)).origin
+		check.yes(absf(at.x - it[1]) < 0.002, "%.2f s before she sits, she is %.3f before the middle of the wagon, found %.3f" % [it[0], it[1], at.x])
+		check.same([main.view._loads, main.view._seated].map(func(shapes): return shapes.girl.multimesh.visible_instance_count), it[2], "and stands or sits")
+
 func _mixed(at: Vector2) -> Trains.Train:
 	var train := _bring(Stock.EXPRESS, at)
 	var kinds := range(Stock.ENGINES, Stock.FIRST_CABOOSE) + [Stock.BALCONY]
