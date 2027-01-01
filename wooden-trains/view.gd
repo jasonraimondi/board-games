@@ -109,9 +109,9 @@ var _shown := []
 var _lying_shown := {}
 ## By kind, the poses of the animals and people that were drawn last.
 var _walkers_shown := {}
-## The cars on roads.
-var _drivers: MultiMeshInstance3D
-var _drivers_shown := []
+## By kind, the cars on roads.
+var _drivers := {}
+var _drivers_shown := {}
 var _boats: MultiMeshInstance3D
 var _wakes: MultiMeshInstance3D
 var _boats_shown := []
@@ -175,7 +175,8 @@ func _ready() -> void:
 		_loads[kind] = _many(_track[kind].multimesh.mesh, _alive, 16, STANDING, true)
 	for kind in Scenery.PEOPLE:
 		_riders[kind] = _many(Shapes.head(kind), _alive, 16, STANDING, true)
-	_drivers = _many(Shapes.piece("car"), _alive, 16, STANDING, true)
+	for kind in Scenery.DRIVERS:
+		_drivers[kind] = _many(Shapes.piece(kind), _alive, 16, STANDING, true)
 	_boats = _many(Shapes.piece("boat"), _alive, 16, STANDING)
 	_wakes = _many(Shapes.wake(), _alive, 16, STANDING)
 	_wakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -356,7 +357,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + [_drivers, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _drivers.values() + [_boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -586,12 +587,18 @@ func _show_walkers(hands: Hands) -> void:
 			_set_extras(_track[kind], steps.get(kind, []))
 
 func _show_drivers(hands: Hands) -> void:
-	var ids := hands.layout.cars.keys().filter(func(id): return not hands.fading.has(id))
-	var now := ids.map(func(id): return driver_pose(hands.layout, hands.layout.cars[id].place()))
-	if now != _drivers_shown:
-		_drivers_shown = now
-		_set_poses({"car": _drivers}, {"car": now})
-		_set_extras(_drivers, ids.map(func(id): return _wheel_angle(hands.layout.cars[id].gone, Scenery.CAR_WHEEL * Lanes.SCALE)))
+	var poses := {}
+	var angles := {}
+	for id in hands.layout.cars:
+		if not hands.fading.has(id):
+			var kind: String = hands.layout.pieces[id].kind
+			poses.get_or_add(kind, []).append(driver_pose(hands.layout, hands.layout.cars[id].place()))
+			angles.get_or_add(kind, []).append(_wheel_angle(hands.layout.cars[id].gone, Scenery.ROAD_WHEELS[kind] * Lanes.SCALE))
+	if poses != _drivers_shown:
+		_drivers_shown = poses
+		_set_poses(_drivers, poses)
+		for kind in angles:
+			_set_extras(_drivers[kind], angles[kind])
 
 func _show_boats(hands: Hands) -> void:
 	var ids := hands.layout.boats.keys().filter(func(id): return not hands.fading.has(id))
@@ -752,7 +759,7 @@ func _show_held(hands: Hands) -> void:
 			places.append(["bush", Vector2i.ZERO, 0, _pose(on, (below.x + below.y) / 2) * size])
 		if place:
 			places.append([place.kind, place.cell, place.turn])
-			if place.kind == "car" and hands.layout.street_at(place.cell):
+			if place.kind in Scenery.DRIVERS and hands.layout.street_at(place.cell):
 				places.back().append(driver_pose(hands.layout, hands.layout.spot_on_road(place.cell, place.turn)))
 	for id in hands.fading:
 		if hands.layout.pieces.has(id):

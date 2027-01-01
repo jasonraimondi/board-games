@@ -64,7 +64,7 @@ func _put(kind: String, x: int, y: int, turn := 0) -> void:
 
 ## A car that drives this way, this far along its cell.
 func _drive(x: int, y: int, to: int, along := 0.5) -> void:
-	main.hands.layout.lay_on_road(main.hands.layout._last_id + 1, Vector2i(x, y), Vector2i(Lanes.opposite(to), to), along)
+	main.hands.layout.lay_on_road(main.hands.layout._last_id + 1, "car", Vector2i(x, y), Vector2i(Lanes.opposite(to), to), along)
 
 func _train(at: Vector2) -> void:
 	var train: RefCounted = main.hands.trains.landing(at)

@@ -39,7 +39,7 @@ func _init() -> void:
 	_fingers()
 	_bad_files()
 	var seen := {}
-	for start in [23, 25]:
+	for start in [23, 26]:
 		_people(start, seen)
 	check.yes(KINDS.all(func(kind): return seen.get(kind, 0) > 100) and seen.crossing > 100 and seen.loose > 100, "with every kind")
 	_saved_tables()

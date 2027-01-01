@@ -67,6 +67,7 @@ const ALL := {
 	"bush": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.45, 0.7)},
 	"fence": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.45, 0.5)},
 	"car": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
+	"truck": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
 	"boat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.5, 0.4)},
 	"windmill": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 1.5, 0.8)},
 	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
@@ -81,7 +82,10 @@ const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog":
 const PEOPLE := ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]
 ## Of a windmill. They turn, so a windmill on the table is drawn as these.
 const PARTS := ["tower", "sails"]
-const CAR_WHEEL := 0.1
+## These drive on a road, and stand in a cell beside it. The traffic gives each the room of a car.
+const DRIVERS := ["car", "truck"]
+## Of a driver, the radius of its wheels.
+const ROAD_WHEELS := {"car": 0.1, "truck": 0.105}
 ## Where the hind legs of the shepherd meet her body, about which it leans.
 const HIP := Vector3(-0.2, 0.31, 0)
 const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog", "shepherd"]
@@ -152,6 +156,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_fence(shape)
 		"car":
 			_car(shape)
+		"truck":
+			_truck(shape)
 		"boat":
 			_boat(shape)
 		"windmill":
@@ -424,7 +430,7 @@ static func _car(shape: RefCounted) -> void:
 	shape._coat = shape.PAINT
 	for x in [-0.25, 0.25]:
 		for side in [-1, 1]:
-			var place := Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(x, CAR_WHEEL, side * 0.2))
+			var place := Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(x, ROAD_WHEELS.car, side * 0.2))
 			shape._moves(shape.WHEEL, place.origin)
 			shape._turned([Vector2(0.04, 0.03), Vector2(0.085, 0.03), Vector2(0.1, 0.015), Vector2(0.1, -0.03)] as Array[Vector2], place, BLACK, 14)
 			shape._turned([Vector2(0, 0.036), Vector2(0.03, 0.036), Vector2(0.045, 0.028)] as Array[Vector2], place, WHITE, 10)
@@ -433,6 +439,55 @@ static func _car(shape: RefCounted) -> void:
 	_pair(shape, Vector3(0.41, 0.22, 0.13), Vector3(0.03, 0.04, 0.04), STRAW, 8)
 	_pair(shape, Vector3(-0.41, 0.22, 0.14), Vector3(0.02, 0.03, 0.03), RED, 8)
 	shape._pennant(Vector3(-0.29, 0.27, -0.1), 0.29, 0.13, -1, RED)
+
+## A lorry with a bonnet, and barrels and a crate on its bed.
+static func _truck(shape: RefCounted) -> void:
+	const PAINTED := Color("f5bd1f")
+	const BOARDS := Color("bf332d")
+	const IRON := Color("4a4d55")
+	const BARREL := Color("2f66b0")
+	const HOOP := Color("f2d27a")
+	const LAMP := Color("ffd774")
+	const BATTEN := Color("8a4a26")
+	shape._moves(shape.ROCK, Vector3(0, 0.1, 0))
+	shape._box(Vector3(0, 0.15, 0), Vector3(0.84, 0.07, 0.28), IRON, 0.015)
+	shape._box(Vector3(0.425, 0.25, 0), Vector3(0.012, 0.11, 0.17), shape.STEEL, 0.004)
+	for z in [-0.045, 0.0, 0.045]:
+		shape._box(Vector3(0.43, 0.25, z), Vector3(0.01, 0.09, 0.014), IRON, 0)
+	shape._box(Vector3(0.43, 0.13, 0), Vector3(0.03, 0.05, 0.42), shape.STEEL, 0.012)
+	_pair(shape, Vector3(0.42, 0.265, 0.165), Vector3(0.022, 0.036, 0.036), LAMP)
+	shape._box(Vector3(0.226, 0.42, 0), Vector3(0.006, 0.12, 0.32), GLASS, 0.002)
+	for side in [-1, 1]:
+		shape._box(Vector3(0.125, 0.42, side * 0.2), Vector3(0.13, 0.12, 0.006), GLASS, 0)
+	shape._box(Vector3(0.12, 0.515, 0), Vector3(0.23, 0.04, 0.4), WHITE, 0.018)
+	for x in [-0.398, -0.232]:
+		shape._box(Vector3(x, 0.432, 0), Vector3(0.026, 0.012, 0.35), BATTEN, 0)
+		for side in [-1, 1]:
+			shape._box(Vector3(x, 0.335, side * 0.172), Vector3(0.026, 0.19, 0.012), BATTEN, 0)
+	for z in [-0.1, 0.1]:
+		var place := Transform3D(Basis.IDENTITY, Vector3(-0.115, 0, z))
+		shape._turned([Vector2(0, 0.435), Vector2(0.066, 0.435), Vector2(0.07, 0.43), Vector2(0.08, 0.34), Vector2(0.07, 0.24)] as Array[Vector2], place, BARREL, 16)
+		for y in [0.395, 0.29]:
+			shape._turned([Vector2(0.074, y + 0.014), Vector2(0.082, y + 0.01), Vector2(0.083, y - 0.01), Vector2(0.076, y - 0.014)] as Array[Vector2], place, HOOP, 16)
+	shape._coat = shape.WORN
+	shape._box(Vector3(0.315, 0.255, 0), Vector3(0.22, 0.17, 0.27), PAINTED, 0.035)
+	for side in [-1, 1]:
+		shape._box(Vector3(0.3, 0.225, side * 0.175), Vector3(0.25, 0.05, 0.1), PAINTED.darkened(0.12), 0.02)
+	shape._box(Vector3(0.12, 0.33, 0), Vector3(0.21, 0.35, 0.4), PAINTED, 0.03)
+	for side in [-1, 1]:
+		shape._box(Vector3(-0.215, 0.295, side * 0.205), Vector3(0.45, 0.12, 0.028), BOARDS, 0.01)
+	for x in [-0.428, -0.004]:
+		shape._box(Vector3(x, 0.295, 0), Vector3(0.028, 0.12, 0.43), BOARDS, 0.01)
+	shape._coat = shape.BARE
+	shape._box(Vector3(-0.215, 0.215, 0), Vector3(0.45, 0.05, 0.44), shape.WOOD, 0.012)
+	shape._box(Vector3(-0.315, 0.335, 0), Vector3(0.19, 0.19, 0.34), shape.WOOD.darkened(0.12), 0.01)
+	shape._coat = shape.PAINT
+	for x in [-0.27, 0.29]:
+		for side in [-1, 1]:
+			var place := Transform3D(Basis(Vector3.RIGHT, side * PI / 2), Vector3(x, ROAD_WHEELS.truck, side * 0.18))
+			shape._moves(shape.WHEEL, place.origin)
+			shape._turned([Vector2(0.042, 0.04), Vector2(0.0903, 0.04), Vector2(0.105, 0.02), Vector2(0.105, -0.04)] as Array[Vector2], place, BLACK, 18)
+			shape._turned([Vector2(0, 0.05), Vector2(0.0378, 0.048), Vector2(0.04725, 0.036)] as Array[Vector2], place, WHITE, 14)
 
 ## A sail stands across the boat at a slant, so that it is seen from above whichever way the boat goes.
 static func _boat(shape: RefCounted) -> void:

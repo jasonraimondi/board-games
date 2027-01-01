@@ -15,7 +15,7 @@ const ENGINES := 7
 const FIRST_CABOOSE := LOOKOUT
 const NO_CABOOSE := -1
 ## What rides on a flat wagon, one on each. In a coach only people do.
-static var LOADS := Scenery.WALKERS.keys() + ["car", "boat", "tree", "round_tree", "bush"]
+static var LOADS := Scenery.WALKERS.keys() + Scenery.DRIVERS + ["boat", "tree", "round_tree", "bush"]
 ## Where a thing stands on a flat wagon, and the most that it takes there: along the wagon, up and across. It fits below a bridge.
 const LOAD_PLACE := Vector3(0, 0.282, 0)
 const LOAD_ROOM := Vector3(0.68, 0.44, 0.42)

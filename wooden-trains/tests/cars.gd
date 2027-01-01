@@ -18,10 +18,12 @@ const RIGHT := [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]
 const BLOCK := [[[2, 2], [12, 2], [12, 8], [2, 8], [2, 2]], [[7, 2], [7, 8]], [[2, 5], [12, 5]]]
 
 var check := preload("res://tests/check.gd").new()
+var _rooms := {"car": _room_of("car"), "truck": _room_of("truck")}
 
 func _init() -> void:
 	seed(7)
 	_size()
+	_truck_stays_a_truck()
 	_lane()
 	_dead_end()
 	_junction()
@@ -57,32 +59,48 @@ func _advance(hands: Hands, delta := STEP) -> void:
 	hands.walkers.advance(delta)
 	hands.cars.advance(delta, hands.waiting())
 
+## As large as it is drawn on a road: a truck by its model, and a car as the traffic takes it to be.
+static func _room_of(kind: String) -> Vector2:
+	return Lanes.CAR if kind == "car" else _drawn(kind) * 0.55
+
+static func _drawn(kind: String) -> Vector2:
+	var most := Vector2.ZERO
+	for place in Shapes.piece(kind).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		most = most.max(Vector2(absf(place.x), absf(place.z)) * 2)
+	return most
+
+func _outlines(hands: Hands) -> Array:
+	return hands.layout.cars.keys().map(func(id): return outline(hands.layout.cars[id].place(), _rooms[hands.layout.pieces[id].kind]))
+
 static func outline(at: Transform2D, size: Vector2) -> PackedVector2Array:
 	return at * PackedVector2Array([-size / 2, size * Vector2(0.5, -0.5), size / 2, size * Vector2(-0.5, 0.5)])
 
 ## The numbers of the cars that touch another one.
 func _touching(hands: Hands) -> int:
 	var places := hands.layout.cars.values().map(func(car): return car.place())
+	var outlines := _outlines(hands)
 	var found := 0
 	for i in places.size():
 		for j in i:
-			if places[i].origin.distance_to(places[j].origin) < 0.62 and Geometry2D.intersect_polygons(outline(places[i], Lanes.CAR), outline(places[j], Lanes.CAR)):
+			if places[i].origin.distance_to(places[j].origin) < 0.62 and Geometry2D.intersect_polygons(outlines[i], outlines[j]):
 				found += 1
 	return found
 
 ## How many cars touch a train, and how many stand where one would touch them although nobody holds them.
 func _on_track(hands: Hands) -> Vector2i:
 	var found := Vector2i.ZERO
-	for car in hands.layout.cars.values():
-		var at: Transform2D = car.place()
+	for id in hands.layout.cars:
+		var car: Layout.Car = hands.layout.cars[id]
+		var at := car.place()
+		var room: Vector2 = _rooms[hands.layout.pieces[id].kind]
 		var cell := Vector2i(at.origin.floor())
 		for train in hands.trains.all + hands.trains.loose:
 			for part in hands.trains.cars(train):
-				if part.origin.distance_to(at.origin) < 0.8 and Geometry2D.intersect_polygons(outline(at, Lanes.CAR), outline(part, Trains.CAR_SIZE)) and not hands.layout.is_bridged(cell):
+				if part.origin.distance_to(at.origin) < 0.8 and Geometry2D.intersect_polygons(outline(at, room), outline(part, Trains.CAR_SIZE)) and not hands.layout.is_bridged(cell):
 					found.x += 1
 		for near in Layout.ring(cell, 0) + Layout.ring(cell, 1):
 			var track := hands.layout.track_across(near)
-			if car.speed == 0 and track and Geometry2D.intersect_polygons(outline(at, Lanes.CAR), outline(hands.layout.spot(track, 0.5), Vector2(1, Trains.CAR_SIZE.y))):
+			if car.speed == 0 and track and Geometry2D.intersect_polygons(outline(at, room), outline(hands.layout.spot(track, 0.5), Vector2(1, Trains.CAR_SIZE.y))):
 				found.y += 1
 	return found
 
@@ -206,11 +224,11 @@ func _on_animals(hands: Hands) -> int:
 	var found := 0
 	for id in hands.layout.walkers:
 		var it: Layout.Walker = hands.layout.walkers[id]
-		for car in hands.layout.cars.values():
-			var place: Transform2D = car.place()
+		for car_id in hands.layout.cars:
+			var place: Transform2D = hands.layout.cars[car_id].place()
 			if it.at.distance_to(place.origin) < 0.8:
 				var body := PackedVector2Array(range(16).map(func(corner): return it.at + Vector2.from_angle(corner * TAU / 16) * REACH[hands.layout.pieces[id].kind]))
-				found += int(not Geometry2D.intersect_polygons(outline(place, Lanes.CAR), body).is_empty())
+				found += int(not Geometry2D.intersect_polygons(outline(place, _rooms[hands.layout.pieces[car_id].kind]), body).is_empty())
 	return found
 
 func _cow_ahead() -> void:
@@ -365,10 +383,67 @@ func _watch(hands: Hands, seconds: float, each := func(): pass) -> Dictionary:
 	return found
 
 func _size() -> void:
-	var most := Vector2.ZERO
-	for place in Shapes.piece("car").surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		most = most.max(Vector2(absf(place.x), absf(place.z)) * 2)
+	for kind in ["car", "truck"]:
+		var drawn := _drawn(kind) * 0.55
+		check.yes(drawn.x < 0.4901 and drawn.y < 0.2614 and drawn.x > 0.47, "a %s on a road is as large as the traffic takes it to be, found %s" % [kind, drawn])
+	var most := _drawn("car")
 	check.yes((most * Lanes.SCALE).x <= Lanes.CAR.x and (most * Lanes.SCALE).y <= Lanes.CAR.y and (most * Lanes.SCALE).x > Lanes.CAR.x - 0.02, "a car on a road is as large as the traffic takes it to be")
+
+## The kinds of all that is no road, and how many of them drive.
+func _toys(hands: Hands) -> Array:
+	var pieces := hands.layout.pieces.values() + hands.held.values().map(func(it): return it.piece)
+	return [pieces.map(func(piece): return piece.kind).filter(func(kind): return kind not in ["street", "tree"]), hands.layout.cars.size()]
+
+func _truck_stays_a_truck() -> void:
+	var hands := _roads([[[2, 2], [8, 2]]])
+	hands.bring(0, "truck", Vector2(5.5, 2.8))
+	hands.up(0, Vector2(5.5, 2.8))
+	check.same([_toys(hands), hands.layout.cars.values()[0].cell], [[["truck"], 1], Vector2i(5, 2)], "a truck that is dropped on a road drives there")
+	for frame in 20:
+		_advance(hands)
+	var at: Vector2 = hands.layout.cars.values()[0].place().origin
+	hands.down(0, at, at, false)
+	hands.hold(0, at)
+	check.same([hands.held.size(), _toys(hands)], [1, [["truck"], 0]], "a finger holds it")
+	var again := Saved.from_text(Saved.to_text(hands))
+	check.same(_toys(again), [["truck"], 1], "and a file has it on its road meanwhile")
+	hands.cancel(0)
+	check.same(_toys(hands), [["truck"], 1], "a finger that is lost puts it back")
+	again = Saved.from_text(Saved.to_text(hands))
+	check.same([_toys(again), again.layout.cars.values()[0].at], [[["truck"], 1], hands.layout.cars.values()[0].at], "it drives on after a restart")
+	hands.erase(hands.layout.cars.keys()[0])
+	hands.take_back()
+	check.same(_toys(hands), [["truck"], 1], "an eraser takes it and the arrow brings it back")
+	hands = Hands.new()
+	hands.layout.put("truck", Vector2i(5, 2), 0)
+	check.same(_toys(hands), [["truck"], 0], "a truck stands on the floor")
+	_roads([[[2, 2], [8, 2]]], hands)
+	check.same(_toys(hands), [["truck"], 1], "and drives once someone draws a road below it")
+	hands.erase(hands.layout.street_at(hands.layout.cars.values()[0].cell))
+	check.same(_toys(hands), [["truck"], 0], "and parks when that road goes")
+	check.same(_toys(Saved.from_text(Saved.to_text(hands))), [["truck"], 0], "also in a file")
+	hands = _roads([[[2, 2], [4, 2]]])
+	hands.layout.put("truck", Vector2i(3, 2), 0)
+	hands.erase(hands.layout.cars.keys()[0])
+	for turn in [0, 2]:
+		for x in [2, 3, 4]:
+			hands.layout.put("car", Vector2i(x, 2), turn)
+	var others: int = hands.layout.cars.size()
+	hands.take_back()
+	check.same([_toys(hands)[0].count("truck"), hands.layout.cars.size()], [1, others], "on a full road it stands beside the cars")
+	# In a hand it keeps no place, and its road goes meanwhile.
+	for taken_by in ["", "tree"]:
+		hands = _roads([[[2, 2], [8, 2]]])
+		hands.layout.put("truck", Vector2i(5, 2), 0)
+		at = hands.layout.cars.values()[0].place().origin
+		hands.down(0, at, at, false)
+		hands.hold(0, at)
+		hands.erase(hands.layout.street_at(Vector2i(5, 2)))
+		if taken_by:
+			hands.layout.put(taken_by, Vector2i(5, 2), 0)
+		check.same(_toys(Saved.from_text(Saved.to_text(hands))), [["truck"], 0], "a file has a truck in a hand whose road is gone, with '%s' there" % taken_by)
+		hands.cancel(0)
+		check.same(_toys(hands), [["truck"], 0], "and it lies there, with '%s' in its place" % taken_by)
 
 func _lane() -> void:
 	var hands := _roads([[[2, 2], [8, 2], [8, 6], [2, 6], [2, 2]]])
@@ -481,8 +556,9 @@ func _fill(hands: Hands, most := 1000) -> void:
 	cells.shuffle()
 	for turn in 4:
 		for cell in cells:
-			if hands.layout.cars.size() < most and hands.layout.street_at(cell) and hands.layout.fits("car", cell, turn):
-				hands.layout.put("car", cell, turn)
+			var kind: String = ["car", "truck"][hands.layout.cars.size() % 2]
+			if hands.layout.cars.size() < most and hands.layout.street_at(cell) and hands.layout.fits(kind, cell, turn):
+				hands.layout.put(kind, cell, turn)
 
 ## Roads so close together that all cells but the corners are junctions, and roads that a random finger draws.
 func _dense() -> void:

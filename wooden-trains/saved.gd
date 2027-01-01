@@ -37,7 +37,7 @@ static func to_text(hands: Hands) -> String:
 	var pieces := hands.layout.pieces.duplicate()
 	var in_hands := hands.held.values().filter(func(it): return it.id)
 	# The old place of a car can be taken by now. Then it lies beside all others, so it comes after them.
-	for it in in_hands.filter(func(it): return it.piece.kind != "car") + in_hands.filter(func(it): return it.piece.kind == "car"):
+	for it in in_hands.filter(func(it): return it.piece.kind not in Scenery.DRIVERS) + in_hands.filter(func(it): return it.piece.kind in Scenery.DRIVERS):
 		pieces[it.id] = it.piece
 	var taken := {}
 	var trains: Array = hands.trains.all + hands.trains.loose
@@ -161,11 +161,11 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 		return true
 	if found.kind in Scenery.WALKERS:
 		return _stand_walker(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
-	if found.kind == "car" and hands.layout.street_at(Vector2i(cell[0], cell[1])):
+	if found.kind in Scenery.DRIVERS and hands.layout.street_at(Vector2i(cell[0], cell[1])):
 		return _start_car(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	if found.kind == "boat" and hands.layout.water_at(Vector2i(cell[0], cell[1])):
 		return _launch(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
-	if found.kind in ["car", "boat"]:
+	if found.kind in Scenery.DRIVERS or found.kind == "boat":
 		return hands.layout.lay({"kind": found.kind, "cell": Vector2i(cell[0], cell[1]), "turn": numbers[1]}, numbers[0]) > 0
 	var id := hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0])
 	if id and found.get("alternates", false):
@@ -178,9 +178,9 @@ static func _start_car(layout: Layout, found: Dictionary, cell: Vector2i, turn: 
 		return false
 	var along := clampf(found.get("along", 0), 0, Lanes.length(from[0], turn))
 	if layout.has_room_on_road(Lanes.spot(cell, from[0], turn, along), 0, Lanes.CAR.x * 0.75):
-		layout.lay_on_road(id, cell, Vector2i(from[0], turn), along)
+		layout.lay_on_road(id, found.kind, cell, Vector2i(from[0], turn), along)
 	else:
-		layout.lay({"kind": "car", "cell": cell, "turn": turn}, id)
+		layout.lay({"kind": found.kind, "cell": cell, "turn": turn}, id)
 	return true
 
 ## One that was below a bridge comes back beside it, since the bridge is closed now.

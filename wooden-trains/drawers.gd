@@ -19,9 +19,9 @@ static var TOOLS := {
 static var DRAWERS := [
 	{"paint": Color("d29c33"), "front": "switch_left", "toys": ["tight_curve", "wide_curve", "short_left", "short_right", "switch_left", "switch_right", "switch_y", "switch_three", "cross"]},
 	{"paint": Color("bd4437"), "front": "tunnel", "toys": ["bridge", "long_bridge", "drawbridge", "station", "turntable", "tunnel", "road", "end_stop"]},
-	{"paint": Color("558d48"), "front": "tree", "toys": ["tree", "round_tree", "bush", "house", "barn", "windmill", "pond", "fence"]},
+	{"paint": Color("558d48"), "front": "tree", "toys": ["tree", "round_tree", "bush", "house", "barn", "windmill", "pond", "fence", "boat"]},
 	{"paint": Color("d08598"), "front": "cow", "toys": ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]},
-	{"paint": Color("4a6f8c"), "front": "steam", "toys": ENGINES + ["car", "boat"]},
+	{"paint": Color("4a6f8c"), "front": "steam", "toys": ENGINES + ["car", "truck"]},
 ]
 ## These take two places side by side.
 static var WIDE := ["bridge", "long_bridge", "drawbridge", "station", "fence"] + ENGINES

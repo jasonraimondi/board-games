@@ -241,7 +241,7 @@ func _traffic() -> void:
 	for y in range(3, 9):
 		layout.put("street", Vector2i(6, y), 1, layout._last_id + 1, 10)
 	_line(4, 9)
-	layout.lay_on_road(400, Vector2i(6, 5), Vector2i(3, 1), 0.5)
+	layout.lay_on_road(400, "car", Vector2i(6, 5), Vector2i(3, 1), 0.5)
 	for x in range(9, 14):
 		for y in range(7, 10):
 			layout.put("water", Vector2i(x, y), 0)

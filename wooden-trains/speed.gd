@@ -99,7 +99,7 @@ func _lay_table(new_row: int) -> void:
 		for i in ROAD_LENGTH - 1:
 			hands.layout.join_street(ROAD + Vector2i(i, 0), 0)
 		for i in CARS:
-			hands.layout.put("car", ROAD + Vector2i(i * 2, 0), i % 2 * 2)
+			hands.layout.put("truck" if i % 3 == 2 else "car", ROAD + Vector2i(i * 2, 0), i % 2 * 2)
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
 	if new_row == LAKE:
 		_lay_lake()

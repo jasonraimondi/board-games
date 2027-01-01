@@ -17,6 +17,8 @@ const ENDED := 3
 const FRAME := 16
 const ANIMALS := ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck"]
 const MOST_TRIANGLES := 1800
+## The approved drawing of the truck has barrels and a crate.
+const MOST_TRIANGLES_OF := {"truck": 3200}
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
@@ -64,7 +66,7 @@ func _check_mesh(kind: String) -> void:
 	for i in range(0, indices.size(), 3):
 		outward -= places[indices[i]].dot(places[indices[i + 1]].cross(places[indices[i + 2]])) / 6
 	check.yes(outward > 0, "%s: its faces look outward" % kind)
-	check.yes(indices.size() / 3 <= MOST_TRIANGLES, "%s: it is light, found %d triangles" % [kind, indices.size() / 3])
+	check.yes(indices.size() / 3 <= MOST_TRIANGLES_OF.get(kind, MOST_TRIANGLES), "%s: it is light, found %d triangles" % [kind, indices.size() / 3])
 	var bounds := mesh.get_aabb()
 	check.yes(absf(bounds.position.y) < 0.005, "%s: it stands on the floor, found %.3f" % [kind, bounds.position.y])
 	var free := Rect2(-Kinds.middle(kind, 0), Vector2.ZERO)
@@ -99,16 +101,20 @@ func _touch_it(kind: String) -> void:
 ## As they are drawn, in cells. A car of a train is 0.82 long.
 func _sizes() -> void:
 	var layout: RefCounted = main.hands.layout
-	for wanted in [["car", 0.48], ["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["shepherd", 0.37], ["duck", 0.25], ["house", 1.76]]:
+	for wanted in [["car", 0.48], ["truck", 0.488], ["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["shepherd", 0.37], ["duck", 0.25], ["house", 1.76]]:
 		check.yes(absf(_drawn(wanted[0]).size.x - wanted[1]) < 0.005, "a %s is %.2f cells long" % wanted)
 	for wanted in [["farmer", 0.42], ["conductor", 0.43], ["girl", 0.34], ["boy", 0.325], ["red_haired_girl", 0.313], ["grandmother", 0.395], ["grandfather", 0.384], ["traveler", 0.413], ["house", 1.11], ["tree", 1.18]]:
 		check.yes(absf(_drawn(wanted[0]).size.y - wanted[1]) < 0.005, "a %s is %.2f cells high" % wanted)
 	check.same(snappedf(_drawn("fence").size.x, 0.001), 1.0, "fences in a row are one")
 	layout.put("street", Vector2i(3, 3), 0, 100, 5)
 	layout.put("car", Vector2i(3, 3), 0)
+	layout.put("street", Vector2i(3, 8), 0, 200, 5)
+	layout.put("truck", Vector2i(3, 8), 0)
 	layout.put("cow", Vector2i(6, 6), 0)
 	_frame()
-	check.yes(absf((main.view._drivers_shown[0] * Shapes.piece("car").get_aabb()).size.x - 0.48) < 0.005, "a car on a road is as long as one beside it")
+	for wanted in [["car", 0.48], ["truck", 0.488]]:
+		check.yes(absf((main.view._drivers_shown[wanted[0]][0] * Shapes.piece(wanted[0]).get_aabb()).size.x - wanted[1]) < 0.005, "a %s on a road is as long as one beside it" % wanted[0])
+		check.same(_count(main.view._drivers, wanted[0]), 1, "and is drawn once")
 	check.yes(absf((main.view._walkers_shown.cow[0] * Shapes.piece("cow").get_aabb()).size.x - 0.43) < 0.005, "and a cow on the table is shorter")
 	var in_drawer: MeshInstance3D = main.view._cabinet.toys.duck
 	check.yes((in_drawer.transform * in_drawer.mesh.get_aabb()).size.x > 0.55, "the duck in the drawer is large")
@@ -128,11 +134,11 @@ func _behind_a_cow() -> void:
 
 func _beside_the_small_ones() -> void:
 	var layout: RefCounted = main.hands.layout
-	for kind in Scenery.WALKERS.keys() + ["car"]:
+	for kind in Scenery.WALKERS.keys() + ["car", "truck"]:
 		for x in range(4, 9):
 			layout.put("street", Vector2i(x, 5), 0, 100 + x, 5)
 		var id: int = layout.put(kind, Vector2i(6, 5), 0)
-		var at: Vector2 = layout.cars[id].place().origin if kind == "car" else layout.walkers[id].at
+		var at: Vector2 = layout.cars[id].place().origin if layout.cars.has(id) else layout.walkers[id].at
 		check.same([0.4, -0.4].map(func(aside): return layout.piece_at(at + Vector2(aside, 0))), [id, id], "on a road, a finger beside a %s takes it" % kind)
 		check.same(layout.pieces[layout.piece_at(at + Vector2(0.7, 0))].kind, "street", "and one further away takes the road")
 		main._press("clear")

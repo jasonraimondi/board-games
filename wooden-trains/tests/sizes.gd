@@ -91,7 +91,7 @@ func _full_table() -> void:
 	var titles := []
 	for i in 4:
 		titles.append(_title())
-		var drawn := [_length("cow", main.view._walkers_shown.cow), _length("car", main.view._lying_shown.car), _length("car", main.view._drivers_shown), _length("house", main.view._lying_shown.house)]
+		var drawn := [_length("cow", main.view._walkers_shown.cow), _length("car", main.view._lying_shown.car), _length("car", main.view._drivers_shown.car), _length("house", main.view._lying_shown.house)]
 		check.yes(range(4).all(func(k): return absf(drawn[k] - LENGTHS[_title()][k]) < 0.006), "%s: the whole table is drawn so at once, found %s" % [_title(), drawn])
 		var cars: Array = layout.cars.values().map(func(car): return car.place().origin)
 		var walkers: Array = layout.walkers.values().map(func(it): return it.at)
@@ -181,7 +181,7 @@ func _erase_in_each() -> void:
 			main.hands.clear()
 			var street: int = main.hands.layout.put("street", Vector2i(7, 5), 0)
 			if kind == "car":
-				main.hands.layout.lay_on_road(900, Vector2i(7, 5), Vector2i(2, 0), 0.5)
+				main.hands.layout.lay_on_road(900, "car", Vector2i(7, 5), Vector2i(2, 0), 0.5)
 			else:
 				_put(kind, Vector2i(7, 5))
 			var place: Vector2 = main.hands.layout.cars[900].place().origin if kind == "car" else Vector2(7.5, 5.5)

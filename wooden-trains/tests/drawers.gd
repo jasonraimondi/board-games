@@ -191,6 +191,9 @@ func _places() -> void:
 			if slots[toy].size.x < (200 if toy in Stock.NAMES else 100) or slots[toy].size.y < 100:
 				small.append([toy, slots[toy].size])
 	check.same([Stock.NAMES.slice(0, Stock.ENGINES).filter(func(name): return not Drawers.slots(RIDES).has(name)), small], [[], []], "every engine is in its drawer, each toy has at least 100 pixels, and an engine two places")
+	for toy in ["car", "truck", "boat"]:
+		check.same(range(5).filter(func(number): return Drawers.slots(number).has(toy)), [GARDEN if toy == "boat" else RIDES], "the %s is in one drawer" % toy)
+	check.same([Drawers.drawer_size(GARDEN).x, Drawers.drawer_size(RIDES).x], [324.0, 424.0], "the green and the blue drawer are as wide as before")
 	check.yes(Rect2(1824, 16, 80, 80).grow(7).intersects(Drawers.rack(1)) == false, "the button for Board's settings stays free")
 
 ## Lists that are twice as long, apart from those of the two fullest drawers, and ten trains, need no other code.
