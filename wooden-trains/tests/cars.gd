@@ -431,6 +431,13 @@ func _truck_stays_a_truck() -> void:
 	var others: int = hands.layout.cars.size()
 	hands.take_back()
 	check.same([_toys(hands)[0].count("truck"), hands.layout.cars.size()], [1, others], "on a full road it stands beside the cars")
+	hands = _roads([[[2, 2], [8, 2]]])
+	hands.layout.put("truck", Vector2i(5, 2), 0)
+	var table: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	var second: Dictionary = table.pieces.filter(func(piece): return piece.kind == "truck")[0].duplicate()
+	second.id = 500
+	table.pieces.append(second)
+	check.same(_toys(Saved.from_text(JSON.stringify(table))), [["truck", "truck"], 1], "of two in one place in a file, one stands beside the road")
 	# In a hand it keeps no place, and its road goes meanwhile.
 	for taken_by in ["", "tree"]:
 		hands = _roads([[[2, 2], [8, 2]]])
