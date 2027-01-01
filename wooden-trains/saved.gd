@@ -25,12 +25,19 @@ static func read() -> Hands:
 	DirAccess.rename_absolute(path, path.get_basename() + ".bad.json")
 	return Hands.new()
 
-## The app can be killed at any time, so the old file stays whole until the new one is.
-static func write(hands: Hands) -> void:
+## The app can be killed at any time, so the old file stays whole until the new one is. Returns whether the table is in the file.
+static func write(hands: Hands) -> bool:
+	var text := to_text(hands)
 	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
-	if file and file.store_string(to_text(hands)):
-		file.close()
-		DirAccess.rename_absolute(path + ".new", path)
+	if not file:
+		return false
+	file.store_string(text)
+	file.close()
+	return is_written(path + ".new", text) and DirAccess.rename_absolute(path + ".new", path) == OK
+
+## Storing on a full disk reports no error, so only reading back shows what the file has.
+static func is_written(file: String, text: String) -> bool:
+	return FileAccess.get_file_as_string(file) == text
 
 ## What is in a hand counts as lying in its old place.
 static func to_text(hands: Hands) -> String:

@@ -130,14 +130,18 @@ func _crash() -> void:
 	var hands := Saved.read()
 	check.same([hands.layout.pieces.size(), hands.trains.all.size(), FileAccess.file_exists(_bad_path())], [4, 1, false], "a save that was cut off leaves the last table whole")
 	hands.layout.put("straight", Vector2i(-7, -9), 1)
-	Saved.write(hands)
-	check.same([Saved.read().layout.pieces.size(), FileAccess.file_exists(Saved.path + ".new")], [5, false], "and the next save works")
+	check.same([Saved.write(hands), Saved.read().layout.pieces.size(), FileAccess.file_exists(Saved.path + ".new")], [true, 5, false], "and the next save works")
 	DirAccess.make_dir_absolute(Saved.path + ".new")
 	hands.clear()
-	Saved.write(hands)
+	check.same(Saved.write(hands), false, "a save that cannot be written says so")
 	DirAccess.remove_absolute(Saved.path + ".new")
 	check.same(Saved.read().layout.pieces.size(), 5, "a file that cannot be written leaves the last table whole")
+	# A full disk takes a text without a word and leaves an empty or a short file.
+	for it in [["", false], [LOOP.left(-1), false], [LOOP, true]]:
+		_store(it[0], Saved.path + ".new")
+		check.same(Saved.is_written(Saved.path + ".new", LOOP), it[1], "a file with %d of %d letters is %s" % [it[0].length(), LOOP.length(), "whole" if it[1] else "not whole"])
 	_forget()
+	check.same(Saved.is_written(Saved.path, LOOP), false, "and one that is not there neither")
 
 ## What lies and stands on the table, from its places alone: every piece with its cells, and every train with its cars.
 func _seen(hands: Hands) -> Dictionary:
