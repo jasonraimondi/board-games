@@ -1,6 +1,6 @@
 # Wooden Trains
 
-A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train out of a drawer at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars and trucks drive on them. Draw rivers and lakes, and boats sail on them. Trains stop at the stations, where people get on and off, and carry animals and other toys on flat wagons. The engine with the smoke stack brings a red open wagon, where people sit in the open air. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
+A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train out of a drawer at either side, put it on the track and tap it: it drives. Draw roads in the same way, and cars, trucks, a fire engine, a school bus and more drive on them. Draw rivers and lakes, and five kinds of boats sail on them. Trains stop at the stations, where people get on and off, and carry animals and other toys on flat wagons. The engine with the smoke stack brings a red open wagon, where people sit in the open air. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
 [![A wooden floor with a loop of track, a station, a tunnel, a bridge and three trains. At each end is a chest with two open drawers full of toys, and below are the buttons of the trains.](../docs/screenshots/wooden-trains/2026-12-31-24-four-drawers-open.webp)](../docs/screenshots/wooden-trains/2026-12-31-24-four-drawers-open.webp)
 
@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with five painted drawers: yellow has curves and switches, red has bridges, the station and other large track pieces, green has plants, buildings and the boat, pink has animals and people, and blue has all seven engines, a car and a truck.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with six painted drawers: yellow has curves and switches, red has bridges, the station and other large track pieces, green has plants and buildings, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - Two drawers can be open at each side, the first one in the lower place. A third one takes the place of the one that nobody has touched for longer.
@@ -48,7 +48,9 @@ The road piece lies below the track piece in both racks. It is picked and put aw
 
 **A toy car drives by itself on a road**, on the right, as large as beside it. The side of the road where it is dropped decides which way it goes first. At a junction it picks a way by chance, and at the end of a road it turns round. A rest or a drag lifts it at any time; a tap does nothing, and it waits below a finger or an eraser. A road that is drawn below a standing car makes it drive, and a car whose road is erased stands beside it. The roads that belong together take at most 0.6 cars for each cell, since with more the cars would block each other; the next one stands beside them.
 
-**The yellow truck does all that a car does.** It is as long as a car, so cars and trucks share the lanes, and wherever this text says "car" about a road, it means both. The barrels and the crate belong to it: nothing can be put on its bed. `Scenery.DRIVERS` lists all that drives on a road.
+**The yellow truck does all that a car does.** It is as long as a car, so cars and trucks share the lanes, and wherever this text says "car" about a road, it means all that drives there. The barrels and the crate belong to it: nothing can be put on its bed.
+
+**So do the fire engine, the ambulance, the police car, the school bus, the garbage truck and the tractor.** All are as long as a car or a little shorter. The large rear wheels of the tractor turn slower than its front ones, so that both roll. Each comes from the purple drawer and stays what it is, in a hand, on a road, beside it and in a file. `Scenery.DRIVERS` lists all that drives on a road, and `vehicles.gd` draws these six.
 
 - A car goes into a junction only if no other car is in it and there is room behind it. One that cannot go on for 8 to 12 seconds turns round.
 - **Level crossing:** a road across straight track, or straight track across a straight road, makes one by itself. The road crossing piece from the red drawer joins a road that goes through it. A car drives over only if it is gone 0.8 seconds before the next train, and never stops on the track. If someone holds a car there, or lays track below one, the train waits as before a gate, also with crashes on.
@@ -60,7 +62,7 @@ The road piece lies below the track piece in both racks. It is picked and put aw
 
 The water piece lies below the road piece in both racks. It is picked and put away like the track piece and the road piece, and only one of the three is picked at a time. While it is picked, a finger draws a river, and rows of water side by side join to a lake with round corners. Water goes on behind a house or a tree in its way. Track and roads go over it; buildings, turntables, animals and people stay out, but a duck swims. The eraser takes water away cell by cell, after what lies on it.
 
-**A boat sails by itself on water.** It comes from the green drawer, and needs no tap. A rest or a drag lifts it at any time, and it waits below a finger or an eraser. Beside water it lies on the floor, and sails off when water comes below it. About every third cell of joined water has room for a boat; the next one lies on the floor beside it. Two that meet in a narrow river turn round, and all of them keep off ducks. If the water below a boat goes, or track or a road comes over it, it hops to the nearest water, or lies on the floor if there is none within 30 cells.
+**A boat sails by itself on water.** It comes from the purple drawer, and needs no tap. A rest or a drag lifts it at any time, and it waits below a finger or an eraser. Beside water it lies on the floor, and sails off when water comes below it. About every third cell of joined water has room for a boat; the next one lies on the floor beside it. Two that meet in a narrow river turn round, and all of them keep off ducks. If the water below a boat goes, or track or a road comes over it, it hops to the nearest water, or lies on the floor if there is none within 30 cells.
 
 | Over the water | What a boat does |
 |---|---|
@@ -71,13 +73,15 @@ The water piece lies below the road piece in both racks. It is picked and put aw
 
 **Trains and cars always go first.** They know nothing of a bridge that swings up, so it never holds or stops one. A boat sets out only if it will be through before the next train or car, also if someone starts, turns or speeds up what stands near. If a train comes sooner even so, as when someone drops it right before the bridge, the boat hurries, or hops aside, and the bridge shuts.
 
+**There are five boats:** the red one with a small sail, a tugboat, a sailboat, a ferry with cars on its deck, and a fishing boat. All sail alike and take the same room, and each stays what it is. The mast of the sailboat is the highest, and goes below a high bridge. What is on a deck belongs to the boat: nothing can be put there. `Scenery.BOATS` lists them, and `vehicles.gd` draws the newer four.
+
 `flooding.gd` draws water, `boats.gd` sails, and `bridges.gd` knows when the next train or car can be on a bridge. Both choices about bridges, `LOW_BRIDGES_OPEN` and `DRAWBRIDGE_STOPS_BOATS`, are in `feel.gd` with the other numbers. The table is saved with the place of each boat; one that was below a bridge comes back beside it.
 
 ## Pieces
 
 The drawers hold all pieces that a finger does not draw. A piece can also be put away by hand: hold it until it lifts and drag it back to any drawer, or throw it away.
 
-**To throw something away**, drag it to one of the two trash bins. They come up beside the two chests, below the drawers, as soon as somebody holds something: a piece, an animal, a car, a truck, a boat or a whole train. They stay as long as any hand holds something. When the finger is above a bin, its floor turns yellow, the toy hangs in the bucket, and nothing of it is shown on the table; a finger that lifts then throws it away. Only the finger counts, not the place where a long bridge would lie. The arrow on the shelf brings a piece back that came from the table, like an erased one, but not a train or a toy that was new from a drawer.
+**To throw something away**, drag it to one of the two trash bins. They come up beside the two chests, below the drawers, as soon as somebody holds something: a piece, an animal, a car, a boat or a whole train. They stay as long as any hand holds something. When the finger is above a bin, its floor turns yellow, the toy hangs in the bucket, and nothing of it is shown on the table; a finger that lifts then throws it away. Only the finger counts, not the place where a long bridge would lie. The arrow on the shelf brings a piece back that came from the table, like an erased one, but not a train or a toy that was new from a drawer.
 
 - A tap brings up no bin. A finger that rests on a loose piece for 0.35 seconds lifts it, and then they come.
 - Both have room beside the menu of a train, Exit and open drawers, and they also come while the eye hides all else.
@@ -109,7 +113,7 @@ The code is in `bins.gd`.
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the drawer, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains stop at the station, as [below](#stations-and-what-rides).
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, car, truck, barn, windmill, pond, fence, round tree, bush and boat, in the three lower drawers. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, fence, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -141,7 +145,7 @@ A train of up to two wagons that is dropped on the turntable stands in the middl
 
 **The toys are in scale with each other:** a wagon is longer than a car or a truck, a car longer than a cow, and a cow longer than a sheep, and people are lower than the doors of the barn. Beside the train, 8 m of nature are one wagon. Trees, houses and the barn are true to that, and the small toys are larger than true, because a duck would be 2 mm long on Board and less from further away. A drawer shows each toy as large as it can.
 
-**Other sizes:** touch Board's settings button at the top right. "Toys: in scale" names the size, and a tap on it goes on to the next, for the whole table at once. "Toys: smaller" makes the animals, people and houses smaller still, and "Toys: big" makes animals and people almost as large as a wagon, and a car or a truck beside a road larger than on it. Board remembers it in `user://settings.cfg`, not with the table.
+**Other sizes:** touch Board's settings button at the top right. "Toys: in scale" names the size, and a tap on it goes on to the next, for the whole table at once. "Toys: smaller" makes the animals, people and houses smaller still, and "Toys: big" makes animals and people almost as large as a wagon, and what drives on a road larger beside it than on it. Board remembers it in `user://settings.cfg`, not with the table.
 
 The sizes are in `sizes.gd`, and only what is seen and touched has them. Each toy takes the same cells, walking room and place in the traffic as a large one would, so an animal stays a little further from track and cars than it looks. On bare floor or a road, a finger near a small toy takes it too.
 
@@ -158,7 +162,7 @@ Every toy on the table has some small motion. It is only in the picture: no toy 
 | House | thin smoke from the chimney |
 | Animals | move the head and the tail, and step with their legs while they walk. The shepherd also stretches down to play, and wags fast. |
 | People | look around, and swing their arms while they walk |
-| Cars | the wheels turn, the body rocks, and a pennant waves, also on one that is parked |
+| Cars and all else on a road | the wheels turn, the body rocks, and a pennant waves on a car, also on one that is parked |
 | Pond, and the water of a drawbridge | rings run outward, and waves drift |
 | Rivers and lakes | the water shimmers, and waves drift |
 | Boats | rock a little, and leave a wake while they sail |
@@ -207,7 +211,7 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 **People take the train by themselves.** If a train drives that has a place for them, people within 9 cells of a station walk to it, one after the other, and wait there for up to a minute. When a train stops, they get on the wagons that are at the platform, and off at the next station where their wagon is at a platform. That is the same one if there is no other. They sit at the window of a coach of any kind, on a seat of an open wagon, or stand on a flat wagon. Nobody gets on a coal car or a caboose: the people who stand there belong to it. Afterwards they stay on the floor there for 20 to 40 seconds before they go again. The farmer stays with his animals, and the shepherd and the animals never go. Nobody leaves who is below a finger or has a visit from the shepherd, and nobody gets on a parked train.
 
-**A flat wagon carries one thing:** an animal, a person, a car, a truck, a boat, a tree or a bush. Drop it on the wagon, also while the train drives. It is drawn small enough to go below a bridge. A drag takes it off again, and a tap there starts or stops the train. What a finger put there stays until a finger takes it.
+**A flat wagon carries one thing:** an animal, a person, a boat, a tree, a bush, or anything that drives on a road. Drop it on the wagon, also while the train drives. It is drawn small enough to go below a bridge. A drag takes it off again, and a tap there starts or stops the train. What a finger put there stays until a finger takes it.
 
 **An open wagon carries three people,** one behind the other, and nothing else. At a station the door on their side opens: they hop to it and go on to the seat at the front that is free, and whoever sits next to the door gets off first. The doors are shut before the train drives on. Drop a person on the wagon to fill the next seat, also while the train drives. A drag takes the one who sits nearest to the finger, and whom a finger put there stays until a finger takes them.
 
@@ -235,7 +239,7 @@ In a file, a train has `loads` if something rides on it, each with its `seat` un
 
 **Color and kind:** the color says which train it is, for its button, its horn and its bell. Every engine can have every color, and the button shows its shape. The red express is always scarlet and shows the color of its train on the roofs. Red goes to other engines only when no other color is left, so an express gets it as long as it is free, and the first other train is blue. In the same way the engine with the smoke stack takes turquoise if that is free, the bullet train purple and the electric engine green.
 
-A table from before there were kinds loads as it was. In a file, a train has `engine` if it is no steam engine, and `kinds` if someone chose a wagon or the train has a caboose. A game from before refuses a table with a new engine or wagon, and starts with an empty one. Which drawers are open is not saved. `stock.gd` has the kinds, their usual wagons and their meshes, and `bodies.gd` draws the new ones; the wagons of a new train are in `NEW_WAGONS` in `hands.gd`. The paint of the express is in `SCARLET`, `MAROON` and `mark()`. To add a kind, add it to the numbers, names and meshes there, and its picture to `follow.gd`. The blue drawer then has it too.
+A table from before there were kinds loads as it was. In a file, a train has `engine` if it is no steam engine, and `kinds` if someone chose a wagon or the train has a caboose. A game from before refuses a table with a new engine or wagon, and starts with an empty one. Which drawers are open is not saved. A new save takes the place of the last one only once it is read back whole, so a full disk leaves the last table as it was. `stock.gd` has the kinds, their usual wagons and their meshes, and `bodies.gd` draws the new ones; the wagons of a new train are in `NEW_WAGONS` in `hands.gd`. The paint of the express is in `SCARLET`, `MAROON` and `mark()`. To add a kind, add it to the numbers, names and meshes there, and its picture to `follow.gd`. The blue drawer then has it too.
 
 ## Following a train, and its menu
 
@@ -300,7 +304,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, cars and trucks, with all their small motions. One of the trains has people on all seats of two open wagons. Since these, the trucks and the newest engines came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, and one of each vehicle from the fire engine to the tractor, with all their small motions. One of the trains has people on all seats of two open wagons. Since these vehicles and the other four boats came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats, two of each kind, below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
 
 ## Build on this Mac
 
