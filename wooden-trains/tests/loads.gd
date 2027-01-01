@@ -99,8 +99,8 @@ func _all(hands: Hands) -> Array:
 
 func _loads(train: Trains.Train) -> Dictionary:
 	var found := {}
-	for car in train.loads:
-		found[car] = train.loads[car].kind
+	for place in train.loads:
+		found[place.x] = train.loads[place].kind
 	return found
 
 ## The small things on the floor, each at a cell of its own where nothing else is.
@@ -147,7 +147,7 @@ func _every_small_thing() -> void:
 		var train := _train(hands, Vector2(5, 0.5), [BOX, FLAT])
 		hands.bring(1, kind, Vector2(5, 20))
 		hands.move(1, _wagon(hands, train, 2) + Vector2(0.1, 0.2))
-		check.same(hands.drop_of(1).get("wagon"), [train, 2], "a %s above a flat wagon would go onto it" % kind)
+		check.same(hands.drop_of(1).get("wagon"), [train, Vector2i(2, 0)], "a %s above a flat wagon would go onto it" % kind)
 		hands.up(1, _wagon(hands, train, 2) + Vector2(0.1, 0.2))
 		check.same([_loads(train), _all(hands), hands.held], [{2: kind}, [kind], {}], "a %s goes onto a flat wagon" % kind)
 		# From the floor too, and onto a train that drives.
@@ -180,15 +180,15 @@ func _only_on_flat_wagons() -> void:
 			for car in 3:
 				_drop(hands, ["cow", "girl", "cow"][car], _wagon(hands, train, car))
 			check.same(_loads(train), {}, "a finger puts nothing on %s" % Stock.NAMES[kind])
-			check.yes(not hands.trains.put_on(train, 1, {"kind": "cow"}) and not hands.trains.put_on(train, 0, {"kind": "girl"}), "nor by any other way")
+			check.yes(not hands.trains.put_on(train, Vector2i(1, 0), {"kind": "cow"}) and not hands.trains.put_on(train, Vector2i(0, 0), {"kind": "girl"}), "nor by any other way")
 
 func _one_on_each() -> void:
 	var hands := _table()
 	var train := _train(hands, Vector2(5, 0.5), [FLAT, FLAT])
 	_drop(hands, "pig", _wagon(hands, train, 1))
 	_drop(hands, "sheep", _wagon(hands, train, 1))
-	check.same(train.loads[1].kind, "pig", "the first stays on a wagon")
-	check.yes(not hands.trains.put_on(train, 1, {"kind": "girl"}), "which takes no other one")
+	check.same(train.loads[Vector2i(1, 0)].kind, "pig", "the first stays on a wagon")
+	check.yes(not hands.trains.put_on(train, Vector2i(1, 0), {"kind": "girl"}), "which takes no other one")
 	check.same(_all(hands).count("pig"), 1, "and is there once")
 	hands = _table()
 	train = _train(hands, Vector2(5, 0.5), [FLAT, FLAT])
@@ -312,7 +312,7 @@ func _crash() -> void:
 		var second := _train(hands, Vector2(15, 0.5), [FLAT, FLAT])
 		_drop(hands, SMALL[i % SMALL.size()], _wagon(hands, first, 1))
 		_drop(hands, "sheep", _wagon(hands, first, 2))
-		hands.trains.put_on(first, 3, {"kind": "girl", "rides": true})
+		hands.trains.put_on(first, Vector2i(3, 0), {"kind": "girl", "rides": true})
 		_drop(hands, "boat", _wagon(hands, second, 1))
 		var before := _all(hands)
 		check.same(before.size(), 4, "four things ride")
@@ -342,8 +342,8 @@ func _below_a_bridge() -> void:
 		hands.layout.put("straight", Vector2i(middle.x, y), 1)
 	var above := _train(hands, Vector2(middle) + Vector2(0.5, 0.5), [FLAT, FLAT])
 	check.yes(above.track.any(func(entry): return entry.x == bridge), "a train stands on the bridge")
-	hands.trains.put_on(above, 1, {"kind": "cow"})
-	hands.trains.put_on(above, 2, {"kind": "tree"})
+	hands.trains.put_on(above, Vector2i(1, 0), {"kind": "cow"})
+	hands.trains.put_on(above, Vector2i(2, 0), {"kind": "tree"})
 	hands.trains.free_piece(bridge)
 	var piece := hands.layout.lift(bridge)
 	hands.layout.release(piece, bridge)
@@ -352,7 +352,7 @@ func _below_a_bridge() -> void:
 	var below := hands.layout.below(bridge)
 	check.yes(not below.is_empty(), "and track lies below")
 	var under := _train(hands, Vector2(middle) + Vector2(0.5, 3.6), [FLAT])
-	hands.trains.put_on(under, 1, {"kind": "pig"})
+	hands.trains.put_on(under, Vector2i(1, 0), {"kind": "pig"})
 	hands.trains.free_piece(bridge)
 	hands.trains.free_piece(below[0])
 	hands.trains.free_piece(bridge)
@@ -365,8 +365,8 @@ func _full_floor() -> void:
 			if not hands.layout.owner_of(Vector2i(x, y)):
 				hands.layout.put("pond" if posmod(x, 2) == 0 and not hands.layout.owner_of(Vector2i(x + 1, y)) else "tree", Vector2i(x, y), 0)
 	var train := _train(hands, Vector2(5, 0.5), [FLAT, FLAT])
-	hands.trains.put_on(train, 1, {"kind": "cow"})
-	hands.trains.put_on(train, 2, {"kind": "car"})
+	hands.trains.put_on(train, Vector2i(1, 0), {"kind": "cow"})
+	hands.trains.put_on(train, Vector2i(2, 0), {"kind": "car"})
 	var before := _all(hands)
 	hands.trains.set_down(train)
 	check.same(_all(hands), before, "on a full floor things go further away")
@@ -470,9 +470,9 @@ func _again(hands: Hands) -> Hands:
 func _files() -> void:
 	var hands := _table()
 	var train := _train(hands, Vector2(6, 0.5), [FLAT, COACH, FLAT])
-	hands.trains.put_on(train, 1, {"kind": "cow"})
-	hands.trains.put_on(train, 2, {"kind": "girl", "rides": true})
-	hands.trains.put_on(train, 3, {"kind": "conductor", "rides": true})
+	hands.trains.put_on(train, Vector2i(1, 0), {"kind": "cow"})
+	hands.trains.put_on(train, Vector2i(2, 0), {"kind": "girl", "rides": true})
+	hands.trains.put_on(train, Vector2i(3, 0), {"kind": "conductor", "rides": true})
 	var found := _again(hands)
 	check.same(found.trains.all.map(_loads), [{1: "cow", 2: "girl", 3: "conductor"}], "things that ride are there after a restart")
 	check.same(found.trains.all[0].loads.values().map(func(load): return load.get("rides", false)), [false, true, true], "and who got on by himself")
@@ -481,8 +481,8 @@ func _files() -> void:
 	# The app is killed while the train is in a hand, and another one stands in its place.
 	hands = _table()
 	train = _train(hands, Vector2(6, 0.5), [FLAT, FLAT])
-	hands.trains.put_on(train, 1, {"kind": "cow"})
-	hands.trains.put_on(train, 2, {"kind": "shepherd"})
+	hands.trains.put_on(train, Vector2i(1, 0), {"kind": "cow"})
+	hands.trains.put_on(train, Vector2i(2, 0), {"kind": "shepherd"})
 	_pull(hands, _wagon(hands, train, 0), Vector2(6, 8))
 	check.same(_again(hands).trains.all.map(_loads), [{1: "cow", 2: "shepherd"}], "a train in a hand counts as standing in its place with its things")
 	_train(hands, Vector2(6, 0.5), [BOX])
@@ -495,10 +495,10 @@ func _files() -> void:
 func _bad_files() -> void:
 	var hands := _table()
 	var train := _train(hands, Vector2(6, 0.5), [FLAT, COACH, BOX])
-	hands.trains.put_on(train, 1, {"kind": "cow"})
+	hands.trains.put_on(train, Vector2i(1, 0), {"kind": "cow"})
 	var text := Saved.to_text(hands)
 	check.yes(text.contains('"loads":'), "a file has the things that ride")
-	hands.trains.take_off(train, 1)
+	hands.trains.take_off(train, Vector2i(1, 0))
 	check.yes(not Saved.to_text(hands).contains("loads"), "and no word of them if there are none")
 	var table: Dictionary = JSON.parse_string(text)
 	for bad in ["cow", {}, [{}], [{"wagon": 0, "kind": "cow"}], [{"wagon": 4, "kind": "cow"}], [{"wagon": 1, "kind": "barn"}], [{"wagon": 1, "kind": "dragon"}],
@@ -584,14 +584,14 @@ func _with_fingers() -> void:
 	for x in range(3, 15):
 		main.hands.layout.put("straight", Vector2i(x, 5), 0)
 	train = _train(main.hands, Vector2(8, 5.5), [BOX, FLAT])
-	main.hands.trains.put_on(train, 2, {"kind": "shepherd"})
+	main.hands.trains.put_on(train, Vector2i(2, 0), {"kind": "shepherd"})
 	_frame()
 	var before: Vector2 = main.view.camera.middle
 	main._seek("shepherd")
 	var hopped := false
 	for i in 120:
 		_frame()
-		hopped = hopped or train.loads[2].get("jumps", 0.0) > 0
+		hopped = hopped or train.loads[Vector2i(2, 0)].get("jumps", 0.0) > 0
 	check.yes(main.view.camera.middle != before and main.view.camera.middle.distance_to(_wagon(main.hands, train, 2)) < 1, "the view goes to the shepherd on a wagon")
 	check.yes(hopped, "and she hops")
 	main.free()

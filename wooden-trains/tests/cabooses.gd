@@ -63,8 +63,8 @@ static func _names(train: Trains.Train) -> Array:
 
 static func _loads(train: Trains.Train) -> Dictionary:
 	var found := {}
-	for car in train.loads:
-		found[car] = train.loads[car].kind
+	for place in train.loads:
+		found[place.x] = train.loads[place].kind
 	return found
 
 func _goes_round() -> void:
@@ -133,8 +133,8 @@ func _loads_stay() -> void:
 	var hands := _table()
 	var train := _train(hands, Stock.STEAM, ["flat", "bullet_coach", "flat", "lookout"])
 	for it in [[1, "cow"], [2, "girl"], [3, "car"]]:
-		check.yes(hands.trains.put_on(train, it[0], {"kind": it[1]}), "a %s goes on" % it[1])
-	check.same([hands.trains.put_on(train, 4, {"kind": "pig"}), hands.trains.put_on(train, 4, {"kind": "boy"})], [false, false], "nothing goes on a caboose")
+		check.yes(hands.trains.put_on(train, Vector2i(it[0], 0), {"kind": it[1]}), "a %s goes on" % it[1])
+	check.same([hands.trains.put_on(train, Vector2i(4, 0), {"kind": "pig"}), hands.trains.put_on(train, Vector2i(4, 0), {"kind": "boy"})], [false, false], "nothing goes on a caboose")
 	hands.trains.add_wagon(train)
 	hands.trains.change_caboose(train)
 	hands.trains.change_caboose(train)
@@ -233,10 +233,10 @@ func _faults(hands: Hands) -> Array:
 			found.append(names)
 		if train.kinds and train.kinds.size() != train.wagons or hands.trains.cars(train).size() != train.wagons + 1:
 			found.append([train.kinds.size(), train.wagons])
-		for car in train.loads:
-			var on: String = names[car - 1] if car <= names.size() else "nothing"
-			if on not in ["flat", "coach", "salon", "bullet_coach", "electric_coach"] or on != "flat" and train.loads[car].kind not in RIDERS:
-				found.append([train.loads[car].kind, on])
+		for place in train.loads:
+			var on: String = names[place.x - 1] if place.x <= names.size() else "nothing"
+			if on not in ["flat", "coach", "salon", "bullet_coach", "electric_coach"] or on != "flat" and train.loads[place].kind not in RIDERS:
+				found.append([train.loads[place].kind, on])
 	return found
 
 ## Every step is one that a person can do with a train, and after each the caboose is the last and all things are still there.
@@ -305,7 +305,7 @@ func _random_play() -> void:
 					if free and train.wagons:
 						var id: int = free.pick_random()
 						var kind: String = hands.layout.pieces[id].kind
-						if hands.trains.put_on(train, car, {"kind": kind, "rides": kind in RIDERS}):
+						if hands.trains.put_on(train, Vector2i(car, 0), {"kind": kind, "rides": kind in RIDERS}):
 							hands.layout.take(id)
 				11:
 					what = "restart"

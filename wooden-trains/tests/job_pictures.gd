@@ -72,9 +72,9 @@ func _station() -> void:
 		layout.put(toy[0], Vector2i(toy[1], toy[2]), 1)
 	var coaches := _train(Vector2(1, 2.5), Stock.DIESEL, [Stock.COACH, Stock.COACH, Stock.FLAT])
 	var cargo := _train(Vector2(10, 5.5), Stock.STEAM, [Stock.FLAT, Stock.FLAT, Stock.BOX])
-	main.hands.trains.put_on(cargo, 1, {"kind": "cow"})
-	main.hands.trains.put_on(cargo, 2, {"kind": "tree"})
-	main.hands.trains.put_on(coaches, 3, {"kind": "girl"})
+	main.hands.trains.put_on(cargo, Vector2i(1, 0), {"kind": "cow"})
+	main.hands.trains.put_on(cargo, Vector2i(2, 0), {"kind": "tree"})
+	main.hands.trains.put_on(coaches, Vector2i(3, 0), {"kind": "girl"})
 	coaches.goes = true
 	for frame in 60 * 20:
 		if coaches.stops_for > 0 and (coaches.stops_for < 0.6 or coaches.loads.size() >= 3):
@@ -88,15 +88,15 @@ func _loads() -> void:
 			main.hands.layout.put("straight", Vector2i(x, y), 0)
 	var row := _train(Vector2(6, 1.5), 1, range(8).map(func(_i): return Stock.FLAT))
 	for car in 8:
-		main.hands.trains.put_on(row, car + 1, {"kind": ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer"][car]})
+		main.hands.trains.put_on(row, Vector2i(car + 1, 0), {"kind": ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer"][car]})
 	row = _train(Vector2(6, 3.5), 2, range(8).map(func(_i): return Stock.FLAT))
 	for car in 7:
-		main.hands.trains.put_on(row, car + 1, {"kind": ["car", "boat", "tree", "round_tree", "bush", "conductor", "girl"][car]})
+		main.hands.trains.put_on(row, Vector2i(car + 1, 0), {"kind": ["car", "boat", "tree", "round_tree", "bush", "conductor", "girl"][car]})
 	row = _train(Vector2(5, 5.5), Stock.EXPRESS, [Stock.TENDER, Stock.SALON, Stock.COACH, Stock.COACH, Stock.FLAT, Stock.FLAT])
-	main.hands.trains.put_on(row, 2, {"kind": "girl", "rides": true})
-	main.hands.trains.put_on(row, 3, {"kind": "conductor", "rides": true})
-	main.hands.trains.put_on(row, 4, {"kind": "girl", "rides": true})
-	main.hands.trains.put_on(row, 5, {"kind": "girl", "rides": true})
+	main.hands.trains.put_on(row, Vector2i(2, 0), {"kind": "girl", "rides": true})
+	main.hands.trains.put_on(row, Vector2i(3, 0), {"kind": "conductor", "rides": true})
+	main.hands.trains.put_on(row, Vector2i(4, 0), {"kind": "girl", "rides": true})
+	main.hands.trains.put_on(row, Vector2i(5, 0), {"kind": "girl", "rides": true})
 
 func _people() -> void:
 	var all: Array = main.hands.Scenery.PEOPLE

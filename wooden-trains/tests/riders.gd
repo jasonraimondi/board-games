@@ -88,7 +88,7 @@ func _step(hands: Hands, pointers := []) -> void:
 	hands.trains.advance(STEP)
 	hands.walkers.advance(STEP, pointers)
 	hands.visits.advance(STEP)
-	hands.riders.advance(STEP, hands.waiting(), hands.touched_wagons())
+	hands.riders.advance(STEP, hands.waiting(), hands.touched_places())
 	hands.cars.advance(STEP, hands.waiting())
 
 func _riding(hands: Hands) -> Array:
@@ -287,7 +287,7 @@ func _touched_on_a_wagon() -> void:
 	for x in 20:
 		hands.layout.put("straight", Vector2i(x, 5), 0)
 	var train := _train(hands, Vector2(4, 5.5), [FLAT, FLAT])
-	hands.trains.put_on(train, 1, {"kind": "girl", "rides": true})
+	hands.trains.put_on(train, Vector2i(1, 0), {"kind": "girl", "rides": true})
 	var frame := func(contacts: Array) -> void:
 		clock[0] += 16
 		if contacts:
@@ -305,7 +305,7 @@ func _touched_on_a_wagon() -> void:
 	frame.call([[1, 2, at.x, at.y + 90]])
 	check.same([hands.held.size(), hands.carried, train in hands.trains.all], [1, {}, true], "and the finger takes her off, not the train")
 	frame.call([[1, 3, at.x, at.y + 90]])
-	hands.trains.put_on(train, 2, {"kind": "conductor", "rides": true})
+	hands.trains.put_on(train, Vector2i(2, 0), {"kind": "conductor", "rides": true})
 	_until(hands, func(): return _riding(hands).is_empty(), 30)
 	check.same(_riding(hands), [], "without a finger somebody gets off there")
 	main.free()
@@ -376,13 +376,13 @@ func _only_at_the_platform() -> void:
 		before = train.loads.duplicate()
 		var was_on_floor := hands.layout.walkers.size()
 		_step(hands)
-		for car in train.loads:
-			if not before.has(car):
+		for place in train.loads:
+			if not before.has(place):
 				got_on += 1
-				wrong += int(not _is_at_platform(hands, train, car))
-		for car in before:
-			if not train.loads.has(car):
-				wrong += int(not _is_at_platform(hands, train, car) or hands.layout.walkers.size() != was_on_floor + before.size() - train.loads.size())
+				wrong += int(not _is_at_platform(hands, train, place.x))
+		for place in before:
+			if not train.loads.has(place):
+				wrong += int(not _is_at_platform(hands, train, place.x) or hands.layout.walkers.size() != was_on_floor + before.size() - train.loads.size())
 	check.yes(got_on >= 2, "people get on a long train, found %d" % got_on)
 	check.same(wrong, 0, "and off it, only at wagons at the platform")
 
@@ -393,8 +393,8 @@ func _is_at_platform(hands: Hands, train: Trains.Train, car: int) -> bool:
 func _things_stay() -> void:
 	var hands := _ring()
 	var train := _train(hands, Vector2(4, 12.5), [FLAT, FLAT])
-	hands.trains.put_on(train, 1, {"kind": "girl"})
-	hands.trains.put_on(train, 2, {"kind": "cow"})
+	hands.trains.put_on(train, Vector2i(1, 0), {"kind": "girl"})
+	hands.trains.put_on(train, Vector2i(2, 0), {"kind": "cow"})
 	_until(hands, func(): return _riding(hands).size() < 2, 120)
 	check.same(_riding(hands), ["cow", "girl"], "what a finger puts on a wagon stays there until a finger takes it off")
 
@@ -407,7 +407,7 @@ func _full_platform() -> void:
 		for y in range(LOWER.y - 4, LOWER.y + 6):
 			hands.layout.put("bush", Vector2i(x, y), 0)
 	var train := _train(hands, Vector2(4, 0.5), [COACH])
-	hands.trains.put_on(train, 1, {"kind": "girl", "rides": true})
+	hands.trains.put_on(train, Vector2i(1, 0), {"kind": "girl", "rides": true})
 	_until(hands, func(): return _riding(hands).is_empty(), 90)
 	check.same([_riding(hands), train.goes], [["girl"], true], "where no room is free she stays on, and the train drives on")
 	hands.layout.take(hands.layout.owner_of(LOWER + Vector2i(1, -1)))

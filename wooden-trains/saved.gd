@@ -76,10 +76,10 @@ static func _add_loads(pieces: Dictionary, hands: Hands, it: Dictionary) -> void
 	for id in pieces:
 		if not hands.layout.pieces.has(id):
 			taken[pieces[id].cell] = true
-	for wagon in it.train.loads:
-		var cell := hands.trains.floor_near(it.stood[wagon].origin, taken)
+	for place in it.train.loads:
+		var cell := hands.trains.floor_near(it.stood[place.x].origin, taken)
 		taken[cell] = true
-		pieces[pieces.keys().max() + 1 if pieces else 1] = {"kind": it.train.loads[wagon].kind, "cell": cell, "turn": 0}
+		pieces[pieces.keys().max() + 1 if pieces else 1] = {"kind": it.train.loads[place].kind, "cell": cell, "turn": 0}
 
 static func _describe(train: Trains.Train) -> Dictionary:
 	var found := {"color": Trains.COLORS[train.color], "way": train.heads()}
@@ -90,9 +90,9 @@ static func _describe(train: Trains.Train) -> Dictionary:
 	found.merge({"engine": Stock.NAMES[train.engine]} if train.engine != usual.engine else {})
 	found.merge({"kinds": train.kinds.map(func(kind): return Stock.NAMES[kind])} if train.kinds else {})
 	if train.loads:
-		found.loads = train.loads.keys().map(func(wagon):
-			var load := {"wagon": wagon, "kind": train.loads[wagon].kind}
-			load.merge({"rides": true} if train.loads[wagon].get("rides", false) else {})
+		found.loads = train.loads.keys().map(func(place):
+			var load := {"wagon": place.x, "kind": train.loads[place].kind}
+			load.merge({"rides": true} if train.loads[place].get("rides", false) else {})
 			return load)
 	if train.stands:
 		found.loose = train.stands.map(func(car): return [car.origin.x, car.origin.y, rad_to_deg(car.get_rotation())])
@@ -251,10 +251,10 @@ static func _read_loads(hands: Hands, train: Trains.Train, found: Variant) -> bo
 	for load in found:
 		if load is not Dictionary or load.get("kind") is not String or load.get("rides", false) is not bool:
 			return false
-		var wagon := _whole([load.get("wagon")], 1)
-		if not wagon or wagon[0] not in range(1, train.wagons + 1):
+		var place := _whole([load.get("wagon")], 1)
+		if not place or place[0] not in range(1, train.wagons + 1):
 			return false
-		if not hands.is_out(load.kind) and not hands.trains.put_on(train, wagon[0], {"kind": load.kind, "rides": load.get("rides", false)}):
+		if not hands.is_out(load.kind) and not hands.trains.put_on(train, Vector2i(place[0], 0), {"kind": load.kind, "rides": load.get("rides", false)}):
 			return false
 	return true
 

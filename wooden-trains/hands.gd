@@ -51,7 +51,7 @@ var fading := {}
 ## The pieces that an eraser or a bin took, the last one at the end, and how many an eraser ever took.
 var erased := []
 var erases := 0
-## By finger, the train on which it went down, where, and the wagon below it if a thing is on that.
+## By finger, the train on which it went down, where, and the place below it from which it would take a thing, or Vector2i.ZERO.
 var _taps := {}
 ## By finger, the id of the piece that it went down on.
 var _touched := {}
@@ -89,9 +89,9 @@ func waiting() -> Array:
 	var fingers := _touched.keys().filter(func(finger): return not (strokes.has(finger) and strokes[finger].is_drawing))
 	return fingers.map(func(finger): return _touched[finger]) + fading.keys()
 
-## The flat wagons with something on them on which a finger went down, each as [train, number].
-func touched_wagons() -> Array:
-	return _taps.values().filter(func(tap): return tap[2] > 0).map(func(tap): return [tap[0], tap[2]])
+## The places of the things on wagons on which a finger went down, each as [train, place].
+func touched_places() -> Array:
+	return _taps.values().filter(func(tap): return tap[2] != Vector2i.ZERO).map(func(tap): return [tap[0], tap[2]])
 
 ## Roads and water are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
@@ -136,14 +136,14 @@ func bring(finger: int, kind: String, at: Vector2) -> bool:
 	return true
 
 ## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it. In `wagon` is
-## instead the train and the number of its wagon onto which it would go.
+## instead the train and the place on it to which it would go.
 func drop_of(finger: int) -> Dictionary:
 	var it: Dictionary = held[finger]
 	if over_bin.has(finger):
 		return {"place": {}, "take": [], "put": [], "joins": []}
 	if it.at.distance_to(it.from) < Feel.START:
 		return {"place": it.piece, "take": [], "put": [], "joins": []}
-	var wagon: Array = trains.flat_at(it.at + it.aside + Layout.lean * Shapes.CAR_MIDDLE) if it.piece.kind in Trains.Stock.LOADS else []
+	var wagon: Array = trains.place_at(it.at + it.aside + Layout.lean * Shapes.CAR_MIDDLE, it.piece.kind)
 	if wagon:
 		return {"place": {}, "take": [], "put": [], "joins": [], "wagon": wagon}
 	# Asked several times in every frame, and a finger often rests.
@@ -261,14 +261,14 @@ func move(finger: int, at: Vector2) -> void:
 ## Takes the train off the track. From here on it is like one from a drawer. A thing on a flat wagon comes off alone.
 func _lift(finger: int, at: Vector2) -> void:
 	var train: Trains.Train = _taps[finger][0]
-	var wagon: int = _taps[finger][2]
+	var place: Vector2i = _taps[finger][2]
 	_taps.erase(finger)
 	if train not in trains.all and train not in trains.loose:
 		return
 	var stood := trains.cars(train)
-	if train.loads.has(wagon):
+	if train.loads.has(place):
 		# It counts as standing beside the train, so that it can always go back.
-		_pick_up(finger, trains.lay_near(trains.take_off(train, wagon).kind, stood[wagon]), at)
+		_pick_up(finger, trains.lay_near(trains.take_off(train, place).kind, stood[place.x]), at)
 		held[finger].from = Vector2.INF
 	else:
 		trains.remove(train)
@@ -295,7 +295,7 @@ func up(finger: int, at: Vector2) -> void:
 		var drop := drop_of(finger)
 		if drop.has("wagon"):
 			trains.put_on(drop.wagon[0], drop.wagon[1], {"kind": held[finger].piece.kind})
-			motion.knock(trains.cars(drop.wagon[0])[drop.wagon[1]].origin)
+			motion.knock(trains.cars(drop.wagon[0])[drop.wagon[1].x].origin)
 			_forget_held(finger)
 			cancel(finger)
 			return
@@ -374,7 +374,7 @@ func cancel(finger: int) -> void:
 		_lay(finger, held[finger].piece if held[finger].id else {})
 	strokes.erase(finger)
 	if carried.has(finger) and carried[finger].has("train"):
-		trains.set_down(carried[finger].train, carried[finger].train.loads.keys(), carried[finger].stood)
+		trains.set_down(carried[finger].train, range(1, carried[finger].train.wagons + 1), carried[finger].stood)
 	carried.erase(finger)
 	_taps.erase(finger)
 	_touched.erase(finger)

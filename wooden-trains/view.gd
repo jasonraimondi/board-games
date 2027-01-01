@@ -404,8 +404,8 @@ func present(hands: Hands, with_controls := true) -> void:
 			var key := _car_key(train, i, train.color)
 			poses.get_or_add(key, []).append(_place_car(cars[i], 0.0, heights[i]))
 			angles.get_or_add(key, []).append(_wheel_angle(train.gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
-			if train.loads.has(i):
-				on_wagons[int(train.kind(i) != Stock.FLAT)].get_or_add(train.loads[i].kind, []).append(_load_pose(poses[key].back(), train, i))
+			for place in train.places_on(i):
+				on_wagons[int(train.kind(i) != Stock.FLAT)].get_or_add(train.loads[place].kind, []).append(_load_pose(poses[key].back(), train, place))
 	_set_poses(_rolling, poses)
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
@@ -435,14 +435,14 @@ func _show_loads(shapes: Dictionary, poses: Dictionary) -> void:
 		_set_extras(shapes[kind], poses[kind].map(func(_pose): return 0.0))
 
 ## Where a thing is drawn that rides on this wagon. `on` is the pose of the wagon.
-func _load_pose(on: Transform3D, train: Trains.Train, wagon: int) -> Transform3D:
-	var load: Dictionary = train.loads[wagon]
+func _load_pose(on: Transform3D, train: Trains.Train, place: Vector2i) -> Transform3D:
+	var load: Dictionary = train.loads[place]
 	var pose := on * Transform3D(Basis.from_scale(_size_on_wagon(load.kind)), Stock.LOAD_PLACE)
-	if train.kind(wagon) != Stock.FLAT:
-		var place: Vector3 = RIDER_PLACES[train.kind(wagon)]
+	if train.kind(place.x) != Stock.FLAT:
+		var window: Vector3 = RIDER_PLACES[train.kind(place.x)]
 		# Where the train turns round, the head goes to the other side through the coach.
 		var side := clampf(on.basis.z.z * 5, -1, 1)
-		pose = on * Transform3D(Basis(Vector3.UP, -side).scaled(Vector3.ONE * RIDER_SIZE), place * Vector3(1, 1, side))
+		pose = on * Transform3D(Basis(Vector3.UP, -side).scaled(Vector3.ONE * RIDER_SIZE), window * Vector3(1, 1, side))
 	var part: float = load.get("jumps", 0.0) / Feel.JUMP_TIME
 	if part > 0:
 		if load.has("from"):
@@ -753,8 +753,8 @@ func _show_held(hands: Hands) -> void:
 			_sails_shown.append(pose * Scenery.sails(hands.mills.angle(it.id)))
 		var wagon: Array = hands.drop_of(finger).get("wagon", [])
 		if wagon:
-			var on: Transform2D = hands.trains.cars(wagon[0])[wagon[1]]
-			var below: Vector2 = hands.trains.heights(wagon[0])[wagon[1]]
+			var on: Transform2D = hands.trains.cars(wagon[0])[wagon[1].x]
+			var below: Vector2 = hands.trains.heights(wagon[0])[wagon[1].x]
 			var size := Transform3D(Basis.from_scale(Vector3(0.9, 1, 0.5)), Stock.LOAD_PLACE - Vector3(0, Shapes.OUTLINE_HEIGHT - 0.02, 0))
 			places.append(["bush", Vector2i.ZERO, 0, _pose(on, (below.x + below.y) / 2) * size])
 		if place:
@@ -830,9 +830,9 @@ func _show_train(cars: Array[Transform2D], train: Trains.Train, color: int, heig
 	for i in cars.size():
 		var pose := _place_car(cars[i], height, heights[i] if heights else Vector2.ZERO, on, roll)
 		_show_car(_car_meshes[_car_key(train, i, color)], material, has_shadow, pose)
-		if train.loads.has(i):
+		for place in train.places_on(i):
 			var shapes := _loads if train.kind(i) == Stock.FLAT else _riders
-			_show_car(shapes[train.loads[i].kind].multimesh.mesh, material, has_shadow, _load_pose(pose, train, i))
+			_show_car(shapes[train.loads[place].kind].multimesh.mesh, material, has_shadow, _load_pose(pose, train, place))
 
 func _show_car(mesh: Mesh, material: Material, has_shadow: bool, pose: Transform3D) -> void:
 	if _car_count == _cars.size():

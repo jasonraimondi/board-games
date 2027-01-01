@@ -51,7 +51,7 @@ func _init(on: Layout, with: Trains, walk: Walkers, she_visits: Visits) -> void:
 	visits = she_visits
 
 ## Must be called once in every frame, after the visits. `waiting` has the ids of those that are below a finger, and `touched` the
-## wagons whose things are, each as [train, number].
+## places on trains whose things are, each as [train, place].
 func advance(delta: float, waiting := [], touched := []) -> void:
 	_clock += delta
 	_looks -= delta
@@ -87,30 +87,32 @@ func _serve(train: Trains.Train, delta: float, waiting: Array, touched: Array) -
 	var here := range(1, train.wagons + 1).filter(func(car):
 		return absf((middle.affine_inverse() * places[car].origin).x) < layout.length(station) / 2 and absf((middle.affine_inverse() * places[car].origin).y) < 0.5)
 	for car in here:
-		if train.loads.has(car) and train.loads[car].get("rides", false) and not train.loads[car].has("is_new") and [train, car] not in touched and _get_off(train, car, places[car]):
-			_doors[train] = Feel.RIDER_NEXT
-			return
+		for place in train.places_on(car):
+			var load: Dictionary = train.loads[place]
+			if load.get("rides", false) and not load.has("is_new") and [train, place] not in touched and _get_off(train, place, places[car]):
+				_doors[train] = Feel.RIDER_NEXT
+				return
 	for id in _guests.keys():
 		var guest: Guest = _guests[id]
 		if layout.walkers.get(id) != guest.it or guest.station != station or not guest.is_there or _is_busy(id, waiting):
 			continue
-		var free := here.filter(func(car): return not train.loads.has(car) and Stock.takes(train.kind(car), layout.pieces[id].kind))
+		var free := trains.free_places(train, layout.pieces[id].kind).filter(func(place): return place.x in here)
 		if free.is_empty():
 			continue
-		var car: int = free.reduce(func(best, other): return other if places[other].origin.distance_to(guest.it.at) < places[best].origin.distance_to(guest.it.at) else best)
-		trains.put_on(train, car, {"kind": layout.pieces[id].kind, "rides": true, "is_new": true, "jumps": Feel.JUMP_TIME, "from": guest.it.at})
+		var place: Vector2i = free.reduce(func(best, other): return other if places[other.x].origin.distance_to(guest.it.at) < places[best.x].origin.distance_to(guest.it.at) else best)
+		trains.put_on(train, place, {"kind": layout.pieces[id].kind, "rides": true, "is_new": true, "jumps": Feel.JUMP_TIME, "from": guest.it.at})
 		layout.leave(id)
 		_guests.erase(id)
 		_doors[train] = Feel.RIDER_NEXT
 		return
 
-func _get_off(train: Trains.Train, car: int, from: Transform2D) -> bool:
-	var kind: String = train.loads[car].kind
+func _get_off(train: Trains.Train, place: Vector2i, from: Transform2D) -> bool:
+	var kind: String = train.loads[place].kind
 	var spots := _free_spots(train.served, kind)
 	if spots.is_empty():
 		return false
 	var spot: Vector2 = spots.reduce(func(best, other): return other if other.distance_to(from.origin) < best.distance_to(from.origin) else best)
-	trains.take_off(train, car)
+	trains.take_off(train, place)
 	var id := layout.arrive(kind, spot, (spot - from.origin).angle())
 	layout.walkers[id].from = from.origin
 	layout.walkers[id].jumps = Feel.JUMP_TIME
@@ -133,7 +135,7 @@ func _look_around(waiting: Array) -> void:
 	var room := 0
 	for train in trains.all:
 		if train.goes:
-			room += range(1, train.wagons + 1).filter(func(car): return not train.loads.has(car) and Stock.takes(train.kind(car), PEOPLE[0])).size()
+			room += trains.free_places(train, PEOPLE[0]).size()
 	if _guests.size() >= room or _guests.values().any(func(guest): return guest.is_seeking):
 		return
 	var nearest := Feel.RIDER_NEAR

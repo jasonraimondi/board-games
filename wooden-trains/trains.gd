@@ -59,7 +59,7 @@ class Train:
 	var engine := Stock.STEAM
 	## The kinds of all its wagons, or empty while they are the usual ones behind this engine.
 	var kinds: Array[int] = []
-	## By number of a wagon, what rides on it: its `kind`, whether it `rides` because it got on by itself, and for the picture the seconds
+	## By place, as Vector2i(wagon, seat) with seat 0 where there is only one, what rides there: its `kind`, whether it `rides` because it got on by itself, and for the picture the seconds
 	## until its hop ends in `jumps` and where that began in `from`.
 	var loads := {}
 	## The step of the lever at which it goes, or went before it stopped.
@@ -89,6 +89,10 @@ class Train:
 	## Its wagons without the caboose, which is always the last one.
 	func ordinary() -> int:
 		return wagons - int(wagons > 0 and Stock.is_caboose(kind(wagons)))
+
+	## The places on this wagon where something rides.
+	func places_on(wagon: int) -> Array:
+		return loads.keys().filter(func(place): return place.x == wagon)
 
 	func length() -> float:
 		return CARS[wagons] + CAR / 2
@@ -307,24 +311,34 @@ func let_crash(is_on: bool) -> void:
 			_claim_track(train)
 	_throw_off(in_the_way)
 
-## Returns whether the wagon takes the thing, which is given by its kind. It may not be anywhere else then.
-func put_on(train: Train, wagon: int, thing: Dictionary) -> bool:
-	if wagon not in range(1, train.wagons + 1) or train.loads.has(wagon) or not Stock.takes(train.kind(wagon), thing.kind):
+## Returns whether there is such a place and it takes the thing, which is given by its kind. It may not be anywhere else then.
+func put_on(train: Train, place: Vector2i, thing: Dictionary) -> bool:
+	if place not in free_places(train, thing.kind):
 		return false
-	train.loads[wagon] = thing
+	train.loads[place] = thing
 	return true
 
-## Returns the thing that rode on the wagon. Whoever takes it must put it somewhere.
-func take_off(train: Train, wagon: int) -> Dictionary:
-	var thing: Dictionary = train.loads[wagon]
-	train.loads.erase(wagon)
+## Where this kind of thing could ride, from the front of the train.
+func free_places(train: Train, kind: String) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for wagon in range(1, train.wagons + 1):
+		if Stock.takes(train.kind(wagon), kind):
+			for seat in Stock.seats(train.kind(wagon)):
+				if not train.loads.has(Vector2i(wagon, seat)):
+					found.append(Vector2i(wagon, seat))
+	return found
+
+## Returns the thing that rode at this place. Whoever takes it must put it somewhere.
+func take_off(train: Train, place: Vector2i) -> Dictionary:
+	var thing: Dictionary = train.loads[place]
+	train.loads.erase(place)
 	return thing
 
-## Puts what rides on these wagons onto the floor, near the places of the cars.
-func set_down(train: Train, wagons := train.loads.keys(), places := cars(train)) -> void:
-	for wagon in wagons:
-		if train.loads.has(wagon):
-			lay_near(take_off(train, wagon).kind, places[wagon])
+## Puts all that rides on these wagons onto the floor, near the places of the cars.
+func set_down(train: Train, wagons := range(1, train.wagons + 1), places := cars(train)) -> void:
+	for place in train.loads.keys():
+		if place.x in wagons:
+			lay_near(take_off(train, place).kind, places[place.x])
 
 ## Puts a small thing onto the free floor that is nearest to this place, and returns its id.
 func lay_near(kind: String, at: Transform2D) -> int:
@@ -345,30 +359,30 @@ func floor_near(from: Vector2, taken := {}) -> Vector2i:
 	var cell := _nearest_room(from, taken, {}, seen[1], seen[0])
 	return cell if cell != Vector2i.MAX else _nearest_room(from, taken, {}, [], Rect2())
 
-## The empty flat wagon here, as [train, number], or nothing. `at` is as in train_at().
-func flat_at(at: Vector2) -> Array:
+## The free place here on which a finger can put this kind of thing, as [train, place], or nothing. `at` is as in train_at().
+func place_at(at: Vector2, kind: String) -> Array:
 	var nearest := Feel.REACH_WAGON
 	var found := []
 	for train in all + loose:
-		var empty := range(1, train.wagons + 1).filter(func(car): return train.kind(car) == Stock.FLAT and not train.loads.has(car))
+		var empty := free_places(train, kind).filter(func(place): return Stock.is_open(train.kind(place.x)))
 		if train.tumbles > 0 or empty.is_empty():
 			continue
 		var places := cars(train)
 		var ups := heights(train)
-		for car in empty:
-			var distance := (at + Layout.lean * (ups[car].x + ups[car].y) / 2).distance_to(places[car].origin)
+		for place in empty:
+			var distance := (at + Layout.lean * (ups[place.x].x + ups[place.x].y) / 2).distance_to(places[place.x].origin)
 			if distance < nearest:
 				nearest = distance
-				found = [train, car]
+				found = [train, place]
 	return found
 
-## The number of the flat wagon of this train that has a thing on it here, or 0.
-func loaded_at(at: Vector2, train: Train) -> int:
+## The place on this train whose thing a finger takes here, or Vector2i.ZERO.
+func loaded_at(at: Vector2, train: Train) -> Vector2i:
 	var places := cars(train)
 	var ups := heights(train)
 	var away := func(car: int) -> float: return (at + Layout.lean * (ups[car].x + ups[car].y) / 2).distance_to(places[car].origin)
 	var nearest: int = range(places.size()).reduce(func(car, other): return other if away.call(other) < away.call(car) else car)
-	return nearest if train.loads.has(nearest) and train.kind(nearest) == Stock.FLAT else 0
+	return Vector2i(nearest, 0) if train.loads.has(Vector2i(nearest, 0)) and Stock.is_open(train.kind(nearest)) else Vector2i.ZERO
 
 ## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there. A train that
 ## falls from a bridge onto another one goes back into its drawer.
@@ -592,7 +606,7 @@ func _throw_off(trains: Array[Train]) -> void:
 			taken[cell] = true
 		loose.append(train)
 	for train in trains:
-		set_down(train, train.loads.keys(), train.fell_from)
+		set_down(train, range(1, train.wagons + 1), train.fell_from)
 
 ## The free cell for a car that falls here, or Vector2i.MAX if none is seen nearby. A car fits into a cell whichever way it is turned.
 ## `known` keeps for the next car which cells are free.

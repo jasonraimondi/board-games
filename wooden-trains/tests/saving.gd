@@ -319,8 +319,8 @@ func _table_before_the_cabooses() -> void:
 	var names := func(train): return range(train.wagons + 1).map(func(car): return Trains.Stock.NAMES[train.kind(car)])
 	check.same((hands.trains.all + hands.trains.loose).map(names), [["steam", "box", "flat"], ["diesel", "coach", "coach"],
 		["tank_engine", "box", "coach", "logs", "tanker", "tender", "salon", "flat"], ["express", "tender", "salon", "salon"], ["diesel", "coach", "salon", "flat"]], "the trains of a table of 1ec1f6d have their engines and wagons")
-	check.same(hands.trains.all.map(func(train): return train.loads), [{2: {"kind": "cow", "rides": false}}, {1: {"kind": "conductor", "rides": true}},
-		{2: {"kind": "boy", "rides": true}, 6: {"kind": "farmer", "rides": false}, 7: {"kind": "car", "rides": false}}, {2: {"kind": "grandmother", "rides": true}}], "with all that rides on them")
+	check.same(hands.trains.all.map(func(train): return train.loads), [{Vector2i(2, 0): {"kind": "cow", "rides": false}}, {Vector2i(1, 0): {"kind": "conductor", "rides": true}},
+		{Vector2i(2, 0): {"kind": "boy", "rides": true}, Vector2i(6, 0): {"kind": "farmer", "rides": false}, Vector2i(7, 0): {"kind": "car", "rides": false}}, {Vector2i(2, 0): {"kind": "grandmother", "rides": true}}], "with all that rides on them")
 	var written: Dictionary = JSON.parse_string(text)
 	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
 	# Turning degrees into an angle and back changes the last digits.
@@ -445,7 +445,7 @@ func _random_table() -> Hands:
 
 func _take_in_hand(hands: Hands) -> void:
 	if hands.trains.all + hands.trains.loose:
-		hands._taps[2] = [(hands.trains.all + hands.trains.loose).pick_random(), Vector2.ZERO, 0]
+		hands._taps[2] = [(hands.trains.all + hands.trains.loose).pick_random(), Vector2.ZERO, Vector2i.ZERO]
 		hands._lift(2, Vector2.ZERO)
 	var free := hands.layout.pieces.keys().filter(func(id): return not hands.layout.busy.has(id))
 	if free:

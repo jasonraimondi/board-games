@@ -206,7 +206,7 @@ func _table(title: String) -> void:
 	_bring(Stock.BULLET, Vector2(8.5, 10.5))
 	_bring(Stock.ELECTRIC, Vector2(0.5, 5.5), Stock.BALCONY)
 	_bring(Stock.DIESEL, Vector2(9, 3.5), Stock.LOOKOUT)
-	main.hands.trains.put_on(main.hands.trains.all[0], 2, {"kind": "cow"})
+	main.hands.trains.put_on(main.hands.trains.all[0], Vector2i(2, 0), {"kind": "cow"})
 	_drive(3.0)
 	await _save(title)
 
@@ -306,7 +306,7 @@ func _riders(title: String) -> void:
 	var trains := [_bring(Stock.BULLET, Vector2(3.5, 0.5)), _bring(Stock.ELECTRIC, Vector2(3.5, 1.5)), _bring(Stock.BULLET, Vector2(3.5, 2.5))]
 	for i in 2:
 		for car in 2:
-			main.hands.trains.put_on(trains[i], car + 1, {"kind": ["conductor", "grandmother", "boy", "traveler"][i * 2 + car], "rides": true})
+			main.hands.trains.put_on(trains[i], Vector2i(car + 1, 0), {"kind": ["conductor", "grandmother", "boy", "traveler"][i * 2 + car], "rides": true})
 	main.follow.hides = true
 	main.modulate.a = 0
 	var camera: Camera3D = main.view.camera

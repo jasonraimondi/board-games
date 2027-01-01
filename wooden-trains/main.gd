@@ -320,11 +320,11 @@ func _seek(kind: String) -> void:
 		return
 	var trains := hands.trains
 	for train in trains.all + trains.loose:
-		for wagon in train.loads:
-			var load: Dictionary = train.loads[wagon]
+		for place in train.loads:
+			var load: Dictionary = train.loads[place]
 			if load.kind == kind:
 				_stop_following()
-				seek.start(func(): return trains.cars(train)[wagon].origin if train.loads.get(wagon) == load and (train in trains.all or train in trains.loose) else Vector2.INF,
+				seek.start(func(): return trains.cars(train)[place.x].origin if train.loads.get(place) == load and (train in trains.all or train in trains.loose) else Vector2.INF,
 					func():
 						load.erase("from")
 						load.jumps = Feel.JUMP_TIME, view.camera)
@@ -698,7 +698,7 @@ func _process(delta: float) -> void:
 	active.trains.advance(minf(delta, 0.05))
 	active.walkers.advance(minf(delta, 0.05), _pointers())
 	active.visits.advance(minf(delta, 0.05))
-	active.riders.advance(minf(delta, 0.05), active.waiting(), active.touched_wagons())
+	active.riders.advance(minf(delta, 0.05), active.waiting(), active.touched_places())
 	active.cars.advance(minf(delta, 0.05), active.waiting())
 	active.boats.advance(minf(delta, 0.05), active.waiting())
 	active.mills.advance(minf(delta, 0.05))

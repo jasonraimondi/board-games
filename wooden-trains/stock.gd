@@ -50,7 +50,15 @@ static func usual(engine: int, wagon: int) -> int:
 	return USUAL[engine][wagon % USUAL[engine].size()]
 
 static func takes(wagon: int, thing: String) -> bool:
-	return thing in LOADS if wagon == FLAT else thing in Scenery.PEOPLE and wagon in [COACH, SALON, BULLET_COACH, ELECTRIC_COACH]
+	return thing in LOADS if wagon == FLAT else thing in Scenery.PEOPLE and seats(wagon) > 0
+
+## How many things ride on a wagon.
+static func seats(wagon: int) -> int:
+	return int(wagon in [COACH, SALON, FLAT, BULLET_COACH, ELECTRIC_COACH])
+
+## Whether a finger reaches what rides there.
+static func is_open(wagon: int) -> bool:
+	return wagon == FLAT
 
 static func next_wagon(kind: int) -> int:
 	return kind + 1 if kind + 1 < FIRST_CABOOSE else ENGINES
