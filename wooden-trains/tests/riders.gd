@@ -40,6 +40,7 @@ func _run() -> void:
 	_over_a_road()
 	_in_a_hand()
 	_touched_at_the_platform()
+	_other_end_ahead()
 	_visited()
 	_only_at_the_platform()
 	_things_stay()
@@ -238,6 +239,28 @@ func _touched_at_the_platform() -> void:
 	hands.down(1, he.at, he.at, false)
 	var got_on := _until(hands, func(): return _riding(hands) != [], 4)
 	check.same(got_on, INF, "someone who waits below a finger does not get on")
+
+## The end that goes ahead is not at the platform any more, and the train still stands there.
+func _other_end_ahead() -> void:
+	for what in ["turn", "plus"]:
+		for wagons in [3, 5]:
+			var hands := _ring()
+			for x in [10, 12, 14]:
+				_put(hands, "girl", x, -3)
+			var train := _train(hands, Vector2(4, 12.5), range(wagons).map(func(_i): return COACH))
+			train.way = -train.way if what == "plus" else train.way
+			_until(hands, func(): return train.stops_for > 0 and train.served == hands.layout.owner_of(UPPER) and hands.riders._guests.values().any(func(guest): return guest.is_there))
+			check.yes(train.stops_for > 3 and _riding(hands).is_empty(), "a train with %d wagons stops where somebody waits" % wagons)
+			if what == "turn":
+				hands.trains.reverse(train)
+			else:
+				hands.trains.add_wagon(train)
+				check.same(train.wagons, wagons + 1, "one more wagon goes ahead")
+			_step(hands)
+			check.yes(hands.trains._head(train).x != hands.layout.owner_of(UPPER), "its other end is beside the platform")
+			var got_on := _until(hands, func(): return not _riding(hands).is_empty(), 5)
+			check.yes(got_on < 4 and train.stops_for > 0, "after a %s people still get on a train with %d wagons" % [what, wagons])
+			check.yes(_until(hands, func(): return train.stops_for == 0, 5) < 5 and train.goes, "and it drives on")
 
 func _visited() -> void:
 	var hands := _ring()

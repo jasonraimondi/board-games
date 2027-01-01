@@ -581,7 +581,8 @@ func _drive(train: Train, delta: float) -> void:
 	if layout.moves.has(train.track[0].x):
 		return
 	var head := _head(train).x
-	if train.served != head:
+	# One that is turned round during its stop still stands at that platform.
+	if train.served != head and train.stops_for == 0:
 		train.served = 0
 	if not train.goes:
 		train.stops_for = 0
