@@ -251,6 +251,9 @@ const SEEK_TIME := 0.9
 const PINCH_WIDTH := 40.0
 const SLIDE_WIDTH := 80.0
 
+## A drawer is out or in after this time. It closes by itself after so many milliseconds in which nobody touched it or held a toy from it.
+const DRAWER_TIME := 0.2
+const DRAWER_STAYS := 20000
 ## Milliseconds after Board's menu closes in which a new touch does nothing.
 const AFTER_MENU := 300
 

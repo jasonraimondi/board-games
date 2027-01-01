@@ -10,9 +10,12 @@ const CELL := 104.0
 const CELL_FAR := 40.0
 const CELL_NEAR := 156.0
 const START := Vector2(8, 5.5)
-const AWAY := 9.0
-## The part of the screen between the toy boxes, in which a whole layout is shown.
-const CLEAR := Rect2(260, 40, 1400, 1000)
+## How far the camera is from the middle of the floor at the start, and how far it sees. The controls and what a finger holds above them
+## lie between it and the tallest toy.
+const AWAY := 15.0
+const FAR := 20.0
+## The part of the screen between the chests of drawers and above the shelf, in which a whole layout is shown.
+const CLEAR := Rect2(140, 40, 1640, 908)
 
 ## The place on the floor in the middle of the screen.
 var middle := START
@@ -27,7 +30,7 @@ func look_at_floor(new_middle: Vector2, new_cell: float) -> void:
 	middle = new_middle
 	cell = clampf(new_cell, CELL_FAR, CELL_NEAR)
 	size = SCREEN.y / cell
-	far = 2 * AWAY * zoomed_out()
+	far = FAR * zoomed_out()
 	var turn := Basis(Vector3.RIGHT, TILT - PI / 2)
 	transform = Transform3D(turn, Vector3(middle.x, 0, middle.y) + turn.z * AWAY * zoomed_out())
 
@@ -42,7 +45,7 @@ func pull(from: Vector2, to: Vector2, closer := 1.0) -> void:
 	look_at_floor(middle + held - screen_to_ground(to), cell)
 
 ## Shows all of these cells. If they are too many, it shows the place on the track that is nearest to the present view.
-func show_all(cells: Array, clear := CLEAR) -> void:
+func show_all(cells: Array) -> void:
 	if cells.is_empty():
 		look_at_floor(START, CELL)
 		return
@@ -53,9 +56,9 @@ func show_all(cells: Array, clear := CLEAR) -> void:
 		var center := Vector2(place) + Vector2(0.5, 0.5)
 		if center.distance_squared_to(middle) < nearest.distance_squared_to(middle):
 			nearest = center
-	var fitting := minf(clear.size.x / bounds.size.x, clear.size.y / bounds.size.y / cos(TILT))
+	var fitting := minf(CLEAR.size.x / bounds.size.x, CLEAR.size.y / bounds.size.y / cos(TILT))
 	look_at_floor(bounds.get_center() if fitting >= CELL_FAR else nearest, minf(fitting, CELL))
-	pull(SCREEN / 2, clear.get_center())
+	pull(SCREEN / 2, CLEAR.get_center())
 
 ## Where the ray through a point of the screen meets the plane at this height.
 func screen_to_ground(point: Vector2, height := 0.0) -> Vector2:

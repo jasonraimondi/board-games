@@ -1,23 +1,24 @@
 extends RefCounted
 
-## The two erasers, one below each toy box. A finger drags one over the table, and the piece right below the finger goes away once the
+## The two erasers, one in the rack at each side. A finger drags one over the table, and the piece right below the finger goes away once the
 ## finger has stayed on it for a moment. Until then the piece is pale, in a frame that is larger than a fingertip. When the finger lifts, the eraser is back in its place. Places are pixels.
 
+const Drawers := preload("res://drawers.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const TableCamera := preload("res://table_camera.gd")
-const PLACES: Array[Rect2] = [Rect2(128, 788, 112, 96), Rect2(1680, 788, 112, 96)]
+static var PLACES: Array[Rect2] = [Drawers.eraser(0), Drawers.eraser(1)]
 
-## By finger: {box, at, is_out, id, since, last}. `id` is the piece below the finger, `since` when the finger came to it, and `last` the place
+## By finger: {side, at, is_out, id, since, last}. `id` is the piece below the finger, `since` when the finger came to it, and `last` the place
 ## on the floor where the last piece went.
 var _touches := {}
 
 ## Returns whether an eraser lies here. A second finger on it gets nothing.
 func down(finger: int, at: Vector2) -> bool:
-	for box in PLACES.size():
-		if PLACES[box].has_point(at):
-			if not _finger_with(box):
-				_touches[finger] = {"box": box, "at": at, "is_out": false, "id": 0, "since": 0, "last": Vector2.INF}
+	for side in PLACES.size():
+		if PLACES[side].has_point(at):
+			if not _finger_with(side):
+				_touches[finger] = {"side": side, "at": at, "is_out": false, "id": 0, "since": 0, "last": Vector2.INF}
 			return true
 	return false
 
@@ -27,7 +28,7 @@ func has(finger: int) -> bool:
 func move(finger: int, at: Vector2) -> void:
 	var it: Dictionary = _touches[finger]
 	it.at = at
-	it.is_out = it.is_out or not PLACES[it.box].has_point(at)
+	it.is_out = it.is_out or not PLACES[it.side].has_point(at)
 
 func let_go(finger: int) -> void:
 	_touches.erase(finger)
@@ -41,18 +42,18 @@ func is_out() -> bool:
 func places_out() -> Array:
 	return _touches.values().filter(func(it): return it.is_out).map(func(it): return it.at)
 
-func is_in_hand(box: int) -> bool:
-	return _finger_with(box) != []
+func is_in_hand(side: int) -> bool:
+	return _finger_with(side) != []
 
 ## The middle of its picture.
-func middle(box: int) -> Vector2:
-	var finger := _finger_with(box)
-	return _touches[finger[0]].at if finger else PLACES[box].get_center()
+func middle(side: int) -> Vector2:
+	var finger := _finger_with(side)
+	return _touches[finger[0]].at if finger else PLACES[side].get_center()
 
-func _finger_with(box: int) -> Array:
-	return _touches.keys().filter(func(finger): return _touches[finger].box == box)
+func _finger_with(side: int) -> Array:
+	return _touches.keys().filter(func(finger): return _touches[finger].side == side)
 
-## Must be called once in every frame. `is_covered` tells whether a box or a button hides the table at a point of the screen.
+## Must be called once in every frame. `is_covered` tells whether a drawer or a button hides the table at a point of the screen.
 func advance(hands: Hands, camera: TableCamera, time: int, is_covered: Callable) -> void:
 	hands.fading.clear()
 	for it in _touches.values():

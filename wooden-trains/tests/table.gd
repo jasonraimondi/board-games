@@ -13,10 +13,11 @@ const MOVED := 2
 const ENDED := 3
 const CANCELED := 4
 const FRAME := 16
-const BOX := Vector2(64, 540)
-const OTHER_BOX := Vector2(1856, 540)
+## On the fronts of drawers. What is let go there is put away.
+const CHEST := Vector2(64, 540)
+const OTHER_CHEST := Vector2(1856, 540)
 const EXIT := Vector2(1856, 1020)
-const BACK := Vector2(1856, 916)
+const BACK := Vector2(1720, 1020)
 const OVAL := [Vector2(4.5, 2.5), Vector2(9.0, 2.5), Vector2(10.5, 4.0), Vector2(10.5, 6.0), Vector2(9.0, 7.5), Vector2(4.0, 7.5), Vector2(2.5, 6.0), Vector2(2.5, 4.9)]
 
 var check := preload("res://tests/check.gd").new()
@@ -70,7 +71,7 @@ func _open() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
-	main.boxes.is_track_picked = true
+	main.drawers.picked = "track"
 
 func _frame(contacts := []) -> void:
 	clock += FRAME
@@ -155,7 +156,7 @@ func _the_camera() -> void:
 			check.yes(_seen(camera.screen_to_ground(corner, 0.5), 0.5).distance_to(corner) < 0.2, "and at half a cell above the ground")
 			check.yes(camera.ground_to_screen(place).distance_to(corner) < 0.2, "and back")
 	camera.look_at_floor(TableCamera.START, TableCamera.CELL)
-	for rect in main.BOXES + [main.EXIT, main.SHOW_ALL, main.TAKE_BACK, Speed.BACK, Speed.PANEL]:
+	for rect in Fixture.controls(main).filter(func(control): return control != main.KEPT) + [Speed.BACK, Speed.PANEL]:
 		check.yes(not rect.intersects(main.KEPT), "%s leaves Board's settings button free" % rect)
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(rect), "%s is on the screen" % rect)
 
@@ -166,12 +167,13 @@ func _draw_and_ride() -> void:
 	_up(finger, _seen(OVAL.back()))
 	check.same([main.hands.layout.open_ends().size(), _shown_track(), _shown_preview()], [0, _pieces(), 0], "an oval closes when the finger lifts")
 	check.yes(_pieces() > drawn, "with new pieces")
-	check.same(_cars().size(), 6, "a train in each box")
-	var second := _down(BOX)
+	check.same(_cars().size(), 0, "no train on the table")
+	var second := _down(_engine())
 	_move(second, _seen(Vector2(6, 3)))
-	check.same(_cars().size(), 12, "the train under the finger, its landing place, and another train in each box")
+	Fixture.shut(main.drawers)
+	check.same(_cars().size(), 6, "the train under the finger, and its landing place")
 	_up(second, _seen(Vector2(6, 3)))
-	check.same([main.hands.trains.all.size(), _cars().size()], [1, 9], "a second finger brings the train")
+	check.same([main.hands.trains.all.size(), _cars().size()], [1, 3], "a second finger brings the train")
 	var stands: Vector3 = _cars()[0].origin
 	_wait(500)
 	check.same(_cars()[0].origin, stands, "it stands until a tap")
@@ -229,12 +231,17 @@ func _colors() -> Array:
 func _touches(fingers: Array, phase: int, places: Array) -> void:
 	_frame(range(fingers.size()).map(func(i): return [fingers[i], phase, places[i].x, places[i].y]))
 
-func _bring(places: Array, boxes := [BOX, OTHER_BOX]) -> void:
+## Where the steam engine lies in its drawer, which opens for that.
+func _engine(side := 0) -> Vector2:
+	return Fixture.slot(main.drawers, "steam", side)
+
+func _bring(places: Array) -> void:
 	var fingers := range(places.size()).map(func(i): return next_id + 1 + i)
 	next_id += places.size()
 	var goals := places.map(func(place): return _seen(place))
-	_touches(fingers, BEGAN, boxes.slice(0, places.size()))
+	_touches(fingers, BEGAN, range(places.size()).map(_engine))
 	_touches(fingers, MOVED, goals)
+	Fixture.shut(main.drawers)
 	_touches(fingers, ENDED, goals)
 
 func _many_trains() -> void:
@@ -244,12 +251,12 @@ func _many_trains() -> void:
 		_draw([Vector2(2.5, y), Vector2(14.5, y)])
 	var pieces := _pieces()
 	_bring([Vector2(4.5, 2.5), Vector2(12.5, 2.5)])
-	check.same([_colors(), _cars().size()], [[1, 2], 12], "two fingers bring two trains at once, and both boxes offer the next")
+	check.same([_colors(), _cars().size()], [[1, 2], 6], "two fingers bring two trains at once")
 	_bring([Vector2(4.5, 2.7)])
-	check.same([_colors(), main.hands.next_color()], [[1, 2], 3], "a train that is put down on another goes back into its box")
+	check.same([_colors(), main.hands.next_color()], [[1, 2], 3], "a train that is put down on another goes back into its drawer")
 	for y in [4.5, 6.5, 8.5]:
 		_bring([Vector2(4.5, y), Vector2(12.5, y)])
-	check.same([_colors(), _cars().size()], [[1, 2, 3, 4, 5, 6, 7, 0], 24], "with eight trains on the track the boxes are empty")
+	check.same([_colors(), _cars().size()], [[1, 2, 3, 4, 5, 6, 7, 0], 24], "with eight trains on the track no color is left")
 	_bring([Vector2(8.5, 2.5)])
 	check.same([_colors().size(), main.hands.carried], [8, {}], "there is no ninth")
 	var trains: Array = main.hands.trains.all.duplicate()
@@ -264,10 +271,10 @@ func _many_trains() -> void:
 	var hand := _down(place.call(trains[2]))
 	_wait(Feel.HAND_TIME)
 	_move(hand, _seen(Vector2(8.5, 10.5)))
-	check.same([_colors(), main.hands.next_color()], [[1, 2, 4, 5, 6, 7, 0], -1], "a drag lifts a train off the track, and the boxes stay empty")
-	_move(hand, OTHER_BOX)
-	_up(hand, OTHER_BOX)
-	check.same([_colors().size(), main.hands.next_color(), _cars().size()], [7, 3, 27], "in a box it is off the track, and both boxes offer it")
+	check.same([_colors(), main.hands.next_color()], [[1, 2, 4, 5, 6, 7, 0], -1], "a drag lifts a train off the track, and no color comes free")
+	_move(hand, OTHER_CHEST)
+	_up(hand, OTHER_CHEST)
+	check.same([_colors().size(), main.hands.next_color(), _cars().size()], [7, 3, 21], "in the chest it is off the track, and its color is the next")
 	_bring([Vector2(4.5, 4.5)])
 	check.same(_colors(), [1, 2, 4, 5, 6, 7, 0, 3], "it can be brought again")
 	check.same(_pieces(), pieces, "and none of this lays or takes track")
@@ -278,30 +285,31 @@ func _many_trains() -> void:
 	_clear()
 	for y in [2.5, 4.5, 6.5, 8.5]:
 		_draw([Vector2(2.5, y), Vector2(14.5, y)])
-	_touches(held, BEGAN, range(8).map(func(i): return BOX + Vector2(0, i * 10)))
+	_touches(held, BEGAN, range(8).map(func(i): return _engine() + Vector2(0, i * 5 - 20)))
 	_touches(held, MOVED, over)
+	Fixture.shut(main.drawers)
 	check.same([_cars().size(), main.view._car_blobs.multimesh.instance_count >= 48], [48, true], "eight trains can be in the air at once, each with its landing place")
 	_touches(held, ENDED, over)
 	check.same(_colors(), [1, 2, 3, 4, 5, 6, 7, 0], "and land in one frame")
 	main.view.camera.look_at_floor(main.view.camera.middle + Vector2(9, -1), TableCamera.CELL)
 	hand = _down(place.call(main.hands.trains.all[7]))
 	_wait(Feel.HAND_TIME)
-	_move(hand, BOX)
-	check.yes(main.hands.trains.landing(main.view.camera.screen_to_ground(BOX)) != null, "track lies below a box")
-	_up(hand, BOX)
-	check.same(_colors().size(), 7, "and a train that is put into that box does not land on it")
+	_move(hand, CHEST)
+	check.yes(main.hands.trains.landing(main.view.camera.screen_to_ground(CHEST)) != null, "track lies below a chest")
+	_up(hand, CHEST)
+	check.same(_colors().size(), 7, "and a train that is put into that chest does not land on it")
 	hand = _down(place.call(main.hands.trains.all[6]))
 	_wait(200)
 	var other_hand := _two_down(Vector2(700, 900), Vector2(900, 900))
 	_touches(other_hand, MOVED, [Vector2(1000, 900), Vector2(1200, 900)])
 	_wait(100)
 	check.same([_colors().size(), main.hands.carried], [7, {}], "a floor that slides below a finger on a train does not lift the train")
-	_touches([hand] + other_hand, CANCELED, [BOX, BOX, BOX])
+	_touches([hand] + other_hand, CANCELED, [CHEST, CHEST, CHEST])
 
 func _menu_and_touches() -> void:
 	board.pause_result_received.emit("CUSTOM_ACTION", "clear", [])
 	_wait(400)
-	check.same([_pieces(), main.hands.trains.all.size(), _shown_track(), _cars().size()], [0, 0, 0, 6], "Clear the table, and the train is back in the boxes")
+	check.same([_pieces(), main.hands.trains.all.size(), _shown_track(), _cars().size()], [0, 0, 0, 0], "Clear the table, and the train is gone")
 	var held := _down(_seen(Vector2(2.5, 2.5)))
 	_wait(Feel.HAND_TIME)
 	_move(held, _seen(Vector2(6.5, 2.5)))
@@ -321,14 +329,16 @@ func _menu_and_touches() -> void:
 	laid = _pieces()
 	_frame([[finger, CANCELED, 900, 500]])
 	check.same([_pieces(), main.hands.strokes.size()], [laid, 0], "a canceled stroke leaves its track")
-	finger = _down(OTHER_BOX)
+	finger = _down(_engine(1))
 	_move(finger, _seen(Vector2(5, 5.5)))
+	Fixture.shut(main.drawers)
 	_frame([[finger, CANCELED, 900, 500]])
-	check.same([main.hands.trains.all.size(), main.hands.has_train_in_box()], [0, true], "a canceled train is back in its box")
-	finger = _down(OTHER_BOX)
+	check.same([main.hands.trains.all.size(), main.hands.next_color() >= 0], [0, true], "a canceled train is back in its drawer")
+	finger = _down(_engine(1))
 	_move(finger, _seen(Vector2(5, 5.5)))
+	Fixture.shut(main.drawers)
 	_up(finger, _seen(Vector2(5, 5.5)))
-	check.same(main.hands.trains.all.size(), 1, "the other box gives the train too")
+	check.same(main.hands.trains.all.size(), 1, "the other side gives the train too")
 	board.pause_result_received.emit("CUSTOM_ACTION", "clear", [])
 	_wait(400)
 
@@ -405,10 +415,11 @@ func _window() -> void:
 		var row: Vector2 = view[0].floor() + Vector2(-3.5, 0.5)
 		_draw([row, row + Vector2(7, 0)])
 		_frame()
-		var boxed := _cars().map(func(car): return main.view.camera.unproject_position(car.origin))
-		check.yes(boxed.size() == 6 and boxed.all(func(at): return main.BOXES.any(func(box): return box.grow(12).has_point(at))), "the trains stay in the boxes on the screen, found %s" % [boxed])
-		var finger := _down(BOX)
+		var racks: Array = main.view._cabinet._racks.map(func(rack): return main.view.camera.unproject_position(rack.global_position))
+		check.yes(range(2).all(func(side): return racks[side].distance_to(main.Drawers.rack(side).get_center()) < 0.5), "the racks stay in their places on the screen, found %s" % [racks])
+		var finger := _down(_engine())
 		_move(finger, _seen(row + Vector2(1, -2)))
+		Fixture.shut(main.drawers)
 		hand = _two_down(Vector2(900, 200), Vector2(1100, 200))
 		_frame([[hand[0], MOVED, 940, 300], [hand[1], MOVED, 1120, 300]])
 		check.yes(_view() != view, "a second person slides the floor under a carried train")
@@ -514,11 +525,11 @@ func _hold_and_move() -> void:
 	check.same([_lying(), main.hands.held, main.places, main.landed, main.resting, main.palm], [before, {}, {}, {}, {}, {}], "and so does the end of Board's menu")
 	_wait(400)
 	finger = _hold(Vector2(6.5, 2.5))
-	_move(finger, BOX)
-	check.same(_outlines(), [], "over a box there is no landing place")
-	_up(finger, BOX)
+	_move(finger, CHEST)
+	check.same(_outlines(), [], "over a chest there is no landing place")
+	_up(finger, CHEST)
 	before.erase(["straight", Vector2i(6, 2), 0])
-	check.same([_lying(), main.hands.layout.is_free(Vector2i(6, 2)), main.hands.held], [before, true, {}], "in a box the piece is put away")
+	check.same([_lying(), main.hands.layout.is_free(Vector2i(6, 2)), main.hands.held], [before, true, {}], "in a chest the piece is put away")
 	_clear()
 
 func _rings() -> int:
@@ -643,11 +654,13 @@ func _glide_around() -> void:
 	_up(other, Vector2(400, 300))
 	_wait(200)
 	check.yes(_view() != still, "then it goes on")
-	other = _down(BOX)
+	var engine := _engine()
+	other = _down(engine)
 	still = _view()
 	_wait(1000)
-	check.same(_view(), still, "nor while one takes a train out of a box")
-	_frame([[other, CANCELED, BOX.x, BOX.y]])
+	check.same(_view(), still, "nor while one takes a train out of a drawer")
+	_frame([[other, CANCELED, engine.x, engine.y]])
+	Fixture.shut(main.drawers)
 	for turn in [[Vector2(1300, 1040), func(): return camera.middle.y > 25], [Vector2(70, 700), func(): return camera.middle.x < -20], [Vector2(600, 40), func(): return camera.middle.y < -10]]:
 		steer.call(turn[0])
 		var frames := 0
@@ -672,12 +685,13 @@ func _glide_around() -> void:
 	for cell in layout.cells():
 		bounds = bounds.merge(Rect2i(cell, Vector2i.ONE))
 	check.yes(bounds.size.x > 40 and bounds.size.y > 30, "it is %s cells large" % bounds.size)
-	_tap(main.SHOW_ALL.get_center())
-	finger = _down(BOX)
+	_tap(Fixture.button(main, "show all"))
+	finger = _down(_engine())
 	var piece: int = layout.pieces.keys()[layout.pieces.size() / 2]
 	camera.look_at_floor(layout.spot(piece, 0.5).origin, 70)
 	_move(finger, Vector2(960, 540))
 	_up(finger, Vector2(960, 540))
+	Fixture.shut(main.drawers)
 	check.same(main.hands.trains.all.size(), 1, "a train lands on it")
 	if main.hands.trains.all.is_empty():
 		return
@@ -703,16 +717,16 @@ func _show_all() -> void:
 	_clear()
 	_draw([Vector2(1.5, 1.5), Vector2(14.5, 1.5), Vector2(14.5, 9.5)])
 	camera.look_at_floor(Vector2(900, 900), 156)
-	_tap(main.SHOW_ALL.get_center())
-	check.yes(main.hands.layout.cells().all(func(cell): return Rect2(128, 0, 1664, 1080).has_point(_seen(Vector2(cell) + Vector2(0.5, 0.5)))), "one button brings all track back between the boxes")
+	_tap(Fixture.button(main, "show all"))
+	check.yes(main.hands.layout.cells().all(func(cell): return Rect2(128, 0, 1664, 1080).has_point(_seen(Vector2(cell) + Vector2(0.5, 0.5)))), "one button brings all track back between the drawers")
 	for x in range(100, 200):
 		main.hands.layout.put("straight", Vector2i(x, 40), 0)
 	camera.look_at_floor(Vector2(150.5, 900), 104)
-	_tap(main.SHOW_ALL.get_center())
-	check.yes(_seen(Vector2(150.5, 40.5)).distance_to(Vector2(960, 540)) < 1, "or the nearest track, if the layout is too large")
+	_tap(Fixture.button(main, "show all"))
+	check.yes(_seen(Vector2(150.5, 40.5)).distance_to(Vector2(960, 494)) < 1, "or the nearest track, if the layout is too large")
 	var before := _view()
 	var finger := _draw([Vector2(150.5, 44.5), Vector2(156, 44.5)], false)
-	_tap(main.SHOW_ALL.get_center())
+	_tap(Fixture.button(main, "show all"))
 	check.same(_view(), before, "but not while someone draws")
 	_up(finger, _seen(Vector2(156, 44.5)))
 	_clear()
@@ -761,16 +775,19 @@ func _speed() -> void:
 	layout = main.speed.hands.layout
 	var boats: Array = layout.boats.values()
 	var from := boats.map(func(boat): return boat.at)
-	check.same([main.speed.row, main.view.setting, boats.size(), layout.pieces.values().filter(func(piece): return piece.kind == "water").size()], [7, 0, 10, 112], "the last row has a large lake with ten boats")
+	check.same([main.speed.row, main.view.setting, boats.size(), layout.pieces.values().filter(func(piece): return piece.kind == "water").size()], [7, 0, 10, 112], "the next row has a large lake with ten boats")
 	check.same([main.speed.hands.trains.all.size(), main.speed.hands.strokes.size(), layout.cars.size(), layout.walkers.size()], [8, 4, 6, 13], "beside all that the first has")
 	check.yes([Vector2(0, -1), Vector2(17, 20)].all(func(corner): return Rect2(0, 0, 1920, 1080).has_point(_seen(corner))), "all of it in sight")
 	_wait(3000)
 	check.yes(range(boats.size()).filter(func(i): return boats[i].at.distance_to(from[i]) > 0.5).size() >= 5, "the boats sail")
+	check.yes(not main.view._cabinet.visible, "no controls are drawn there")
 	_wait(12000)
-	check.same(main.speed.results.keys(), [0, 1, 2, 3, 4, 5, 6, 7], "it measures every row by itself")
+	check.same([main.speed.row, main.view._cabinet.visible, main.view._cabinet._pulled.filter(func(drawer): return drawer.visible).size()], [8, true, 4], "the last row draws the controls with four open drawers")
+	_wait(13500)
+	check.same(main.speed.results.keys(), [0, 1, 2, 3, 4, 5, 6, 7, 8], "it measures every row by itself")
 	check.yes(main.speed.results.values().all(func(result): return result.median == 16.0 and result.count >= 740), "for twelve seconds each")
 	check.same(Speed.summary(PackedFloat32Array(range(1, 201))), {"median": 101.0, "slow": 199.0, "count": 200}, "the median and the 99% of 200 frames")
-	_tap(Vector2(700, 430))
+	_tap(Vector2(700, 370))
 	_wait(3000)
 	check.same([main.view.setting, main.speed.is_done(), root.msaa_3d, main.view.sun.shadow_enabled], [1, false, Viewport.MSAA_2X, true], "a tap measures one setting again")
 	_wait(12000)
@@ -892,8 +909,8 @@ func _saves() -> void:
 	_wait(Feel.HAND_TIME)
 	_move(finger, _seen(Vector2(14, 10)))
 	_wait(600)
-	_move(finger, BOX)
-	_up(finger, BOX)
+	_move(finger, CHEST)
+	_up(finger, CHEST)
 	_wait(600)
 	_reopen()
 	check.same(_standing().keys(), [2], "a train that is put away is gone after a restart")
@@ -911,7 +928,7 @@ func _middle(color: int) -> Vector2:
 	return Vector2.INF
 
 func _take_back() -> void:
-	var button: Vector2 = main.TAKE_BACK.get_center()
+	var button: Vector2 = Fixture.button(main, "take back")
 	_clear()
 	_draw(OVAL)
 	_bring([Vector2(6, 2.5), Vector2(6, 7.5)])

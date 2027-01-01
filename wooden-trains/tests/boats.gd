@@ -588,7 +588,7 @@ func _everything() -> void:
 				7:
 					Roads.draw(hands, [cell, cell + Vector2i(3, 0)], 0, randf() < 0.5)
 				8:
-					if hands.has_train_in_box() and hands.trains.all.size() < 2:
+					if hands.next_color() >= 0 and hands.trains.all.size() < 2:
 						_train(hands, Vector2(cell), 3, 3)
 		var found := _watch(hands, 15 * MINUTE, act)
 		check.same([found.touch, found.ashore, found.leaps, found.shut], [0, 0, 0, 0], "play of all kinds%s: boats stay whole, afloat and out from under shut bridges" % (" with crashes" if crashes else ""))

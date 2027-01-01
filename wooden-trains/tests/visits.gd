@@ -484,7 +484,7 @@ func _shown() -> void:
 	for phase in PHASES:
 		var her := _wait_for(phase)
 		main.view.camera.look_at_floor(Vector2(20, 5.5), 104)
-		var slot := Fixture.slot(main.boxes, "shepherd")
+		var slot := Fixture.slot(main.drawers, "shepherd")
 		var finger := _down(slot)
 		_wait(60)
 		_touch(ENDED, finger, slot)

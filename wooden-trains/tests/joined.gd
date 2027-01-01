@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Where the parts of the game meet: following a train over a bridge and through a switch, the sounds of the new pieces, what the
-## toy boxes hide, and trains of all kinds on water with boats.
+## drawers hide, and trains of all kinds on water with boats.
 
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
@@ -37,13 +37,13 @@ func _run() -> void:
 	await process_frame
 	Saved.path = "user://joined-test.json"
 	Sound.path = "user://joined-test.cfg"
-	for test in [_follow_around, _tap_while_following, _lift_the_bridge, _sounds, _show_all, _glide_beside_boxes, _arrows_and_buttons, _water_after_restart]:
+	for test in [_follow_around, _tap_while_following, _lift_the_bridge, _sounds, _show_all, _glide_beside_drawers, _fronts_and_buttons, _water_after_restart]:
 		DirAccess.remove_absolute(Saved.path)
 		main = load("res://main.tscn").instantiate()
 		main.now = func(): return clock
 		root.add_child(main)
 		main.set_process(false)
-		main.boxes.is_track_picked = true
+		main.drawers.picked = "track"
 		test.call()
 		main.free()
 	DirAccess.remove_absolute(Saved.path)
@@ -110,7 +110,7 @@ func _follow_on_ring() -> RefCounted:
 	var train: RefCounted = main.hands.trains.landing(Vector2(4, 0.5))
 	main.hands.trains.add(train)
 	train.goes = true
-	_tap(main.Follow.buttons(main.hands.trains)["follow 0"].get_center())
+	_tap(Fixture.button(main, "follow 0"))
 	_wait(1000)
 	return train
 
@@ -164,16 +164,16 @@ func _lift_the_bridge() -> void:
 	_touch(ENDED, finger, _seen(Vector2(7.0, 0.5)))
 
 func _slot(kind: String) -> Vector2:
-	return Fixture.slot(main.boxes, kind)
+	return Fixture.slot(main.drawers, kind)
 
 func _sounds() -> void:
 	var layout: RefCounted = main.hands.layout
 	var x := 500
 	for kind in ["switch_left", "bridge", "station", "tree", "house"]:
 		x += 200
-		check.same(_hear(_drag.bind(_slot(kind), Vector2(x, 300))), ["click", "knock"], "a %s from the box sounds like other pieces" % kind)
+		check.same(_hear(_drag.bind(_slot(kind), Vector2(x, 300))), ["click", "knock"], "a %s from a drawer sounds like other pieces" % kind)
 	check.same(layout.pieces.size(), 5, "and lies on the table")
-	check.same(_hear(_drag.bind(_slot("house"), main.BOXES[0].get_center())), ["knock"], "one that is put back knocks")
+	check.same(_hear(_drag.bind(_slot("house"), main.Drawers.front(0, 1).get_center())), ["knock"], "one that is put back knocks")
 	main.hands.clear()
 	var id: int = layout.put("switch_right", Vector2i(6, 5), 0)
 	check.same([_hear(func(): _tap(_seen(Vector2(6.5, 5.5)))), layout.pieces[id].turn], [["click"], 1], "a tap that turns a switch clicks")
@@ -191,7 +191,6 @@ func _sounds() -> void:
 	check.same(layout.pieces.values()[0].way, 1, "although it has set it")
 
 func _show_all() -> void:
-	var boxes: Array = main.BOXES + main.TOY_BOXES
 	for width in [4, 14, 20, 35]:
 		main.hands.clear()
 		for x in width:
@@ -200,28 +199,30 @@ func _show_all() -> void:
 		main._press("show all")
 		var hidden: Array = main.hands.layout.cells().filter(func(cell):
 			var place := Rect2(_seen(cell), Vector2.ZERO).expand(_seen(cell + Vector2i.ONE))
-			return not Rect2(0, 0, 1920, 1080).encloses(place) or boxes.any(func(box): return box.intersects(place)))
-		check.same(hidden, [], "all of a table %d cells wide is seen beside the boxes" % width)
+			return not Rect2(0, 0, 1920, 1080).encloses(place) or main._covers().any(func(cover): return cover.intersects(place)))
+		check.same(hidden, [], "all of a table %d cells wide is seen beside the drawers and above the shelf" % width)
 
-## A finger that draws must not have to go under a box to move the floor.
-func _glide_beside_boxes() -> void:
-	for side in [[1650.0, 1500.0, 1], [270.0, 420.0, -1]]:
+## A finger that draws must not have to go far under the drawers to move the floor.
+func _glide_beside_drawers() -> void:
+	for side in [[1770.0, 1620.0, 1, ""], [150.0, 300.0, -1, ""], [1442.0, 1292.0, 1, "tree"], [478.0, 628.0, -1, "tree"]]:
 		main.hands.clear()
+		if side[3]:
+			Fixture.slot(main.drawers, side[3], int(side[2] > 0))
 		main.view.camera.show_all([])
-		var from := Vector2(960, 540)
+		var from := Vector2(960, 640)
 		var finger := _down(from)
 		_wait(200)
 		for goal in [[side[1], 0], [side[0], side[2]]]:
 			for i in range(1, 41):
-				_touch(MOVED, finger, from.lerp(Vector2(goal[0], 540), i / 40.0))
+				_touch(MOVED, finger, from.lerp(Vector2(goal[0], 640), i / 40.0))
 			from.x = goal[0]
 			var before: float = main.view.camera.middle.x
 			_wait(1000)
 			check.same(signi(roundi((main.view.camera.middle.x - before) * 10)), goal[1], "a line at x %d moves the floor by %d" % [goal[0], goal[1]])
-		_touch(ENDED, finger, Vector2(side[0], 540))
+		_touch(ENDED, finger, Vector2(side[0], 640))
 
-## A finger that misses the arrow in a box of trains by 12 mm must not follow a train.
-func _arrows_and_buttons() -> void:
+## A finger that misses the front of a drawer by 12 mm must not follow a train.
+func _fronts_and_buttons() -> void:
 	for y in 4:
 		for x in range(2, 15):
 			main.hands.layout.put("straight", Vector2i(x, y * 2 + 1), 0)
@@ -230,26 +231,25 @@ func _arrows_and_buttons() -> void:
 		train.color = [0, 1, 2, 3, 4, 6, 7][i]
 		main.hands.trains.add(train)
 	var view := [main.view.camera.middle, main.view.camera.cell]
-	var arrows: Array = main.BOXES.map(func(box): return Vector2(box.get_center().x, box.end.y - 24))
+	var fronts := [main.Drawers.front(0, 4).get_center(), main.Drawers.front(1, 4).get_center()]
 	var wrong := []
 	for away in [0, 20, 44]:
 		for eighth in 8:
-			var ats := arrows.map(func(arrow): return arrow + Vector2.from_angle(eighth * PI / 4) * away)
-			var before: Array = main.hands.offered.duplicate()
+			var ats := fronts.map(func(front): return front + Vector2.from_angle(eighth * PI / 4) * away)
 			next_id += 2
 			_frame(range(2).map(func(i): return [next_id + i, BEGAN, ats[i].x, ats[i].y]))
 			_wait(100)
 			_frame(range(2).map(func(i): return [next_id + i, ENDED, ats[i].x, ats[i].y]))
 			next_id += 1
 			_wait(300)
-			var offers: Array = before if ats[0].y >= main.BOXES[0].end.y else before.map(func(engine): return (engine + 1) % Stock.ENGINES)
-			if main.follow.selected or main.hands.offered != offers or main.hands.trains.all.size() != 7 or [main.view.camera.middle, main.view.camera.cell] != view:
+			if main.follow.selected or main.hands.trains.all.size() != 7 or [main.view.camera.middle, main.view.camera.cell] != view:
 				wrong.append([away, eighth])
 				main._deselect()
-	check.same(wrong, [], "two people tap on the arrows at once, or beside them, and at most the boxes change")
+	check.same(wrong, [], "two people tap on the lowest fronts at once, or beside them, and at most drawers open")
 	for color in [2, 6]:
-		_tap(main.Follow.buttons(main.hands.trains)["follow %d" % color].get_center())
-		check.same([main.follow.selected.color, main.hands.offered], [color, main.hands.offered], "the button below the box selects train %d" % color)
+		main._deselect()
+		_tap(Fixture.button(main, "follow %d" % color))
+		check.same(main.follow.selected.color, color, "the button on the shelf selects train %d" % color)
 
 ## A ring with low track, a drawbridge and a high bridge over water, each on a river of its own that ends in a lake.
 func _water_ring(hands: RefCounted) -> void:

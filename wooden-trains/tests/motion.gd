@@ -230,7 +230,7 @@ func _paused() -> void:
 	check.yes(seen.call()[0] > before[0] + 0.9, "and go on with it")
 
 func _still_toys() -> void:
-	check.same([main.view._painted.get_shader_parameter("clock"), main.view._toy_boxes[0][0].toys[0][0].material_override.get_shader_parameter("clock")], [null, null], "without a clock, toys hold still")
+	check.same([main.view._painted.get_shader_parameter("clock"), main.view._cabinet.toys.tree.material_override.get_shader_parameter("clock")], [null, null], "without a clock, toys hold still")
 	for kind in ["tree", "cow", "pond"]:
 		check.same([main.view._held[kind].material_override == main.view._painted, main.view._track[kind].material_override in [main.view._lying, main.view._alive]], [true, true], "a %s holds still in a hand, and moves on the table" % kind)
 

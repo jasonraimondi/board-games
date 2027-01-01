@@ -73,12 +73,9 @@ func _box() -> void:
 	main.set_process(false)
 	_lay(main.hands, RINGS, RING_LINES, RING_TRAINS)
 	main.view.camera.look_at_floor(Vector2(8, 4.6), 86)
-	for title in ["box", "box-slid"]:
-		if title == "box":
-			main._press("tab 1 1")
-		else:
-			main.boxes.slid = [600.0, 488.0]
-		for i in 10:
+	for title in ["drawer", "drawers"]:
+		main._press("drawer 0 0" if title == "drawer" else "drawer 1 1")
+		for i in 20:
 			main._process(1 / 60.0)
 		for i in 4:
 			await process_frame

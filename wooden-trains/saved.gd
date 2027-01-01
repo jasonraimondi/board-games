@@ -43,7 +43,7 @@ static func to_text(hands: Hands) -> String:
 	var trains: Array = hands.trains.all + hands.trains.loose
 	# Where trains can crash, two of them can share a piece.
 	var is_shared := trains.filter(func(train): return not _claim(taken, train, pieces)).size() > 0
-	# The old place of a train in a hand may be gone or taken by now. Then it is back in its box.
+	# The old place of a train in a hand may be gone or taken by now. Then it is back in its drawer.
 	trains.append_array(hands.carried.values().filter(func(it): return it.has("train") and _claim(taken, it.train, pieces)).map(func(it): return it.train))
 	var table := {
 		"format": FORMAT,

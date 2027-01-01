@@ -5,6 +5,11 @@ extends RefCounted
 const Kinds := preload("res://kinds.gd")
 const Scenery := preload("res://scenery.gd")
 
+const SUN := Vector3(0.55, -1, -0.4)
+## Of the sun while it casts shadows.
+const LIGHT := 0.5
+## What is seen where no floor is drawn.
+const ROOM := Color("8c5530")
 const WOOD := Color("d6ab7e")
 const ERASER := Color("ee7f8b")
 const GROOVE := Color("966c43")
@@ -115,11 +120,24 @@ static func wood(is_varied := false) -> ShaderMaterial:
 	material.set_shader_parameter("water", Vector3(WATER.r, WATER.g, WATER.b))
 	return material
 
-## The shader of the toys for those in a toy box, of which only the part in the list is seen.
-static func clipped(shader: Shader) -> Shader:
-	var found := Shader.new()
-	found.code = shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define IN_BOX")
-	return found
+## The light in the room, for what stands below a node. Returns the sun.
+static func light(onto: Node) -> DirectionalLight3D:
+	var sun := DirectionalLight3D.new()
+	sun.look_at_from_position(Vector3.ZERO, SUN)
+	sun.light_color = Color("fff1dc")
+	sun.light_energy = LIGHT
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.shadow_opacity = 0.75
+	onto.add_child(sun)
+	var around := WorldEnvironment.new()
+	around.environment = Environment.new()
+	around.environment.background_mode = Environment.BG_COLOR
+	around.environment.background_color = ROOM
+	around.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	around.environment.ambient_light_color = Color("cfd8e6")
+	around.environment.ambient_light_energy = 0.45
+	onto.add_child(around)
+	return sun
 
 static func floorboards() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -529,7 +547,7 @@ func _add_waves() -> void:
 		_box(Vector3(wave.x, RIVER_HEIGHT + 0.006, wave.y), Vector3(wave.z, 0.004, 0.026), FOAM, 0)
 	_moves(STILL)
 
-## A small pool with a boat, for the toy box.
+## A small pool with a boat, the picture of the tool for water.
 static func harbor() -> ArrayMesh:
 	var shape := new()
 	shape._add_water(0, 0)
@@ -931,6 +949,12 @@ static func bin() -> ArrayMesh:
 	shape._turned([Vector2(0, 0.05), Vector2(0.24, 0.05), Vector2(0.27, 0.03), Vector2(0.27, -0.02)], lid, WOOD)
 	shape._coat = PAINT
 	shape._ball(lid * Vector3(0, 0.1, 0), 0.07, RED)
+	return shape._finish()
+
+## Of a drawer. It stands on the origin.
+static func knob() -> ArrayMesh:
+	var shape := new()
+	shape._ball(Vector3(0, 0.07, 0), 0.085, WOOD.lightened(0.3))
 	return shape._finish()
 
 static func box(size: Vector3, color: Color) -> ArrayMesh:

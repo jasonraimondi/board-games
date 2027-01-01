@@ -102,7 +102,7 @@ func _depot() -> void:
 	for id in layout.pieces:
 		if layout.pieces[id].kind == "turntable":
 			layout.wishes[id] = true
-	main.boxes.slid = [336.0, 224.0]
+	main._press("drawer 0 1")
 	for i in 34:
 		main._process(1 / 60.0)
 	main.view.camera.look_at_floor(Vector2(8, 5.2), 88)

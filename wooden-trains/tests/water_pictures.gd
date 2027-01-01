@@ -38,11 +38,12 @@ func _run() -> void:
 			break
 	await _picture("water-bridge")
 	main.view.camera.look_at_floor(Vector2(8.5, 5), 94)
-	main.boxes.pick("water 0")
-	for box in 2:
-		main.boxes.press("tab %d 2" % box)
-		main.boxes.slid[box] = 10 * main.Boxes.TOY_HEIGHT - main.Boxes.list(box).size.y
-	await _picture("water-toy-box")
+	main.drawers.pick("water 0")
+	for side in 2:
+		main._press("drawer %d 4" % side)
+	for i in 10:
+		main._process(0.033)
+	await _picture("water-boat-in-drawer")
 	DirAccess.remove_absolute(Saved.path)
 	print("Water pictures saved")
 	quit()

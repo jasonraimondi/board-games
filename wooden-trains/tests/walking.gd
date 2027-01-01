@@ -50,7 +50,7 @@ func _run() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
-	main.boxes.is_track_picked = true
+	main.drawers.picked = "track"
 	for test in [_let_go, _grab, _beside, _two_fingers, _draw_through, _drop_onto, _erase, _seen_walking, _save, _old_table]:
 		test.call()
 		main._press("clear")
@@ -280,7 +280,7 @@ func _let_go() -> void:
 		_put(main.hands, KINDS[i % 9], i % 6 * 2 + 2, 1 + i / 6 * 2)
 	_wait(3000)
 	for kind in KINDS:
-		var finger := _down(Fixture.slot(main.boxes, kind))
+		var finger := _down(Fixture.slot(main.drawers, kind))
 		for way in [Vector2(8.5, 8), Vector2(8.5, 8.5)]:
 			_touch(MOVED, finger, _seen(way))
 		_touch(ENDED, finger, _seen(Vector2(8.5, 8.5)))
@@ -413,7 +413,7 @@ func _draw_through() -> void:
 func _drop_onto() -> void:
 	var it := _walking()
 	var stood := it.at
-	var finger := _down(Fixture.slot(main.boxes, "house"))
+	var finger := _down(Fixture.slot(main.drawers, "house"))
 	_touch(MOVED, finger, _seen(it.at))
 	_touch(ENDED, finger, _seen(it.at))
 	check.same(_track().map(func(piece): return piece[0]), ["house"], "a house can be dropped onto a cow")
@@ -421,7 +421,7 @@ func _drop_onto() -> void:
 	check.same([_faults(main.hands, _taken(main.hands)), it.jumps > 0], [[0, 0, 0], true], "which jumps out from below it")
 	for x in range(3, 13):
 		main.hands.layout.put("straight", Vector2i(x, 9), 0)
-	finger = _down(Fixture.slot(main.boxes, "sheep"))
+	finger = _down(Fixture.slot(main.drawers, "sheep"))
 	_touch(MOVED, finger, _seen(Vector2(8.5, 9.4)))
 	_touch(ENDED, finger, _seen(Vector2(8.5, 9.4)))
 	check.same([_track().size(), main.hands.layout.walkers.size(), _faults(main.hands, _taken(main.hands))], [11, 2, [0, 0, 0]], "a sheep that is dropped onto track lands beside it")
@@ -441,8 +441,8 @@ func _erase() -> void:
 		_touch(ENDED, finger, tip)
 		if is_blocked:
 			main.hands.layout.put("straight", Vector2i(stood.floor()), 0)
-		check.same(main._button_at(main.TAKE_BACK.get_center()), "take back", "the arrow is there")
-		_touch(ENDED, _down(main.TAKE_BACK.get_center()), main.TAKE_BACK.get_center())
+		check.same(main._button_at(Fixture.button(main, "take back")), "take back", "the arrow is there")
+		_touch(ENDED, _down(Fixture.button(main, "take back")), Fixture.button(main, "take back"))
 		check.same([main.hands.layout.walkers.size(), _faults(main.hands, _taken(main.hands))], [1, [0, 0, 0]], "and brings it back, also where track lies now")
 		it = main.hands.layout.walkers.values()[0]
 		check.yes(it.at.distance_to(stood) < (1.8 if is_blocked else 0.71), "near its place, found %s and %s" % [it.at, stood])

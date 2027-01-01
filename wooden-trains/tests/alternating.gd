@@ -416,7 +416,7 @@ func _tap_or_drag() -> void:
 	check.same([_on(501), main.view.camera.middle != middle], [false, true], "a finger that slides the floor from there turns nothing on")
 	main.view.camera.look_at_floor(middle, TableCamera.CELL)
 	_wait(100)
-	main.boxes.is_track_picked = true
+	main.drawers.picked = "track"
 	var count: int = main.hands.layout.pieces.size()
 	finger = _down(at)
 	_wait(200)
@@ -447,12 +447,12 @@ func _hides() -> void:
 		_frame()
 		for at in main.alternating.shown.values():
 			var size := Vector2.ONE * Alternating.RADIUS * TableCamera.CELL
-			check.yes(not covers.any(func(cover): return cover.intersects(Rect2(at - size, size * 2))), "none lies below a box, a button or Board's settings button")
+			check.yes(not covers.any(func(cover): return cover.intersects(Rect2(at - size, size * 2))), "none lies below a drawer, a button or Board's settings button")
 	main.view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
 	var train: RefCounted = main.hands.trains.landing(Vector2(3.4, 4.5))
 	main.hands.trains.add(train)
 	_frame()
-	_tap(Vector2(64, 348))
+	_tap(Fixture.button(main, "follow %d" % train.color))
 	_wait(1000)
 	check.yes(main.alternating.shown.size() > 0, "it is there while the screen follows a train")
 	var at: Vector2 = main.alternating.shown.values()[0]
@@ -474,7 +474,7 @@ func _follows() -> void:
 	train.goes = true
 	main.hands.trains.add(train)
 	_frame()
-	_tap(Vector2(64, 348))
+	_tap(Fixture.button(main, "follow %d" % train.color))
 	while not main.alternating.shown.has(501) or main.alternating.shown[501].x > 1300:
 		_frame()
 	var before: Vector2 = main.view.camera.middle

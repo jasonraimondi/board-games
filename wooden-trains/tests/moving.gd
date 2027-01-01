@@ -2,7 +2,6 @@ extends SceneTree
 
 ## The turntable, the drawbridge and the long bridge, with trains on them, before them and below them.
 
-const Boxes := preload("res://boxes.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Follow := preload("res://follow.gd")

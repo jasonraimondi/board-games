@@ -289,7 +289,7 @@ func _train_on_a_loop() -> void:
 	check.same(hands.layout.pieces.values().filter(func(piece): return piece.kind == "curve").size(), 4, "the ring for the train has four curves")
 	hands.carry(1, Vector2(-1, 3))
 	hands.up(1, Vector2(13, 9))
-	check.same([hands.trains.all.size(), hands.has_train_in_box()], [0, true], "a train dropped beside the track goes back into its box")
+	check.same([hands.trains.all.size(), hands.next_color() >= 0], [0, true], "a train dropped beside the track goes back into its box")
 	hands.carry(1, Vector2(-1, 3))
 	check.same([hands.carried[1].color, hands.next_color()], [1, 2], "the box offers the next color while the first train is carried")
 	hands.up(1, Vector2(6, 3.1))
@@ -398,7 +398,7 @@ func _random_tables() -> void:
 			var finger := randi_range(1, 4)
 			if not at.has(finger):
 				at[finger] = Vector2(randf_range(0, 16), randf_range(0, 11))
-				if hands.has_train_in_box() and randf() < 0.3:
+				if hands.next_color() >= 0 and randf() < 0.3:
 					hands.carry(finger, at[finger])
 				else:
 					hands.down(finger, at[finger])

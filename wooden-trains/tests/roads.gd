@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Roads: drawing, junctions, erasing, level crossings, and a file.
 
-const Boxes := preload("res://boxes.gd")
+const Drawers := preload("res://drawers.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -256,17 +256,18 @@ func _tap(at: Vector2) -> void:
 	clock += 1000
 
 func _picks() -> void:
-	var picks := func() -> Array: return [main.boxes.is_track_picked, main.boxes.is_road_picked, main.view._picked[0].visible, main.view._picked_road[1].visible]
-	for wanted in [[Boxes.ROADS[0], [false, true, false, true]], [Boxes.TRACKS[1], [true, false, true, false]], [Boxes.ROADS[1], [false, true, false, true]], [Boxes.ROADS[0], [false, false, false, false]]]:
+	var picks := func() -> Array: return [main.drawers.picked, main.view._cabinet._picks.track.visible, main.view._cabinet._picks.road.visible]
+	for wanted in [[Drawers.tool(0, "road"), ["road", false, true]], [Drawers.tool(1, "track"), ["track", true, false]], [Drawers.tool(1, "road"), ["road", false, true]], [Drawers.tool(0, "road"), ["", false, false]]]:
 		_tap(wanted[0].get_center())
 		main._process(0.016)
 		check.same(picks.call(), wanted[1], "a tap picks road or track, never both")
-	for place in Boxes.ROADS:
-		var others: Array = main.BOXES + main.TOY_BOXES + Boxes.TRACKS + main.Eraser.PLACES + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK] + main.Follow.PLACES.map(func(at): return Rect2(at, main.Follow.SIZE))
+	for side in 2:
+		var place := Drawers.tool(side, "road")
+		var others: Array = [Drawers.tool(0, "track"), Drawers.tool(1, "track"), Drawers.chest(0), Drawers.chest(1), main.KEPT, main.EXIT, main.Follow.MENU_SHELF] + main.Eraser.PLACES
 		check.yes(Rect2(0, 0, 1920, 1080).encloses(place) and not others.any(func(other): return other.intersects(place)), "the piece of road has a place of its own")
 
 func _by_hand() -> void:
-	_tap(Boxes.ROADS[0].get_center())
+	_tap(Drawers.tool(0, "road").get_center())
 	var places := [Vector2(700, 500), Vector2(1200, 500)]
 	var touch := InputEventScreenTouch.new()
 	touch.position = places[0]

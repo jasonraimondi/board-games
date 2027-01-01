@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The erasers below the toy boxes, with Board's touches.
+## The erasers below the tools, with Board's touches.
 
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
@@ -37,7 +37,7 @@ func _run() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
-	main.boxes.is_track_picked = true
+	main.drawers.picked = "track"
 	for test in [_places, _right_below_the_finger, _frame_beyond_the_finger, _middle_of_a_line, _sweep, _each_kind, _erase_and_draw, _under_a_train, _bridge_and_crossing, _save, _take_back, _floor_stays, _ends]:
 		test.call()
 		check.same(main.eraser.is_out(), false, "every eraser is back")
@@ -92,11 +92,10 @@ func _count(shapes: Dictionary, shape: String) -> int:
 	return shapes[shape].multimesh.visible_instance_count
 
 func _places() -> void:
-	var others: Array = main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK]
-	others += Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE)) + [Follow.MENU]
+	var others: Array = main.Drawers.buttons().values() + main.Bins.PLACES + Follow.EYES + [main.KEPT, main.EXIT, Follow.MENU_SHELF]
 	for box in 2:
 		var place: Rect2 = Eraser.PLACES[box]
-		check.yes(Rect2(0, 0, 1920, 1080).encloses(place) and not others.any(func(other): return other.intersects(place)), "eraser %d has a place of its own" % box)
+		check.yes(Rect2(0, 0, 1920, 1080).encloses(place) and not others.any(func(other): return other.grow(-0.01).intersects(place)), "eraser %d has a place of its own" % box)
 
 ## The usual zoom shows a cell as 104 by 80 pixels.
 func _right_below_the_finger() -> void:
@@ -269,12 +268,12 @@ func _save() -> void:
 	check.same(Saved.read().layout.pieces.size(), 6, "which has the others")
 
 func _take_back() -> void:
-	var arrow: Vector2 = main.TAKE_BACK.get_center()
+	var arrow: Vector2 = Fixture.button(main, "take back")
 	_line(4, 11)
 	main.hands.layout.put("switch_left", Vector2i(11, 5), 0, 50, 1)
 	_frame()
 	var before := _lying()
-	check.same(main._button_at(arrow), "", "there is no arrow before anything is erased")
+	check.same(main._button_at(arrow), "shelf", "there is no arrow before anything is erased")
 	for at in [Vector2(5.5, 5.5), Vector2(8.5, 5.5), Vector2(11.5, 5.5)]:
 		_erase(_seen(at))
 	check.same([_lying().size(), main._button_at(arrow)], [5, "take back"], "after erasing there is one")
@@ -282,7 +281,7 @@ func _take_back() -> void:
 	check.same([_lying().size(), main.hands.layout.pieces.values().back()], [6, {"kind": "switch_left", "cell": Vector2i(11, 5), "turn": 0, "way": 1}], "a tap brings the last piece back as it was")
 	main.hands.layout.put("tree", Vector2i(8, 5), 0)
 	_touch(ENDED, _down(arrow), arrow)
-	check.same([_columns(), main._button_at(arrow)], [[4, 5, 6, 7, 9, 10, 11, 8], ""], "a piece whose place is taken is passed over, and without another the arrow goes")
+	check.same([_columns(), main._button_at(arrow)], [[4, 5, 6, 7, 9, 10, 11, 8], "shelf"], "a piece whose place is taken is passed over, and without another the arrow goes")
 	_erase(_seen(Vector2(8.5, 5.5), 0.3))
 	for i in 2:
 		_touch(ENDED, _down(arrow), arrow)
@@ -290,7 +289,7 @@ func _take_back() -> void:
 	_erase(_seen(Vector2(5.5, 5.5)))
 	main._press("clear")
 	_touch(ENDED, _down(arrow), arrow)
-	check.same([main.hands.layout.pieces.size(), main._button_at(arrow)], [before.size() - 1, ""], "after a clear the arrow brings the whole table, and nothing that was erased before")
+	check.same([main.hands.layout.pieces.size(), main._button_at(arrow)], [before.size() - 1, "shelf"], "after a clear the arrow brings the whole table, and nothing that was erased before")
 
 func _floor_stays() -> void:
 	_line(3, 13)
@@ -325,11 +324,11 @@ func _ends() -> void:
 	_wait(1000)
 	check.same([_lying(), main.hands.fading], [before, {}], "nor does one that Board's menu cuts off")
 	main.hands.layout.put("tree", Vector2i(0, 7), 0)
-	for hidden in [main.TOY_BOXES[0].get_center(), main.SHOW_ALL.get_center()]:
+	for hidden in [Fixture.slot(main.drawers, "tree"), main.Drawers.front(0, 1).get_center(), Fixture.button(main, "show all")]:
 		var place: Vector2 = main.view.camera.screen_to_ground(hidden)
 		main.hands.layout.put("bush", Vector2i(place.floor()), 0)
 		var count: int = main.hands.layout.pieces.size()
 		finger = _take_eraser(hidden)
 		_wait(1000)
-		check.same(main.hands.layout.pieces.size(), count, "what lies hidden below a box or a button stays")
+		check.same(main.hands.layout.pieces.size(), count, "what lies hidden below a drawer or a button stays")
 		_touch(ENDED, finger, hidden)

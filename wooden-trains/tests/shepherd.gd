@@ -80,7 +80,7 @@ func _tap(at: Vector2) -> void:
 	_touch(ENDED, finger, at + Vector2(3, 0))
 
 func _slot(box := 0) -> Vector2:
-	return Fixture.slot(main.boxes, "shepherd", box)
+	return Fixture.slot(main.drawers, "shepherd", box)
 
 func _seen(place: Vector2) -> Vector2:
 	return main.view.camera.ground_to_screen(place)
@@ -273,8 +273,8 @@ func _from_the_box() -> void:
 	main._press("clear")
 	_tap(_slot())
 	check.same(main.hands.layout.pieces.size(), 0, "while she is in the box, a tap on her does as little as on other toys")
-	_drag(Fixture.slot(main.boxes, "dog"), _seen(Vector2(6.5, 5.5)))
-	_drag(Fixture.slot(main.boxes, "dog"), _seen(Vector2(9.5, 5.5)))
+	_drag(Fixture.slot(main.drawers, "dog"), _seen(Vector2(6.5, 5.5)))
+	_drag(Fixture.slot(main.drawers, "dog"), _seen(Vector2(9.5, 5.5)))
 	check.same(main.hands.layout.pieces.size(), 2, "of the other dog there can be more")
 
 ## Waits until the floor is still, and returns the longest way that it went in a frame, in pixels.
@@ -386,12 +386,12 @@ func _erased() -> void:
 	_wait(Feel.ERASE_TIME + 100)
 	_touch(ENDED, finger, Vector2(900, 200))
 	check.same(_shepherds(main.hands), 0, "the eraser takes her")
-	_tap(main.TAKE_BACK.get_center())
+	_tap(Fixture.button(main, "take back"))
 	check.same(_shepherds(main.hands), 1, "the arrow brings her back")
 	main.hands.erase(main.hands.layout.find("shepherd"))
 	_drag(_slot(1), _seen(Vector2(9.5, 5.5)))
 	check.same(_shepherds(main.hands), 1, "and once erased she can be taken from the box again")
-	_tap(main.TAKE_BACK.get_center())
+	_tap(Fixture.button(main, "take back"))
 	check.same([_shepherds(main.hands), main.hands.can_take_back()], [1, false], "then the arrow brings no second one")
 	main.hands.erase(main.hands.layout.find("shepherd"))
 	finger = _down(_slot())
@@ -402,7 +402,7 @@ func _erased() -> void:
 
 func _while_someone_draws() -> void:
 	var her := _stand(main.hands, "shepherd", Vector2(20.5, 9.5))
-	main.boxes.is_track_picked = true
+	main.drawers.picked = "track"
 	var finger := _down(_seen(Vector2(5.5, 5.5)))
 	_wait(200)
 	for x in 4:

@@ -50,7 +50,9 @@ func _run() -> void:
 			continue
 		train.color = it[3]
 		main.hands.trains.add(train)
-	main.hands.offered = [Stock.EXPRESS, Stock.TANK_ENGINE]
+	main._press("drawer 1 4")
+	for i in 20:
+		main._process(1 / 60.0)
 	main.view.camera.look_at_floor(Vector2(8.5, 4.6), 88)
 	await _picture("all-kinds")
 	main.view.camera.look_at_floor(Vector2(8.5, 4.6), 46)
@@ -72,7 +74,6 @@ func _run() -> void:
 	express = main.hands.trains.landing(Vector2(4.5, 5.5), express)
 	main.hands.trains.add(express)
 	express.set_step(2)
-	main.hands.offered = [Stock.DIESEL, Stock.TANK_ENGINE]
 	main.view.camera.look_at_floor(Vector2(4.5, 2.9), 150)
 	for i in 200:
 		main._process(1 / 60.0)
@@ -86,7 +87,6 @@ func _run() -> void:
 	mixed.color = 2
 	main.hands.trains.add(mixed)
 	main.follow.selected = mixed
-	main.hands.offered = [Stock.EXPRESS, Stock.DIESEL]
 	main.view.camera.look_at_floor(Vector2(4.5, 3.4), 140)
 	await _picture("wagon-kinds")
 	main.free()

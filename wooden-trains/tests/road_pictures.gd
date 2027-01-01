@@ -26,7 +26,7 @@ func _run() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	_village()
-	main.boxes.pick("road 0")
+	main.drawers.pick("road 0")
 	main.queue_redraw()
 	await _picture("roads-first")
 	for car in [[4, 2, 0], [10, 2, 2], [6, 5, 0], [11, 5, 2], [8, 3, 3], [5, 8, 1], [13, 3, 1], [3, 6, 3]]:

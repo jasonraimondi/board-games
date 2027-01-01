@@ -4,6 +4,9 @@ extends RefCounted
 signal on_contacts(contacts: Array)
 signal pause_result_received(action: String, button: String, tracks: Array)
 
+## After the end of every test.
+const LATER := 1 << 40
+
 var bound := false
 var model_works := true
 var contexts := []
@@ -36,17 +39,26 @@ func subscribe_touch() -> void:
 func terminate_application() -> void:
 	quits += 1
 
-## Slides and turns a toy box until this toy is in the middle of its list, or as near as it goes, and returns its place there.
-static func slot(boxes: RefCounted, kind: String, box := 0) -> Vector2:
-	var list: Rect2 = boxes.list(box)
-	for group in boxes.GROUPS.size():
-		var number: int = boxes.GROUPS[group].find(kind)
-		if number >= 0:
-			var place: float = (number + 0.5) * boxes.TOY_HEIGHT
-			boxes.shown[box] = group
-			boxes.slid[box] = clampf(place - list.size.y / 2, 0, maxf(0, boxes.GROUPS[group].size() * boxes.TOY_HEIGHT - list.size.y))
-			return Vector2(list.get_center().x, list.position.y + place - boxes.slid[box])
-	return Vector2.INF
+## Opens the drawer with this toy, so that it stays open, and returns the middle of the toy's place.
+static func slot(drawers: RefCounted, toy: String, side := 0) -> Vector2:
+	var number: int = range(drawers.DRAWERS.size()).filter(func(i): return toy in drawers.DRAWERS[i].toys)[0]
+	var is_it := func(it): return it.side == side and it.number == number and not it.closes
+	if not drawers.open.any(is_it):
+		drawers.press(side, number, LATER)
+		drawers.advance(1, 0)
+	return drawers.place(drawers.open.filter(is_it)[0]).position + drawers.slots(number)[toy].get_center()
+
+## Takes all drawers away at once, also one whose toy is in a hand, so that they hide none of the table.
+static func shut(drawers: RefCounted) -> void:
+	drawers.open.clear()
+
+## All that can cover the table while every drawer is closed.
+static func controls(main: Node) -> Array:
+	return main.Drawers.fixed() + main.Follow.EYES + [main.KEPT, main.EXIT, main.Follow.MENU_SHELF]
+
+## The middle of a button on the shelf, in the racks or in the chests, as it is now.
+static func button(main: Node, name: String) -> Vector2:
+	return main.follow.buttons(main.hands.trains.all).merged(main.Drawers.buttons())[name].get_center()
 
 ## Each contact is [id, phase, x, y], and the glyph of a Piece. Board also reports a finger as type 1.
 func report(contacts: Array) -> void:

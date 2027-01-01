@@ -45,8 +45,6 @@ var _taps := 0
 var _crashes := 0
 var _erases := 0
 var _woofs := 0
-## What the boxes of the trains offered.
-var _offered := []
 ## By finger that holds something, where it is.
 var _holding := {}
 ## By train: {goes, waits, wagons, kinds}.
@@ -157,10 +155,6 @@ func _changes(hands: Hands) -> Array:
 	if hands.woofs.count != _woofs:
 		_woofs = hands.woofs.count
 		heard.append(["woof", hands.woofs.at])
-	for box in _offered.size():
-		if hands.offered[box] != _offered[box]:
-			heard.append(["click", camera.screen_to_ground(TableCamera.SCREEN * Vector2(box, 0.5))])
-	_offered = hands.offered.duplicate()
 	var held := _holding
 	_holding = {}
 	for in_hand in [hands.held, hands.carried]:

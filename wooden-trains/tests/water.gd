@@ -2,7 +2,6 @@ extends SceneTree
 
 ## Water: rivers, lakes, what may lie over it, boats, and a file.
 
-const Boxes := preload("res://boxes.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
 const Pictures := preload("res://tests/water_pictures.gd")

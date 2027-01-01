@@ -1,6 +1,6 @@
 # Wooden Trains
 
-A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train from a box at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. Draw rivers and lakes, and boats sail on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
+A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train out of a drawer at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. Draw rivers and lakes, and boats sail on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
 [![A wooden floor with a loop of track, a station, a bridge, a tunnel, a drawbridge and a turntable. A red train crosses a road where toy cars wait. The toy boxes are at both sides.](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)](../docs/screenshots/wooden-trains/2026-12-31-11-small-motions.webp)
 
@@ -15,37 +15,50 @@ It is a Godot game in GDScript alone, for fingers only.
 
 To end the game, touch Board's settings button at the top right, then Quit. Only if that menu is not ready 5 seconds after the start, an Exit button is at the lower right until it is.
 
+## The chests of drawers
+
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with five painted drawers: yellow has curves and switches, red has bridges, the station and other large track pieces, green has plants and buildings, pink has animals and people, and blue has all four engines, a car and a boat.
+
+- A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
+- Two drawers can be open at each side, the first one in the lower place. A third one takes the place of the one that nobody has touched for longer.
+- A drawer closes by itself after 20 seconds without a touch. While a finger is in it or holds a toy from it, it stays open, whatever else is tapped.
+- What lies on the table below a drawer stays there, and no finger on the drawer reaches it. A toy that is let go over a rack, a chest or a drawer, open or closed, is put away.
+
+On a shelf in the middle of the lower side lie a button that shows all track, a button for every train on the track, and the arrow that takes back, which is pale while there is nothing to take back. The menu of a train takes the place of the train buttons.
+
+`drawers.gd` has the lists of the tools, the drawers and their toys, and every place follows from these lists. `cabinet.gd` draws them: once on a sheet, and again only if something on it changes, so an open drawer costs no more than one rectangle. The shelf is in `follow.gd`, and the times are in `feel.gd`.
+
 ## The track piece
 
-A straight piece lies in a box of its own above each toy box. A tap on either one picks it, and the next tap puts it away. Board cannot tell whose finger it is, so the pick is for the whole table, and both boxes turn yellow. After a start no track is picked. An empty table says in large words what to do first.
+A tap on the piece of track in either rack picks it, and the next tap puts it away. Board cannot tell whose finger it is, so the pick is for the whole table: the piece lies on yellow in both racks, and the edge of the table has the color of the tool. After a start no track is picked. An empty table says in large words what to do first.
 
 | A finger that | with the track piece | without it, as at the start |
 |---|---|---|
-| drags on bare floor | draws track | slides the floor, if no other finger is on the floor or in a box |
+| drags on bare floor | draws track | slides the floor, if no other finger is on the floor or in a drawer |
 | drags something loose: a train, an animal, a person, scenery, or a piece that is joined to nothing | moves a train at once, and the rest after a hold | moves it at once |
 | drags joined track | draws on from an end of the line | does nothing |
 | rests on joined track | lifts the piece | lifts the piece |
 | taps | starts a train, sets a switch, moves a turntable or a drawbridge, turns any other loose piece | the same |
 
-Two fingers slide and zoom the floor in both cases. A line that someone draws goes on when another person puts the piece away. The boxes are in `boxes.gd`, and what a finger does is in `main.gd` and `hands.gd`.
+Two fingers slide and zoom the floor in both cases. A line that someone draws goes on when another person puts the piece away. What a finger does is in `main.gd` and `hands.gd`.
 
 ## Roads and cars
 
-A road piece lies above the track piece in both boxes. It is picked and put away like the track piece, and only one of them is picked at a time. While it is picked, a finger draws roads. Corners and junctions form by themselves where a finger joins roads. Two roads side by side stay apart, and the end of a road joins the one it points at. The finger that goes back takes the road up again. The eraser takes one cell at a time, and a road cannot be lifted. A road passes below bridges, but has none of its own.
+The road piece lies below the track piece in both racks. It is picked and put away like the track piece, and only one of them is picked at a time. While it is picked, a finger draws roads. Corners and junctions form by themselves where a finger joins roads. Two roads side by side stay apart, and the end of a road joins the one it points at. The finger that goes back takes the road up again. The eraser takes one cell at a time, and a road cannot be lifted. A road passes below bridges, but has none of its own.
 
 **A toy car drives by itself on a road**, on the right, as large as beside it. The side of the road where it is dropped decides which way it goes first. At a junction it picks a way by chance, and at the end of a road it turns round. A rest or a drag lifts it at any time; a tap does nothing, and it waits below a finger or an eraser. A road that is drawn below a standing car makes it drive, and a car whose road is erased stands beside it. The roads that belong together take at most 0.6 cars for each cell, since with more the cars would block each other; the next one stands beside them.
 
 - A car goes into a junction only if no other car is in it and there is room behind it. One that cannot go on for 8 to 12 seconds turns round.
-- **Level crossing:** a road across straight track, or straight track across a straight road, makes one by itself. The road crossing piece from the box joins a road that goes through it. A car drives over only if it is gone 0.8 seconds before the next train, and never stops on the track. If someone holds a car there, or lays track below one, the train waits as before a gate, also with crashes on.
+- **Level crossing:** a road across straight track, or straight track across a straight road, makes one by itself. The road crossing piece from the red drawer joins a road that goes through it. A car drives over only if it is gone 0.8 seconds before the next train, and never stops on the track. If someone holds a car there, or lays track below one, the train waits as before a gate, also with crashes on.
 - Cars stop before animals and people. These cross a road only where every car can still stop, and do not rest on it. One that is put on a road walks off it, and jumps aside if it has not found a way after five seconds.
 
 `paving.gd` draws roads, `lanes.gd` has the lanes, `cars.gd` drives, and the numbers are in `feel.gd`. A road is a piece `street` with its arms in `way`; the kind `road` is the crossing piece.
 
 ## Water and boats
 
-A water piece lies in a box of its own at both sides, above the train buttons. It is picked and put away like the track piece and the road piece, and only one of the three is picked at a time. While it is picked, a finger draws a river, and rows of water side by side join to a lake with round corners. Water goes on behind a house or a tree in its way. Track and roads go over it; buildings, turntables, animals and people stay out, but a duck swims. The eraser takes water away cell by cell, after what lies on it.
+The water piece lies below the road piece in both racks. It is picked and put away like the track piece and the road piece, and only one of the three is picked at a time. While it is picked, a finger draws a river, and rows of water side by side join to a lake with round corners. Water goes on behind a house or a tree in its way. Track and roads go over it; buildings, turntables, animals and people stay out, but a duck swims. The eraser takes water away cell by cell, after what lies on it.
 
-**A boat sails by itself on water.** It comes from the toy box with the trees, and needs no tap. A rest or a drag lifts it at any time, and it waits below a finger or an eraser. Beside water it lies on the floor, and sails off when water comes below it. About every third cell of joined water has room for a boat; the next one lies on the floor beside it. Two that meet in a narrow river turn round, and all of them keep off ducks. If the water below a boat goes, or track or a road comes over it, it hops to the nearest water, or lies on the floor if there is none within 30 cells.
+**A boat sails by itself on water.** It comes from the blue drawer, and needs no tap. A rest or a drag lifts it at any time, and it waits below a finger or an eraser. Beside water it lies on the floor, and sails off when water comes below it. About every third cell of joined water has room for a boat; the next one lies on the floor beside it. Two that meet in a narrow river turn round, and all of them keep off ducks. If the water below a boat goes, or track or a road comes over it, it hops to the nearest water, or lies on the floor if there is none within 30 cells.
 
 | Over the water | What a boat does |
 |---|---|
@@ -60,17 +73,17 @@ A water piece lies in a box of its own at both sides, above the train buttons. I
 
 ## Pieces
 
-The boxes beside the trains hold all pieces that a finger does not draw. The four tabs at the top choose between turns with switches, other track, buildings with plants, and animals with people, at most ten toys each. A tap on the tab that is shown goes on to the next. A finger that goes up or down slides the list, and one that goes out at the side takes a toy. A piece can also be put away by hand: hold it until it lifts and drag it back into any box, or throw it away.
+The drawers hold all pieces that a finger does not draw. A piece can also be put away by hand: hold it until it lifts and drag it back to any drawer, or throw it away.
 
-**To throw something away**, drag it to one of the two trash bins. They come up at the lower left and the lower right as soon as somebody holds something: a piece, an animal, a car, a boat or a whole train. They stay as long as any hand holds something. When the finger is above a bin, its floor turns yellow, the toy hangs in the bucket, and nothing of it is shown on the table; a finger that lifts then throws it away. Only the finger counts, not the place where a long bridge would lie. The arrow at the lower left brings a piece back that came from the table, like an erased one, but not a train or a toy that was new from a box.
+**To throw something away**, drag it to one of the two trash bins. They come up beside the two chests, below the drawers, as soon as somebody holds something: a piece, an animal, a car, a boat or a whole train. They stay as long as any hand holds something. When the finger is above a bin, its floor turns yellow, the toy hangs in the bucket, and nothing of it is shown on the table; a finger that lifts then throws it away. Only the finger counts, not the place where a long bridge would lie. The arrow on the shelf brings a piece back that came from the table, like an erased one, but not a train or a toy that was new from a drawer.
 
 - A tap brings up no bin. A finger that rests on a loose piece for 0.35 seconds lifts it, and then they come.
-- The left bin takes the place of the button that shows all track. Both have room beside the menu of a train, and they also come while the eye hides all else.
-- No bin comes up below a finger that lifts a toy in that corner, or the toy would be gone when the finger lifts. It comes once the finger has left the corner. The right one also stays away while Exit is there.
+- Both have room beside the menu of a train, Exit and open drawers, and they also come while the eye hides all else.
+- No bin comes up below a finger that lifts a toy in that corner, or the toy would be gone when the finger lifts. It comes once the finger has left the corner.
 
 The code is in `bins.gd`.
 
-**To take a piece away**, drag the eraser from its place below a toy box onto the table. The piece right below the finger becomes pale and goes after 0.3 seconds. Until then a frame lies around it, which is always larger than the fingertip that covers the piece. A finger that moves slowly along a track, up to three pieces in a second, takes one piece after the other. An eraser that only passes over a piece takes nothing. On a bridge or a crossing the upper piece goes first, and the one below it only after another second. A piece with a train on it stays, and trains are never erased. When the finger lifts, the eraser is back in its place. The arrow at the lower left brings erased pieces back, and those thrown into a bin, the last one first, as long as their places are free; after a restart it no longer can. While an eraser is on the table, the floor stands still. The code is in `eraser.gd`, and the times are in `feel.gd`.
+**To take a piece away**, drag the eraser out of a rack onto the table. The piece right below the finger becomes pale and goes after 0.3 seconds. Until then a frame lies around it, which is always larger than the fingertip that covers the piece. A finger that moves slowly along a track, up to three pieces in a second, takes one piece after the other. An eraser that only passes over a piece takes nothing. On a bridge or a crossing the upper piece goes first, and the one below it only after another second. A piece with a train on it stays, and trains are never erased. When the finger lifts, the eraser is back in its place. The arrow on the shelf brings erased pieces back, and those thrown into a bin, the last one first, as long as their places are free; after a restart it no longer can. While an eraser is on the table, the floor stands still. The code is in `eraser.gd`, and the times are in `feel.gd`.
 
 **Into track that is already there:** drop a toy, or a piece that you lifted, onto the track. If its ends fit, it takes the place of the pieces below it and the line stays joined. Before the finger lifts, a frame shows where the piece will lie, the pieces that will go are pale, and yellow rings mark the joints. A piece with a train on it stays. Where nothing fits, the toy lands on the floor beside the track.
 
@@ -91,10 +104,10 @@ The code is in `bins.gd`.
 - **Bridge:** another track, and a train on it, can pass below the deck. Dropped onto a line, it goes into one that runs its own way, and over one that runs across. A tap turns a loose bridge.
 - **Long bridge:** one piece of seven cells, which goes over up to three tracks side by side. It lies, turns and lifts like the short bridge.
 - **Drawbridge:** a tap raises its two halves, and another lowers them, also when it is joined to nothing. First the lamps turn red and the gates close. A train waits before the open bridge for five seconds, drives on if someone lowers it in that time, and otherwise goes back. The bridge never opens below a train: a tap while one drives over it opens it afterwards, and a tap while one stands on it does nothing.
-- **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the box, it lies so that the deck points to the track that it joins.
+- **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the drawer, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree, bush and boat, behind the two lower tabs. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree, bush and boat, in the three lower drawers. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -112,7 +125,7 @@ A train of up to two wagons that is dropped on the turntable stands in the middl
 
 **Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. Only the shepherd and the animals that she woofs at go further, and come back later. At most about half of them set out by themselves at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads. A duck also swims on ponds, rivers and lakes, and keeps off boats. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. One that is far from home and finds no way back also stays where it is. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
-**There is only one shepherd**, a black German shepherd with a white chest, a white tip on her tail and a red collar. While she is on the table, a tap on her in a toy box or a drag out of it brings no second one. The picture moves to where she is now, and she hops. That ends the following of a train. If someone draws or erases at that moment, the floor stays and she only hops, and if someone holds her, nothing moves, since she is on the screen already. After the eraser she can come out of the box again. A table with two of her loads with the first.
+**There is only one shepherd**, a black German shepherd with a white chest, a white tip on her tail and a red collar. While she is on the table, she is pale in her drawer, and a tap on her there or a drag brings no second one. The picture moves to where she is now, and she hops. That ends the following of a train. If someone draws or erases at that moment, the floor stays and she only hops, and if someone holds her, nothing moves, since she is on the screen already. After the eraser she can come out of the drawer again. A table with two of her loads with the first.
 
 **She runs to people.** Any person within five cells gets a visit, a new one after a second or two: she runs there at 2 cells in a second, against 0.8 for a walk, around things if she must, and stops beside them. The person waits and turns to her. She stretches her front legs forward with her chest low and her bottom and wagging tail up, and a red heart pops up over her for 2.6 seconds. Then she goes on to the next person. The same one gets another visit after 20 to 40 seconds, and until then she strolls around near her home. To someone behind track, where no way leads, she does not go. Now and then, with 45 to 90 seconds or more in between, she plays like this in front of the other dog, without a heart. A visit ends when someone lifts one of the two, or when track or a road is laid where they stand. The heart is as large in every size of the toys.
 
@@ -122,17 +135,17 @@ A train of up to two wagons that is dropped on the turntable stands in the middl
 
 `alternating.gd` finds the places of the buttons beside the switches and draws them, and `trains.gd` decides when a switch goes on.
 
-**The toys are in scale with each other:** a wagon is longer than a car, a car longer than a cow, and a cow longer than a sheep, and people are lower than the doors of the barn. Beside the train, 8 m of nature are one wagon. Trees, houses and the barn are true to that, and the small toys are larger than true, because a duck would be 2 mm long on Board and less from further away. A toy box shows each toy as large as it can.
+**The toys are in scale with each other:** a wagon is longer than a car, a car longer than a cow, and a cow longer than a sheep, and people are lower than the doors of the barn. Beside the train, 8 m of nature are one wagon. Trees, houses and the barn are true to that, and the small toys are larger than true, because a duck would be 2 mm long on Board and less from further away. A drawer shows each toy as large as it can.
 
 **Other sizes:** touch Board's settings button at the top right. "Toys: in scale" names the size, and a tap on it goes on to the next, for the whole table at once. "Toys: smaller" makes the animals, people and houses smaller still, and "Toys: big" makes animals and people almost as large as a wagon, and a car beside a road larger than on it. Board remembers it in `user://settings.cfg`, not with the table.
 
 The sizes are in `sizes.gd`, and only what is seen and touched has them. Each toy takes the same cells, walking room and place in the traffic as a large one would, so an animal stays a little further from track and cars than it looks. On bare floor or a road, a finger near a small toy takes it too.
 
-`kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `boxes.gd` the groups in the toy boxes. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a group. A piece with parts that move has them in `Shapes.parts()`. One that should walk also needs its reach in `Scenery.WALKERS`.
+`kinds.gd` has the shape of every piece, `scenery.gd` that of the scenery with its meshes, `layout.gd` what lies where and which pieces another may replace, and `drawers.gd` the toys in each drawer. To add a toy, add it to `Kinds.OWN` and its mesh to `Shapes.piece()`, or both to `scenery.gd` if no train rides on it, and its name to a drawer. A piece with parts that move has them in `Shapes.parts()`. One that should walk also needs its reach in `Scenery.WALKERS`.
 
 ## Small motions
 
-Every toy on the table has some small motion. It is only in the picture: no toy leaves its place, and no rule, no touch and no saved table knows of it. It has the clock of the game, so it stops when the game does. A toy in a hand, in a box or below an eraser holds still.
+Every toy on the table has some small motion. It is only in the picture: no toy leaves its place, and no rule, no touch and no saved table knows of it. It has the clock of the game, so it stops when the game does. A toy in a hand, in a drawer or below an eraser holds still.
 
 | Toy | What moves |
 |---|---|
@@ -178,7 +191,7 @@ A train never drives into itself. One that is too long for its loop stops before
 
 With crashes on, no train waits for another. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
 
-Each car lands on the nearest free floor, and with a fast train in the crash up to two cells further away: not on track, toys or other trains, and not below a box, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button at the lower left shows it too.
+Each car lands on the nearest free floor, and with a fast train in the crash up to two cells further away: not on track, toys or other trains, and not below a drawer, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button that shows all track shows it too.
 
 When crashes are turned off while two trains share a piece of track, the first one stays, and the other tumbles off.
 
@@ -186,7 +199,7 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 ## Engines and wagons
 
-**To choose an engine**, tap the train in a box: it becomes the next kind, as the ring with an arrow says. Drag it out to use it. Each side of the table chooses for itself, and a finger that moves more than 15 pixels takes the train instead of choosing.
+**To choose an engine**, open the blue drawer and drag the train out that you want. Each engine there has the color with which it will come. Once every color is on the table, all are pale and no more come out.
 
 | Engine | What it looks like | Its usual wagons |
 |---|---|---|
@@ -199,16 +212,17 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 
 **Color and kind:** the color says which train it is, for its button, its horn and its bell. Every engine can have every color, and the button shows its shape. The red express is always scarlet and shows the color of its train on the roofs. Red goes to other engines only when no other color is left, so an express gets it as long as it is free, and the first other train is blue.
 
-A table from before there were kinds loads as it was. In a file, a train has `engine` if it is no steam engine, and `kinds` if someone chose a wagon. What the boxes offer is not saved. `stock.gd` has the kinds, their usual wagons and their meshes; the paint of the express is in `SCARLET`, `MAROON` and `mark()`. To add a kind, add it to the numbers, names and meshes there, and its picture to `follow.gd`.
+A table from before there were kinds loads as it was. In a file, a train has `engine` if it is no steam engine, and `kinds` if someone chose a wagon. Which drawers are open is not saved. `stock.gd` has the kinds, their usual wagons and their meshes; the paint of the express is in `SCARLET`, `MAROON` and `mark()`. To add a kind, add it to the numbers, names and meshes there, and its picture to `follow.gd`. The blue drawer then has it too.
 
 ## Following a train, and its menu
 
-Every train on the track has a button in its color at the side of the screen. A tap on it selects the train: the screen keeps its engine in the middle, however long the train is and also when the engine pushes, a pinch zooms, and its menu is at the bottom.
+Every train on the track has a button in its color on the shelf. A tap on it selects the train: the screen keeps its engine in the middle, however long the train is and also when the engine pushes, a pinch zooms, and its menu takes the place of the buttons of all trains. To select another train, close the menu first.
 
 | In the menu | What it does |
 |---|---|
+| The train in a frame | Brings the screen back to the train. While the screen follows it, a tap deselects it. |
 | The train between two arrows | Sends the train the other way. The green arrow is at the end that goes ahead. A train that drives brakes first, and one that stands stays there and starts in the new direction. Nothing turns around: the engine pushes the wagons. |
-| Lever | Four steps: stop, slow, normal and fast. The knob and the color show the step. A tap on a step sets it at once, and a finger can slide along. |
+| Lever | Four steps: stop, slow, normal and fast. The color shows the step. A tap on a step sets it at once, and a finger can slide along. |
 | Minus and plus | Take the last wagon off, or hang one more on the end, none to 15. The picture between them shows how many there are and of which kind, in rows of five. A tap on it changes the kind of the last one. Plus is pale while there is no free track behind the train for one more. |
 | Horn | Blows a steam whistle, once short and once long |
 | Bell | Rings four times |
@@ -216,15 +230,15 @@ Every train on the track has a button in its color at the side of the screen. A 
 
 **Speed.** Slow is 1 cell in a second, normal 2 and fast 3.5 (`SPEEDS` in `feel.gd`). Each train keeps its step when the menu closes, when someone lifts it and puts it back, and after a restart. A tap on a train and the lever do the same: a tap that stops it moves the lever to stop, where a ring marks the old step, and the next tap sends it off at that step. A train that is parked stays where it is and does not turn round by itself. After a restart all trains are parked, as before.
 
-**Wagons.** A new train from the box has two. A train keeps its wagons in a hand, but it needs enough track to land: 5.5 cells with five wagons, 15 with 15. In the box it becomes a new one again, also if it is dropped where it has no room.
+**Wagons.** A new train from the drawer has two. A train keeps its wagons in a hand, but it needs enough track to land: 5.5 cells with five wagons, 15 with 15. In the drawer it becomes a new one again, also if it is dropped where it has no room.
 
 A very long train goes round a ring that is at least 15.3 cells long. Turntables and drawbridges in its way move only once its last wagon is off them, so in a ring that is not much longer than the train they never do. At slow, it takes 15 seconds to go over a level crossing, so some of the cars that wait there turn round.
 
 The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap on the horn cuts off the horn that still sounds and begins it again, for all trains, and so does the bell. So many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
 
-**The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button at the lower left, which shows all track, above the menu if that is open. The menu stays, and the button at the side brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
+**The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button that shows all track. The menu stays, and the button of the train at its left end brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
-**The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the boxes, the buttons, also those of the switches, and the menu. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden box. Board's settings button and its menu work as always.
+**The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the racks and drawers, the buttons, also those of the switches, and the menu. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden drawer. Board's settings button and its menu work as always.
 
 ## The wooden look
 
@@ -237,7 +251,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | A piece is laid, the game adds pieces to join two ends, or a tap sets a switch or turns its button, moves a turntable or a drawbridge, or turns a piece | a soft wooden click |
 | A piece or a train is put down, put away or thrown away, or a piece is erased | a knock |
 | A wagon is hung on, or taken off | a click, or a knock |
-| A tap chooses an engine in a box, or the kind of a wagon | a click |
+| A tap chooses the kind of a wagon | a click |
 | A tap or the lever starts a train | a short wooden whistle |
 | A finger comes down on the horn | a steam whistle with three tones at once, a short blow and a long one, 2.2 seconds |
 | A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
@@ -262,7 +276,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, two with each engine, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these and the engines came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The last one adds a lake of 112 cells with ten boats below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, two with each engine, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people and cars, with all their small motions. Since these and the engines came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
 
 ## Build on this Mac
 

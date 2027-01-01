@@ -3,7 +3,8 @@ extends Node3D
 ## Draws the table from the state of the game. It decides nothing.
 
 const Bins := preload("res://bins.gd")
-const Boxes := preload("res://boxes.gd")
+const Cabinet := preload("res://cabinet.gd")
+const Drawers := preload("res://drawers.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
@@ -20,7 +21,7 @@ const Stock := preload("res://stock.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const FLAT := 1
-const STANDING := 2
+const STANDING := Cabinet.LAYER
 const PICTURE := 4
 static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
@@ -31,15 +32,8 @@ static var ROAD_SHAPES := Shapes.STREETS.keys().slice(1) + ["level"]
 static var OVER_WATER := ["waves", "railing"] + Kinds.ALL.keys().filter(func(kind): return Kinds.paths[kind] and not _spans_water(kind)).map(func(kind): return "planks " + kind)
 ## A turntable and a drawbridge on the table are drawn as these.
 const PARTS := ["tray", "deck", "banks", "banks 1", "leaf", "arm"]
-## The most of a toy box that a toy fills, in cells of the first zoom, and how it is on a tab.
-const TOY_ROOM := Vector2(0.92, 0.98)
-const TAB_ROOM := Vector2(0.42, 0.5)
-## So long that it is pressed together in a box, or its shape could not be seen.
+## So long that it is pressed together above a bin, or its shape could not be seen.
 const PRESSED := {"bridge": Vector3(0.4, 1, 1), "long_bridge": Vector3(0.34, 1, 1)}
-## In a box, an open drawbridge shows what it does.
-const IN_BOX := {"drawbridge": "drawbridge 1"}
-const BOX_FLOOR := Color("7c5429")
-const SUN := Vector3(0.55, -1, -0.4)
 const LIFTED := 0.4
 const BRIDGE_ANGLE := deg_to_rad(74)
 ## These have lamps that blink while they are closed.
@@ -49,14 +43,13 @@ const WAGONS_APART := 0.6
 ## How far a toy that walks leans with each step, and how high it hops.
 const SWING := 0.1
 const SWING_HOP := 0.05
-## In cells. The windmill, the tallest toy, needs 2.1.
-const TRAY_NEARER := 2.2
+## In cells. So much nearer to the eye than the floor, nothing on it sticks out through a bin. The windmill, the tallest toy, needs 2.1.
+const BINS_NEARER := 2.2
 ## A piece in the hand is drawn this much larger, and so is its shadow.
 const LIFTED_SIZE := 1.12
-## What is seen where no floor is drawn.
-const FLOOR := Color("8c5530")
 ## The erasers slant toward the middle of the table. In a hand they are smaller, so that a piece is seen on both sides of them.
 const ERASER_TURN := 0.58
+const ERASER_AT_REST := 0.85
 const ERASER_IN_HAND := 0.7
 ## From the middle of the place of a bin to the middle of its bucket, in cells of the first zoom.
 const BUCKET := Vector3(-0.22, 0.1, 0.18)
@@ -66,10 +59,10 @@ const BUCKET_ROOM := 0.72
 const BUCKET_LARGER := 1.5
 
 var camera := TableCamera.new()
-var sun := DirectionalLight3D.new()
+var sun: DirectionalLight3D
 ## 0 to 4. Each keeps the savings of the ones before it.
 var setting := 0
-## Holds still, in a hand and in a box. The other two have the clock.
+## Holds still, in a hand and in a drawer. The other two have the clock.
 var _painted := Shapes.wood()
 var _alive := Shapes.wood()
 var _lying := Shapes.wood(true)
@@ -91,19 +84,14 @@ var _car_count := 0
 var _cars_shown: Array[Transform3D] = []
 var _car_meshes := {}
 var _ground: MeshInstance3D
-## The toy boxes, which stay where they are on the screen.
-var _tray := Node3D.new()
-var _box_places: Array[Vector2] = []
-var _boxes: Array[Rect2] = []
-## By box and group: {shade, toys}, where each toy is its node and the place of that on the middle of the tray.
-var _toy_boxes := []
-var _toys_shown := []
-## The bright floor below the track piece of each box, while it is picked.
-var _picked: Array[MeshInstance3D] = []
-var _picked_road: Array[MeshInstance3D] = []
-var _picked_water: Array[MeshInstance3D] = []
+## The racks, drawers and shelf, which stay where they are on the screen.
+var _cabinet: Cabinet
+## What fingers hold above these.
+var _above: Array[MeshInstance3D] = []
+var _above_count := 0
+var _covers: Array[Rect2] = []
 var _erasers: Array[MeshInstance3D] = []
-## Apart from the boxes, since the bins also come while those are hidden.
+## Apart from the cabinet, since the bins also come while that is hidden.
 var _bin_tray := Node3D.new()
 var _bins: Array[Node3D] = []
 ## The bright floor of each bin while a toy is above it.
@@ -144,14 +132,15 @@ var _seen_from := []
 func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
-	_light()
+	sun = Shapes.light(self)
+	# A camera that does not see the layer of a light draws without it.
+	sun.layers = FLAT | STANDING
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(60, 60)
 	_ground = _flat(floor_mesh)
 	_ground.material_override = Shapes.floorboards()
 	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ground)
-	add_child(_tray)
 	add_child(_bin_tray)
 	for kind in Kinds.ALL.keys() + OTHER_SHAPES + ROAD_SHAPES:
 		var mesh := Shapes.piece(kind)
@@ -203,24 +192,9 @@ func _ready() -> void:
 	# Eight trains in the air, each with its landing place, are the most.
 	_car_blobs = _blobs(Trains.MOST * 2 * Trains.CARS.size(), STANDING)
 	_picture_of_flat_parts()
+	_add_cabinet()
+	_add_bins()
 	use(0)
-
-func _light() -> void:
-	sun.look_at_from_position(Vector3.ZERO, SUN)
-	sun.light_color = Color("fff1dc")
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.shadow_opacity = 0.75
-	# A camera that does not see the layer of a light draws without it.
-	sun.layers = FLAT | STANDING
-	add_child(sun)
-	var around := WorldEnvironment.new()
-	around.environment = Environment.new()
-	around.environment.background_mode = Environment.BG_COLOR
-	around.environment.background_color = FLOOR
-	around.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	around.environment.ambient_light_color = Color("cfd8e6")
-	around.environment.ambient_light_energy = 0.45
-	add_child(around)
 
 func _flat(mesh: Mesh) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -282,7 +256,7 @@ func use(new_setting: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size(2048 if setting < 2 else 1024, true)
 	sun.shadow_enabled = setting < 3
 	# The Compatibility renderer adds a light with shadows in a pass of its own, which comes out brighter.
-	sun.light_energy = 0.5 if sun.shadow_enabled else 1.3
+	sun.light_energy = Shapes.LIGHT if sun.shadow_enabled else 1.3
 	_tree_blobs.visible = setting >= 3
 	_car_blobs.visible = setting >= 3
 	camera.cull_mask = FLAT | STANDING if setting < 4 else STANDING | PICTURE
@@ -291,65 +265,28 @@ func use(new_setting: int) -> void:
 func _refresh_picture() -> void:
 	_picture.render_target_update_mode = SubViewport.UPDATE_ONCE if setting >= 4 else SubViewport.UPDATE_DISABLED
 
-func add_boxes(on_screen: Array[Rect2]) -> void:
-	for place in on_screen:
-		_box_places.append(_add_box(place))
-
-## Each has all toys of all groups. show_toys() decides which are seen.
-func add_toy_boxes() -> void:
-	var list := Boxes.list(0)
-	var in_list := Shapes.wood()
-	in_list.shader = Shapes.clipped(in_list.shader)
-	in_list.set_shader_parameter("list", Vector2(1 - (list.end.y - 6) / TableCamera.SCREEN.y * 2, 1 - (list.position.y + 3) / TableCamera.SCREEN.y * 2))
-	for box in Boxes.PLACES.size():
-		_add_box(Boxes.PLACES[box])
-		_add_plate(Rect2(Boxes.list(box).position - Vector2(0, 3), Vector2(Boxes.list(box).size.x, 6)), Shapes.GROOVE)
-		var groups := []
-		for group in Boxes.GROUPS.size():
-			var tab := Boxes.tab(box, group)
-			_add_toy(Boxes.GROUPS[group][0], TAB_ROOM).position += _on_tray(tab.get_center()) + Vector3(0, 0.05, 0)
-			var toys: Array = Boxes.GROUPS[group].map(func(kind):
-				var toy := _add_toy(kind, TOY_ROOM)
-				toy.material_override = in_list
-				return [toy, toy.position])
-			groups.append({"shade": _add_plate(tab.grow_individual(-6, -6, -6, 0), BOX_FLOOR.darkened(0.45)), "toys": toys})
-		_toy_boxes.append(groups)
-
-	for place in Boxes.TRACKS:
-		_add_box(place)
-		_picked.append(_add_plate(place.grow(-6), Paint.PICKED))
-		_add_toy("straight", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
-	for place in Boxes.ROADS:
-		_add_box(place)
-		_picked_road.append(_add_plate(place.grow(-6), Paint.PICKED))
-		_add_toy("street", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
-	for place in Boxes.WATERS:
-		_add_box(place)
-		_picked_water.append(_add_plate(place.grow(-6), Paint.PICKED))
-		_add_toy("water", TOY_ROOM).position += _on_tray(place.get_center()) + Vector3(0, 0.05, 0)
-	for box in Eraser.PLACES.size():
-		_add_box(Eraser.PLACES[box])
+func _add_cabinet() -> void:
+	_cabinet = Cabinet.new(func(kind): return _preview[kind].multimesh.mesh, func(train, car, color): return _car_meshes[_car_key(train, car, color)])
+	camera.add_child(_cabinet)
+	for side in Eraser.PLACES.size():
 		var eraser := _flat(Shapes.eraser())
-		eraser.rotation.y = [ERASER_TURN, PI - ERASER_TURN][box]
+		eraser.layers = STANDING
 		eraser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_tray.add_child(eraser)
+		add_child(eraser)
 		_erasers.append(eraser)
 
-func add_bins() -> void:
+func _add_bins() -> void:
 	for place in Bins.PLACES:
 		var bin := Node3D.new()
+		bin.position = -Cabinet.on_floor(TableCamera.SCREEN / 2)
 		_bin_tray.add_child(bin)
 		_bins.append(bin)
-		_add_box(place, bin)
-		_bin_lights.append(_add_plate(place.grow(-6), Paint.PICKED, bin))
-		var bucket := _flat(Shapes.bin())
-		bucket.position = _on_tray(place.get_center()) + BUCKET
-		bucket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		bin.add_child(bucket)
-		var toy := _flat(null)
-		toy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		bin.add_child(toy)
-		_in_bins.append(toy)
+		Cabinet.add_box(bin, place, Cabinet.RACK_RIM, Cabinet.RIM, _painted)
+		_bin_lights.append(Cabinet.add_plate(bin, place.grow(-Cabinet.RACK_RIM), Paint.PICKED, Cabinet.FLOOR_HEIGHT + 0.01, _painted))
+		Cabinet.add_mesh(bin, Shapes.bin(), _painted).position = Cabinet.on_floor(place.get_center()) + BUCKET
+		_in_bins.append(Cabinet.add_mesh(bin, null, _painted))
+		for node in bin.get_children():
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## A toy above a bin is drawn in it, and not at the finger.
 func show_bins(shown: Array, hands: Hands) -> void:
@@ -373,74 +310,27 @@ func _put_in_bin(bin: int, mesh: Mesh, size: Vector3, turn: int) -> void:
 	size *= minf(BUCKET_LARGER, BUCKET_ROOM / room[room.max_axis_index()])
 	var turned := Basis(Vector3.UP, -turn * PI / 2) * Basis.from_scale(size)
 	_in_bins[bin].mesh = mesh
-	_in_bins[bin].transform = Transform3D(turned, _on_tray(Bins.PLACES[bin].get_center()) + BUCKET + Vector3(0, ABOVE_BUCKET, 0) - turned * bounds.get_center())
+	_in_bins[bin].transform = Transform3D(turned, Cabinet.on_floor(Bins.PLACES[bin].get_center()) + BUCKET + Vector3(0, ABOVE_BUCKET, 0) - turned * bounds.get_center())
 
 func show_erasers(eraser: Eraser) -> void:
-	for box in _erasers.size():
-		# In a hand it is above all toys in the boxes.
-		var height := 0.94 if eraser.is_in_hand(box) else 0.25
-		_erasers[box].scale = Vector3.ONE * (ERASER_IN_HAND if eraser.is_in_hand(box) else 1.0)
-		_erasers[box].position = _on_tray(eraser.middle(box)) + Vector3(0, height, height * tan(TableCamera.TILT))
+	for side in _erasers.size():
+		var is_out := eraser.is_in_hand(side)
+		var turn := Basis(Vector3.UP, [ERASER_TURN, PI - ERASER_TURN][side])
+		_erasers[side].transform = before_eye(eraser.middle(side), turn.scaled(Vector3.ONE * camera.zoomed_out() * (ERASER_IN_HAND if is_out else ERASER_AT_REST)))
 
-func show_toys(boxes: Boxes) -> void:
-	var now := [boxes.shown, boxes.slid, boxes.is_track_picked, boxes.is_road_picked, boxes.is_water_picked]
-	if now == _toys_shown:
-		return
-	_toys_shown = now.duplicate(true)
-	for plate in _picked:
-		plate.visible = boxes.is_track_picked
-	for plate in _picked_road:
-		plate.visible = boxes.is_road_picked
-	for plate in _picked_water:
-		plate.visible = boxes.is_water_picked
-	for box in _toy_boxes.size():
-		var list := Boxes.list(box)
-		for group in _toy_boxes[box].size():
-			var is_shown: bool = boxes.shown[box] == group
-			_toy_boxes[box][group].shade.visible = not is_shown
-			var toys: Array = _toy_boxes[box][group].toys
-			for i in toys.size():
-				var middle := Vector2(list.get_center().x, list.position.y + (i + 0.5) * Boxes.TOY_HEIGHT - boxes.slid[box])
-				toys[i][0].visible = is_shown and absf(middle.y - list.get_center().y) < (list.size.y + Boxes.TOY_HEIGHT) / 2
-				toys[i][0].position = toys[i][1] + _on_tray(middle)
+## Stands so near to the eye that its middle is seen here on the screen, above the controls.
+func before_eye(at: Vector2, pose := Basis.IDENTITY) -> Transform3D:
+	var place := Cabinet.before_eye(at) / camera.cell
+	return Transform3D(pose, camera.position + camera.basis * (place + Vector3(0, 0, -Cabinet.IN_HAND)))
 
-## A toy that is made to fit into this room, with its middle, as it is seen, on the middle of the tray.
-func _add_toy(kind: String, room: Vector2) -> MeshInstance3D:
-	var toy := _flat(_preview[IN_BOX.get(kind, kind)].multimesh.mesh)
-	var size: Vector3 = PRESSED.get(kind, Vector3.ONE)
-	var bounds := toy.mesh.get_aabb()
-	var seen := Vector2(bounds.size.x * size.x, bounds.size.z * size.z * cos(TableCamera.TILT) + bounds.size.y * size.y * sin(TableCamera.TILT))
-	size *= minf(1, minf(room.x / seen.x, room.y / seen.y))
-	var middle := bounds.get_center() * size
-	toy.scale = size
-	toy.position = Vector3(-middle.x, 0.115, middle.y * tan(TableCamera.TILT) - middle.z)
-	toy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_tray.add_child(toy)
-	return toy
+## Board can lose pictures while another app is in front.
+func refresh() -> void:
+	_cabinet.refresh()
+	_refresh_picture()
 
-func _on_tray(on_screen: Vector2) -> Vector3:
-	var place := (camera.screen_to_ground(on_screen) - camera.middle) / camera.zoomed_out()
-	return Vector3(place.x, 0, place.y)
-
-func _add_plate(place: Rect2, color: Color, onto := _tray) -> MeshInstance3D:
-	var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
-	var node := _flat(Shapes.box(Vector3(size.x, 0.01, size.y), color))
-	node.position = _on_tray(place.get_center()) + Vector3(0, 0.105, 0)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	onto.add_child(node)
-	return node
-
-func _add_box(place: Rect2, onto := _tray) -> Vector2:
-	var middle := camera.screen_to_ground(place.get_center()) - camera.middle
-	var size := camera.screen_to_ground(place.end) - camera.screen_to_ground(place.position)
-	for part in [[Vector3(size.x, 0.12, size.y), Shapes.GROOVE, -0.02], [Vector3(size.x - 0.12, 0.01, size.y - 0.12), BOX_FLOOR, 0.1]]:
-		var node := _flat(Shapes.box(part[0], part[1]))
-		node.position = Vector3(middle.x, part[2], middle.y)
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		onto.add_child(node)
-	if onto == _tray:
-		_boxes.append(place)
-	return middle
+func show_controls(drawers: Drawers, hands: Hands, shelf: Rect2) -> void:
+	_covers = drawers.covers()
+	_cabinet.present(drawers, hands, shelf)
 
 func _follow_camera() -> void:
 	var now := [camera.middle, camera.cell]
@@ -450,9 +340,8 @@ func _follow_camera() -> void:
 	var middle := Vector3(camera.middle.x, 0, camera.middle.y)
 	var out := camera.zoomed_out()
 	_ground.position = middle - Vector3(0, 0.01, 0)
-	# Nearer to the eye, so that no toy on the floor sticks out through a box.
-	_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(TRAY_NEARER, 2 * out))
-	_bin_tray.transform = _tray.transform
+	_cabinet.fit(camera.cell)
+	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
 	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + [_drivers, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
@@ -470,9 +359,12 @@ func set_trees(places: Array) -> void:
 		_tree_blobs.multimesh.set_instance_transform(i, _blob_pose(Transform2D(0, places[i]), Vector2(0.75, 0.75), 0.105))
 	_refresh_picture()
 
-func present(hands: Hands, with_boxes := true) -> void:
+func present(hands: Hands, with_controls := true) -> void:
 	_follow_camera()
-	_tray.visible = with_boxes
+	_cabinet.visible = with_controls
+	for eraser in _erasers:
+		eraser.visible = with_controls
+	_above_count = 0
 	_show_track(hands)
 	_show_walkers(hands)
 	_heart.present(hands, camera.basis)
@@ -506,16 +398,38 @@ func present(hands: Hands, with_boxes := true) -> void:
 			continue
 		var held: Dictionary = hands.carried[finger]
 		var in_hand: Trains.Train = held.get("train", held.get("new"))
-		_show_train(_lone_train(held.at, in_hand), in_hand, held.color, LIFTED, _painted)
+		var is_above := _is_above_controls(held.at)
+		_show_train(_lone_train(held.at, in_hand), in_hand, held.color, LIFTED, _painted, Transform3D(Basis.IDENTITY, _to_hand(held.at)) if is_above else Transform3D.IDENTITY)
+		if is_above:
+			continue
 		var landing := hands.train_landing(finger)
 		if landing:
 			_show_train(hands.trains.cars(landing), landing, held.color, 0.0, _pale, Transform3D.IDENTITY, hands.trains.heights(landing))
-	if with_boxes and hands.has_train_in_box():
-		for box in _box_places.size():
-			_show_train(_lone_train(_box_places[box]), hands.train_in_box(box), hands.next_color(hands.offered[box]), 0.05, _painted, _tray.transform)
 	for i in range(_car_count, _cars.size()):
 		_cars[i].visible = false
+	for i in range(_above_count, _above.size()):
+		_above[i].visible = false
 	_car_blobs.multimesh.visible_instance_count = _cars_shown.size()
+
+func _is_above_controls(at: Vector2) -> bool:
+	var on_screen := camera.ground_to_screen(at)
+	return _cabinet.visible and _covers.any(func(cover): return cover.has_point(on_screen))
+
+## From a place on the floor straight toward the eye, until it is before the controls.
+func _to_hand(at: Vector2) -> Vector3:
+	return camera.basis.z * ((camera.position - Vector3(at.x, 0, at.y)).dot(camera.basis.z) - Cabinet.IN_HAND)
+
+func _show_above(mesh: Mesh, pose: Transform3D) -> void:
+	if _above_count == _above.size():
+		var made := _flat(null)
+		made.layers = STANDING
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(made)
+		_above.append(made)
+	_above[_above_count].mesh = mesh
+	_above[_above_count].transform = pose
+	_above[_above_count].visible = true
+	_above_count += 1
 
 ## A jump with a roll, and a small one after it.
 func _show_tumble(train: Trains.Train) -> void:
@@ -779,11 +693,15 @@ func _show_held(hands: Hands) -> void:
 		var middle := hands.middle_in_hand(finger, shown.turn)
 		var pose := _pose(Transform2D(shown.turn * PI / 2, middle + (_origin(shown.kind, shown.turn) - Kinds.middle(shown.kind, shown.turn)) * LIFTED_SIZE), LIFTED)
 		pose.basis = pose.basis.scaled(Vector3.ONE * LIFTED_SIZE)
+		# There the piece is put away.
+		if _is_above_controls(it.at):
+			pose.origin += _to_hand(it.at)
+			_show_above(_preview[_shape_of(shown)].multimesh.mesh, _sized(pose, shown.kind))
+			continue
 		lifted.get_or_add(_shape_of(shown), []).append(_sized(pose, shown.kind))
 		if shown.kind == "windmill":
 			_sails_shown.append(pose * Scenery.sails(hands.mills.angle(it.id)))
-		# In a box the piece is put away.
-		if place and not (_tray.visible and _boxes.any(func(box): return box.has_point(camera.ground_to_screen(it.at)))):
+		if place:
 			places.append([place.kind, place.cell, place.turn])
 			if place.kind == "car" and hands.layout.street_at(place.cell):
 				places.back().append(driver_pose(hands.layout, hands.layout.spot_on_road(place.cell, place.turn)))

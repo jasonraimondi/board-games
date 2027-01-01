@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Opens a window and saves pictures of the game to a folder.
 
-const Follow := preload("res://follow.gd")
+const Fixture := preload("res://tests/board_fixture.gd")
 const Saved := preload("res://saved.gd")
 
 const LOOP := [Vector2(3.5, 2.5), Vector2(10.0, 2.4), Vector2(12.4, 4.2), Vector2(12.5, 6.5), Vector2(10.6, 8.6), Vector2(5.0, 8.5), Vector2(2.6, 7.0)]
@@ -43,7 +43,7 @@ func _run() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	await _picture("empty")
-	main.boxes.is_track_picked = true
+	main.drawers.picked = "track"
 	main.queue_redraw()
 	await _picture("empty-picked")
 	_touch(LOOP[0], true)
@@ -53,7 +53,7 @@ func _run() -> void:
 	_drag(Vector2(2.6, 5.3))
 	await _picture("preview", [Vector2(2.6, 5.3)])
 	_touch(Vector2(2.6, 5.3), false)
-	_touch(main.view.camera.screen_to_ground(main.BOXES[0].get_center()), true)
+	_touch(main.view.camera.screen_to_ground(Fixture.slot(main.drawers, "steam")), true)
 	_drag(Vector2(7.5, 3.1))
 	await _picture("carrying", [Vector2(7.5, 3.1)])
 	_touch(Vector2(7.5, 3.1), false)
@@ -158,7 +158,7 @@ func _all_pieces() -> void:
 	_touch(Vector2(9.5, 1.8), true, 1)
 	_step(500)
 	_drag(Vector2(9.5, 4.2), 1)
-	var slot: Vector2 = main.Boxes.list(0).position + Vector2(56, 60)
+	var slot := Fixture.slot(main.drawers, "tight_curve")
 	_touch(main.view.camera.screen_to_ground(slot), true, 2)
 	_drag(Vector2(6.8, 5.2), 2)
 	await _picture("in-the-hand", [Vector2(9.5, 4.2), Vector2(6.8, 5.2)])
@@ -181,12 +181,10 @@ func _full_table() -> void:
 
 ## Track pieces of every kind among scenery of every kind.
 func _village() -> void:
-	for box in 2:
-		main._press("tab %d %d" % [box, box + 2])
-	main.boxes.slid[1] = 5.0 * main.Boxes.TOY_HEIGHT
-	_touch(main.view.camera.screen_to_ground(main.Boxes.list(0).position + Vector2(56, 2.5 * main.Boxes.TOY_HEIGHT)), true)
+	Fixture.slot(main.drawers, "cow", 1)
+	_touch(main.view.camera.screen_to_ground(Fixture.slot(main.drawers, "barn")), true)
 	_drag(Vector2(5.5, 5))
-	await _picture("scenery-box", [Vector2(5.5, 5)])
+	await _picture("scenery-drawers", [Vector2(5.5, 5)])
 	_touch(Vector2(5.5, 5), false)
 	main._press("clear")
 	for piece in VILLAGE:
@@ -196,8 +194,6 @@ func _village() -> void:
 	for place in [Vector2(5, 0.5), Vector2(4, 8.5), Vector2(10.5, 3)]:
 		_place_train(place)
 		main.hands.trains.all.back().goes = false
-	main.boxes.slid[1] = 0.0
-	main.boxes.slid[0] = 3.0 * main.Boxes.TOY_HEIGHT
 	await _picture("village")
 	var finger: Vector2 = Vector2(11.5, 8.5)
 	_touch(main.view.camera.screen_to_ground(main.Eraser.PLACES[0].get_center()), true)
@@ -220,7 +216,7 @@ func _village() -> void:
 	main._press("turn")
 	_step(1500)
 	await _picture("menu-backward")
-	for color in Follow.PLACES.size():
+	for color in main.Shapes.TRAIN_COLORS.size():
 		main.hands.trains.all[0].color = color
 		main.queue_redraw()
 		await _picture("menu-%d" % color)
@@ -236,8 +232,9 @@ func _hold(finger: int, at: Vector2) -> void:
 	_step(400)
 
 func _place_train(at: Vector2) -> void:
-	_touch(main.view.camera.screen_to_ground(main.BOXES[0].get_center()), true)
+	_touch(main.view.camera.screen_to_ground(Fixture.slot(main.drawers, "steam")), true)
 	_drag(at)
+	Fixture.shut(main.drawers)
 	_touch(at, false)
 	main.hands.trains.all.back().goes = true
 

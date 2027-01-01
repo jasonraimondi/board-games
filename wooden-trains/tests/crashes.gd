@@ -281,7 +281,7 @@ func _random_tables() -> void:
 				hands.move(1, point)
 			hands.up(1, points.back())
 		for frame in 60 * 60:
-			if frame % 60 == 0 and hands.has_train_in_box() and hands.layout.pieces:
+			if frame % 60 == 0 and hands.next_color() >= 0 and hands.layout.pieces:
 				_place(hands, hands.layout.spot(hands.layout.pieces.keys().pick_random(), 0.5).origin, true, [1, -1].pick_random())
 			var count := hands.trains.all.size() + hands.trains.loose.size()
 			var before := hands.trains.crashes_version
@@ -400,7 +400,10 @@ func _in_the_hand() -> void:
 func _hidden_floor() -> void:
 	_press("crashes")
 	var camera: TableCamera = main.view.camera
-	var covers: Array = main.BOXES + main.TOY_BOXES + main.Boxes.TRACKS + [main.KEPT, main.EXIT, main.SHOW_ALL, main.TAKE_BACK, main.Follow.MENU]
+	Fixture.slot(main.drawers, "tree", 1)
+	Fixture.slot(main.drawers, "cow", 1)
+	var covers: Array = Fixture.controls(main) + main.drawers.covers()
+	check.same(covers.size(), 15, "with two open drawers")
 	for corner in [Vector2(1780, 40), Vector2(1864, 56), Vector2(1700, 540), Vector2(60, 1020), Vector2(960, 1060), Vector2(960, 20), Vector2(960, 540)]:
 		for cell in [TableCamera.CELL_FAR, TableCamera.CELL, TableCamera.CELL_NEAR]:
 			main.hands.clear()
@@ -425,7 +428,7 @@ func _hidden_floor() -> void:
 							var seen := camera.ground_to_screen(point, up)
 							if covers.any(func(cover): return cover.has_point(seen)) or not Rect2(0, 0, 1920, 1080).has_point(seen):
 								hidden.append(seen)
-			check.same([hidden, _wrongly_lying(main.hands)], [[], []], "after a crash at %s, %d pixels for a cell, both trains are seen beside the boxes and buttons" % [corner, cell])
+			check.same([hidden, _wrongly_lying(main.hands)], [[], []], "after a crash at %s, %d pixels for a cell, both trains are seen beside the drawers and buttons" % [corner, cell])
 
 func _restart() -> void:
 	_two_trains()

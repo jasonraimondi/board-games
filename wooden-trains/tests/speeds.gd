@@ -719,7 +719,7 @@ func _random_tables() -> void:
 		for id in movers.filter(func(id): return Kinds.is_switch(hands.layout.pieces[id].kind) and randf() < 0.5):
 			hands.layout.let_alternate(id, true)
 		for attempt in 100:
-			if hands.has_train_in_box():
+			if hands.next_color() >= 0:
 				var id: int = hands.layout.pieces.keys().pick_random()
 				_place(hands, hands.layout.spot(id, 0.5).origin, [0, 1, 2, 3, 4, 5, 9, 15].pick_random(), randi_range(1, 3), [1, -1].pick_random())
 		var last := {}
@@ -839,7 +839,7 @@ func _menu() -> void:
 	var finger: Vector2 = buttons["pace 2"].get_center()
 	_frame([[8, 1, finger.x, finger.y]])
 	var steps := []
-	for x in range(-150, 400, 10):
+	for x in range(-100, 400, 10):
 		_frame([[8, 2, finger.x + x, finger.y - 30]])
 		if steps.is_empty() or steps[-1] != train.step():
 			steps.append(train.step())

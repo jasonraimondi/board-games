@@ -93,7 +93,7 @@ func _random_layouts() -> void:
 		for stroke in randi_range(2, 5):
 			_draw(hands, _oval() if randf() < 0.75 else _wander())
 		for attempt in 300:
-			if hands.layout.pieces and hands.has_train_in_box():
+			if hands.layout.pieces and hands.next_color() >= 0:
 				var train := _place(hands, hands.layout.spot(hands.layout.pieces.keys().pick_random(), 0.5).origin)
 				if train:
 					train.goes = randf() < 0.9

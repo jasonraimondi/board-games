@@ -253,7 +253,7 @@ func let_crash(is_on: bool) -> void:
 	_throw_off(in_the_way)
 
 ## Must be called before a piece is lifted. A train that has only claimed the piece finds the end of its track there. A train that
-## falls from a bridge onto another one goes back into its box.
+## falls from a bridge onto another one goes back into its drawer.
 func free_piece(id: int) -> void:
 	for train in _trains_on(id):
 		if train.track.any(func(entry): return layout.has_loose_train(entry.x)):

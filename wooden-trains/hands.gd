@@ -28,11 +28,9 @@ var motion := Motion.new(layout, trains)
 var visits := Visits.new(layout, walkers)
 var woofs := Woofs.new(layout, walkers, visits)
 var strokes := {}
-## By box of the trains, the engine that it offers.
-var offered := [0, 0]
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table.
 var carried := {}
-## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from the box.
+## By finger, the piece that it holds above the table: {at, from, id, piece, grip, aside}. The id is 0 for a piece from a drawer.
 ## `grip` leads along the piece from the finger to its middle, and turns with it, and `aside` across.
 var held := {}
 ## By finger that would throw its toy away if it lifted now, the number of the bin below it.
@@ -106,7 +104,7 @@ func _pick_up(finger: int, id: int, at: Vector2) -> void:
 func is_out(kind: String) -> bool:
 	return kind in Scenery.ONLY_ONE and (layout.pieces.values() + held.values().map(func(it): return it.piece)).any(func(piece): return piece.kind == kind)
 
-## A new piece from the box. Returns false if there is only one of it and it is out.
+## A new piece from a drawer. Returns false if there is only one of it and it is out.
 func bring(finger: int, kind: String, at: Vector2) -> bool:
 	cancel(finger)
 	if is_out(kind):
@@ -136,7 +134,7 @@ func middle_in_hand(finger: int, turn: int) -> Vector2:
 	var it: Dictionary = held[finger]
 	return it.at + it.aside + it.grip.rotated((turn - it.piece.turn) * PI / 2)
 
-## Empty if a piece from the box fits nowhere.
+## Empty if a piece from a drawer fits nowhere.
 func landing(finger: int) -> Dictionary:
 	return drop_of(finger).place
 
@@ -193,29 +191,23 @@ func floor_moved(finger: int, at: Vector2) -> void:
 	elif _taps.has(finger):
 		_taps[finger][1] = at
 
-func carry(finger: int, at: Vector2, box := 0) -> void:
+## A new train. There is none if all colors are in use.
+func carry(finger: int, at: Vector2, engine := Trains.Stock.STEAM) -> void:
 	cancel(finger)
-	if has_train_in_box():
-		carried[finger] = {"at": at, "color": next_color(offered[box]), "new": train_in_box(box)}
+	if next_color(engine) >= 0:
+		carried[finger] = {"at": at, "color": next_color(engine), "new": new_train(engine)}
 
-## A new train as the box at this side shows it.
-func train_in_box(box: int) -> Trains.Train:
+static func new_train(engine: int) -> Trains.Train:
 	var train := Trains.Train.new()
-	train.engine = offered[box]
+	train.engine = engine
 	return train
-
-func offer_next(box: int) -> void:
-	offered[box] = (offered[box] + 1) % Trains.Stock.ENGINES
 
 ## Where the train that this finger holds would stand, or null.
 func train_landing(finger: int) -> Trains.Train:
 	var it: Dictionary = carried[finger]
 	return trains.landing(it.at, it.get("train", it.get("new")))
 
-func has_train_in_box() -> bool:
-	return next_color() >= 0
-
-## The color of a new train with this engine, or -1 if the boxes are empty. Red is the best color for the express, so others get it last.
+## The color of a new train with this engine, or -1 if all are in use. Red is the best color for the express, so others get it last.
 func next_color(engine := Trains.Stock.STEAM) -> int:
 	var in_use := (trains.all + trains.loose + carried.values()).map(func(train): return train.color)
 	for color in range(Trains.MOST) if engine == Trains.Stock.EXPRESS else range(1, Trains.MOST) + [0]:
@@ -239,7 +231,7 @@ func move(finger: int, at: Vector2) -> void:
 			_pick_up(finger, id, _touched_at[finger])
 			held[finger].at = at
 
-## Takes the train off the track. From here on it is like one from the box.
+## Takes the train off the track. From here on it is like one from a drawer.
 func _lift(finger: int, at: Vector2) -> void:
 	var train: Trains.Train = _taps[finger][0]
 	_taps.erase(finger)
@@ -330,7 +322,7 @@ func throw_away(finger: int) -> void:
 		erased.append(held[finger].piece)
 	put_away(finger)
 
-## Track that is already laid stays, a carried train goes back into its box, and a held piece to its old place or its box.
+## Track that is already laid stays, a carried train goes back into its drawer, and a held piece to its old place or its drawer.
 func cancel(finger: int) -> void:
 	if held.has(finger):
 		_lay(finger, held[finger].piece if held[finger].id else {})

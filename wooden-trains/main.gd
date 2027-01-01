@@ -2,7 +2,7 @@ extends Node2D
 
 const Alternating := preload("res://alternating.gd")
 const Bins := preload("res://bins.gd")
-const Boxes := preload("res://boxes.gd")
+const Drawers := preload("res://drawers.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
 const Follow := preload("res://follow.gd")
@@ -20,15 +20,12 @@ const TableCamera := preload("res://table_camera.gd")
 const View := preload("res://view.gd")
 ## Board draws its settings button here.
 const KEPT := Rect2(1824, 16, 80, 80)
-const BOXES: Array[Rect2] = [Rect2(8, 400, 112, 280), Rect2(1800, 400, 112, 280)]
-## Beside the boxes of the trains.
-const TOY_BOXES := Boxes.PLACES
+## Pixels. A line that a finger leads so far into the racks and drawers moves the floor at full speed.
+const INTO_CONTROLS := 56.0
 ## Only while Board's menu, which has Quit, does not work.
 const EXIT := Rect2(1800, 976, 112, 88)
 ## Milliseconds after the start that Board's menu has to get ready.
 const EXIT_AFTER := 5000
-const SHOW_ALL := Rect2(8, 976, 112, 88)
-const TAKE_BACK := Rect2(8, 872, 112, 88)
 ## Milliseconds from a change to the file.
 const SAVE_AFTER := 500
 const MENU := {
@@ -42,9 +39,7 @@ const MENU := {
 const NO_TOUCH := ["Board cannot read touches.", "The game closes in 15 seconds."]
 
 var hands := Hands.new()
-var boxes := Boxes.new()
-## By finger, where it came down in a box of trains, until it takes the train out.
-var box_taps := {}
+var drawers := Drawers.new()
 var eraser := Eraser.new()
 var bins := Bins.new()
 ## The numbers of the bins that are drawn.
@@ -71,7 +66,7 @@ var exit_at := 0
 var calm_until := 0
 ## By finger, the button that it went down on.
 var pressed := {}
-## By finger, where on the screen it is, for all that went down on the floor or a box.
+## By finger, where on the screen it is, for all that went down on the floor or beside the buttons of the racks and drawers.
 var places := {}
 ## By finger, when and where on the screen it went down, for all that went down on the floor or a button: {time, at}.
 var landed := {}
@@ -104,9 +99,6 @@ func _ready() -> void:
 	known = _toys()
 	view = View.new()
 	add_child(view)
-	view.add_boxes(BOXES)
-	view.add_toy_boxes()
-	view.add_bins()
 	sound.camera = view.camera
 	view.camera.show_all(_cells())
 	var settings := ConfigFile.new()
@@ -143,7 +135,7 @@ func _offer_menu() -> void:
 	queue_redraw()
 
 func _menu_closed(result: BoardPauseResult) -> void:
-	# A train in a hand is kept where it stood, also by the save when Android pauses the app. Dropped touches would box it.
+	# A train in a hand is kept where it stood, also by the save when Android pauses the app. Dropped touches would put it away.
 	if result.action in [Board.pause.ACTION_QUIT, Board.pause.ACTION_SAVE_AND_QUIT]:
 		_quit()
 		return
@@ -172,11 +164,11 @@ func _seen_floor() -> Array:
 	var on_floor := func(rect: Rect2, from_height := 0.0, to_height := top) -> Rect2:
 		var from := view.camera.screen_to_ground(rect.position, from_height)
 		return Rect2(from, view.camera.screen_to_ground(rect.end, to_height) - from)
-	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), (_covers() + Follow.EYES + [Follow.MENU]).map(func(cover): return on_floor.call(cover))]
+	return [on_floor.call(Rect2(Vector2.ZERO, TableCamera.SCREEN), top, 0.0), (_covers() + Follow.EYES + [Follow.MENU_SHELF]).map(func(cover): return on_floor.call(cover))]
 
-## The places on the screen of all boxes and buttons that can cover the table without a train that is selected.
+## The places on the screen of all controls that cover the table now, apart from the eyes and the bins.
 func _covers() -> Array:
-	return BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Boxes.WATERS + Eraser.PLACES + [KEPT, SHOW_ALL, TAKE_BACK] + ([EXIT] if needs_exit else []) + Follow.PLACES.map(func(place): return Rect2(place, Follow.SIZE))
+	return drawers.covers() + [KEPT, follow.shelf(hands.trains.all)] + ([EXIT] if needs_exit else [])
 
 ## All that has something on it, also a loose train far from the track.
 func _cells() -> Array:
@@ -215,11 +207,10 @@ func _drop_touches() -> void:
 
 func _drop_fingers() -> void:
 	hands.drop()
-	boxes.drop()
+	drawers.drop()
 	eraser.drop()
 	bins.drop()
 	places.clear()
-	box_taps.clear()
 	landed.clear()
 	resting.clear()
 	sliders.clear()
@@ -231,6 +222,7 @@ func _notification(what: int) -> void:
 		sound.rest()
 		_save()
 	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		view.refresh()
 		_drop_touches()
 
 func _input(event: InputEvent) -> void:
@@ -256,7 +248,7 @@ func _input(event: InputEvent) -> void:
 func _down(finger: int, at: Vector2) -> void:
 	_let_go(finger)
 	var button := _button_at(at)
-	if not button and _is_in_box(at):
+	if not button and _is_in_drawers(at):
 		if not speed:
 			places[finger] = at
 			_take_toy(finger, at)
@@ -273,8 +265,8 @@ func _down(finger: int, at: Vector2) -> void:
 			sound.play_signal(button, follow.selected)
 		elif button.begins_with("pace "):
 			_pull_lever(button)
-		elif button.begins_with("track ") or button.begins_with("road ") or button.begins_with("water "):
-			boxes.pick(button)
+		else:
+			drawers.pick(button)
 	elif speed:
 		return
 	else:
@@ -287,7 +279,7 @@ func _down(finger: int, at: Vector2) -> void:
 			var switch := alternating.switch_at(at)
 			if switch:
 				pressed[finger] = "switch %d" % switch
-			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), boxes.is_any_picked(), boxes.is_road_picked, boxes.is_water_picked)
+			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), drawers.picked != "", drawers.picked == "road", drawers.picked == "water")
 			if hands.is_on_floor(finger):
 				sliders[finger] = false
 		elif partner not in pair:
@@ -300,33 +292,23 @@ func _down(finger: int, at: Vector2) -> void:
 func _pull_lever(button: String) -> void:
 	follow.selected.set_step(int(button.trim_prefix("pace ")))
 
-func _is_in_box(at: Vector2) -> bool:
-	return not follow.hides and (BOXES + TOY_BOXES + Boxes.TRACKS + Boxes.ROADS + Boxes.WATERS + Eraser.PLACES).any(func(box): return box.has_point(at))
+func _is_in_drawers(at: Vector2) -> bool:
+	return not follow.hides and drawers.has_point(at)
 
 func _take_toy(finger: int, at: Vector2) -> void:
-	if eraser.down(finger, at):
-		return
-	boxes.down(finger, at)
-	if not boxes.has(finger):
-		box_taps[finger] = at
+	if not eraser.down(finger, at):
+		drawers.down(finger, at)
 
-## A finger that leaves its place in a box of trains takes the train out. Returns whether it is still there.
-func _rests_on_train(finger: int, at: Vector2) -> bool:
-	if box_taps.has(finger) and at.distance_to(box_taps[finger]) > Feel.REST_WIDTH:
-		hands.carry(finger, view.camera.screen_to_ground(at), _side_of(box_taps[finger]))
-		box_taps.erase(finger)
-	return box_taps.has(finger)
-
-static func _side_of(at: Vector2) -> int:
-	return int(at.x > TableCamera.SCREEN.x / 2)
-
-## Returns whether the finger is still busy in a toy box.
-func _slide_toys(finger: int, at: Vector2) -> bool:
-	if boxes.has(finger):
-		var kind := boxes.move(finger, at)
-		if kind and not hands.bring(finger, kind, view.camera.screen_to_ground(at)):
-			_seek(kind)
-	return boxes.has(finger)
+## Returns whether the finger is still busy in a drawer.
+func _take_out(finger: int, at: Vector2) -> bool:
+	if not drawers.has(finger):
+		return false
+	var toy := drawers.move(finger, at)
+	if toy in Drawers.ENGINES:
+		hands.carry(finger, view.camera.screen_to_ground(at), Drawers.ENGINES.find(toy))
+	elif toy and not hands.bring(finger, toy, view.camera.screen_to_ground(at)):
+		_seek(toy)
+	return drawers.has(finger)
 
 ## Shows the only one of this kind, instead of a second one. In a hand it is on the screen already.
 func _seek(kind: String) -> void:
@@ -387,7 +369,7 @@ func _move(finger: int, at: Vector2) -> void:
 		if eraser.is_out():
 			_stop_following()
 		return
-	if _slide_toys(finger, at) or _rests_on_train(finger, at):
+	if _take_out(finger, at):
 		return
 	if resting.has(finger) and at.distance_to(landed[finger].at) > Feel.REST_WIDTH:
 		resting.erase(finger)
@@ -403,7 +385,7 @@ func _move(finger: int, at: Vector2) -> void:
 	else:
 		_point(finger)
 
-## One finger slides the floor only while no other one is on the floor or in a box, and once it is certain that it is no palm.
+## One finger slides the floor only while no other one is on the floor or in a drawer, and once it is certain that it is no palm.
 func _slide_alone(finger: int, before: Vector2) -> void:
 	if places.size() > 1 or sliders[finger] and follow.train or now.call() - landed[finger].time <= Feel.PALM_TIME:
 		return
@@ -508,15 +490,17 @@ func _glide(delta: float) -> void:
 	if speed > 0:
 		view.camera.pull(at, at - ahead * speed * delta)
 
-## The pixels from a point to the side of the screen in this direction. At the left and the right the toy boxes hide the floor, so
-## there it counts from the middle of a box.
-static func _room(at: Vector2, ahead: Vector2) -> float:
-	return (TableCamera.SCREEN / 2 - Vector2(TOY_BOXES[0].get_center().x, 0) - (at - TableCamera.SCREEN / 2) * ahead).dot(ahead.abs())
+## The pixels from a point to the side of the screen in this direction. At the left and the right the controls hide the floor, so
+## there it counts from a little way into them.
+func _room(at: Vector2, ahead: Vector2) -> float:
+	if ahead.x:
+		var inside := at.x if ahead.x < 0 else TableCamera.SCREEN.x - at.x
+		return inside - drawers.covered(int(ahead.x > 0), at.y) + INTO_CONTROLS
+	return at.y if ahead.y < 0 else TableCamera.SCREEN.y - at.y
 
 func _let_go(finger: int) -> void:
 	places.erase(finger)
-	box_taps.erase(finger)
-	boxes.let_go(finger)
+	drawers.let_go(finger)
 	eraser.let_go(finger)
 	bins.let_go(finger)
 	landed.erase(finger)
@@ -536,16 +520,11 @@ func _up(finger: int, at: Vector2) -> void:
 			_let_go(finger)
 			_press(switch)
 			return
-	if _rests_on_train(finger, at):
-		if hands.has_train_in_box():
-			hands.offer_next(_side_of(box_taps[finger]))
-		_let_go(finger)
-		return
 	if places.has(finger):
 		places[finger] = at
 		bins.move(finger, at)
-		if _slide_toys(finger, at) and hands.is_out(boxes.below(finger)):
-			_seek(boxes.below(finger))
+		if _take_out(finger, at) and hands.is_out(drawers.below(finger)):
+			_seek(drawers.below(finger))
 		if _rests_while_following(finger):
 			hands.floor_moved(finger, view.camera.screen_to_ground(at))
 		hands.move(finger, view.camera.screen_to_ground(at))
@@ -553,8 +532,8 @@ func _up(finger: int, at: Vector2) -> void:
 		_find_over_bins()
 		if hands.over_bin.has(finger):
 			hands.throw_away(finger)
-		elif hands.has_toy(finger) and _is_in_box(at):
-			# The floor may have track below the box.
+		elif hands.has_toy(finger) and _is_in_drawers(at):
+			# The floor may have track below the drawer.
 			hands.put_away(finger)
 		else:
 			hands.up(finger, view.camera.screen_to_ground(at))
@@ -566,18 +545,19 @@ func _up(finger: int, at: Vector2) -> void:
 
 func _button_at(at: Vector2) -> String:
 	var all := follow.eyes()
-	for bin in bins.shown(hands, needs_exit):
+	for bin in bins.shown(hands):
 		all["bin %d" % bin] = Bins.PLACES[bin]
 	if not follow.hides:
 		if needs_exit:
 			all["exit"] = EXIT
-		all.merge(Speed.buttons() if speed else {"show all": SHOW_ALL})
-		if not speed:
-			all.merge(Follow.buttons(hands.trains))
-			all.merge(follow.menu())
-			all.merge(Boxes.buttons())
-		if _can_take_back() and not speed:
-			all["take back"] = TAKE_BACK
+		if speed:
+			all.merge(Speed.buttons())
+		else:
+			all.merge(follow.buttons(hands.trains.all))
+			all.merge(Drawers.buttons())
+			if not _can_take_back():
+				all.erase("take back")
+			all.shelf = follow.shelf(hands.trains.all)
 	for button in all:
 		if all[button].has_point(at):
 			return button
@@ -586,7 +566,7 @@ func _button_at(at: Vector2) -> String:
 ## Must follow whenever a finger has moved, before anybody asks where its toy would land.
 func _find_over_bins() -> void:
 	hands.over_bin.clear()
-	var shown := bins.shown(hands, needs_exit)
+	var shown := bins.shown(hands)
 	for finger in places:
 		if hands.has_toy(finger) and Bins.bin_at(places[finger]) in shown:
 			hands.over_bin[finger] = Bins.bin_at(places[finger])
@@ -629,7 +609,7 @@ func _press(button: String) -> void:
 		"show all":
 			if not _is_floor_in_use():
 				_stop_following()
-				view.camera.show_all(_cells(), Follow.CLEAR if follow.selected else TableCamera.CLEAR)
+				view.camera.show_all(_cells())
 				_floor_moved()
 		"speed":
 			if not speed:
@@ -654,8 +634,8 @@ func _press(button: String) -> void:
 		_:
 			if speed and button.begins_with("setting "):
 				speed.choose(int(button.trim_prefix("setting ")))
-			elif button.begins_with("tab "):
-				boxes.press(button)
+			elif button.begins_with("drawer "):
+				drawers.press(int(button.get_slice(" ", 1)), int(button.get_slice(" ", 2)), now.call())
 			elif button.begins_with("switch "):
 				var id := int(button.trim_prefix("switch "))
 				if hands.layout.pieces.has(id):
@@ -691,11 +671,12 @@ func _process(delta: float) -> void:
 		for finger in places:
 			_point(finger)
 		var faded := hands.fading.duplicate()
-		eraser.advance(hands, view.camera, now.call(), func(at): return _is_in_box(at) or _button_at(at) != "")
+		eraser.advance(hands, view.camera, now.call(), func(at): return _is_in_drawers(at) or _button_at(at) != "")
 		if hands.fading != faded:
 			queue_redraw()
+		drawers.advance(delta, now.call())
 	_find_over_bins()
-	var bins_now := bins.shown(hands, needs_exit)
+	var bins_now := bins.shown(hands)
 	if shown_bins != bins_now:
 		shown_bins = bins_now
 		queue_redraw()
@@ -716,31 +697,36 @@ func _process(delta: float) -> void:
 	if speed or follow.hides:
 		alternating.hide_all()
 	else:
-		alternating.show_over(hands.layout, view.camera, _covers() + (Follow.EYES if follow.train else []) + ([Follow.MENU] if follow.selected else []) + shown_bins.map(func(bin): return Bins.PLACES[bin]))
+		alternating.show_over(hands.layout, view.camera, _covers() + follow.eyes().values() + shown_bins.map(func(bin): return Bins.PLACES[bin]))
 	sound.follow(active, delta, speed == null, follow.train)
-	view.show_toys(boxes)
+	view.show_controls(speed.drawers if speed else drawers, active, follow.shelf(active.trains.all))
 	view.show_erasers(eraser)
 	view.show_bins(shown_bins, hands)
-	view.present(active, speed == null and not follow.hides)
+	view.present(active, speed.shows_controls() if speed else not follow.hides)
 
 func _needs_first_step() -> bool:
 	return hands.layout.pieces.is_empty() and hands.trains.loose.is_empty() and not trouble
 
 ## What to do on an empty table, for people at both long sides.
 func _draw_first_step() -> void:
-	var words := ["%s is picked." % ("Track" if boxes.is_track_picked else "Road" if boxes.is_road_picked else "Water"), "Draw with a finger!"] if boxes.is_any_picked() else ["Tap the track piece", "to build track."]
+	var words := ["%s is picked." % drawers.picked.capitalize(), "Draw with a finger!"] if drawers.picked else ["Tap the track piece", "to build track."]
 	Paint.box(self, Rect2(610, 340, 700, 400), Color(Paint.DARK, 0.85), 32)
 	for turn in [0.0, PI]:
 		draw_set_transform(TableCamera.SCREEN / 2, turn)
 		for line in 2:
 			Paint.text(self, Vector2(0, 65 + line * 75), words[line], 60, 700, Paint.CHALK)
 	draw_set_transform(Vector2.ZERO)
-	if not boxes.is_any_picked():
-		for place in Boxes.TRACKS:
-			var side := signf(place.position.x - 960)
-			var tip := Vector2(place.get_center().x - side * 74, place.get_center().y)
-			draw_line(tip - Vector2(side * 40, 0), tip - Vector2(side * 200, 0), Paint.PICKED, 26)
-			draw_colored_polygon([tip, tip - Vector2(side * 60, -44), tip - Vector2(side * 60, 44)], Paint.PICKED)
+	if drawers.picked:
+		return
+	for side in Drawers.SIDES:
+		var piece := Drawers.tool(side, "track")
+		var toward := 1 if side == 0 else -1
+		var tip := piece.get_center() + Vector2(toward * 74, 0)
+		# An open drawer would hide the piece from the arrow.
+		if drawers.covered(side, tip.y) > piece.size.x + Drawers.BESIDE:
+			continue
+		draw_line(tip + Vector2(toward * 40, 0), tip + Vector2(toward * 200, 0), Paint.PICKED, 26)
+		draw_colored_polygon([tip, tip + Vector2(toward * 60, -44), tip + Vector2(toward * 60, 44)], Paint.PICKED)
 
 func _draw() -> void:
 	follow.draw_eyes(self, pressed.values())
@@ -754,17 +740,8 @@ func _draw() -> void:
 		for id in hands.fading:
 			if hands.layout.pieces.has(id):
 				Paint.erase_frame(self, view.rect_of(hands, id))
-		if 0 not in shown_bins:
-			Paint.show_all_button(self, SHOW_ALL, "show all" in pressed.values())
-		follow.draw(self, hands.trains, pressed.values())
-		for place in Boxes.TRACKS if boxes.is_track_picked else Boxes.ROADS if boxes.is_road_picked else Boxes.WATERS if boxes.is_water_picked else []:
-			Paint.frame(self, place.grow(4), Paint.PICKED)
-		if hands.has_train_in_box():
-			for box in BOXES:
-				Paint.next_sign(self, Vector2(box.get_center().x, box.end.y - 24))
+		follow.draw(self, hands.trains, pressed.values(), _can_take_back())
 		if _needs_first_step():
 			_draw_first_step()
-		if _can_take_back():
-			Paint.take_back_button(self, TAKE_BACK, "take back" in pressed.values())
 	for line in trouble.size():
 		Paint.text(self, Vector2(960, 500 + line * 70), trouble[line], 56, 700, Paint.CHALK)

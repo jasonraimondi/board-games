@@ -55,6 +55,7 @@ case "$mode" in
         run 'Moving passed' --headless --script res://tests/moving.gd
         run 'Turns passed' --headless --script res://tests/turns.gd --quit-after 60000
         run 'Toys passed' --headless --script res://tests/toys.gd --quit-after 60000
+        run 'Drawers passed' --headless --script res://tests/drawers.gd --quit-after 60000
         run 'Tool passed' --headless --script res://tests/tool.gd --quit-after 60000
         run 'Wood passed' --headless --script res://tests/wood.gd
         run 'Scenery passed' --headless --script res://tests/scenery.gd --quit-after 60000
@@ -93,6 +94,7 @@ case "$mode" in
         run 'Stock pictures saved' --script res://tests/stock_pictures.gd -- "$2"
         run 'Visit pictures saved' --script res://tests/visit_pictures.gd -- "$2"
         run 'Bin pictures saved' --script res://tests/bin_pictures.gd -- "$2"
+        run 'Drawer pictures saved' --script res://tests/drawer_pictures.gd -- "$2"
         ;;
     apk)
         apk="$PWD/build/wooden-trains-debug.apk"

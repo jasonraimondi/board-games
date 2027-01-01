@@ -2,6 +2,7 @@ extends Node2D
 
 ## Measures how fast Board draws a full table, once for each setting of the view, and while the floor moves.
 
+const Drawers := preload("res://drawers.gd")
 const Follow := preload("res://follow.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -9,19 +10,20 @@ const Paint := preload("res://paint.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const View := preload("res://view.gd")
-## The last three are drawn as the first.
-const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train", "A lake with ten boats"]
+## The last four are drawn as the first.
+const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train", "A lake with ten boats", "Four drawers open"]
 const LARGE := 5
 const FOLLOWING := 6
 const LAKE := 7
+const DRAWERS := 8
 const FIELD := Vector2i(16, 11)
 const SETTLE := 1.5
 const MEASURE := 12.0
 const GOAL_MEDIAN := 17.0
 const GOAL_SLOW := 25.0
 const TREES := 30
-const PANEL := Rect2(470, 80, 980, 920)
-const BACK := Rect2(1800, 872, 112, 88)
+const PANEL := Rect2(470, 36, 980, 1008)
+const BACK := Rect2(1664, 976, 112, 88)
 ## The halves of rings with two trains and a finger.
 const HALVES := [Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 6), Vector2i(8, 6)]
 const HOUSES := [Vector2i(3, -1), Vector2i(8, -1), Vector2i(5, 11), Vector2i(10, 11)]
@@ -46,6 +48,8 @@ const RIGHT := HORIZONTAL_ALIGNMENT_RIGHT
 
 var hands: Hands
 var view: View
+## Two are open at each side.
+var drawers := Drawers.new()
 var row := 0
 ## Goes through all settings by itself until someone chooses one.
 var is_auto := true
@@ -63,6 +67,10 @@ func _init(on: View) -> void:
 	_view_before = [view.camera.middle, view.camera.cell]
 
 func _ready() -> void:
+	for side in Drawers.SIDES:
+		for number in Drawers.RAILS:
+			drawers.press(side, side * Drawers.RAILS + number, 0)
+	drawers.advance(1, 0)
 	_lay_table(0)
 	view.set_trees(_places_for_trees())
 	_measure(0)
@@ -190,6 +198,9 @@ func restart() -> void:
 func choose(new_row: int) -> void:
 	is_auto = false
 	_measure(new_row)
+
+func shows_controls() -> bool:
+	return row == DRAWERS
 
 func is_done() -> bool:
 	return _elapsed >= SETTLE + MEASURE

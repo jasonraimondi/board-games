@@ -640,7 +640,7 @@ func _random_table() -> Hands:
 	for i in 9:
 		_drop(hands, (["tree", "house"] + Scenery.ALL.keys()).pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
 	for attempt in 200:
-		if hands.has_train_in_box() and hands.layout.pieces:
+		if hands.next_color() >= 0 and hands.layout.pieces:
 			var train := _train(hands, hands.layout.spot(_track_of(hands), 0.5).origin)
 			if train:
 				train.goes = randf() < 0.9

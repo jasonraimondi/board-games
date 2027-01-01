@@ -58,7 +58,7 @@ const TALL_ASIDE := {"station": Vector2(0, -0.5)}
 ## A tap moves a part of these, also while they are joined. The way of a turntable is the path along which its deck lies, and that of
 ## a drawbridge is 1 while it is open.
 const MOVING := ["turntable", "drawbridge"]
-## What a finger draws. All other pieces come from a box, and the tight curve does too.
+## What a finger draws. All other pieces come from a drawer, and the tight curve does too.
 const LINES := ["straight", "curve", "bend_right", "bend_left", "tight_curve"]
 ## These look the same after so many quarter turns.
 const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "road": 2, "short_right": 2, "short_left": 2}

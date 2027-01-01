@@ -2,7 +2,7 @@ extends SceneTree
 
 ## The meshes of the scenery, and how it is touched, drawn and saved in the game.
 
-const Boxes := preload("res://boxes.gd")
+const Cabinet := preload("res://cabinet.gd")
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Kinds := preload("res://kinds.gd")
@@ -48,7 +48,7 @@ func _run() -> void:
 	_behind_a_cow()
 	_beside_the_small_ones()
 	_windmills()
-	_boxes_cover_all()
+	_controls_cover_all()
 	_save_all()
 	DirAccess.remove_absolute(Saved.path)
 	check.finish(self, "Scenery")
@@ -110,9 +110,8 @@ func _sizes() -> void:
 	_frame()
 	check.yes(absf((main.view._drivers_shown[0] * Shapes.piece("car").get_aabb()).size.x - 0.48) < 0.005, "a car on a road is as long as one beside it")
 	check.yes(absf((main.view._walkers_shown.cow[0] * Shapes.piece("cow").get_aabb()).size.x - 0.43) < 0.005, "and a cow on the table is shorter")
-	var group: int = range(Boxes.GROUPS.size()).filter(func(i): return "duck" in Boxes.GROUPS[i])[0]
-	var in_box: MeshInstance3D = main.view._toy_boxes[0][group].toys[Boxes.GROUPS[group].find("duck")][0]
-	check.yes((in_box.transform * in_box.mesh.get_aabb()).size.x > 0.55, "the duck in the toy box is large")
+	var in_drawer: MeshInstance3D = main.view._cabinet.toys.duck
+	check.yes((in_drawer.transform * in_drawer.mesh.get_aabb()).size.x > 0.55, "the duck in the drawer is large")
 	main._press("clear")
 
 func _drawn(kind: String) -> AABB:
@@ -146,9 +145,7 @@ func _beside_the_small_ones() -> void:
 	main._press("clear")
 
 func _windmills() -> void:
-	var group: int = range(Boxes.GROUPS.size()).filter(func(i): return "windmill" in Boxes.GROUPS[i])[0]
-	var in_box: MeshInstance3D = main.view._toy_boxes[0][group].toys[Boxes.GROUPS[group].find("windmill")][0]
-	check.yes(in_box.mesh.get_aabb().size.y > 1.4, "the windmill in the toy box has its sails")
+	check.yes(main.view._cabinet.toys.windmill.mesh.get_aabb().size.y > 1.4, "the windmill in the drawer has its sails")
 	var layout: RefCounted = main.hands.layout
 	layout.put("windmill", Vector2i(4, 5), 0)
 	layout.put("windmill", Vector2i(8, 5), 1)
@@ -188,12 +185,14 @@ func _sails() -> Array:
 func _sail_angle(pose: Transform3D) -> float:
 	return Vector3.UP.slide(pose.basis.z.normalized()).signed_angle_to(pose.basis.y, pose.basis.z)
 
-func _boxes_cover_all() -> void:
+func _controls_cover_all() -> void:
 	var tallest: float = Kinds.ALL.keys().map(func(kind): return Shapes.piece(kind).get_aabb().end.y).max()
 	for cell in [TableCamera.CELL_NEAR, TableCamera.CELL, TableCamera.CELL_FAR]:
 		main.view.camera.look_at_floor(TableCamera.START, cell)
 		_frame()
-		check.yes(main.view._tray.position.y > tallest, "at %d pixels for a cell, no toy on the floor sticks out through a box" % cell)
+		var lowest: Vector3 = main.view._cabinet.global_transform * Cabinet.before_eye(Vector2(960, 1080))
+		check.yes(lowest.y > tallest and main.view._bin_tray.position.y > tallest, "at %d pixels for a cell, no toy on the floor sticks out through a drawer or a bin" % cell)
+		check.yes(Cabinet.DISTANCE - Cabinet.IN_HAND > tallest and Cabinet.IN_HAND - tallest > main.view.camera.near, "and there is room for a toy in a hand before the drawers")
 	main._press("show all")
 
 func _save_all() -> void:

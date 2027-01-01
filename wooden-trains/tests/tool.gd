@@ -2,7 +2,7 @@ extends SceneTree
 
 ## What fingers do with the track piece picked and without it, with Board's touches.
 
-const Boxes := preload("res://boxes.gd")
+const Drawers := preload("res://drawers.gd")
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Saved := preload("res://saved.gd")
@@ -12,7 +12,6 @@ const BEGAN := 1
 const MOVED := 2
 const ENDED := 3
 const FRAME := 16
-const BLUE := Vector2(64, 252)
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
@@ -29,7 +28,7 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://tool-test.json"
-	for test in [_pick, _no_track, _loose_things, _joined_pieces, _taps, _trains, _boxes_and_eraser, _catch, _slide, _slide_not_alone, _pinch_after_one, _palm, _while_following, _first_step]:
+	for test in [_pick, _no_track, _loose_things, _joined_pieces, _taps, _trains, _drawers_and_eraser, _catch, _slide, _slide_not_alone, _pinch_after_one, _palm, _while_following, _first_step]:
 		DirAccess.remove_absolute(Saved.path)
 		_open()
 		test.call()
@@ -92,24 +91,24 @@ func _lying() -> Array:
 	return found
 
 func _pick() -> void:
-	check.same([main.boxes.is_track_picked, main.view._picked.map(func(plate): return plate.visible)], [false, [false, false]], "at the start no track is picked")
+	check.same([main.drawers.picked, main.view._cabinet._picks.track.visible], ["", false], "at the start no track is picked")
 	for box in 2:
-		var button: Vector2 = Boxes.TRACKS[box].get_center()
+		var button: Vector2 = Drawers.tool(box, "track").get_center()
 		_tap(button)
-		check.same([main.boxes.is_track_picked, main.view._picked.map(func(plate): return plate.visible)], [true, [true, true]], "a tap on the track piece of box %d picks it, and both boxes show it" % box)
+		check.same([main.drawers.picked, main.view._cabinet._picks.track.visible], ["track", true], "a tap on the track piece at side %d picks it, and both sides show it" % box)
 		_drag(_seen(Vector2(4.5, 3.5 + box * 4)), _seen(Vector2(11.5, 3.5 + box * 4)))
 		check.yes(main.hands.layout.pieces.size() >= 7 * (box + 1), "then a finger draws")
-		_tap(Boxes.TRACKS[1 - box].get_center())
-		check.same([main.boxes.is_track_picked, main.view._picked.map(func(plate): return plate.visible)], [false, [false, false]], "a tap on the other box puts it away for both")
-	_tap(Boxes.TRACKS[0].get_center())
+		_tap(Drawers.tool(1 - box, "track").get_center())
+		check.same([main.drawers.picked, main.view._cabinet._picks.track.visible], ["", false], "a tap at the other side puts it away for both")
+	_tap(Drawers.tool(0, "track").get_center())
 	_wait(600)
 	main.free()
 	_open()
-	check.same([main.boxes.is_track_picked, main.hands.layout.pieces.size() >= 14], [false, true], "after a restart the table is there, and no track is picked")
-	_tap(Boxes.TRACKS[0].get_center())
+	check.same([main.drawers.picked, main.hands.layout.pieces.size() >= 14], ["", true], "after a restart the table is there, and no track is picked")
+	_tap(Drawers.tool(0, "track").get_center())
 	var finger := _drag(_seen(Vector2(4.5, 9.5)), _seen(Vector2(7.5, 9.5)), false)
 	var drawn := _lying().size()
-	_tap(Boxes.TRACKS[0].get_center())
+	_tap(Drawers.tool(0, "track").get_center())
 	_touch(MOVED, finger, _seen(Vector2(11.5, 9.5)))
 	check.yes(_lying().size() > drawn, "a line that someone draws goes on when another person puts the piece away")
 	_touch(ENDED, finger, _seen(Vector2(11.5, 9.5)))
@@ -191,12 +190,13 @@ func _taps() -> void:
 	check.same(main.hands.layout.pieces[id].turn, 1, "and turns a house")
 
 func _bring_train(to: Vector2) -> void:
-	_drag(main.BOXES[0].get_center(), _seen(to))
+	_drag(Fixture.slot(main.drawers, "steam"), _seen(to))
+	Fixture.shut(main.drawers)
 
 func _trains() -> void:
 	_line(3, 13)
 	_bring_train(Vector2(7.5, 5.5))
-	check.same(main.hands.trains.all.size(), 1, "a train comes out of its box")
+	check.same(main.hands.trains.all.size(), 1, "a train comes out of its drawer")
 	var train: RefCounted = main.hands.trains.all[0]
 	var at := func(): return _seen(main.hands.trains.cars(train)[1].origin, Shapes.CAR_MIDDLE)
 	_tap(at.call())
@@ -207,9 +207,9 @@ func _trains() -> void:
 	_drag(at.call(), _seen(Vector2(7.5, 9)), false)
 	check.same([main.hands.carried.size(), main.hands.trains.all.size(), _view()], [1, 0, view], "and a drag lifts it at once")
 
-func _boxes_and_eraser() -> void:
-	_drag(Fixture.slot(main.boxes, "bridge"), _seen(Vector2(8, 5.5)))
-	check.same(_lying().map(func(piece): return piece[0]), ["bridge"], "a toy comes out of its box")
+func _drawers_and_eraser() -> void:
+	_drag(Fixture.slot(main.drawers, "bridge"), _seen(Vector2(8, 5.5)))
+	check.same(_lying().map(func(piece): return piece[0]), ["bridge"], "a toy comes out of its drawer")
 	var view := _view()
 	var tip := _seen(Vector2(8, 5.5), 0.5)
 	var finger := _down(main.Eraser.PLACES[0].get_center())
@@ -218,12 +218,12 @@ func _boxes_and_eraser() -> void:
 	_touch(ENDED, finger, tip)
 	check.same([_lying(), _view()], [[], view], "and the eraser takes it, while the floor stands still")
 	main.hands.layout.put("tree", Vector2i(6, 6), 0)
-	_drag(_seen(Vector2(6.5, 6.5)), Boxes.TRACKS[0].get_center())
-	check.same([_lying(), main.boxes.is_track_picked], [[], false], "a toy that is dropped into the box of the track piece is put away")
+	_drag(_seen(Vector2(6.5, 6.5)), Drawers.tool(0, "track").get_center())
+	check.same([_lying(), main.drawers.picked], [[], ""], "a toy that is dropped onto the track piece is put away")
 
 func _catch() -> void:
 	for is_picked in [false, true]:
-		main.boxes.is_track_picked = is_picked
+		main.drawers.picked = "track" if is_picked else ""
 		for kind in ["cow", "duck", "girl"]:
 			main._press("clear")
 			var it: RefCounted = main.hands.layout.walkers[main.hands.layout.put(kind, Vector2i(7, 5), 0)]
@@ -263,7 +263,7 @@ func _slide() -> void:
 	_wait(800)
 	_drag_on(finger, from)
 	check.yes(_view() != view, "also a finger that rested before")
-	main.boxes.is_track_picked = true
+	main.drawers.picked = "track"
 	main._press("clear")
 	view = _view()
 	_drag(from, from + Vector2(500, 0))
@@ -278,7 +278,7 @@ func _slide_not_alone() -> void:
 	_line(3, 6)
 	main.hands.layout.put("tree", Vector2i(12, 2), 0)
 	var from := Vector2(700, 900)
-	for other_at in [_seen(Vector2(12.5, 2.5)), Vector2(1500, 300), _seen(Vector2(4.5, 5.5)), Fixture.slot(main.boxes, "cross", 1), main.BOXES[1].get_center(), main.Eraser.PLACES[1].get_center()]:
+	for other_at in [_seen(Vector2(12.5, 2.5)), Vector2(1300, 300), _seen(Vector2(4.5, 5.5)), Fixture.slot(main.drawers, "cross", 1), Fixture.slot(main.drawers, "steam", 1), main.Eraser.PLACES[1].get_center()]:
 		var view := _view()
 		var other := _down(other_at)
 		_wait(400)
@@ -338,7 +338,7 @@ func _while_following() -> void:
 	_line(3, 13)
 	main.hands.layout.put("tree", Vector2i(8, 7), 0)
 	_bring_train(Vector2(7.5, 5.5))
-	_tap(BLUE)
+	_tap(Fixture.button(main, "follow 1"))
 	_wait(1000)
 	var train: RefCounted = main.follow.train
 	check.yes(train != null, "the screen follows a train")
@@ -353,7 +353,7 @@ func _while_following() -> void:
 	var view := _view()
 	_touch(MOVED, finger, from + Vector2(300, 0))
 	check.yes(_view() != view, "and the floor goes along")
-	_tap(BLUE)
+	_tap(Fixture.button(main, "follow 1"))
 	_wait(1000)
 	_touch(MOVED, finger, from + Vector2(500, 0))
 	check.same(main.follow.train, train, "the same finger does not fight a camera that is called back")
@@ -364,7 +364,7 @@ func _while_following() -> void:
 
 func _first_step() -> void:
 	check.same([main.hands.layout.pieces.is_empty(), main._needs_first_step()], [true, true], "an empty table says what to do first")
-	_tap(Boxes.TRACKS[1].get_center())
+	_tap(Drawers.tool(1, "track").get_center())
 	check.same(main._needs_first_step(), true, "and what to do next")
 	_drag(_seen(Vector2(4.5, 5.5)), _seen(Vector2(9.5, 5.5)))
 	check.same(main._needs_first_step(), false, "until something lies there")
