@@ -31,6 +31,11 @@ const HOUSES := [Vector2i(3, -1), Vector2i(8, -1), Vector2i(5, 11), Vector2i(10,
 const TOYS := [["pond", 0, 11], ["windmill", 15, 11], ["barn", 13, 11], ["bush", 3, 11], ["round_tree", 4, 11], ["fence", 7, 11], ["fence", 8, 11],
 	["cow", 0, -1], ["cow", 9, 11], ["horse", 1, -1], ["horse", 12, 11], ["sheep", 2, -1], ["sheep", 5, -1], ["pig", 6, -1], ["pig", 10, -1], ["dog", 11, -1],
 	["duck", 12, -1], ["farmer", 16, -1], ["conductor", 14, -1], ["girl", 15, -1]]
+## By engine, the wagons of a train with a caboose. It has two, as the others.
+const WITH_CABOOSE := {
+	Trains.Stock.WESTERN: [Trains.Stock.COAL_CAR, Trains.Stock.LOOKOUT],
+	Trains.Stock.ELECTRIC: [Trains.Stock.ELECTRIC_COACH, Trains.Stock.BALCONY],
+}
 const ROAD := Vector2i(0, 12)
 const ROAD_LENGTH := 12
 const CARS := 6
@@ -103,6 +108,7 @@ func _lay_table(new_row: int) -> void:
 	for i in HALVES.size() * 2:
 		var like := Trains.Train.new()
 		like.engine = i % Trains.Stock.ENGINES
+		like.kinds.assign(WITH_CABOOSE.get(like.engine, []))
 		var train := hands.trains.landing(Vector2(HALVES[i % HALVES.size()]) + (Vector2(4 + i % 2, 0.5) if i < HALVES.size() else Vector2(3 + i % 2, 4.5)), like)
 		train.color = i
 		train.goes = true
