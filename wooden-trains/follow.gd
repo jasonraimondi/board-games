@@ -4,6 +4,7 @@ extends RefCounted
 
 const Feel := preload("res://feel.gd")
 const Paint := preload("res://paint.gd")
+const Scenery := preload("res://scenery.gd")
 const Shapes := preload("res://shapes.gd")
 const Stock := preload("res://stock.gd")
 const TableCamera := preload("res://table_camera.gd")
@@ -21,8 +22,8 @@ const MENU_END := 1074.0
 const MENU_KEYS_APART := 5.0
 const MENU_KEYS_HIGH := 84.0
 ## By button of the menu, its width. "follow" is the button of the train itself.
-const MENU_WIDTHS := {"follow": 86.0, "turn": 172.0, "pace 0": 80.0, "pace 1": 80.0, "pace 2": 80.0, "pace 3": 80.0, "fewer": 82.0, "kind": 100.0, "more": 82.0,
-	"horn": 84.0, "bell": 84.0, "deselect": 84.0}
+const MENU_WIDTHS := {"follow": 80.0, "turn": 120.0, "pace 0": 80.0, "pace 1": 80.0, "pace 2": 80.0, "pace 3": 80.0, "fewer": 80.0, "kind": 100.0, "more": 80.0,
+	"caboose": 80.0, "horn": 80.0, "bell": 80.0, "deselect": 80.0}
 static var MENU_BUTTONS := _menu_buttons()
 ## The menu of the selected train, and the whole shelf with it.
 static var MENU: Rect2 = MENU_BUTTONS.values().reduce(func(all, rect): return all.merge(rect)).grow(6)
@@ -32,10 +33,11 @@ static var MENU_SHELF := MENU.grow_individual(MENU_KEY.x + KEYS_APART + MENU_RIM
 const EYES: Array[Rect2] = [Rect2(916, 860, 88, 88), Rect2(916, 132, 88, 88)]
 
 ## How large the pictures on the buttons of the menu are drawn.
-const TURN_SIZE := 0.68
+const TURN_SIZE := 0.47
 const KIND_SIZE := 0.72
 const HORN_SIZE := 0.66
 const BELL_SIZE := 0.72
+const CABOOSE_SIZE := 0.95
 ## By engine as numbered in Stock, the blocks, the wheels and the other parts of its picture. A wheel is its middle and its radius.
 const PICTURES := [
 	[[Rect2(-29, -23, 26, 6), Rect2(-26, -18, 20, 30), Rect2(-8, -8, 34, 20), Rect2(11, -22, 9, 16)], [Vector3(-16, 15, 8), Vector3(2, 15, 8), Vector3(19, 15, 8)], []],
@@ -52,6 +54,18 @@ const PICTURES := [
 	[[Rect2(-12, -13, 24, 25), Rect2(-16, -17, 32, 5), Rect2(-38, -2, 26, 14), Rect2(12, -2, 26, 14), Rect2(-11, -32, 22, 4)], [Vector3(-26, 15, 8), Vector3(26, 15, 8)],
 		[[Vector2(-4, -17), Vector2(-15, -23), Vector2(-4, -29), Vector2(2, -29), Vector2(-8, -23), Vector2(2, -17)], [Vector2(4, -17), Vector2(15, -23), Vector2(4, -29), Vector2(-2, -29), Vector2(8, -23), Vector2(-2, -17)]]],
 ]
+const CABOOSE_WHEELS := [Vector3(-20, 14, 7), Vector3(13, 14, 7)]
+## By caboose, the blocks of its picture with their colors, and the heads of those who stand on it, with the radius.
+const CABOOSES := {
+	Stock.LOOKOUT: [[[Rect2(-33, 2, 60, 5), Paint.DARK], [Rect2(-14, -14, 39, 16), Stock.Bodies.RED], [Rect2(-10, -10, 8, 8), Paint.CHALK], [Rect2(2, -10, 8, 8), Paint.CHALK], [Rect2(14, -10, 8, 8), Paint.CHALK],
+		[Rect2(-18, -19, 47, 5), Stock.SLATE], [Rect2(-4, -31, 21, 12), Stock.Bodies.RED], [Rect2(0, -28, 13, 7), Stock.WARM], [Rect2(-7, -35, 27, 5), Paint.CHALK_DARK],
+		[Rect2(-26, -12, 9, 14), Stock.Bodies.BLUE], [Rect2(-33, -11, 4, 13), Stock.Bodies.YELLOW], [Rect2(-33, -11, 17, 3), Stock.Bodies.YELLOW]], [[Vector3(-21.5, -17, 5), Stock.Bodies.SKIN]]],
+	Stock.BALCONY: [[[Rect2(-33, 2, 60, 5), Stock.SLATE], [Rect2(0, -14, 26, 16), Stock.Bodies.YELLOW], [Rect2(3, -10, 8, 8), Stock.Bodies.GLASS], [Rect2(15, -10, 8, 8), Stock.Bodies.GLASS],
+		[Rect2(-2, -29, 6, 15), Stock.Bodies.RED], [Rect2(4, -29, 6, 15), Paint.CHALK_DARK], [Rect2(10, -29, 6, 15), Stock.Bodies.RED], [Rect2(16, -29, 6, 15), Paint.CHALK_DARK], [Rect2(22, -29, 6, 15), Stock.Bodies.RED],
+		[Rect2(-16, -9, 10, 11), Scenery.ROSE], [Rect2(-33, -7, 4, 9), Paint.CHALK_DARK], [Rect2(-33, -7, 31, 3), Paint.CHALK_DARK]], [[Vector3(-11, -14, 6), Stock.Bodies.HAIRS[0]]]],
+}
+## The outline of a caboose that is not there. Its blocks only touch, so that it can be pale.
+const NO_CABOOSE := [Rect2(-33, 2, 60, 5), Rect2(-14, -14, 39, 16), Rect2(-18, -19, 47, 5), Rect2(-4, -31, 21, 12), Rect2(-7, -36, 27, 5), Rect2(-33, -11, 4, 13), Rect2(-29, -11, 15, 3)]
 
 ## The train that the menu is for, or null. It can be selected without being followed.
 var selected: Trains.Train
@@ -205,7 +219,7 @@ func _draw_menu(item: CanvasItem, held: Array, now: Dictionary) -> void:
 	for button: String in MENU_BUTTONS:
 		if button in ["follow", "kind"] or button.begins_with("pace "):
 			continue
-		var works: bool = now.wagons > 0 if button == "fewer" else now["has room"] if button == "more" else true
+		var works: bool = now.wagons > 0 if button == "fewer" else now["has room"] if button == "more" or button == "caboose" and now.ordinary == now.wagons else true
 		var is_held := works and button in held
 		var rect: Rect2 = MENU_BUTTONS[button].grow(-4 if is_held else 0)
 		Paint.box(item, rect, Paint.CHALK_DIM if is_held else Color(Paint.CHALK, 1.0 if works else 0.35), 12)
@@ -219,6 +233,8 @@ func _draw_menu(item: CanvasItem, held: Array, now: Dictionary) -> void:
 				if button == "more":
 					item.draw_rect(Rect2(middle - Vector2(6, 26), Vector2(12, 20)), ink)
 					item.draw_rect(Rect2(middle + Vector2(-6, 6), Vector2(12, 20)), ink)
+			"caboose":
+				_draw_caboose(item, middle, now.kinds.back() if now.ordinary < now.wagons else Stock.NO_CABOOSE, works)
 			"horn":
 				_draw_horn(item, middle)
 			"bell":
@@ -318,6 +334,26 @@ static func _draw_direction(item: CanvasItem, middle: Vector2, heads: int, engin
 	for side in [-1, 1]:
 		var arrow := PackedVector2Array([Vector2(side * 118, 0), Vector2(side * 74, -40), Vector2(side * 74, 40)])
 		item.draw_colored_polygon(arrow, Paint.GO if side == heads else Paint.CHALK_DARK)
+	item.draw_set_transform(Vector2.ZERO)
+
+## From the side, the one that the train has, or a pale one if it has none.
+static func _draw_caboose(item: CanvasItem, middle: Vector2, kind: int, works: bool) -> void:
+	item.draw_set_transform(middle + Vector2(1, -4), 0, Vector2.ONE * CABOOSE_SIZE)
+	var ink := Paint.DARK
+	if kind == Stock.NO_CABOOSE:
+		ink = Color(Paint.DARK, 0.3 if works else 0.12)
+		for part in NO_CABOOSE:
+			item.draw_rect(part, ink)
+	else:
+		for part in CABOOSES[kind][0]:
+			item.draw_rect(part[0], part[1])
+		for head in CABOOSES[kind][1]:
+			item.draw_circle(Vector2(head[0].x, head[0].y), head[0].z, head[1], true, -1, true)
+	for wheel in CABOOSE_WHEELS:
+		item.draw_circle(Vector2(wheel.x, wheel.y), wheel.z, ink, true, -1, true)
+	if works:
+		item.draw_set_transform(middle + Vector2(25, 27), 0, Vector2.ONE * 0.6)
+		Paint.next_sign(item, Vector2.ZERO)
 	item.draw_set_transform(Vector2.ZERO)
 
 static func _ink_on(color: Color) -> Color:

@@ -638,6 +638,8 @@ func _press(button: String) -> void:
 			hands.trains.add_wagon(follow.selected)
 		"kind":
 			hands.trains.change_wagon(follow.selected)
+		"caboose":
+			hands.trains.change_caboose(follow.selected)
 		"deselect":
 			_deselect()
 		"eye 0", "eye 1":

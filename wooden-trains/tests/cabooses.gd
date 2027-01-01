@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The caboose: that a train has at most one and always at its end, and that nothing is lost whatever happens to the wagons.
+## The caboose: its key, that a train has at most one and always at its end, and that nothing is lost whatever happens to the wagons.
 
 const Fixture := preload("res://tests/board_fixture.gd")
 const Hands := preload("res://hands.gd")
@@ -15,8 +15,12 @@ const SMALL := ["cow", "horse", "pig", "car", "tree", "girl", "conductor", "boy"
 const RIDERS := ["girl", "conductor", "boy"]
 
 var check := preload("res://tests/check.gd").new()
+var board := Fixture.new()
+var main: Node2D
+var clock := 0
 
 func _init() -> void:
+	Engine.register_singleton("BoardSDK", board)
 	_run.call_deferred()
 
 func _run() -> void:
@@ -31,6 +35,10 @@ func _run() -> void:
 	_files()
 	_own_colors()
 	_random_play()
+	await process_frame
+	root.size = Vector2i(1920, 1080)
+	await process_frame
+	_key()
 	check.finish(self, "Cabooses")
 
 func _table(length := 24) -> Hands:
@@ -323,3 +331,43 @@ func _random_play() -> void:
 		if not seen.has([what, true]):
 			missing.append(what)
 	check.same(missing, [], "random play saw trains of every kind, and did everything to one with a caboose")
+
+func _frame(contacts := []) -> void:
+	clock += FRAME
+	if contacts:
+		board.report(contacts)
+	main._process(FRAME / 1000.0)
+
+func _key() -> void:
+	Saved.path = "user://cabooses-test.json"
+	DirAccess.remove_absolute(Saved.path)
+	main = load("res://main.tscn").instantiate()
+	main.now = func(): return clock
+	root.add_child(main)
+	main.set_process(false)
+	for x in range(0, 16):
+		main.hands.layout.put("straight", Vector2i(x, 3), 0)
+	var train := _train(main.hands, Stock.STEAM, [], Vector2(12, 3.5))
+	main.follow.selected = train
+	_frame()
+	var at: Vector2 = main.Follow.MENU_BUTTONS.caboose.get_center()
+	var heard := []
+	for i in 3:
+		for wait in 60:
+			_frame()
+		main.sound._began.clear()
+		_frame([[7, 1, at.x, at.y]])
+		_frame([[7, 3, at.x, at.y]])
+		_frame()
+		heard.append([_names(train).slice(2), main.sound._began.keys(), main.shown_menu.ordinary])
+	check.same(heard, [[["lookout"], ["click"], 2], [["balcony"], ["click"], 2], [[], ["knock"], 2]], "each tap on the key shows the next caboose, with a click when one comes and a knock when it goes")
+	main.hands.trains.change_caboose(train)
+	for wait in 400:
+		_frame()
+	main.free()
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	main.set_process(false)
+	check.same(main.hands.trains.all.map(_names), [["box", "flat", "lookout"]], "the caboose is there after a restart, without anything else that changed")
+	main.free()
+	DirAccess.remove_absolute(Saved.path)

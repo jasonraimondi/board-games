@@ -442,6 +442,7 @@ func _menu() -> void:
 	var buttons: Dictionary = main.Follow.MENU_BUTTONS
 	var kept: Array = Fixture.controls(main).filter(func(control): return control != shelf) + main.Bins.PLACES
 	check.yes(Rect2(0, 0, 1920, 1080).encloses(shelf) and shelf.encloses(menu) and not kept.any(func(other): return other.intersects(shelf)), "the shelf with the menu covers no drawer, eraser, bin or button")
+	check.yes(buttons.has("caboose") and shelf.position.x > 275 and shelf.end.x < 1645, "with the key for the caboose it still fits between the bins, found %s" % shelf)
 	for button in buttons:
 		var others: Array = buttons.keys().filter(func(other): return other != button).map(func(other): return buttons[other])
 		check.yes(menu.encloses(buttons[button]) and not others.any(func(other): return other.intersects(buttons[button])) and buttons[button].size.x >= 80 and buttons[button].size.y >= 84, "its button %s has a place, and at least 22 mm" % button)
