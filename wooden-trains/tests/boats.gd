@@ -17,14 +17,19 @@ const STEP := 1 / 30.0
 const MINUTE := 1800
 ## A bridge that is up less than this looks closed.
 const SHUT := 0.2
+const KINDS := ["boat", "tugboat", "sailboat", "ferry", "fishing_boat"]
 
 var check := preload("res://tests/check.gd").new()
-var _hull := PackedVector2Array()
+## By kind.
+var _hulls := {}
+## The next of KINDS that _boat() launches.
+var _next := 0
 var _waters := {}
 
 func _init() -> void:
 	seed(11)
-	_find_hull()
+	for kind in KINDS:
+		_hulls[kind] = _hull_of(kind)
 	_turns_round_in_place()
 	_lake()
 	_river()
@@ -43,17 +48,22 @@ func _init() -> void:
 	_scales()
 	_everything()
 	_shepherd_at_a_lake()
+	for kind in KINDS:
+		_stays_itself(kind)
+		_below_high_bridges(kind)
+		_beside_open_bridges(kind)
+	_order_in_a_file()
 	check.finish(self, "Boats")
 
 ## The outline of the model that is drawn, seen from above, at its largest.
-func _find_hull() -> void:
+func _hull_of(kind: String) -> PackedVector2Array:
 	var points := PackedVector2Array()
-	for point in Shapes.piece("boat").surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+	for point in Shapes.piece(kind).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		points.append(Vector2(point.x, point.z))
-	_hull = Geometry2D.convex_hull(points)
+	return Geometry2D.convex_hull(points)
 
-func _outline(boat: Layout.Boat) -> PackedVector2Array:
-	return Transform2D(boat.heading, boat.at) * _hull
+func _outline(layout: Layout, boat: Layout.Boat) -> PackedVector2Array:
+	return Transform2D(boat.heading, boat.at) * (_hulls[layout.pieces[layout.boats.find_key(boat)].kind] as PackedVector2Array)
 
 ## Whether water is drawn at this place.
 func _is_wet(layout: Layout, at: Vector2) -> bool:
@@ -83,14 +93,14 @@ func _is_wet(layout: Layout, at: Vector2) -> bool:
 		return Geometry2D.point_is_inside_triangle(place, grown[0], grown[1], grown[2]))
 
 func _is_afloat(layout: Layout, boat: Layout.Boat) -> bool:
-	return Array(_outline(boat)).all(func(point): return _is_wet(layout, point))
+	return Array(_outline(layout, boat)).all(func(point): return _is_wet(layout, point))
 
 func _touching(layout: Layout) -> int:
 	var boats: Array = layout.boats.values().filter(func(boat): return boat.jumps == 0)
 	var found := 0
 	for i in boats.size():
 		for j in i:
-			if boats[i].at.distance_to(boats[j].at) < 0.8 and Geometry2D.intersect_polygons(_outline(boats[i]), _outline(boats[j])):
+			if boats[i].at.distance_to(boats[j].at) < 0.8 and Geometry2D.intersect_polygons(_outline(layout, boats[i]), _outline(layout, boats[j])):
 				found += 1
 	return found
 
@@ -158,8 +168,129 @@ func _flood(hands: Hands, rows: Array) -> Hands:
 func _lake_table() -> Hands:
 	return _flood(Hands.new(), range(0, 6).map(func(y): return [[0 + int(y in [0, 5]), y], [8 - int(y in [0, 5]), y]]))
 
-func _boat(hands: Hands, x: int, y: int, turn := 0) -> Layout.Boat:
-	return hands.layout.boats.get(hands.layout.put("boat", Vector2i(x, y), turn))
+## Without a kind, all of them take their turn.
+func _boat(hands: Hands, x: int, y: int, turn := 0, kind := "") -> Layout.Boat:
+	_next += int(not kind)
+	return hands.layout.boats.get(hands.layout.put(kind if kind else KINDS[_next % KINDS.size()], Vector2i(x, y), turn))
+
+## The kinds of all boats, on water, on the floor and in hands, and how many of them are on water.
+func _boats_of(hands: Hands) -> Array:
+	var pieces := hands.layout.pieces.values() + hands.held.values().map(func(it): return it.piece)
+	return [pieces.map(func(piece): return piece.kind).filter(func(kind): return kind in KINDS), hands.layout.boats.size()]
+
+func _lift(hands: Hands) -> void:
+	var at: Vector2 = hands.layout.boats.values()[0].at
+	hands.down(0, at)
+	hands.hold(0, at)
+
+## Whatever happens to a boat, it is never turned into another kind.
+func _stays_itself(kind: String) -> void:
+	var other := "ferry" if kind != "ferry" else "tugboat"
+	var hands := _flood(Hands.new(), [[[0, 0], [5, 0]]])
+	hands.bring(0, kind, Vector2(2.5, 0.5))
+	hands.up(0, Vector2(2.5, 0.5))
+	check.same(_boats_of(hands), [[kind], 1], "a %s that is dropped on water sails" % kind)
+	_lift(hands)
+	check.same([hands.held.size(), _boats_of(hands), _boats_of(Saved.from_text(Saved.to_text(hands)))], [1, [[kind], 0], [[kind], 1]], "a finger holds a %s, and a file has it on its water meanwhile" % kind)
+	hands.up(0, Vector2(4.5, 0.5))
+	check.same(_boats_of(hands), [[kind], 1], "a %s sails where it is let go" % kind)
+	_lift(hands)
+	hands.cancel(0)
+	check.same(_boats_of(hands), [[kind], 1], "a finger that is lost puts a %s back" % kind)
+	_lift(hands)
+	var cell: Vector2i = hands.held[0].piece.cell
+	check.yes(hands.layout.put(other, cell, 0) > 0, "another boat can take its place meanwhile")
+	hands.cancel(0)
+	check.same([_boats_of(hands)[0].count(kind), _boats_of(hands)[0].count(other)], [1, 1], "a %s whose place is taken stays one" % kind)
+	hands.layout.take(hands.layout.pieces.keys().filter(func(id): return hands.layout.pieces[id].kind == other)[0])
+	var id: int = hands.layout.pieces.keys().filter(func(each): return hands.layout.pieces[each].kind == kind)[0]
+	hands.erase(id)
+	hands.take_back()
+	check.same(_boats_of(hands), [[kind], 1], "an eraser takes a %s and the arrow brings it back" % kind)
+	_lift(hands)
+	hands.throw_away(0)
+	check.same(_boats_of(hands), [[], 0], "a bin takes a %s" % kind)
+	hands.take_back()
+	for i in 50:
+		_advance(hands)
+	var again := Saved.from_text(Saved.to_text(hands))
+	check.same(_boats_of(again), [[kind], 1], "a file has a %s" % kind)
+	check.yes(again.layout.boats.values()[0].at.distance_to(hands.layout.boats.values()[0].at) < 0.001, "where it was")
+	hands = Hands.new()
+	hands.layout.put("water", Vector2i(2, 0), 0)
+	hands.layout.put(kind, Vector2i(2, 0), 0)
+	hands.erase(hands.layout.water_at(Vector2i(2, 0)))
+	for i in 50:
+		_advance(hands)
+	check.same([_boats_of(hands), _boats_of(Saved.from_text(Saved.to_text(hands)))], [[[kind], 0], [[kind], 0]], "a %s without water lies on the floor, also in a file" % kind)
+	_flood(hands, [[[0, 0], [5, 0]], [[0, 1], [5, 1]], [[0, 2], [5, 2]]])
+	check.same(_boats_of(hands), [[kind], 1], "a %s sails off when water comes back" % kind)
+	# In one cell of water there is no other place for it.
+	hands = Hands.new()
+	hands.layout.put("water", Vector2i(2, 0), 0)
+	hands.layout.put(kind, Vector2i(2, 0), 0)
+	_lift(hands)
+	hands.layout.put(other, Vector2i(2, 0), 0)
+	hands.cancel(0)
+	check.same([_boats_of(hands)[0].count(kind), hands.layout.boats.size()], [1, 1], "a %s without a place on the water lies beside it" % kind)
+	hands = Hands.new()
+	hands.layout.put("water", Vector2i(2, 0), 0)
+	hands.erase(hands.layout.put(kind, Vector2i(2, 0), 0))
+	hands.layout.put(other, Vector2i(2, 0), 0)
+	hands.take_back()
+	check.same(_boats_of(hands)[0].count(kind), 1, "the arrow brings a %s back also when another boat has its place" % kind)
+
+## The points of a boat that leans as far as it rocks on the water, to each side.
+func _rocking(kind: String) -> Array:
+	var found := []
+	for lean in [-0.06, 0.06]:
+		for nod in [-0.03, 0.03]:
+			var pose := Basis(Vector3.RIGHT, lean) * Basis(Vector3.BACK, nod)
+			for point in Shapes.piece(kind).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				found.append(pose * point)
+	return found
+
+func _below_high_bridges(kind: String) -> void:
+	var top: float = _rocking(kind).map(func(point): return point.y).max()
+	check.yes(top < 0.7, "a %s is lower than 0.70 while it rocks, found %.3f" % [kind, top])
+	for bridge in ["bridge", "long_bridge"]:
+		var lowest := INF
+		for number in Kinds.DECKS[bridge]:
+			for point in Shapes.piece(bridge).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if absf(point.x - number) < 0.4:
+					lowest = minf(lowest, point.y)
+		check.yes(absf(lowest - 0.72) < 0.001, "and the underside of a %s is at 0.72, found %.3f" % [bridge, lowest])
+
+## Low track, a low road and the halves of a drawbridge, quite up, are nowhere as near to the middle of the water as the side of a boat.
+func _beside_open_bridges(kind: String) -> void:
+	var points := _rocking(kind)
+	var side: float = points.map(func(point): return absf(point.z)).max()
+	var top: float = points.map(func(point): return point.y).max()
+	for shape in ["straight", "street", "railing"]:
+		var swing := Transform3D(Basis(Vector3.BACK, View.BRIDGE_ANGLE), Vector3(-0.5, 0, 0)) * Transform3D(Basis.IDENTITY, Vector3(0.5, 0, 0))
+		var away := _nearest_to_middle(Shapes.piece(shape), swing, 0, top)
+		check.yes(away - side > 0.01, "a %s has room beside a %s that is up: %.3f of %.3f" % [kind, shape, side, away])
+	var away := _nearest_to_middle(Shapes.piece("drawbridge 1"), Transform3D.IDENTITY, 1, top)
+	check.yes(away - side > 0.3, "a %s has room in an open drawbridge: %.3f of %.3f" % [kind, side, away])
+
+## How near to this place along x any part comes, up to this height and above the water.
+func _nearest_to_middle(mesh: ArrayMesh, pose: Transform3D, middle: float, top: float) -> float:
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var nearest := INF
+	for i in order.size():
+		var from := pose * points[order[i]]
+		var to := pose * points[order[i - 2 if i % 3 == 2 else i + 1]]
+		for part in 21:
+			var at := from.lerp(to, part / 20.0)
+			if at.y > Shapes.RIVER_HEIGHT + 0.03 and at.y <= top:
+				nearest = minf(nearest, absf(at.x - middle))
+	return nearest
+
+func _order_in_a_file() -> void:
+	var read := Saved.from_text('{"format":1,"pieces":[{"id":1,"kind":"tugboat","cell":[1,0],"turn":1,"at":[1.3,0.5],"heading":180},{"id":2,"kind":"water","cell":[0,0],"turn":0},{"id":3,"kind":"water","cell":[1,0],"turn":0}],"trains":[]}')
+	check.same([read.layout.boats.keys(), read.layout.pieces[1].kind, read.layout.boats[1].at.snappedf(0.001), snappedf(rad_to_deg(read.layout.boats[1].heading), 0.1)], [[1], "tugboat", Vector2(1.3, 0.5).snappedf(0.001), 180.0], "a tugboat that a file names before the water below it is at its place on the water")
 
 func _turns_round_in_place() -> void:
 	var bad := []
@@ -167,13 +298,14 @@ func _turns_round_in_place() -> void:
 		var hands := _flood(Hands.new(), rows)
 		for x in 2:
 			if hands.layout.water_at(Vector2i(x, 0)):
-				var boat := _boat(hands, x, 0)
-				for i in 24:
-					boat.heading = i * TAU / 24
-					if not _is_afloat(hands.layout, boat):
-						bad.append([rows, x, i])
-				hands.layout.take(hands.layout.boats.keys()[0])
-	check.same(bad, [], "a boat can lie in any water in any direction without touching a shore")
+				for kind in KINDS:
+					var boat := _boat(hands, x, 0, 0, kind)
+					for i in 24:
+						boat.heading = i * TAU / 24
+						if not _is_afloat(hands.layout, boat):
+							bad.append([kind, rows, x, i])
+					hands.layout.take(hands.layout.boats.keys()[0])
+	check.same(bad, [], "each boat can lie in any water in any direction without touching a shore")
 
 func _lake() -> void:
 	var hands := _lake_table()
@@ -201,14 +333,19 @@ func _pond() -> void:
 	var boat := _boat(hands, 3, 3)
 	_watch(hands, MINUTE)
 	check.same([boat != null, hands.layout.boats.size(), boat.at], [true, 1, Vector2(3.5, 3.5)], "in one cell of water, a boat stays")
-	check.same(hands.layout.put("boat", Vector2i(3, 3), 0), 0, "and another has no room")
+	check.same(hands.layout.put("ferry", Vector2i(3, 3), 0), 0, "and another has no room")
 
 func _crowd() -> void:
 	var hands := _lake_table()
 	for x in range(0, 9):
 		for y in range(0, 6):
-			hands.layout.put("boat", Vector2i(x, y), 0)
+			_boat(hands, x, y)
 	check.same(hands.layout.boats.size(), 15, "50 cells hold 15 boats")
+	var small := _flood(Hands.new(), range(5).map(func(y): return [[0, y], [7, y]]))
+	for y in 5:
+		for x in 8:
+			_boat(small, x, y)
+	check.same(small.layout.boats.size(), 12, "and 40 cells 12, whichever they are")
 	hands.layout.put("duck", Vector2i(4, 2), 0)
 	_went_well(_watch(hands, 5 * MINUTE), 30, "15 boats and a duck")
 
@@ -235,7 +372,7 @@ func _shepherd_at_a_lake() -> void:
 			swam[0] += int(duck.at != duck.goal and _is_wet(layout, duck.at))
 			for boat in layout.boats.values():
 				if boat.jumps == 0 and duck.jumps == 0:
-					bad["on a duck"] += int(_is_near(_outline(boat), duck.at, 0.2))
+					bad["on a duck"] += int(_is_near(_outline(layout, boat), duck.at, 0.2))
 		bad["her in the water"] += int(her.jumps == 0 and layout.water_at(Vector2i(her.at.floor())) > 0)
 		bows[0] += int(her.bow == 1 and bows[1] < 1)
 		bows[1] = her.bow
@@ -461,7 +598,7 @@ func _many_fingers() -> void:
 	var found := _watch(hands, 5 * MINUTE, act)
 	_went_well(found, 60, "six fingers that lift and drop boats")
 	hands.drop()
-	check.same(layout.pieces.values().filter(func(piece): return piece.kind == "boat").size(), 8, "no boat is lost")
+	check.same(layout.pieces.values().filter(func(piece): return piece.kind in KINDS).size(), 8, "no boat is lost")
 
 func _erase() -> void:
 	var hands := _lake_table()
@@ -480,7 +617,7 @@ func _erase() -> void:
 	while hands.can_take_back():
 		hands.take_back()
 	_went_well(_watch(hands, 2 * MINUTE), 20, "after the water came back")
-	check.same(layout.boats.size() + layout.pieces.values().filter(func(piece): return piece.kind == "boat" and not layout.water_at(piece.cell)).size(), 3, "each is on the water or beside it")
+	check.same(layout.boats.size() + layout.pieces.values().filter(func(piece): return piece.kind in KINDS and not layout.water_at(piece.cell)).size(), 3, "each is on the water or beside it")
 	var boat: int = layout.boats.keys()[0]
 	hands.erase(boat)
 	check.yes(not layout.boats.has(boat) and not layout.pieces.has(boat), "the eraser takes a boat")
@@ -532,7 +669,7 @@ func _file() -> void:
 	for change in [["at", "[1e300,0]"], ["at", "7"], ["at", "[900,900]"], ["heading", "\"x\""], ["at", "[null,1]"]]:
 		var table: Dictionary = JSON.parse_string(text)
 		for piece in table.pieces:
-			if piece.kind == "boat":
+			if piece.kind in KINDS:
 				piece[change[0]] = JSON.parse_string(change[1])
 		var loaded := Saved.from_text(JSON.stringify(table))
 		if loaded:
@@ -546,14 +683,15 @@ func _scales() -> void:
 	for scale in Sizes.SCALES:
 		Sizes.show(scale)
 		var hands := _lake_table()
+		for kind in KINDS:
+			var size: Vector3 = View.boat_pose(Layout.Boat.new(), kind).basis.get_scale()
+			lengths.get_or_add(scale, []).append(snappedf(size.x, 0.01))
 		var boat := _boat(hands, 4, 2)
-		var size: Vector3 = View.boat_pose(boat, "boat").basis.get_scale()
-		lengths[scale] = snappedf(size.x, 0.01)
 		hands.down(0, boat.at + Vector2(0.45, 0))
 		hands.hold(0, boat.at + Vector2(0.45, 0))
 		check.yes(hands.held.has(0), "a finger half a cell beside a boat gets it, toys: %s" % scale)
 	Sizes.show(Sizes.USUAL)
-	check.same(lengths, {"in scale": 1.0, "smaller": 0.75, "big": 1.0}, "no scale makes a boat larger than the river allows")
+	check.same(lengths, {"in scale": [1.0, 1.0, 1.0, 1.0, 1.0], "smaller": [0.75, 0.75, 0.75, 0.75, 0.75], "big": [1.0, 1.0, 1.0, 1.0, 1.0]}, "no scale makes a boat larger than the river allows")
 
 ## Trains, cars, animals and boats, while fingers tap, draw, erase and drop.
 func _everything() -> void:
@@ -581,7 +719,7 @@ func _everything() -> void:
 						hands.trains.reverse(hands.trains.all.pick_random())
 				3:
 					var id := layout.piece_at(Vector2(cell) + Vector2(0.5, 0.5))
-					if hands.may_erase(id) and layout.pieces[id].kind != "boat":
+					if hands.may_erase(id) and layout.pieces[id].kind not in KINDS:
 						hands.erase(id)
 				4, 5:
 					hands.take_back()
@@ -594,5 +732,5 @@ func _everything() -> void:
 						_train(hands, Vector2(cell), 3, 3)
 		var found := _watch(hands, 15 * MINUTE, act)
 		check.same([found.touch, found.ashore, found.leaps, found.shut], [0, 0, 0, 0], "play of all kinds%s: boats stay whole, afloat and out from under shut bridges" % (" with crashes" if crashes else ""))
-		check.same(layout.pieces.values().filter(func(piece): return piece.kind == "boat").size(), 3, "and none is lost")
+		check.same(layout.pieces.values().filter(func(piece): return piece.kind in KINDS).size(), 3, "and none is lost")
 		check.yes(Saved.from_text(Saved.to_text(hands)) != null, "and the table can be saved")

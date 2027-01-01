@@ -1,13 +1,17 @@
 extends "res://bodies.gd"
 
-## The drawings of the newer vehicles for roads, in the style of the truck: wooden blocks that stand for real ones, with their
-## front at +x. They are drawn at the size of a toy beside a road.
+## The drawings of the newer vehicles for roads and water, in the style of the truck: wooden blocks that stand for real ones, with their
+## front at +x. Those for roads are drawn at the size of a toy, and boats at the size that they have on water, in the room of `Kinds.BOAT`.
 
 const GREEN := Color("3f9350")
+const TEAL := Color("1f8a8c")
 const ORANGE := Color("ee7d23")
 const STOP_RED := Color("cf2f2a")
 const NAVY := Color("2b4f9e")
 const ROSE := Color("e0788a")
+const SILVER := Color("b9c6cf")
+const NET := Color("c98a3c")
+const MAHOGANY := Color("8a4a26")
 ## How far the lugs on the wheels of the tractor stick out.
 const LUG := 0.006
 ## Of the tractor. The shader turns these five times for eight turns of the front ones, which are smaller by as much, so that both roll.
@@ -27,6 +31,14 @@ static func add(s: Shapes, kind: String) -> void:
 			_garbage_truck(s)
 		"tractor":
 			_tractor(s)
+		"tugboat":
+			_tugboat(s)
+		"sailboat":
+			_sailboat(s)
+		"ferry":
+			_ferry(s)
+		"fishing_boat":
+			_fishing_boat(s)
 
 ## A flat shape whose face looks along the y axis of its place.
 static func _plate(s: Shapes, points: Array, place: Transform3D, color: Color) -> void:
@@ -246,3 +258,190 @@ static func _tractor(s: Shapes) -> void:
 		s._vertices[i].y += LUG
 	_treaded(s, -0.19, REAR_WHEEL_RADIUS, 0.172, 0.1, 15, 0.58, Shapes.REAR_WHEEL)
 	_treaded(s, 0.27, Scenery.ROAD_WHEELS.tractor, 0.155, 0.075, 11, 0.55, Shapes.WHEEL)
+
+## A hull around an outline of one side, from the bow to the stern. Each band is [size, height, size, height, color] from below. The
+## bow is this much higher, and the deck lies flat below the edge.
+static func _ship(s: Shapes, corners: Array, bands: Array, bow: float, edge_color: Color, deck: float, deck_color: Color, wall := 0.9, stern := 0.0) -> void:
+	var side := []
+	for i in corners.size() - 1:
+		var before: Vector2 = corners[i - 1] if i > 0 else corners[1] * Vector2(1, -1)
+		var after: Vector2 = corners[i + 2] if i + 2 < corners.size() else corners[i + 1]
+		for j in 5:
+			side.append((corners[i] as Vector2).cubic_interpolate(corners[i + 1], before, after, j / 5.0))
+	side.append(corners.back())
+	var around := side.duplicate()
+	for i in range(side.size() - 1, 0, -1):
+		if side[i].y > 0.001:
+			around.append(side[i] * Vector2(1, -1))
+	var count := around.size()
+	var longest: float = corners[0].x
+	var outs := range(count).map(func(i): return _out(around[i], around[(i + 1) % count]))
+	var top: float = bands.back()[3]
+	var at := func(i: int, size: float, y: float) -> Vector3:
+		var on: Vector2 = around[i % count]
+		var lift := bow * pow(maxf(0, on.x / longest), 2.2) + stern * pow(maxf(0, -on.x / longest), 3)
+		return Vector3(on.x * size, y + lift * pow(y / top, 2), on.y * size)
+	var ring := func(size0: float, y0: float, size1: float, y1: float, color: Color, up: float, inward: float) -> void:
+		for i in count:
+			var found := []
+			for end in 2:
+				var beside: Vector2 = outs[posmod(i - 1, count)] if end == 0 else outs[(i + 1) % count]
+				var out: Vector2 = outs[i]
+				if out.dot(beside) > 0.8:
+					out = (out + beside).normalized()
+				found.append(Vector3(out.x * inward, up, out.y * inward).normalized())
+			var places := [at.call(i, size0, y0), at.call(i, size1, y1), at.call(i + 1, size1, y1), at.call(i + 1, size0, y0)]
+			s._four(range(4).map(func(n): return s._point(places[n], found[0 if n < 2 else 1], color, s._on_wood(places[n], Vector3.BACK))))
+	for band in bands:
+		ring.call(band[0], band[1], band[2], band[3], band[4], 0.15, 1.0)
+	ring.call(bands.back()[2], top, wall, top, edge_color, 1.0, 0.0)
+	ring.call(wall, top, wall, deck, edge_color.darkened(0.12), 0.1, -1.0)
+	s._coat = Shapes.BARE if deck_color == WOOD else Shapes.PAINT
+	s._level(PackedVector2Array(around.map(func(on): return on * (wall + 0.005) + Vector2.ONE / 2)), deck, deck_color)
+	s._coat = Shapes.PAINT
+
+static func _out(from: Vector2, to: Vector2) -> Vector2:
+	var out := (to - from).orthogonal().normalized()
+	return out if out.dot(from + to) > 0 else -out
+
+static func _ring_buoy(s: Shapes, place: Transform3D, radius: float) -> void:
+	for i in 8:
+		var turn := Basis(Vector3.UP, i * TAU / 8)
+		s._box(place * (turn * Vector3(radius, 0, 0)), Vector3(radius * 0.5, radius * 0.4, radius * 0.84), STOP_RED if i % 2 == 0 else WHITE, 0.003, place.basis * turn)
+
+static func _tugboat(s: Shapes) -> void:
+	_ship(s, [Vector2(0.325, 0), Vector2(0.285, 0.09), Vector2(0.17, 0.155), Vector2(0, 0.175), Vector2(-0.19, 0.165), Vector2(-0.29, 0.1), Vector2(-0.32, 0)],
+		[[0.84, 0, 0.9, 0.045, STOP_RED], [0.9, 0.045, 0.97, 0.115, DARK], [0.97, 0.115, 1.0, 0.14, YELLOW]], 0.055, YELLOW, 0.11, WOOD, 0.9, 0.01)
+	for side in [-1, 1]:
+		for x in [-0.17, -0.03, 0.11]:
+			var tyre := _on_side(x, 0.082, side * (0.165 if x < 0.1 else 0.157))
+			_lathe(s, [Vector2(0.014, 0.004), Vector2(0.022, 0.014), Vector2(0.034, 0.014), Vector2(0.041, 0.004), Vector2(0.041, -0.01)], tyre, SLATE, 14)
+	_worn(s, 0.045, 0.165, 0, 0.29, 0.12, 0.2, CREAM, 0.015)
+	for x in [-0.02, 0.05, 0.12]:
+		_discs(s, x, 0.17, 0.1, 0.022, GOLD, 0.004)
+		_discs(s, x, 0.17, 0.102, 0.015, GLASS, 0.005)
+	_box(s, 0.045, 0.23, 0, 0.31, 0.016, 0.22, RED, 0.006)
+	_worn(s, 0.11, 0.285, 0, 0.13, 0.11, 0.165, CREAM, 0.012)
+	_box(s, 0.176, 0.3, 0, 0.004, 0.055, 0.135, GLASS, 0)
+	for x in [0.082, 0.138]:
+		_both(s, x, 0.3, 0.083, 0.042, 0.055, 0.004, GLASS)
+	_worn(s, 0.11, 0.35, 0, 0.17, 0.028, 0.2, RED, 0.01)
+	_box(s, 0.165, 0.372, 0, 0.03, 0.03, 0.03, WARM, 0.008)
+	# The funnel is what makes it a tug
+	_upright(s, [[0.058, 0.4], [0.06, 0.385], [0.062, 0.23]], -0.035, RED, 0, 24)
+	_upright(s, [[0.0625, 0.37], [0.064, 0.367], [0.065, 0.327], [0.0635, 0.324]], -0.035, WHITE, 0, 24)
+	_upright(s, [[0.044, 0.452], [0.062, 0.452], [0.067, 0.445], [0.067, 0.405], [0.06, 0.4]], -0.035, DARK, 0, 24)
+	_upright(s, [[0, 0.435], [0.044, 0.435], [0.044, 0.452]], -0.035, SOOT, 0, 24)
+	_someone(s, "conductor", Vector3(-0.155, 0.112, 0.045), 0.36, LOOKING)
+	for z in [-0.03, 0.03]:
+		_upright(s, [[0, 0.165], [0.016, 0.165], [0.018, 0.155], [0.012, 0.15], [0.012, 0.11]], -0.245, DARK, z, 10)
+	_bar(s, Vector3(-0.245, 0.14, -0.05), Vector3(-0.245, 0.14, 0.05), 0.014, DARK)
+	_ring_buoy(s, Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(-0.106, 0.17, -0.05)), 0.03)
+
+## A sail cut into stripes from the foot to the head, as a thin board.
+static func _sail(s: Shapes, tack: Vector3, clew: Vector3, head: Vector3, place: Transform3D, colors: Array) -> void:
+	for i in colors.size():
+		var from := float(i) / colors.size()
+		var to := float(i + 1) / colors.size()
+		var corners := [tack.lerp(head, from), clew.lerp(head, from), clew.lerp(head, to), tack.lerp(head, to)]
+		for side in [-1, 1]:
+			var facing := place.basis * Vector3(0, 0, side)
+			var first := s._normals.size()
+			s._quad(corners.map(func(at): return place * (at + Vector3(0, 0, side * 0.008))), facing, colors[i])
+			for n in range(first, s._normals.size()):
+				s._normals[n] = Scenery.SAIL_LIGHT
+		var out := (clew - head).cross(Vector3.BACK).normalized()
+		if out.dot(clew - tack) < 0:
+			out = -out
+		s._quad([[1, -1], [2, -1], [2, 1], [1, 1]].map(func(at): return place * (corners[at[0]] + Vector3(0, 0, at[1] * 0.008))), place.basis * out, colors[i].darkened(0.15))
+
+static func _sailboat(s: Shapes) -> void:
+	_ship(s, [Vector2(0.33, 0), Vector2(0.23, 0.066), Vector2(0.09, 0.118), Vector2(-0.08, 0.135), Vector2(-0.23, 0.12), Vector2(-0.32, 0.085)],
+		[[0.74, 0, 0.86, 0.045, NAVY], [0.86, 0.045, 0.97, 0.095, WHITE], [0.97, 0.095, 1.0, 0.115, NAVY]], 0.03, NAVY, 0.1, WOOD, 0.9, 0.01)
+	_worn(s, 0.1, 0.12, 0, 0.17, 0.05, 0.12, WHITE, 0.012)
+	for x in [0.07, 0.13]:
+		_discs(s, x, 0.122, 0.06, 0.014, GLASS, 0.004)
+	_bare(s, -0.27, 0.125, 0, 0.05, 0.05, 0.17, WOOD.darkened(0.25), 0.008)
+	_bar(s, Vector3(-0.27, 0.15, 0), Vector3(-0.19, 0.175, 0), 0.014, MAHOGANY)
+	var mast := Vector3(0.04, 0, 0)
+	s._coat = Shapes.BARE
+	_upright(s, [[0, 0.68], [0.01, 0.678], [0.014, 0.1]], 0.04, WOOD.darkened(0.2), 0, 10)
+	s._coat = Shapes.PAINT
+	var place := Transform3D(Basis(Vector3.UP, deg_to_rad(-30)), mast)
+	_bar(s, place * Vector3(-0.01, 0.185, 0), place * Vector3(-0.315, 0.195, 0), 0.02, WOOD.darkened(0.3))
+	_sail(s, Vector3(-0.018, 0.2, 0), Vector3(-0.31, 0.21, 0), Vector3(-0.018, 0.655, 0), place, [STOP_RED, WHITE, STOP_RED, WHITE, STOP_RED])
+	_sail(s, Vector3(0.02, 0.17, 0), Vector3(0.235, 0.165, 0), Vector3(0.02, 0.56, 0), place, [YELLOW])
+	_someone(s, "girl", Vector3(-0.2, 0.1, 0.045), 0.34, LOOKING, true)
+
+static func _tiny_car(s: Shapes, x: float, z: float, y: float, color: Color) -> void:
+	_box(s, x, y + 0.03, z, 0.12, 0.036, 0.07, color, 0.01)
+	_box(s, x - 0.008, y + 0.058, z, 0.064, 0.026, 0.06, GLASS, 0.006)
+	_box(s, x - 0.008, y + 0.073, z, 0.054, 0.01, 0.06, color.lightened(0.35), 0.004)
+	for end in [-1, 1]:
+		_box(s, x + end * 0.035, y + 0.011, z, 0.026, 0.022, 0.076, DARK, 0.006)
+
+static func _ferry(s: Shapes) -> void:
+	_ship(s, [Vector2(0.325, 0), Vector2(0.318, 0.07), Vector2(0.285, 0.13), Vector2(0.2, 0.165), Vector2(0, 0.175), Vector2(-0.2, 0.165), Vector2(-0.285, 0.13), Vector2(-0.318, 0.07), Vector2(-0.325, 0)],
+		[[0.88, 0, 0.93, 0.045, STOP_RED], [0.93, 0.045, 0.98, 0.105, GREEN], [0.98, 0.105, 1.0, 0.14, WHITE]], 0.0, WHITE, 0.1, SLATE, 0.93)
+	for end in [-1, 1]:
+		for i in 2:
+			_box(s, end * (0.1 + i * 0.1), 0.102, 0, 0.05, 0.004, 0.012, CREAM, 0)
+		s._box(Vector3(end * 0.298, 0.135, 0), Vector3(0.05, 0.014, 0.15), YELLOW, 0.004, Basis(Vector3.BACK, end * 0.75))
+	for it in [[0.205, 0.063, RED], [0.19, -0.063, YELLOW], [-0.205, 0.063, SKY], [-0.19, -0.063, ORANGE]]:
+		_tiny_car(s, it[0], it[1], 0.102, it[2])
+	# The bridge stands across the deck, and the cars drive through below it
+	for side in [-1, 1]:
+		_worn(s, 0, 0.175, side * 0.145, 0.19, 0.15, 0.03, WHITE, 0.008)
+	_worn(s, 0, 0.285, 0, 0.21, 0.09, 0.33, WHITE, 0.014)
+	for end in [-1, 1]:
+		_box(s, end * 0.106, 0.293, 0, 0.004, 0.045, 0.29, GLASS, 0)
+	for x in [-0.066, -0.022, 0.022, 0.066]:
+		_both(s, x, 0.293, 0.166, 0.034, 0.045, 0.004, GLASS)
+	_worn(s, 0, 0.342, 0, 0.245, 0.026, 0.35, WHITE, 0.01)
+	_box(s, 0, 0.358, 0, 0.2, 0.01, 0.1, GREEN, 0.003)
+	for z in [-0.115, 0.115]:
+		_upright(s, [[0.022, 0.43], [0.028, 0.426], [0.028, 0.35]], 0, GREEN, z, 18)
+		_upright(s, [[0, 0.424], [0.022, 0.424], [0.022, 0.43]], 0, DARK, z, 18)
+		_upright(s, [[0.0285, 0.41], [0.03, 0.407], [0.03, 0.385], [0.0285, 0.382]], 0, YELLOW, z, 18)
+
+static func _fish(s: Shapes, at: Vector3, turn: float, long: float) -> void:
+	var place := Transform3D(Basis(Vector3.UP, turn), at)
+	var first := s._vertices.size()
+	_egg(s, Vector3.ZERO, Vector3(long * 0.38, 0.014, long * 0.17), SILVER, 10)
+	s._box(Vector3(-long * 0.42, 0, 0), Vector3(long * 0.2, 0.012, long * 0.2), SILVER.darkened(0.2), 0, Basis(Vector3.UP, PI / 4))
+	_egg(s, Vector3(long * 0.22, 0.012, 0.0), Vector3.ONE * 0.005, DARK, 6)
+	for i in range(first, s._vertices.size()):
+		s._vertices[i] = place * s._vertices[i]
+		s._normals[i] = place.basis * s._normals[i]
+
+static func _fishing_boat(s: Shapes) -> void:
+	_ship(s, [Vector2(0.33, 0), Vector2(0.27, 0.085), Vector2(0.15, 0.145), Vector2(-0.02, 0.165), Vector2(-0.2, 0.155), Vector2(-0.31, 0.13)],
+		[[0.8, 0, 0.88, 0.045, CREAM], [0.88, 0.045, 0.97, 0.115, TEAL], [0.97, 0.115, 1.0, 0.14, ORANGE]], 0.05, ORANGE, 0.1, WOOD, 0.9, 0.0)
+	_worn(s, 0.11, 0.195, 0, 0.15, 0.19, 0.18, WHITE, 0.012)
+	_box(s, 0.186, 0.23, 0, 0.004, 0.065, 0.145, GLASS, 0)
+	for x in [0.076, 0.144]:
+		_both(s, x, 0.23, 0.09, 0.05, 0.065, 0.004, GLASS)
+	_both(s, 0.11, 0.155, 0.09, 0.13, 0.02, 0.004, ORANGE)
+	_worn(s, 0.11, 0.302, 0, 0.19, 0.028, 0.22, ORANGE, 0.01)
+	_box(s, 0.17, 0.325, 0, 0.028, 0.028, 0.028, WARM, 0.008)
+	# The boom over the stern, with a full net
+	for z in [-0.09, 0.09]:
+		_bar(s, Vector3(-0.07, 0.1, z), Vector3(-0.07, 0.44, z * 0.35), 0.018, CREAM)
+	_bar(s, Vector3(-0.07, 0.44, -0.04), Vector3(-0.07, 0.44, 0.04), 0.022, CREAM)
+	_bar(s, Vector3(-0.07, 0.43, 0), Vector3(-0.235, 0.47, 0), 0.018, CREAM)
+	_bar(s, Vector3(-0.07, 0.44, 0), Vector3(0.11, 0.315, 0), 0.008, DARK)
+	_bar(s, Vector3(-0.225, 0.465, 0), Vector3(-0.225, 0.39, 0), 0.008, DARK)
+	_upright(s, [[0, 0.395], [0.014, 0.39], [0.03, 0.35], [0.058, 0.3], [0.064, 0.265], [0.05, 0.225], [0, 0.205]], -0.225, NET, 0, 8)
+	for i in 8:
+		var around := Vector3(cos(i * TAU / 8), 0, sin(i * TAU / 8))
+		var next := Vector3(cos((i + 1) * TAU / 8), 0, sin((i + 1) * TAU / 8))
+		var middle := Vector3(-0.225, 0, 0)
+		for way in [[around, next], [next, around]]:
+			_bar(s, middle + way[0] * 0.018 + Vector3(0, 0.388, 0), middle + way[1] * 0.06 + Vector3(0, 0.3, 0), 0.007, MAHOGANY, 0)
+			_bar(s, middle + way[0] * 0.061 + Vector3(0, 0.3, 0), middle + way[1] * 0.052 + Vector3(0, 0.225, 0), 0.007, MAHOGANY, 0)
+	# The catch
+	_box(s, -0.15, 0.125, 0.085, 0.13, 0.05, 0.085, SKY, 0.006)
+	_box(s, -0.15, 0.148, 0.085, 0.11, 0.008, 0.066, DARK, 0)
+	for i in 3:
+		_fish(s, Vector3(-0.185 + i * 0.035, 0.16, 0.085), 1.25 + i * 0.25, 0.085)
+	_someone(s, "farmer", Vector3(-0.015, 0.1, 0.06), 0.34, LOOKING)

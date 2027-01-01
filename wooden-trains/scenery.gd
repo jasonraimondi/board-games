@@ -77,6 +77,10 @@ const ALL := {
 	"garbage_truck": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.56, 0.6)},
 	"tractor": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.69, 0.6)},
 	"boat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.5, 0.4)},
+	"tugboat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.45, 0.4)},
+	"sailboat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.68, 0.4)},
+	"ferry": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.43, 0.4)},
+	"fishing_boat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.48, 0.4)},
 	"windmill": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 1.5, 0.8)},
 	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
 	"barn": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
@@ -93,7 +97,7 @@ const PARTS := ["tower", "sails"]
 ## These drive on a road, and stand in a cell beside it. The traffic gives each the room of a car.
 const DRIVERS := ["car", "truck", "fire_engine", "ambulance", "police_car", "school_bus", "garbage_truck", "tractor"]
 ## These sail on water, and lie in a cell beside it. All have the room of the first.
-const BOATS := ["boat"]
+const BOATS := ["boat", "tugboat", "sailboat", "ferry", "fishing_boat"]
 ## Of a driver, the radius of its wheels, or of its front wheels if the others have another one.
 const ROAD_WHEELS := {"car": 0.1, "truck": 0.105, "fire_engine": 0.105, "ambulance": 0.105, "police_car": 0.1, "school_bus": 0.105, "garbage_truck": 0.105, "tractor": 0.125}
 ## Where the hind legs of the shepherd meet her body, about which it leans.

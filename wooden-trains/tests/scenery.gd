@@ -18,10 +18,11 @@ const FRAME := 16
 const ANIMALS := ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck"]
 const MOST_TRIANGLES := 1800
 ## The approved drawings of these have people, barrels, ladders and more.
-const MOST_TRIANGLES_OF := {"truck": 3200, "fire_engine": 4300, "ambulance": 2200, "school_bus": 4500, "garbage_truck": 3400, "tractor": 4900}
+const MOST_TRIANGLES_OF := {"truck": 3200, "fire_engine": 4300, "ambulance": 2200, "school_bus": 4500, "garbage_truck": 3400, "tractor": 4900,
+	"tugboat": 5600, "sailboat": 2200, "ferry": 4500, "fishing_boat": 3400}
 ## By kind, how long those that drive on a road are, and boats, in cells.
 const ON_ROAD := {"car": 0.48, "truck": 0.488, "fire_engine": 0.488, "ambulance": 0.479, "police_car": 0.482, "school_bus": 0.481, "garbage_truck": 0.488, "tractor": 0.45}
-const ON_WATER := {"boat": 0.653}
+const ON_WATER := {"boat": 0.653, "tugboat": 0.645, "sailboat": 0.65, "ferry": 0.65, "fishing_boat": 0.64}
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
