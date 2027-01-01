@@ -259,6 +259,8 @@ func _traffic() -> void:
 	check.same(_left(), [before - 2, 0, before - 2, 0], "and the file agrees")
 
 func _two_people() -> void:
+	# The pink one from the tests before would lie over the third place.
+	Fixture.shut(main.drawers)
 	for x in [4, 8, 12]:
 		_put("fence", Vector2i(x, 4))
 	var fingers := [4, 8, 12].map(func(x): return _lift(_seen(Vector2(x + 0.5, 4.5))))
