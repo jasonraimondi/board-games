@@ -32,7 +32,8 @@ func _run() -> void:
 	main.drawers.pick("track 0")
 	await _picture("drawers-open")
 	for side in 2:
-		main._press("drawer %d 4" % side)
+		for number in [4, 5]:
+			main._press("drawer %d %d" % [side, number])
 	main.drawers.pick("water 0")
 	await _picture("drawers-rides")
 	_hold_toys()

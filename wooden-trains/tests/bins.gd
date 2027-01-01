@@ -179,7 +179,7 @@ func _each_kind() -> void:
 func _out_of_the_box() -> void:
 	_line(4, 9)
 	for bin in 2:
-		for kind in ["tight_curve", "station", "house", "shepherd", "car", "boat"]:
+		for kind in ["tight_curve", "station", "house", "shepherd", "car", "boat", "tractor", "sailboat"]:
 			var slot := Fixture.slot(main.drawers, kind, bin)
 			var finger := _down(slot)
 			_touch(MOVED, finger, FREE)

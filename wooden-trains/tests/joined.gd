@@ -231,7 +231,7 @@ func _fronts_and_buttons() -> void:
 		train.color = [0, 1, 2, 3, 4, 6, 7][i]
 		main.hands.trains.add(train)
 	var view := [main.view.camera.middle, main.view.camera.cell]
-	var fronts := [main.Drawers.front(0, 4).get_center(), main.Drawers.front(1, 4).get_center()]
+	var fronts := [main.Drawers.front(0, 5).get_center(), main.Drawers.front(1, 5).get_center()]
 	var wrong := []
 	for away in [0, 20, 44]:
 		for eighth in 8:

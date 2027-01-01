@@ -40,7 +40,7 @@ func _run() -> void:
 	main.view.camera.look_at_floor(Vector2(8.5, 5), 94)
 	main.drawers.pick("water 0")
 	for side in 2:
-		main._press("drawer %d 4" % side)
+		main._press("drawer %d 5" % side)
 	for i in 10:
 		main._process(0.033)
 	await _picture("water-boat-in-drawer")

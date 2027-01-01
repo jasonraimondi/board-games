@@ -22,6 +22,7 @@ const BIG := 1
 const GARDEN := 2
 const ALIVE := 3
 const RIDES := 4
+const VEHICLES := 5
 ## On bare floor between all drawers.
 const MIDDLE := Vector2(960, 500)
 
@@ -183,7 +184,7 @@ func _check_places(what: String) -> void:
 
 func _places() -> void:
 	_check_places("as it is")
-	check.same([Drawers.tool(0, "track").size.y >= 90, Drawers.front(0, 0).size.y >= 90], [true, true], "tools and fronts are 25 mm high")
+	check.same([Drawers.tool(0, "track").size.y >= 84, Drawers.front(0, 0).size.y >= 84], [true, true], "tools and fronts are 23 mm high")
 	var small := []
 	for number in Drawers.DRAWERS.size():
 		var slots := Drawers.slots(number)
@@ -191,18 +192,25 @@ func _places() -> void:
 			if slots[toy].size.x < (200 if toy in Stock.NAMES else 100) or slots[toy].size.y < 100:
 				small.append([toy, slots[toy].size])
 	check.same([Stock.NAMES.slice(0, Stock.ENGINES).filter(func(name): return not Drawers.slots(RIDES).has(name)), small], [[], []], "every engine is in its drawer, each toy has at least 100 pixels, and an engine two places")
-	for toy in ["car", "truck", "boat"]:
-		check.same(range(5).filter(func(number): return Drawers.slots(number).has(toy)), [GARDEN if toy == "boat" else RIDES], "the %s is in one drawer" % toy)
-	check.same([Drawers.drawer_size(GARDEN).x, Drawers.drawer_size(RIDES).x], [324.0, 424.0], "the green and the blue drawer are as wide as before")
+	check.same([Drawers.DRAWERS.size(), Drawers.DRAWERS[VEHICLES].paint, Drawers.DRAWERS[VEHICLES].front, Drawers.front(0, VEHICLES).end.y], [6, Color("8a6bb0"), "fire_engine", 960.0], "the sixth drawer is purple, the lowest, and has the fire engine on its front")
+	var columns := [["car", "truck", "school_bus", "tractor"], ["police_car", "ambulance", "fire_engine", "garbage_truck"], ["boat", "sailboat", "tugboat", "ferry"], ["fishing_boat"]]
+	var wanted := {}
+	for x in columns.size():
+		for y in columns[x].size():
+			wanted[columns[x][y]] = Rect2(12 + x * 100, 12 + y * 100, 100, 100)
+	check.same(Drawers.slots(VEHICLES), wanted, "and its 13 toys lie in four columns")
+	for toy in wanted:
+		check.same(range(6).filter(func(number): return Drawers.slots(number).has(toy)), [VEHICLES], "the %s is in one drawer" % toy)
+	check.same(range(6).map(func(number): return Drawers.drawer_size(number)), [324, 324, 324, 424, 424, 424].map(func(wide): return Vector2(wide, 424)), "no drawer is wider than 424")
 	check.yes(Rect2(1824, 16, 80, 80).grow(7).intersects(Drawers.rack(1)) == false, "the button for Board's settings stays free")
 
-## Lists that are twice as long, apart from those of the two fullest drawers, and ten trains, need no other code.
+## Lists that are twice as long, apart from those of the three fullest drawers, and ten trains, need no other code.
 func _twice_as_many() -> void:
 	var tools := Drawers.TOOLS
 	var chests := Drawers.DRAWERS
 	var wide := Drawers.WIDE
 	var colors: Array = main.view.Shapes.TRAIN_COLORS
-	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer not in [chests[ALIVE], chests[RIDES]] else drawer)
+	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer not in [chests[ALIVE], chests[RIDES], chests[VEHICLES]] else drawer)
 	Drawers.WIDE = wide + wide.map(func(toy): return toy + "'")
 	_check_places("twice as many toys")
 	var size := Drawers.drawer_size(BIG)
@@ -310,10 +318,10 @@ func _all_in_use() -> void:
 ## Four drawers, and five people who take toys out at the same time.
 func _many_hands() -> void:
 	_press(0, TRACK)
-	_press(0, GARDEN)
-	_press(1, ALIVE)
+	_press(0, ALIVE)
 	_press(1, RIDES)
-	var starts := [_toy(0, TRACK, "cross"), _toy(0, GARDEN, "tree"), _toy(1, ALIVE, "cow"), _toy(1, RIDES, "car"), _toy(1, RIDES, "diesel")]
+	_press(1, VEHICLES)
+	var starts := [_toy(0, TRACK, "cross"), _toy(0, ALIVE, "cow"), _toy(1, VEHICLES, "car"), _toy(1, VEHICLES, "ferry"), _toy(1, RIDES, "diesel")]
 	var goals := [Vector2(600, 200), Vector2(700, 800), Vector2(1100, 250), Vector2(1300, 850), Vector2(1000, 600)]
 	var fingers := range(5).map(func(i): return next_id + 1 + i)
 	next_id += 5
@@ -323,11 +331,11 @@ func _many_hands() -> void:
 			return [fingers[i], BEGAN if step == 0 else MOVED, at.x, at.y]))
 	var held := _held()
 	held.sort()
-	check.same([held, main.hands.carried.values().map(func(train): return train.new.engine)], [["car", "cow", "cross", "tree"], [1]], "five fingers hold five toys")
+	check.same([held, main.hands.carried.values().map(func(train): return train.new.engine)], [["car", "cow", "cross", "ferry"], [1]], "five fingers hold five toys")
 	_frame(range(5).map(func(i): return [fingers[i], ENDED, goals[i].x, goals[i].y]))
 	var lying := _lying()
 	lying.sort()
-	check.same([lying, _shown().size()], [["car", "cow", "cross", "tree"], 4], "four pieces lie on the table, a train without track does not, and the drawers are open")
+	check.same([lying, _shown().size()], [["car", "cow", "cross", "ferry"], 4], "four pieces lie on the table, a train without track does not, and the drawers are open")
 
 func _closed_gives_nothing() -> void:
 	_press(0, BIG)
@@ -364,7 +372,7 @@ func _gaps() -> void:
 	var wrong := []
 	for side in 2:
 		for x in range(2, 450, 7):
-			for y in [107, 300, 479, 484, 489, 526, 532, 538, 700, 956]:
+			for y in [107, 300, 438, 442, 448, 453, 458, 526, 532, 538, 700, 956]:
 				var at := Vector2(x if side == 0 else 1920 - x, y)
 				if not main._is_in_drawers(at) and not main._button_at(at):
 					wrong.append(at)
