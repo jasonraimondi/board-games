@@ -147,7 +147,7 @@ static func from_text(text: String) -> Hands:
 	var hands := Hands.new()
 	var taken := {}
 	# A car may have driven onto a road that is younger than itself, and a boat onto such water.
-	var drives := func(piece: Variant) -> bool: return piece is Dictionary and (piece.has("from") or piece.get("kind") is String and piece.kind == "boat")
+	var drives := func(piece: Variant) -> bool: return piece is Dictionary and (piece.has("from") or piece.get("kind") is String and piece.kind in Scenery.BOATS)
 	var pieces: Array = found.pieces.filter(func(piece): return not drives.call(piece)) + found.pieces.filter(drives)
 	if pieces.all(func(piece): return _lay(hands, piece)) and found.trains.all(func(train): return _stand(hands, taken, train, found.get("shared") is bool and found.shared)):
 		return hands
@@ -173,9 +173,9 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 		return _stand_walker(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
 	if found.kind in Scenery.DRIVERS and hands.layout.street_at(Vector2i(cell[0], cell[1])):
 		return _start_car(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
-	if found.kind == "boat" and hands.layout.water_at(Vector2i(cell[0], cell[1])):
+	if found.kind in Scenery.BOATS and hands.layout.water_at(Vector2i(cell[0], cell[1])):
 		return _launch(hands.layout, found, Vector2i(cell[0], cell[1]), numbers[1], numbers[0])
-	if found.kind in Scenery.DRIVERS or found.kind == "boat":
+	if found.kind in Scenery.DRIVERS + Scenery.BOATS:
 		return hands.layout.lay({"kind": found.kind, "cell": Vector2i(cell[0], cell[1]), "turn": numbers[1]}, numbers[0]) > 0
 	var id := hands.layout.put(found.kind, Vector2i(cell[0], cell[1]), numbers[1], numbers[0], way[0])
 	if id and found.get("alternates", false):
@@ -199,7 +199,7 @@ static func _launch(layout: Layout, found: Dictionary, cell: Vector2i, turn: int
 	var heading: Variant = found.get("heading", turn * 90)
 	if not _are_numbers(at, 2) or not _are_numbers([heading], 1):
 		return false
-	layout.lay({"kind": "boat", "cell": cell, "turn": turn}, id)
+	layout.lay({"kind": found.kind, "cell": cell, "turn": turn}, id)
 	if layout.boats.has(id) and layout.boats[id].cell == cell:
 		layout.boats[id].heading = deg_to_rad(heading)
 		if layout.is_sea(Vector2i(Vector2(at[0], at[1]).floor())) and Vector2(at[0], at[1]).distance_to(layout.berth(cell)) < 1:

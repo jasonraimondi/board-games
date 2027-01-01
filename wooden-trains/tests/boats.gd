@@ -545,7 +545,7 @@ func _scales() -> void:
 		Sizes.show(scale)
 		var hands := _lake_table()
 		var boat := _boat(hands, 4, 2)
-		var size: Vector3 = View.boat_pose(boat).basis.get_scale()
+		var size: Vector3 = View.boat_pose(boat, "boat").basis.get_scale()
 		lengths[scale] = snappedf(size.x, 0.01)
 		hands.down(0, boat.at + Vector2(0.45, 0))
 		hands.hold(0, boat.at + Vector2(0.45, 0))

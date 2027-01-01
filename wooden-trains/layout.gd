@@ -320,13 +320,12 @@ func raised_at(at: Vector2) -> int:
 	var near := walkers.keys().filter(func(id): return walkers[id].at.distance_squared_to(at) < 4) if lean else []
 	for step in range(9, 0, -1) if lean else []:
 		var place: Vector2 = at + lean * step / 10.0
-		if step / 10.0 <= Kinds.TALL.car.y * Lanes.SCALE:
-			for car in cars:
-				var from_car: Vector2 = (place - cars[car].place().origin).rotated(-cars[car].place().get_rotation()).abs()
-				if from_car.x <= Lanes.CAR.x / 2 and from_car.y <= Lanes.CAR.y / 2:
-					return car
+		for car in cars:
+			var from_car: Vector2 = (place - cars[car].place().origin).rotated(-cars[car].place().get_rotation()).abs()
+			if from_car.x <= Lanes.CAR.x / 2 and from_car.y <= Lanes.CAR.y / 2 and step / 10.0 <= Kinds.TALL[pieces[car].kind].y * Lanes.SCALE:
+				return car
 		for boat in boats:
-			var size := Kinds.tall("boat")
+			var size := Kinds.tall(pieces[boat].kind)
 			var from_boat: Vector2 = (place - boats[boat].at).rotated(-boats[boat].heading).abs()
 			if from_boat.x <= size.x / 2 and from_boat.y <= size.z / 2 and step / 10.0 <= size.y:
 				return boat
@@ -388,7 +387,7 @@ func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
 	if kind in Scenery.DRIVERS and street_at(cell):
 		_start_car(id, cell, _lane_to(cell, turn))
 		return id
-	if kind == "boat" and water_at(cell):
+	if kind in Scenery.BOATS and water_at(cell):
 		_start_boat(id, cell, turn)
 		return id
 	var afloat := boat_at(cell) if kind == "water" else 0
@@ -438,8 +437,8 @@ func beach(id: int) -> void:
 	var from: Vector2 = boats[id].at
 	pieces[id].turn = posmod(roundi(boats[id].heading / (PI / 2)), 4)
 	boats.erase(id)
-	pieces[id].cell = _nearest_cell(from, func(cell): return not water_at(cell) and fits("boat", cell, pieces[id].turn), INF)
-	for layer in Kinds.layers("boat", pieces[id].cell, pieces[id].turn):
+	pieces[id].cell = _nearest_cell(from, func(cell): return not water_at(cell) and fits(pieces[id].kind, cell, pieces[id].turn), INF)
+	for layer in Kinds.layers(pieces[id].kind, pieces[id].cell, pieces[id].turn):
 		_owners[layer] = id
 	version += 1
 
@@ -577,7 +576,7 @@ func lay(piece: Dictionary, id := _last_id + 1) -> int:
 	# A car from a road keeps no place while it is in a hand.
 	if piece.kind in Scenery.DRIVERS and not fits(piece.kind, piece.cell, piece.turn):
 		piece.cell = _nearest_cell(Vector2(piece.cell) + Vector2(0.5, 0.5), func(cell): return not street_at(cell) and fits(piece.kind, cell, piece.turn), INF)
-	if piece.kind == "boat" and not fits("boat", piece.cell, piece.turn):
+	if piece.kind in Scenery.BOATS and not fits(piece.kind, piece.cell, piece.turn):
 		_start_boat(id, piece.cell, piece.turn)
 		var sea := nearest_sea(boats[id].at, id)
 		if sea == Vector2i.MAX:
@@ -587,7 +586,7 @@ func lay(piece: Dictionary, id := _last_id + 1) -> int:
 			beach(id)
 			return id
 		boats.erase(id)
-		return _put("boat", sea, piece.turn, id, 0)
+		return _put(piece.kind, sea, piece.turn, id, 0)
 	var laid := put(piece.kind, piece.cell, piece.turn, id, piece.get("way", 0))
 	if laid and piece.get("alternates", false):
 		pieces[laid].alternates = true
@@ -605,7 +604,7 @@ func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
 		return is_open(kind, at) and not is_crowded(Scenery.WALKERS[kind], at, at, own) and is_safe(kind, at)
 	if kind in Scenery.DRIVERS and street_at(cell):
 		return not track_across(cell) and _lane_to(cell, turn).y == turn and not _is_full(cell) and has_room_on_road(spot_on_road(cell, turn), own)
-	if kind == "boat" and water_at(cell):
+	if kind in Scenery.BOATS and water_at(cell):
 		return has_room_for_boat(cell, own) and not _is_sea_full(cell, own)
 	var may_go := [0, own]
 	match kind:
@@ -714,7 +713,7 @@ func water_at(cell: Vector2i) -> int:
 ## The boat that lies on the floor in this cell, or 0.
 func boat_at(cell: Vector2i) -> int:
 	var id := owner(Vector3i(cell.x, cell.y, 0))
-	return id if pieces.has(id) and pieces[id].kind == "boat" else 0
+	return id if pieces.has(id) and pieces[id].kind in Scenery.BOATS else 0
 
 ## The sides, as bits, on which the water in this cell goes on, and as bits the corners, each clockwise after its side, around which
 ## all is water.

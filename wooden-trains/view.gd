@@ -118,9 +118,10 @@ var _walkers_shown := {}
 ## By kind, the cars on roads.
 var _drivers := {}
 var _drivers_shown := {}
-var _boats: MultiMeshInstance3D
+## By kind, the boats on water.
+var _boats := {}
+var _boats_shown := {}
 var _wakes: MultiMeshInstance3D
-var _boats_shown := []
 ## By cell of a low bridge over water, what of _track lies there, each as [shape, number, pose], and how far each was open that was
 ## drawn last. An open one is moved there, so that the rest of the table need not be drawn again.
 var _bridges := {}
@@ -183,8 +184,9 @@ func _ready() -> void:
 		_riders[kind] = _many(Shapes.head(kind), _alive, 16, STANDING, true)
 		_seated[kind] = _many(Shapes.seated(kind), _alive, 16, STANDING, true)
 	for kind in Scenery.DRIVERS:
-		_drivers[kind] = _many(Shapes.piece(kind), _alive, 16, STANDING, true)
-	_boats = _many(Shapes.piece("boat"), _alive, 16, STANDING)
+		_drivers[kind] = _many(_track[kind].multimesh.mesh, _alive, 16, STANDING, true)
+	for kind in Scenery.BOATS:
+		_boats[kind] = _many(_track[kind].multimesh.mesh, _alive, 16, STANDING)
 	_wakes = _many(Shapes.wake(), _alive, 16, STANDING)
 	_wakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
@@ -368,7 +370,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + [_doors, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + [_doors, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -647,23 +649,27 @@ func _show_drivers(hands: Hands) -> void:
 
 func _show_boats(hands: Hands) -> void:
 	var ids := hands.layout.boats.keys().filter(func(id): return not hands.fading.has(id))
-	var now := ids.map(func(id): return boat_pose(hands.layout.boats[id], hands.motion.clock + id))
-	if now == _boats_shown:
+	var poses := {}
+	for id in ids:
+		var kind: String = hands.layout.pieces[id].kind
+		poses.get_or_add(kind, []).append(boat_pose(hands.layout.boats[id], kind, hands.motion.clock + id))
+	if poses == _boats_shown:
 		return
-	_boats_shown = now
+	_boats_shown = poses
 	var wakes := []
 	for id in ids:
 		var boat: Layout.Boat = hands.layout.boats[id]
 		if boat.speed > 0.2 and boat.jumps == 0:
 			wakes.append(_pose(Transform2D(boat.heading, boat.at)).scaled_local(Vector3(1, 1, minf(1, boat.speed / Feel.BOAT_SPEED))))
-	_set_poses({"boat": _boats, "wake": _wakes}, {"boat": now, "wake": wakes})
+	_set_poses(_boats, poses)
+	_set_poses({"wake": _wakes}, {"wake": wakes})
 
 ## A boat rocks a little. One that jumps aside flies over.
-static func boat_pose(boat: Layout.Boat, clock := 0.0) -> Transform3D:
+static func boat_pose(boat: Layout.Boat, kind: String, clock := 0.0) -> Transform3D:
 	var part := boat.jumps / Feel.JUMP_TIME
 	var pose := _pose(Transform2D(boat.heading, boat.at.lerp(boat.from, part)), 4 * part * (1 - part) * Feel.JUMP_HOP)
 	pose.basis *= Basis(Vector3.RIGHT, 0.06 * sin(clock * 1.7)) * Basis(Vector3.BACK, 0.03 * sin(clock * 1.1))
-	return _sized(pose, "boat")
+	return _sized(pose, kind)
 
 func _find_bridges(layout: Layout, lying: Array) -> void:
 	_bridges.clear()
@@ -762,7 +768,7 @@ static func _lies(hands: Hands, id: int) -> Array:
 		return [water[0], piece.cell, water[1]]
 	var found := [_shape_of(piece), piece.cell, piece.turn]
 	if hands.layout.boats.has(id):
-		found.append(boat_pose(hands.layout.boats[id]))
+		found.append(boat_pose(hands.layout.boats[id], hands.layout.pieces[id].kind))
 	if hands.layout.cars.has(id):
 		found.append(driver_pose(hands.layout, hands.layout.cars[id].place()))
 	if hands.layout.walkers.has(id):

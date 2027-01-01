@@ -84,6 +84,8 @@ const PEOPLE := ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grand
 const PARTS := ["tower", "sails"]
 ## These drive on a road, and stand in a cell beside it. The traffic gives each the room of a car.
 const DRIVERS := ["car", "truck"]
+## These sail on water, and lie in a cell beside it. All have the room of the first.
+const BOATS := ["boat"]
 ## Of a driver, the radius of its wheels.
 const ROAD_WHEELS := {"car": 0.1, "truck": 0.105}
 ## Where the hind legs of the shepherd meet her body, about which it leans.

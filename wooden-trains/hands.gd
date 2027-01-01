@@ -351,7 +351,7 @@ func take_back() -> void:
 func _has_room(piece: Dictionary) -> bool:
 	if is_out(piece.kind):
 		return false
-	return piece.kind in Scenery.WALKERS or piece.kind in Scenery.DRIVERS and layout.street_at(piece.cell) or piece.kind == "boat" and layout.water_at(piece.cell) or layout.fits(piece.kind, piece.cell, piece.turn)
+	return piece.kind in Scenery.WALKERS or piece.kind in Scenery.DRIVERS and layout.street_at(piece.cell) or piece.kind in Scenery.BOATS and layout.water_at(piece.cell) or layout.fits(piece.kind, piece.cell, piece.turn)
 
 func has_toy(finger: int) -> bool:
 	return carried.has(finger) or held.has(finger)
