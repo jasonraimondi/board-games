@@ -13,17 +13,21 @@ const Saved := preload("res://saved.gd")
 const Shapes := preload("res://shapes.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 30.0
+const KINDS := ["car", "truck", "fire_engine", "ambulance", "police_car", "school_bus", "garbage_truck", "tractor"]
 ## Right of a car that drives to each heading, as the player sees it.
 const RIGHT := [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]
 const BLOCK := [[[2, 2], [12, 2], [12, 8], [2, 8], [2, 2]], [[7, 2], [7, 8]], [[2, 5], [12, 5]]]
 
 var check := preload("res://tests/check.gd").new()
-var _rooms := {"car": _room_of("car"), "truck": _room_of("truck")}
+var _rooms := {}
 
 func _init() -> void:
 	seed(7)
+	for kind in KINDS:
+		_rooms[kind] = _room_of(kind)
+		_each_stays_itself(kind)
 	_size()
-	_truck_stays_a_truck()
+	_room_on_a_road()
 	_lane()
 	_dead_end()
 	_junction()
@@ -59,7 +63,7 @@ func _advance(hands: Hands, delta := STEP) -> void:
 	hands.walkers.advance(delta)
 	hands.cars.advance(delta, hands.waiting())
 
-## As large as it is drawn on a road: a truck by its model, and a car as the traffic takes it to be.
+## As large as it is drawn on a road, by its model, and a car as the traffic takes it to be.
 static func _room_of(kind: String) -> Vector2:
 	return Lanes.CAR if kind == "car" else _drawn(kind) * 0.55
 
@@ -383,9 +387,9 @@ func _watch(hands: Hands, seconds: float, each := func(): pass) -> Dictionary:
 	return found
 
 func _size() -> void:
-	for kind in ["car", "truck"]:
+	for kind in KINDS:
 		var drawn := _drawn(kind) * 0.55
-		check.yes(drawn.x < 0.4901 and drawn.y < 0.2614 and drawn.x > 0.47, "a %s on a road is as large as the traffic takes it to be, found %s" % [kind, drawn])
+		check.yes(drawn.x < 0.4901 and drawn.y < 0.2614 and drawn.x > (0.44 if kind == "tractor" else 0.47), "a %s on a road is as large as the traffic takes it to be, found %s" % [kind, drawn])
 	var most := _drawn("car")
 	check.yes((most * Lanes.SCALE).x <= Lanes.CAR.x and (most * Lanes.SCALE).y <= Lanes.CAR.y and (most * Lanes.SCALE).x > Lanes.CAR.x - 0.02, "a car on a road is as large as the traffic takes it to be")
 
@@ -394,63 +398,76 @@ func _toys(hands: Hands) -> Array:
 	var pieces := hands.layout.pieces.values() + hands.held.values().map(func(it): return it.piece)
 	return [pieces.map(func(piece): return piece.kind).filter(func(kind): return kind not in ["street", "tree"]), hands.layout.cars.size()]
 
-func _truck_stays_a_truck() -> void:
+## Whatever happens to one that drives on a road, it is never turned into another kind.
+func _each_stays_itself(kind: String) -> void:
 	var hands := _roads([[[2, 2], [8, 2]]])
-	hands.bring(0, "truck", Vector2(5.5, 2.8))
+	hands.bring(0, kind, Vector2(5.5, 2.8))
 	hands.up(0, Vector2(5.5, 2.8))
-	check.same([_toys(hands), hands.layout.cars.values()[0].cell], [[["truck"], 1], Vector2i(5, 2)], "a truck that is dropped on a road drives there")
+	check.same([_toys(hands), hands.layout.cars.values()[0].cell], [[[kind], 1], Vector2i(5, 2)], "a %s that is dropped on a road drives there" % kind)
 	for frame in 20:
 		_advance(hands)
 	var at: Vector2 = hands.layout.cars.values()[0].place().origin
 	hands.down(0, at, at, false)
 	hands.hold(0, at)
-	check.same([hands.held.size(), _toys(hands)], [1, [["truck"], 0]], "a finger holds it")
+	check.same([hands.held.size(), _toys(hands)], [1, [[kind], 0]], "a finger holds a %s" % kind)
 	var again := Saved.from_text(Saved.to_text(hands))
-	check.same(_toys(again), [["truck"], 1], "and a file has it on its road meanwhile")
+	check.same(_toys(again), [[kind], 1], "and a file has the %s on its road meanwhile" % kind)
 	hands.cancel(0)
-	check.same(_toys(hands), [["truck"], 1], "a finger that is lost puts it back")
+	check.same(_toys(hands), [[kind], 1], "a finger that is lost puts a %s back" % kind)
 	again = Saved.from_text(Saved.to_text(hands))
-	check.same([_toys(again), again.layout.cars.values()[0].at], [[["truck"], 1], hands.layout.cars.values()[0].at], "it drives on after a restart")
+	check.same([_toys(again), again.layout.cars.values()[0].at], [[[kind], 1], hands.layout.cars.values()[0].at], "a %s drives on after a restart" % kind)
 	hands.erase(hands.layout.cars.keys()[0])
 	hands.take_back()
-	check.same(_toys(hands), [["truck"], 1], "an eraser takes it and the arrow brings it back")
+	check.same(_toys(hands), [[kind], 1], "an eraser takes a %s and the arrow brings it back" % kind)
 	hands = Hands.new()
-	hands.layout.put("truck", Vector2i(5, 2), 0)
-	check.same(_toys(hands), [["truck"], 0], "a truck stands on the floor")
+	hands.layout.put(kind, Vector2i(5, 2), 0)
+	check.same(_toys(hands), [[kind], 0], "a %s stands on the floor" % kind)
 	_roads([[[2, 2], [8, 2]]], hands)
-	check.same(_toys(hands), [["truck"], 1], "and drives once someone draws a road below it")
+	check.same(_toys(hands), [[kind], 1], "a %s drives once someone draws a road below it" % kind)
 	hands.erase(hands.layout.street_at(hands.layout.cars.values()[0].cell))
-	check.same(_toys(hands), [["truck"], 0], "and parks when that road goes")
-	check.same(_toys(Saved.from_text(Saved.to_text(hands))), [["truck"], 0], "also in a file")
+	check.same(_toys(hands), [[kind], 0], "a %s parks when that road goes" % kind)
+	check.same(_toys(Saved.from_text(Saved.to_text(hands))), [[kind], 0], "a parked %s is in a file" % kind)
 	hands = _roads([[[2, 2], [4, 2]]])
-	hands.layout.put("truck", Vector2i(3, 2), 0)
+	hands.layout.put(kind, Vector2i(3, 2), 0)
 	hands.erase(hands.layout.cars.keys()[0])
 	for turn in [0, 2]:
 		for x in [2, 3, 4]:
-			hands.layout.put("car", Vector2i(x, 2), turn)
+			hands.layout.put("car" if kind != "car" else "truck", Vector2i(x, 2), turn)
 	var others: int = hands.layout.cars.size()
 	hands.take_back()
-	check.same([_toys(hands)[0].count("truck"), hands.layout.cars.size()], [1, others], "on a full road it stands beside the cars")
+	check.same([_toys(hands)[0].count(kind), hands.layout.cars.size()], [1, others], "on a full road a %s stands beside the cars" % kind)
 	hands = _roads([[[2, 2], [8, 2]]])
-	hands.layout.put("truck", Vector2i(5, 2), 0)
+	hands.layout.put(kind, Vector2i(5, 2), 0)
 	var table: Dictionary = JSON.parse_string(Saved.to_text(hands))
-	var second: Dictionary = table.pieces.filter(func(piece): return piece.kind == "truck")[0].duplicate()
+	var second: Dictionary = table.pieces.filter(func(piece): return piece.kind == kind)[0].duplicate()
 	second.id = 500
 	table.pieces.append(second)
-	check.same(_toys(Saved.from_text(JSON.stringify(table))), [["truck", "truck"], 1], "of two in one place in a file, one stands beside the road")
+	check.same(_toys(Saved.from_text(JSON.stringify(table))), [[kind, kind], 1], "of two in one place in a file, one %s stands beside the road" % kind)
 	# In a hand it keeps no place, and its road goes meanwhile.
 	for taken_by in ["", "tree"]:
 		hands = _roads([[[2, 2], [8, 2]]])
-		hands.layout.put("truck", Vector2i(5, 2), 0)
+		hands.layout.put(kind, Vector2i(5, 2), 0)
 		at = hands.layout.cars.values()[0].place().origin
 		hands.down(0, at, at, false)
 		hands.hold(0, at)
 		hands.erase(hands.layout.street_at(Vector2i(5, 2)))
 		if taken_by:
 			hands.layout.put(taken_by, Vector2i(5, 2), 0)
-		check.same(_toys(Saved.from_text(Saved.to_text(hands))), [["truck"], 0], "a file has a truck in a hand whose road is gone, with '%s' there" % taken_by)
+		check.same(_toys(Saved.from_text(Saved.to_text(hands))), [[kind], 0], "a file has a %s in a hand whose road is gone, with '%s' there" % [kind, taken_by])
 		hands.cancel(0)
-		check.same(_toys(hands), [["truck"], 0], "and it lies there, with '%s' in its place" % taken_by)
+		check.same(_toys(hands), [[kind], 0], "and the %s lies there, with '%s' in its place" % [kind, taken_by])
+
+## Of any mix, a road holds six for ten cells.
+func _room_on_a_road() -> void:
+	var hands := _roads([[[2, 2], [11, 2]]])
+	for turn in [0, 2]:
+		for x in range(2, 12):
+			hands.layout.put(KINDS[hands.layout.cars.size() % 8], Vector2i(x, 2), turn)
+	var others: int = hands.layout.pieces.size()
+	check.same([hands.layout.cars.size(), _toys(hands)[0]], [6, KINDS.slice(0, 6)], "ten cells of road hold six vehicles, whichever they are")
+	hands.bring(0, "tractor", Vector2(6.5, 2.8))
+	hands.up(0, Vector2(6.5, 2.8))
+	check.same([hands.layout.cars.size(), hands.layout.pieces.size(), _toys(hands)[0].count("tractor")], [6, others + 1, 1], "and the next one stands beside it")
 
 func _lane() -> void:
 	var hands := _roads([[[2, 2], [8, 2], [8, 6], [2, 6], [2, 2]]])
@@ -563,7 +580,7 @@ func _fill(hands: Hands, most := 1000) -> void:
 	cells.shuffle()
 	for turn in 4:
 		for cell in cells:
-			var kind: String = ["car", "truck"][hands.layout.cars.size() % 2]
+			var kind: String = KINDS[hands.layout.cars.size() % 8]
 			if hands.layout.cars.size() < most and hands.layout.street_at(cell) and hands.layout.fits(kind, cell, turn):
 				hands.layout.put(kind, cell, turn)
 

@@ -29,6 +29,7 @@ func _init() -> void:
 func _run() -> void:
 	_every_kind()
 	_wheels_of_the_truck()
+	_wheels_of_the_tractor()
 	_seated_heads()
 	_numbers()
 	_smoke_from_engines()
@@ -86,6 +87,28 @@ func _wheels_of_the_truck() -> void:
 	var wanted := [Vector3(-0.27, 0.105, -0.18), Vector3(-0.27, 0.105, 0.18), Vector3(0.29, 0.105, -0.18), Vector3(0.29, 0.105, 0.18)]
 	check.same(_centers(Shapes.piece("truck"), Shapes.WHEEL), wanted.map(func(center): return center.snappedf(0.001)), "the four wheels of a truck turn, each about its middle")
 
+## All roll and none slides: the small front ones turn as the road goes by below them, and the large ones so much slower as they are larger.
+func _wheels_of_the_tractor() -> void:
+	var mesh := Shapes.piece("tractor")
+	check.same([_centers(mesh, Shapes.WHEEL), _centers(mesh, Shapes.REAR_WHEEL)],
+		[[Vector3(0.27, 0.131, -0.155), Vector3(0.27, 0.131, 0.155)], [Vector3(-0.19, 0.206, -0.172), Vector3(-0.19, 0.206, 0.172)]].map(func(pair): return pair.map(func(center): return center.snappedf(0.001))), "the wheels of a tractor turn, each about its middle")
+	var arrays := mesh.surface_get_arrays(0)
+	for wanted in [[Shapes.WHEEL, 0.125], [Shapes.REAR_WHEEL, 0.2]]:
+		var tread := 0.0
+		var lugs := 0.0
+		for i in arrays[Mesh.ARRAY_VERTEX].size():
+			if int(arrays[Mesh.ARRAY_CUSTOM0][i * 4]) != wanted[0]:
+				continue
+			var from: Vector3 = arrays[Mesh.ARRAY_VERTEX][i] - Vector3(arrays[Mesh.ARRAY_CUSTOM0][i * 4 + 1], arrays[Mesh.ARRAY_CUSTOM0][i * 4 + 2], 0)
+			var far := Vector2(from.x, from.y).length()
+			if arrays[Mesh.ARRAY_COLOR][i].is_equal_approx(Color("2b2624")):
+				tread = maxf(tread, far)
+			lugs = maxf(lugs, far)
+		check.yes(absf(tread - wanted[1]) < 0.0005 and lugs - tread > 0.005 and lugs - tread < 0.007, "a wheel of %.3f has lugs that turn with it, found %.4f and %.4f" % [wanted[1], tread, lugs])
+	var factor := RegEx.create_from_string("motion == REAR_WHEEL\\) \\{[^}]*angle = -way \\* ([0-9.]+);").search(load("res://wood.gdshader").code)
+	check.same(factor.get_string(1) if factor else "", "0.625", "the rear wheels turn five times for eight of the front ones")
+	check.same(Shapes.Scenery.ROAD_WHEELS.tractor, 0.125, "which turn as their radius wants it")
+
 func _seated_heads() -> void:
 	for kind in ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]:
 		var centers := _centers(Shapes.seated(kind), Shapes.HEAD)
@@ -101,7 +124,7 @@ func _numbers() -> void:
 	for name in found:
 		wanted[name] = (Shapes as Script).get_script_constant_map().get(name)
 	check.same(found, wanted, "the shader and the meshes mean the same by each number")
-	check.same(found.size(), Shapes.SMALL_WHEEL, "and the shader knows all of them")
+	check.same(found.size(), Shapes.REAR_WHEEL, "and the shader knows all of them")
 	for shader in ["wood", "smoke"]:
 		check.yes(not RegEx.create_from_string("\\bTIME\\b").search(load("res://%s.gdshader" % shader).code), "%s has the clock of the game, which stops with it" % shader)
 

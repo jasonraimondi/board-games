@@ -208,7 +208,7 @@ func _in_hand() -> void:
 
 ## A car or a boat keeps no place on the table while it is in a hand, so its old one can be taken.
 func _held_from_a_place_that_is_taken() -> void:
-	for it in [["car", true], ["boat", false]]:
+	for it in [["car", true], ["tractor", true], ["boat", false]]:
 		for taken_by in ["", "tree", "straight"]:
 			var hands := Hands.new()
 			for x in 6:

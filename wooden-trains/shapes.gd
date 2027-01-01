@@ -79,7 +79,7 @@ const BARE := Vector2(0, 0)
 const PAINT := Vector2(1, 0)
 const WORN := Vector2(1, 1)
 ## How a part moves, which the wood shader reads from CUSTOM0 with the place about which it does. The numbers are those of the shader.
-enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM, SEA, BIG_WHEEL, SMALL_WHEEL}
+enum {STILL, SWAY, HEAD, NOD, TAIL, WAG, LEG, OTHER_LEG, WHEEL, ROCK, RIPPLE, DRIFT, FLAG, VANE, HAND, LAMP, ALARM, OTHER_ALARM, SEA, BIG_WHEEL, SMALL_WHEEL, REAR_WHEEL}
 const ROUND := 0.035
 ## Of a trash bin.
 const BIN_RIM := 0.45
@@ -831,6 +831,9 @@ static func head(kind: String) -> ArrayMesh:
 
 ## A person with a short body, who sits. Under the head, all is pressed together.
 static func seated(kind: String) -> ArrayMesh:
+	return seated_shape(kind)._finish()
+
+static func seated_shape(kind: String) -> RefCounted:
 	const BODY := 0.25
 	const NECK_TO_HEAD := 0.085
 	var shape := new()
@@ -840,7 +843,7 @@ static func seated(kind: String) -> ArrayMesh:
 	for i in shape._vertices.size():
 		shape._vertices[i].y = pressed.call(shape._vertices[i].y)
 		shape._motions[i * 4 + 2] = pressed.call(shape._motions[i * 4 + 2])
-	return shape._finish()
+	return shape
 
 static func mark() -> ArrayMesh:
 	var shape := new()

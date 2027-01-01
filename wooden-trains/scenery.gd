@@ -2,7 +2,9 @@ extends RefCounted
 
 ## Animals, people and other toys that stand beside the track. The origin of each mesh is on the floor below its middle, and the
 ## front of an animal, a person and the car is at +x.
-## `Kinds` and `Shapes` load this file, so it cannot load them: `shape` is a `Shapes` that collects one mesh.
+## `Kinds` and `Shapes` load this file, so it does not load them: `shape` is a `Shapes` that collects one mesh.
+
+const Vehicles := preload("res://vehicles.gd")
 
 const WHITE := Color("f3ead8")
 const BLACK := Color("2b2624")
@@ -68,6 +70,12 @@ const ALL := {
 	"fence": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.45, 0.5)},
 	"car": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
 	"truck": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
+	"fire_engine": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.59, 0.6)},
+	"ambulance": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.59, 0.6)},
+	"police_car": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.53, 0.6)},
+	"school_bus": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.57, 0.6)},
+	"garbage_truck": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.56, 0.6)},
+	"tractor": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.69, 0.6)},
 	"boat": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.68, 0.5, 0.4)},
 	"windmill": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 1.5, 0.8)},
 	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
@@ -83,11 +91,11 @@ const PEOPLE := ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grand
 ## Of a windmill. They turn, so a windmill on the table is drawn as these.
 const PARTS := ["tower", "sails"]
 ## These drive on a road, and stand in a cell beside it. The traffic gives each the room of a car.
-const DRIVERS := ["car", "truck"]
+const DRIVERS := ["car", "truck", "fire_engine", "ambulance", "police_car", "school_bus", "garbage_truck", "tractor"]
 ## These sail on water, and lie in a cell beside it. All have the room of the first.
 const BOATS := ["boat"]
-## Of a driver, the radius of its wheels.
-const ROAD_WHEELS := {"car": 0.1, "truck": 0.105}
+## Of a driver, the radius of its wheels, or of its front wheels if the others have another one.
+const ROAD_WHEELS := {"car": 0.1, "truck": 0.105, "fire_engine": 0.105, "ambulance": 0.105, "police_car": 0.1, "school_bus": 0.105, "garbage_truck": 0.105, "tractor": 0.125}
 ## Where the hind legs of the shepherd meet her body, about which it leans.
 const HIP := Vector3(-0.2, 0.31, 0)
 const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog", "shepherd"]
@@ -173,6 +181,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_pond(shape)
 		"barn":
 			_barn(shape)
+		_:
+			Vehicles.add(shape, kind)
 
 static func _cow(shape: RefCounted) -> void:
 	_legs(shape, [0.2, -0.24], 0.1, 0.05, 0.26, BLACK)

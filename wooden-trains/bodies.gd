@@ -215,17 +215,16 @@ static func bullet_coach(s: Shapes, color: Color) -> void:
 		_sides(s, body, 0.16, 0.7, x - 0.06, x + 0.06, GLASS, 0.004)
 	passengers(s, 0.42, 0.158)
 
-## Someone at each window of a coach, other people on each side.
-static func passengers(s: Shapes, y: float, z: float) -> void:
-	var size := 0.036
+## Someone at each window of a coach or a bus, other people on each side.
+static func passengers(s: Shapes, y: float, z: float, windows := WINDOWS, size := 0.036) -> void:
 	for side in [-1, 1]:
-		for i in WINDOWS.size():
+		for i in windows.size():
 			var who: int = i * 2 + (1 if side == 1 else 0)
 			s._coat = Shapes.PAINT
-			_egg(s, Vector3(WINDOWS[i], y - size * 1.25, z * side), Vector3(size * 1.15, size * 0.75, size * 0.8), SHIRTS[who % SHIRTS.size()], 10)
-			_egg(s, Vector3(WINDOWS[i], y + size * 0.22, (z - size * 0.18) * side), Vector3(size * 1.08, size * 0.98, size * 1.02), HAIRS[who % HAIRS.size()], 12)
+			_egg(s, Vector3(windows[i], y - size * 1.25, z * side), Vector3(size * 1.15, size * 0.75, size * 0.8), SHIRTS[who % SHIRTS.size()], 10)
+			_egg(s, Vector3(windows[i], y + size * 0.22, (z - size * 0.18) * side), Vector3(size * 1.08, size * 0.98, size * 1.02), HAIRS[who % HAIRS.size()], 12)
 			s._coat = Shapes.BARE
-			_egg(s, Vector3(WINDOWS[i], y, z * side + size * 0.1 * side), Vector3.ONE * size, SKIN, 12)
+			_egg(s, Vector3(windows[i], y, z * side + size * 0.1 * side), Vector3.ONE * size, SKIN, 12)
 
 ## The Swiss "crocodile": a cab in the middle between two long, low snouts.
 static func electric(s: Shapes, color: Color) -> void:
@@ -335,9 +334,10 @@ static func _tail_lamps(s: Shapes, x: float, y: float, half: float) -> void:
 		_egg(s, Vector3(x, y, side * half), Vector3(0.022, 0.026, 0.022), LAMP, 10)
 
 ## A figure of the game that is part of the vehicle.
-static func _someone(s: Shapes, kind: String, at: Vector3, size: float, turn: float) -> void:
-	var toy := Shapes.new()
-	Scenery.add(toy, kind)
+static func _someone(s: Shapes, kind: String, at: Vector3, size: float, turn: float, sits := false) -> void:
+	var toy := Shapes.seated_shape(kind) if sits else Shapes.new()
+	if not sits:
+		Scenery.add(toy, kind)
 	var turned := Basis(Vector3.UP, turn)
 	var first := s._vertices.size()
 	for i in toy._vertices.size():
@@ -381,11 +381,11 @@ static func _both(s: Shapes, x: float, y: float, z: float, long: float, high: fl
 	for side in [-1, 1]:
 		_box(s, x, y, z * side, long, high, thick, color, rounding)
 
-static func _bar(s: Shapes, from: Vector3, to: Vector3, thick: float, color: Color) -> void:
+static func _bar(s: Shapes, from: Vector3, to: Vector3, thick: float, color: Color, rounding := 0.3) -> void:
 	var ahead := (to - from).normalized()
 	var aside := Vector3.BACK if absf(ahead.z) < 0.9 else Vector3.RIGHT
 	var up := aside.cross(ahead).normalized()
-	s._box((from + to) / 2, Vector3(from.distance_to(to), thick, thick), color, thick * 0.3, Basis(ahead, up, ahead.cross(up)))
+	s._box((from + to) / 2, Vector3(from.distance_to(to), thick, thick), color, thick * rounding, Basis(ahead, up, ahead.cross(up)))
 
 static func _egg(s: Shapes, at: Vector3, half: Vector3, color: Color, parts := 12) -> void:
 	Scenery._egg(s, at, half, color, parts)

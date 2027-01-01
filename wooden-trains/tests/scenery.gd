@@ -17,8 +17,11 @@ const ENDED := 3
 const FRAME := 16
 const ANIMALS := ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck"]
 const MOST_TRIANGLES := 1800
-## The approved drawing of the truck has barrels and a crate.
-const MOST_TRIANGLES_OF := {"truck": 3200}
+## The approved drawings of these have people, barrels, ladders and more.
+const MOST_TRIANGLES_OF := {"truck": 3200, "fire_engine": 4300, "ambulance": 2200, "school_bus": 4500, "garbage_truck": 3400, "tractor": 4900}
+## By kind, how long those that drive on a road are, and boats, in cells.
+const ON_ROAD := {"car": 0.48, "truck": 0.488, "fire_engine": 0.488, "ambulance": 0.479, "police_car": 0.482, "school_bus": 0.481, "garbage_truck": 0.488, "tractor": 0.45}
+const ON_WATER := {"boat": 0.653}
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
@@ -47,6 +50,7 @@ func _run() -> void:
 	for kind in Scenery.ALL:
 		_touch_it(kind)
 	_sizes()
+	_one_of_each()
 	_behind_a_cow()
 	_beside_the_small_ones()
 	_windmills()
@@ -101,23 +105,40 @@ func _touch_it(kind: String) -> void:
 ## As they are drawn, in cells. A car of a train is 0.82 long.
 func _sizes() -> void:
 	var layout: RefCounted = main.hands.layout
-	for wanted in [["car", 0.48], ["truck", 0.488], ["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["shepherd", 0.37], ["duck", 0.25], ["house", 1.76]]:
+	for kind in ON_ROAD:
+		check.yes(absf(_drawn(kind).size.x - ON_ROAD[kind]) < 0.005, "a %s is %.2f cells long" % [kind, ON_ROAD[kind]])
+	for wanted in [["horse", 0.44], ["cow", 0.43], ["pig", 0.35], ["sheep", 0.34], ["dog", 0.3], ["shepherd", 0.37], ["duck", 0.25], ["house", 1.76]]:
 		check.yes(absf(_drawn(wanted[0]).size.x - wanted[1]) < 0.005, "a %s is %.2f cells long" % wanted)
 	for wanted in [["farmer", 0.42], ["conductor", 0.43], ["girl", 0.34], ["boy", 0.325], ["red_haired_girl", 0.313], ["grandmother", 0.395], ["grandfather", 0.384], ["traveler", 0.413], ["house", 1.11], ["tree", 1.18]]:
 		check.yes(absf(_drawn(wanted[0]).size.y - wanted[1]) < 0.005, "a %s is %.2f cells high" % wanted)
 	check.same(snappedf(_drawn("fence").size.x, 0.001), 1.0, "fences in a row are one")
-	layout.put("street", Vector2i(3, 3), 0, 100, 5)
-	layout.put("car", Vector2i(3, 3), 0)
-	layout.put("street", Vector2i(3, 8), 0, 200, 5)
-	layout.put("truck", Vector2i(3, 8), 0)
 	layout.put("cow", Vector2i(6, 6), 0)
 	_frame()
-	for wanted in [["car", 0.48], ["truck", 0.488]]:
-		check.yes(absf((main.view._drivers_shown[wanted[0]][0] * Shapes.piece(wanted[0]).get_aabb()).size.x - wanted[1]) < 0.005, "a %s on a road is as long as one beside it" % wanted[0])
-		check.same(_count(main.view._drivers, wanted[0]), 1, "and is drawn once")
 	check.yes(absf((main.view._walkers_shown.cow[0] * Shapes.piece("cow").get_aabb()).size.x - 0.43) < 0.005, "and a cow on the table is shorter")
 	var in_drawer: MeshInstance3D = main.view._cabinet.toys.duck
 	check.yes((in_drawer.transform * in_drawer.mesh.get_aabb()).size.x > 0.55, "the duck in the drawer is large")
+	main._press("clear")
+
+## Also after the floor slides, when every node of the view gets a new place.
+func _one_of_each() -> void:
+	var layout: RefCounted = main.hands.layout
+	var kinds := ON_ROAD.keys() + ON_WATER.keys()
+	for i in kinds.size():
+		layout.put("street" if ON_ROAD.has(kinds[i]) else "water", Vector2i(i * 2 - 4, 3), 0, 100 + i * 10, 5 if ON_ROAD.has(kinds[i]) else 0)
+		layout.put(kinds[i], Vector2i(i * 2 - 4, 3), 0)
+	_frame()
+	main.view.camera.look_at_floor(Vector2(9, 5), TableCamera.CELL)
+	_frame()
+	var shown: Dictionary = main.view._drivers_shown.merged(main.view._boats_shown)
+	var nodes: Dictionary = main.view._drivers.merged(main.view._boats)
+	for kind in kinds:
+		var is_on_road := ON_ROAD.has(kind)
+		var long: float = ON_ROAD[kind] if is_on_road else ON_WATER[kind]
+		var pose: Transform3D = shown[kind][0]
+		check.same([shown[kind].size(), _count(nodes, kind), nodes[kind].visible, _count(main.view._track, kind)], [1, 1, true, 0], "a %s on its %s is drawn once" % [kind, "road" if is_on_road else "water"])
+		check.yes(absf(pose.basis.x.length() * Shapes.piece(kind).get_aabb().size.x - long) < 0.005, "a %s is as long there as beside it" % kind)
+		check.yes(nodes[kind].multimesh.custom_aabb.get_center().is_equal_approx(Vector3(9, 1, 5)), "a %s is still seen after the floor slides" % kind)
+	main.view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
 	main._press("clear")
 
 func _drawn(kind: String) -> AABB:
@@ -134,7 +155,7 @@ func _behind_a_cow() -> void:
 
 func _beside_the_small_ones() -> void:
 	var layout: RefCounted = main.hands.layout
-	for kind in Scenery.WALKERS.keys() + ["car", "truck"]:
+	for kind in Scenery.WALKERS.keys() + ON_ROAD.keys():
 		for x in range(4, 9):
 			layout.put("street", Vector2i(x, 5), 0, 100 + x, 5)
 		var id: int = layout.put(kind, Vector2i(6, 5), 0)
