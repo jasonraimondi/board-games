@@ -316,6 +316,9 @@ func _bad_files() -> void:
 	for bad in ['"engine":"zeppelin",', '"engine":"box",', '"engine":3,', '"kinds":["logs"],', '"kinds":["logs","logs","logs"],', '"kinds":["logs","steam"],', '"kinds":["logs","sofa"],', '"kinds":["lookout","logs"],', '"kinds":["balcony","lookout"],', '"kinds":["logs",4],', '"kinds":"logs",']:
 		check.yes(with.call(bad) == null, "a file with %s is refused" % bad)
 
+## By engine, how far ahead of its middle and how high its smoke begins.
+const SMOKE := {"steam": Vector2(0.23, 0.71), "diesel": Vector2(-0.03, 0.59), "tank_engine": Vector2(0.24, 0.72), "express": Vector2(0.27, 0.68), "western": Vector2(0.19, 0.7)}
+
 func _smoke() -> void:
 	var sizes := []
 	for engine in Stock.ENGINES:
@@ -342,10 +345,10 @@ func _smoke() -> void:
 				var puff: Dictionary = hands.motion.puffs[-1]
 				var from: Vector2 = hands.trains.cars(train)[0].affine_inverse() * Vector2(puff.at.x, puff.at.z)
 				var top := Stock.mesh(engine, Color.RED).get_aabb().end.y
-				middle = [from.is_equal_approx(Vector2(Stock.FUNNELS[engine].x, 0)), absf(puff.at.y - top) < 0.05]
+				middle = [from.is_equal_approx(Vector2(SMOKE[Stock.NAMES[engine]].x, 0)), is_equal_approx(puff.at.y, SMOKE[Stock.NAMES[engine]].y), absf(puff.at.y - top) < 0.05]
 				sizes.append(puff.size)
 				break
-		check.same(middle, [true, true], "smoke comes out of the top of a %s" % Stock.NAMES[engine])
+		check.same(middle, [true, true, true], "smoke comes out of the top of a %s" % Stock.NAMES[engine])
 	check.same(sizes, [0.17, 0.08, 0.17, 0.17, 0.17], "and a diesel makes less of it")
 
 func _sizes() -> void:

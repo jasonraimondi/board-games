@@ -13,6 +13,7 @@ const Scenery := preload("res://scenery.gd")
 const Sound := preload("res://sound.gd")
 const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
+const View := preload("res://view.gd")
 const STEP := 1 / 30.0
 const FLAT := Stock.FLAT
 const BOX := Stock.BOX
@@ -130,6 +131,8 @@ func _one_ride() -> void:
 	check.yes(_until(hands, func(): return _riding(hands) == ["girl"], 120) < INF, "but later she rides again")
 
 func _each_wagon() -> void:
+	var with_people := range(Stock.ENGINES, Stock.NAMES.size()).filter(func(kind): return kind != FLAT and Stock.takes(kind, "girl"))
+	check.same(with_people.filter(func(kind): return not View.RIDER_PLACES.has(kind)).map(func(kind): return Stock.NAMES[kind]), [], "every coach has a place where its rider is seen")
 	for kind in [COACH, Stock.SALON, FLAT, Stock.BULLET_COACH, Stock.ELECTRIC_COACH]:
 		var hands := _ring()
 		_put(hands, "conductor", 12, -3)
