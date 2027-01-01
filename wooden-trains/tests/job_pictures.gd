@@ -70,8 +70,8 @@ func _station() -> void:
 		layout.put("straight", Vector2i(x, 5), 0)
 	for toy in [["house", 2, 0], ["tree", 5, -1], ["round_tree", 12, 0], ["barn", 13, 7], ["bush", 11, 3], ["farmer", 12, 4], ["shepherd", 4, 7], ["boy", 6, 0], ["grandmother", 8, 0], ["grandfather", 10, 0], ["traveler", 9, -1], ["red_haired_girl", 7, -1]]:
 		layout.put(toy[0], Vector2i(toy[1], toy[2]), 1)
-	var coaches := _train(Vector2(1, 2.5), 1, [Stock.COACH, Stock.COACH, Stock.FLAT])
-	var cargo := _train(Vector2(10, 5.5), 0, [Stock.FLAT, Stock.FLAT, Stock.BOX])
+	var coaches := _train(Vector2(1, 2.5), Stock.DIESEL, [Stock.COACH, Stock.COACH, Stock.FLAT])
+	var cargo := _train(Vector2(10, 5.5), Stock.STEAM, [Stock.FLAT, Stock.FLAT, Stock.BOX])
 	main.hands.trains.put_on(cargo, 1, {"kind": "cow"})
 	main.hands.trains.put_on(cargo, 2, {"kind": "tree"})
 	main.hands.trains.put_on(coaches, 3, {"kind": "girl"})
@@ -92,7 +92,7 @@ func _loads() -> void:
 	row = _train(Vector2(6, 3.5), 2, range(8).map(func(_i): return Stock.FLAT))
 	for car in 7:
 		main.hands.trains.put_on(row, car + 1, {"kind": ["car", "boat", "tree", "round_tree", "bush", "conductor", "girl"][car]})
-	row = _train(Vector2(5, 5.5), 3, [Stock.TENDER, Stock.SALON, Stock.COACH, Stock.COACH, Stock.FLAT, Stock.FLAT])
+	row = _train(Vector2(5, 5.5), Stock.EXPRESS, [Stock.TENDER, Stock.SALON, Stock.COACH, Stock.COACH, Stock.FLAT, Stock.FLAT])
 	main.hands.trains.put_on(row, 2, {"kind": "girl", "rides": true})
 	main.hands.trains.put_on(row, 3, {"kind": "conductor", "rides": true})
 	main.hands.trains.put_on(row, 4, {"kind": "girl", "rides": true})
