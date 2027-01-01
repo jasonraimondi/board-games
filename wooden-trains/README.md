@@ -1,6 +1,6 @@
 # Wooden Trains
 
-A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train out of a drawer at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. Draw rivers and lakes, and boats sail on them. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
+A wooden train set for the whole family, on Board. Pick the track piece and draw track with a finger, take a train out of a drawer at either side, put it on the track and tap it: it drives. Draw roads in the same way, and toy cars drive on them. Draw rivers and lakes, and boats sail on them. Trains stop at the stations, where people get on and off, and carry animals and other toys on flat wagons. There are no turns, no goals and no winner, and everybody builds at once. The table is still there after a restart. In progress.
 
 [![A wooden floor with a loop of track, a station, a tunnel, a bridge and three trains. At each end is a chest with two open drawers full of toys, and below are the buttons of the trains.](../docs/screenshots/wooden-trains/2026-12-31-24-four-drawers-open.webp)](../docs/screenshots/wooden-trains/2026-12-31-24-four-drawers-open.webp)
 
@@ -105,9 +105,9 @@ The code is in `bins.gd`.
 - **Long bridge:** one piece of seven cells, which goes over up to three tracks side by side. It lies, turns and lifts like the short bridge.
 - **Drawbridge:** a tap raises its two halves, and another lowers them, also when it is joined to nothing. First the lamps turn red and the gates close. A train waits before the open bridge for five seconds, drives on if someone lowers it in that time, and otherwise goes back. The bridge never opens below a train: a tap while one drives over it opens it afterwards, and a tap while one stands on it does nothing.
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the drawer, it lies so that the deck points to the track that it joins.
-- **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains do not stop at the station by themselves.
+- **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains stop at the station, as [below](#stations-and-what-rides).
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, car, barn, windmill, pond, fence, round tree, bush and boat, in the three lower drawers. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, car, barn, windmill, pond, fence, round tree, bush and boat, in the three lower drawers. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -123,9 +123,11 @@ Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
 A train of up to two wagons that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
 
-**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. Only the shepherd and the animals that she woofs at go further, and come back later. At most about half of them set out by themselves at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads. A duck also swims on ponds, rivers and lakes, and keeps off boats. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. One that is far from home and finds no way back also stays where it is. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. Only the shepherd and the animals that she woofs at go further, and come back later, and people who take the train. At most about half of them set out by themselves at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads. A duck also swims on ponds, rivers and lakes, and keeps off boats. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. One that is far from home and finds no way back also stays where it is. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
 **There is only one shepherd**, a black German shepherd with a white chest, a white tip on her tail and a red collar. While she is on the table, she is pale in her drawer, and a tap on her there or a drag brings no second one. The picture moves to where she is now, and she hops. That ends the following of a train. If someone draws or erases at that moment, the floor stays and she only hops, and if someone holds her, nothing moves, since she is on the screen already. After the eraser she can come out of the drawer again. A table with two of her loads with the first.
+
+**There is only one girl with red hair** and blue eyes too, by the same rules, also while she rides on a train. Both are in `ONLY_ONE` in `scenery.gd`.
 
 **She runs to people.** Any person within five cells gets a visit, a new one after a second or two: she runs there at 2 cells in a second, against 0.8 for a walk, around things if she must, and stops beside them. The person waits and turns to her. She stretches her front legs forward with her chest low and her bottom and wagging tail up, and a red heart pops up over her for 2.6 seconds. Then she goes on to the next person. The same one gets another visit after 20 to 40 seconds, and until then she strolls around near her home. To someone behind track, where no way leads, she does not go. Now and then, with 45 to 90 seconds or more in between, she plays like this in front of the other dog, without a heart. A visit ends when someone lifts one of the two, or when track or a road is laid where they stand. The heart is as large in every size of the toys.
 
@@ -171,7 +173,7 @@ The parts move in the vertex shader `wood.gdshader`, so the game does no work fo
 
 ## Trains that meet
 
-At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, it does not go back, but follows. If someone takes the train in its way off the track, it drives on at once. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
+At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, or one that stands at a station, it does not go back, but follows. If someone takes the train in its way off the track, it drives on at once. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
 
 **At a switch that alternates** (yellow button), with crashes off, a train goes on forward if it can:
 
@@ -189,7 +191,7 @@ A train never drives into itself. One that is too long for its loop stops before
 
 **Crashes on or off:** touch Board's settings button at the top right, then "Turn crashes on" or "Turn crashes off". Board remembers it in `user://settings.cfg`, with the sound.
 
-With crashes on, no train waits for another. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
+With crashes on, no train waits for another, except in the line behind a train that stands at a station. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
 
 Each car lands on the nearest free floor, and with a fast train in the crash up to two cells further away: not on track, toys or other trains, and not below a drawer, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button that shows all track shows it too.
 
@@ -197,18 +199,30 @@ When crashes are turned off while two trains share a piece of track, the first o
 
 The code is in `trains.gd`. A saved table with `"shared": true` has trains that share a piece.
 
+## Stations and what rides
+
+**Every driving train stops at every station** for 4 seconds (`STATION_STOP` in `feel.gd`), whistles and drives on the way it was going. It stops again at its next visit. Its front stands at the end of the platform, and a train that is longer stands with its front part there. A tap stops or starts it at any time, and a parked train stays parked. A train that comes from behind waits in line, also with crashes on, and the barriers of a level crossing know when the train will leave. Trains that come toward each other at a station do as everywhere else, so with crashes on they crash.
+
+**People take the train by themselves.** If a train drives that has a place for them, people within 9 cells of a station walk to it, one after the other, and wait there for up to a minute. When a train stops, they get on the wagons that are at the platform, and off at the next station where their wagon is at a platform. That is the same one if there is no other. They sit at the window of a coach, or stand on a flat wagon. Afterwards they stay on the floor there for 20 to 40 seconds before they go again. The farmer stays with his animals, and the shepherd and the animals never go. Nobody leaves who is below a finger or has a visit from the shepherd, and nobody gets on a parked train.
+
+**A flat wagon carries one thing:** an animal, a person, a car, a boat, a tree or a bush. Drop it on the wagon, also while the train drives. It is drawn small enough to go below a bridge. A rest or a drag takes it off again. What a finger put there stays until a finger takes it.
+
+**Nothing that rides is lost.** If trains crash, if the wagon goes or changes its kind, or if the train has no room to land or is put away or thrown away, all that rode on it stands on the floor nearby. Only what is thrown away by itself goes.
+
+In a file, a train has `loads` if something rides on it. So a table from before still loads the same, but a game from before refuses a table with a flat wagon or one of the new people. `trains.gd` has the stops and the loads, `riders.gd` the people, and `Stock.takes()` says what goes on which wagon.
+
 ## Engines and wagons
 
 **To choose an engine**, open the blue drawer and drag the train out that you want. Each engine there has the color with which it will come. Once every color is on the table, all are pale and no more come out.
 
 | Engine | What it looks like | Its usual wagons |
 |---|---|---|
-| Steam engine | A round boiler with a black funnel | Boxes, lighter by turns |
+| Steam engine | A round boiler with a black funnel | A box, and a flat wagon at the end |
 | Diesel | Long and flat, with a low nose and small puffs of smoke | Coaches with a cream roof |
 | Tank engine | Short, with a high cream cab and water tanks at its sides | Logs and tankers by turns |
 | Red express | Scarlet and black with gold trim | A tender with coal, then dark red coaches with warm windows |
 
-**To mix wagons**, tap the picture of the train between minus and plus in its menu: the last wagon, in the yellow frame, becomes the next of the six kinds. Plus then hangs on one more of the same kind.
+**To mix wagons**, tap the picture of the train between minus and plus in its menu: the last wagon, in the yellow frame, becomes the next of the seven kinds. The seventh is the flat wagon. Plus then hangs on one more of the same kind.
 
 **Color and kind:** the color says which train it is, for its button, its horn and its bell. Every engine can have every color, and the button shows its shape. The red express is always scarlet and shows the color of its train on the roofs. Red goes to other engines only when no other color is left, so an express gets it as long as it is free, and the first other train is blue.
 
@@ -252,7 +266,7 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 | A piece or a train is put down, put away or thrown away, or a piece is erased | a knock |
 | A wagon is hung on, or taken off | a click, or a knock |
 | A tap chooses the kind of a wagon | a click |
-| A tap or the lever starts a train | a short wooden whistle |
+| A tap or the lever starts a train, or it leaves a station | a short wooden whistle |
 | A finger comes down on the horn | a steam whistle with three tones at once, a short blow and a long one, 2.2 seconds |
 | A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
 | A train hits the end of the track | a bump |
