@@ -799,7 +799,7 @@ func _speed() -> void:
 	check.same(_view(), view_before, "and to the same view")
 
 func _cells_of_toys() -> int:
-	return Speed.ROAD_LENGTH + Speed.CARS + Speed.TOYS.map(func(toy): return Kinds.ALL[toy[0]].cells.size()).reduce(func(sum, count): return sum + count)
+	return Speed.ROAD_LENGTH + Speed.ON_ROAD.size() + Speed.TOYS.map(func(toy): return Kinds.ALL[toy[0]].cells.size()).reduce(func(sum, count): return sum + count)
 
 func _exit() -> void:
 	board.quits = 0

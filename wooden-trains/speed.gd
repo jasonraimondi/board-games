@@ -39,7 +39,8 @@ const WAGONS := {
 }
 const ROAD := Vector2i(0, 12)
 const ROAD_LENGTH := 12
-const CARS := 6
+## One of each that drives there but the car and the truck.
+const ON_ROAD := ["fire_engine", "ambulance", "police_car", "school_bus", "garbage_truck", "tractor"]
 ## Below the road. Everything is in sight there.
 const WATER := Rect2i(0, 13, 16, 7)
 const BOATS := 10
@@ -99,8 +100,8 @@ func _lay_table(new_row: int) -> void:
 			hands.layout.put(toy[0], Vector2i(toy[1], toy[2]), 0)
 		for i in ROAD_LENGTH - 1:
 			hands.layout.join_street(ROAD + Vector2i(i, 0), 0)
-		for i in CARS:
-			hands.layout.put("truck" if i % 3 == 2 else "car", ROAD + Vector2i(i * 2, 0), i % 2 * 2)
+		for i in ON_ROAD.size():
+			hands.layout.put(ON_ROAD[i], ROAD + Vector2i(i * 2, 0), i % 2 * 2)
 		view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
 	if new_row == LAKE:
 		_lay_lake()
@@ -156,7 +157,7 @@ func _lay_lake() -> void:
 		for y in WATER.size.y:
 			hands.layout.put("water", WATER.position + Vector2i(x, y), 0)
 	for i in BOATS:
-		hands.layout.put("boat", WATER.position + Vector2i(2 + i % 5 * 3, 1 + i / 5 * 4), 0)
+		hands.layout.put(Kinds.Scenery.BOATS[i % 5], WATER.position + Vector2i(2 + i % 5 * 3, 1 + i / 5 * 4), 0)
 
 static func _drag_place(finger: int, part: float) -> Vector2:
 	var left := part * DRAG_LENGTH
