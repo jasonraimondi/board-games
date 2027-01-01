@@ -25,6 +25,7 @@ const RIDER_SIZE := 0.5
 const RIDER_PLACES := {Stock.COACH: Vector3(0.085, 0.42, 0.18), Stock.SALON: Vector3(0, 0.42, 0.175), Stock.BULLET_COACH: Vector3(0.085, 0.42, 0.18),
 	Stock.ELECTRIC_COACH: Vector3(0.085, 0.42, 0.18)}
 enum {WHOLE, HEAD, SEATED}
+const OPEN := 1
 const FLAT := 1
 const STANDING := Cabinet.LAYER
 const PICTURE := 4
@@ -92,6 +93,9 @@ var _car_meshes := {}
 var _loads := {}
 var _riders := {}
 var _seated := {}
+## Of the open wagons that have one open. Their other cars are in _rolling with the shade OPEN.
+var _doors: MultiMeshInstance3D
+var _doors_shown := []
 var _ground: MeshInstance3D
 ## The racks, drawers and shelf, which stay where they are on the screen.
 var _cabinet: Cabinet
@@ -203,6 +207,10 @@ func _ready() -> void:
 				var key := Vector3i(kind, color, shade)
 				_car_meshes[key] = made[color]
 				_rolling[key] = _many(made[color], _alive, 16, STANDING, true)
+	var open := Vector3i(Stock.OPEN_WAGON, 0, OPEN)
+	_car_meshes[open] = Stock.without_doors()
+	_rolling[open] = _many(_car_meshes[open], _alive, 16, STANDING, true)
+	_doors = _many(Stock.door(), _alive, 16, STANDING)
 	_trees = _many(Shapes.tree(), _lying, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
 	# Eight trains in the air, each with its landing place, are the most.
@@ -360,7 +368,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + [_boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + [_doors, _boats, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -397,6 +405,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	var poses := {}
 	var angles := {}
 	var on_wagons := [{}, {}, {}]
+	_doors_shown.clear()
 	for train in hands.trains.all + hands.trains.loose:
 		if train.tumbles > 0:
 			_show_tumble(train)
@@ -407,11 +416,16 @@ func present(hands: Hands, with_controls := true) -> void:
 			var key := _car_key(train, i, train.color)
 			poses.get_or_add(key, []).append(_place_car(cars[i], 0.0, heights[i]))
 			angles.get_or_add(key, []).append(_wheel_angle(train.gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
+			if key == Vector3i(Stock.OPEN_WAGON, 0, OPEN):
+				for side in [-1, 1]:
+					var angle: float = -side * smoothstep(0, 1, train.doors.get(Vector2i(i, side), {}).get("open", 0.0)) * Stock.Bodies.DOOR_ANGLE
+					_doors_shown.append(poses[key].back() * Transform3D(Basis(Vector3.UP, angle), Stock.Bodies.hinge(side)))
 			for place in train.places_on(i):
 				on_wagons[_rides_as(train, place)].get_or_add(train.loads[place].kind, []).append(_load_pose(poses[key].back(), train, place))
 	_set_poses(_rolling, poses)
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
+	_set_poses({"door": _doors}, {"door": _doors_shown})
 	_show_loads(_loads, on_wagons[WHOLE])
 	_show_loads(_riders, on_wagons[HEAD])
 	_show_loads(_seated, on_wagons[SEATED])
@@ -438,12 +452,16 @@ func _show_loads(shapes: Dictionary, poses: Dictionary) -> void:
 	for kind in poses:
 		_set_extras(shapes[kind], poses[kind].map(func(_pose): return 0.0))
 
+## Whether that one is between the floor and a seat.
+static func _is_on_foot(load: Dictionary) -> bool:
+	return load.get("walks", 0.0) > 0
+
 static func _rides_as(train: Trains.Train, place: Vector2i) -> int:
 	match train.kind(place.x):
 		Stock.FLAT:
 			return WHOLE
 		Stock.OPEN_WAGON:
-			return SEATED
+			return WHOLE if _is_on_foot(train.loads[place]) else SEATED
 	return HEAD
 
 ## Where a thing is drawn that rides on this wagon. `on` is the pose of the wagon.
@@ -454,6 +472,8 @@ func _load_pose(on: Transform3D, train: Trains.Train, place: Vector2i) -> Transf
 	var side := clampf(on.basis.z.z * 5, -1, 1)
 	if train.kind(place.x) == Stock.OPEN_WAGON:
 		pose = on * Transform3D(Basis(Vector3.UP, Stock.Bodies.LOOKING * side).scaled(Vector3.ONE * Stock.Bodies.SITTER), Vector3(Stock.seat(Stock.OPEN_WAGON, place.y) + 0.004, Stock.Bodies.CUSHION, 0))
+		if _is_on_foot(load):
+			pose = on * _on_foot(load, on, place)
 	elif train.kind(place.x) != Stock.FLAT:
 		var window: Vector3 = RIDER_PLACES[train.kind(place.x)]
 		pose = on * Transform3D(Basis(Vector3.UP, -side).scaled(Vector3.ONE * RIDER_SIZE), window * Vector3(1, 1, side))
@@ -463,6 +483,17 @@ func _load_pose(on: Transform3D, train: Trains.Train, place: Vector2i) -> Transf
 			pose.origin = pose.origin.lerp(Vector3(load.from.x, 0, load.from.y), part)
 		pose.origin.y += 4 * part * (1 - part) * Feel.JUMP_HOP
 	return pose
+
+## On the wagon, standing between its door and the seat. That one looks where it goes, and is as large as on the floor until it is in.
+static func _on_foot(load: Dictionary, on: Transform3D, place: Vector2i) -> Transform3D:
+	var way: float = load.walks / Feel.RIDER_WALKS
+	var beside: Vector2 = load.get("leaves", load.get("from", Vector2.ZERO))
+	var side := signf((on.affine_inverse() * Vector3(beside.x, 0, beside.y)).z)
+	var turn := side * way * PI / 2 * (-1 if load.has("leaves") else 1)
+	var size := lerpf(Stock.Bodies.SITTER, Sizes.of(load.kind).x, load.get("jumps", 0.0) / Feel.JUMP_TIME)
+	var at := Vector3(Stock.seat(Stock.OPEN_WAGON, place.y), Stock.Bodies.CUSHION, 0).lerp(Vector3(Stock.Bodies.DOOR, Stock.Bodies.DECK, 0), way)
+	at.y += 4 * way * (1 - way) * Feel.WALK_HOP
+	return Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), at)
 
 func _size_on_wagon(kind: String) -> Vector3:
 	var size := Sizes.of(kind)
@@ -876,6 +907,8 @@ func _place_car(at: Transform2D, height: float, below: Vector2, on := Transform3
 ## Wagons of a kind with two shades are lighter by turns. A caboose has colors of its own, and so one mesh for all trains.
 static func _car_key(train: Trains.Train, car: int, color: int) -> Vector3i:
 	var kind := train.kind(car)
+	if kind == Stock.OPEN_WAGON and (train.doors.has(Vector2i(car, 1)) or train.doors.has(Vector2i(car, -1))):
+		return Vector3i(kind, 0, OPEN)
 	return Vector3i(kind, 0 if Stock.has_own_color(kind) else color, (car - 1) % Stock.shades(kind) if car else 0)
 
 static func _pose(at: Transform2D, height := 0.0) -> Transform3D:

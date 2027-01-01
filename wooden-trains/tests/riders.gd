@@ -48,6 +48,12 @@ func _run() -> void:
 	_visited()
 	_only_at_the_platform()
 	_things_stay()
+	_through_the_door()
+	_door_times()
+	_three_off_three_on()
+	_one_too_many()
+	_who_leaves()
+	_in_the_middle()
 	_full_platform()
 	_parked()
 	_restart()
@@ -397,6 +403,200 @@ func _things_stay() -> void:
 	hands.trains.put_on(train, Vector2i(2, 0), {"kind": "cow"})
 	_until(hands, func(): return _riding(hands).size() < 2, 120)
 	check.same(_riding(hands), ["cow", "girl"], "what a finger puts on a wagon stays there until a finger takes it off")
+
+## Three people who wait at the upper station, two before the track and one behind it, and a train that is on its way there. Another train
+## far away has room, so that they come also when this one is full.
+func _three_wait(kinds: Array, more := []) -> Array:
+	var hands := _ring()
+	for x in range(2, 9):
+		hands.layout.put("straight", Vector2i(x, -14), 0)
+	_train(hands, Vector2(5, -13.5), [COACH, COACH, COACH, COACH])
+	var train := _train(hands, Vector2(4, 12.5), kinds, false)
+	var who := [["girl", 7, -3], ["conductor", 10, 3], ["traveler", 11, -3]] + more
+	for it in who:
+		_put(hands, it[0], it[1], it[2])
+	var are_there := func(): return hands.riders._guests.size() == who.size() and hands.riders._guests.values().all(func(guest): return guest.is_there)
+	check.yes(_until(hands, are_there, 50) < INF, "%d people wait at the station" % who.size())
+	train.goes = true
+	return [hands, train]
+
+## On which side of the track the doors are that are open at all: "up" or "down" on the table.
+func _open_sides(hands: Hands, train: Trains.Train) -> Array:
+	var found := []
+	for door in train.doors:
+		var car: Transform2D = hands.trains.cars(train)[door.x]
+		found.append("down" if (car * Vector2(0, door.y)).y > car.origin.y else "up")
+	found.sort()
+	return found
+
+func _through_the_door() -> void:
+	for heads in [1, -1]:
+		var it := _three_wait([BOX, Stock.OPEN_WAGON])
+		var hands: Hands = it[0]
+		var train: Trains.Train = it[1]
+		if heads < 0:
+			hands.trains.reverse(train)
+		var wrong := []
+		var sides := {}
+		var went := {"on": 0, "off": 0}
+		for i in roundi(110 / STEP):
+			var before := train.loads.keys().map(func(place): return [place, train.loads[place].kind, train.loads[place].get("jumps", 0.0)])
+			var open := train.doors.keys().filter(func(door): return train.doors[door].open > 0.99)
+			_step(hands)
+			if train.speed > 0 and (train.doors or train.loads.values().any(func(load): return load.get("walks", 0.0) > 0 or load.get("jumps", 0.0) > 0)):
+				wrong.append("drives with an open door, or with someone who is not in a seat")
+			for was in before:
+				var is_on: bool = train.loads.has(was[0])
+				var stood := Vector2.INF
+				if is_on and was[2] > 0 and train.loads[was[0]].jumps == 0:
+					stood = train.loads[was[0]].from
+					went.on += 1
+				elif not is_on:
+					stood = hands.layout.walkers.values().filter(func(walker): return walker.jumps > 0.3)[0].at
+					went.off += 1
+				if stood != Vector2.INF:
+					var car: Transform2D = hands.trains.cars(train)[2]
+					var side := "down" if stood.y > car.origin.y else "up"
+					sides[side] = true
+					if not open.any(func(door): return ("down" if (car * Vector2(0, door.y)).y > car.origin.y else "up") == side):
+						wrong.append("went through a door that is shut")
+			if _riding(hands).size() + _walking(hands).size() != 3:
+				wrong.append("lost someone")
+		check.same(wrong, [], "the door is open while somebody goes through it, and shut while the train drives, heading %d" % heads)
+		check.yes(went.on >= 3 and went.off >= 2 and sides.size() == 2, "people go through the doors on both sides, found %s and %s" % [went, sides.keys()])
+
+func _door_times() -> void:
+	var hands := _ring()
+	_put(hands, "girl", 12, -3)
+	var train := _train(hands, Vector2(4, 12.5), [Stock.OPEN_WAGON])
+	check.yes(_until(hands, func(): return _riding(hands) == ["girl"]) < INF, "a girl gets on an open wagon")
+	check.same([train.loads.keys(), _open_sides(hands, train)], [[Vector2i(1, 0)], ["up"]], "for the front seat, and only the door on her side opens")
+	check.yes(train.loads[Vector2i(1, 0)].jumps > 0.35, "she hops first")
+	_until(hands, func(): return false, 0.5)
+	check.same([train.doors.values()[0].open, train.loads[Vector2i(1, 0)].jumps], [1.0, 0.0], "then she is in the door, which is open")
+	check.yes(absf(train.loads[Vector2i(1, 0)].walks - 0.2) < 0.02, "on her way to the seat")
+	_until(hands, func(): return false, 0.25)
+	check.same([train.loads[Vector2i(1, 0)].walks, train.doors.size()], [0.0, 1], "soon she sits")
+	var shut := _until(hands, func(): return train.doors.is_empty(), 3)
+	check.yes(shut > 0.7 and shut < 0.95 and train.stops_for > 1, "and 0.6 s later the door shuts, found %.2f" % shut)
+
+func _three_off_three_on() -> void:
+	var it := _three_wait([Stock.OPEN_WAGON])
+	var hands: Hands = it[0]
+	var train: Trains.Train = it[1]
+	_until(hands, func(): return train.stops_for > 0)
+	_until(hands, func(): return train.speed > 0)
+	for seat in 3:
+		hands.trains.put_on(train, Vector2i(1, seat), {"kind": ["boy", "grandmother", "grandfather"][seat], "rides": true})
+	_until(hands, func(): return train.stops_for > 0 and train.served == hands.layout.owner_of(UPPER))
+	var order := []
+	var flaps := 0
+	while train.stops_for > 0:
+		var before := _riding(hands)
+		var doors := train.doors.size()
+		_step(hands)
+		flaps += int(train.doors.size() < doors)
+		for kind in before:
+			if kind not in _riding(hands):
+				order.append("- " + kind)
+		for kind in _riding(hands):
+			if kind not in before:
+				order.append("+ " + kind)
+	check.same(order.slice(0, 3), ["- grandfather", "- grandmother", "- boy"], "the one next to the door gets off first")
+	check.same([order.size(), _riding(hands)], [6, ["conductor", "girl", "traveler"]], "and three others get on in the same stop")
+	check.yes(flaps <= 2, "without a door that opens and shuts all the time, found %d" % flaps)
+	check.same([train.doors, train.loads.values().map(func(load): return load.walks)], [{}, [0.0, 0.0, 0.0]], "all sit and the doors are shut when it leaves")
+
+func _one_too_many() -> void:
+	var it := _three_wait([Stock.OPEN_WAGON], [["grandmother", 14, -3]])
+	_until(it[0], func(): return it[1].loads.size() > 0)
+	_until(it[0], func(): return it[1].speed > 0)
+	check.same([it[1].loads.size(), _walking(it[0]).size()], [3, 1], "of four who wait, three ride on an open wagon and one stays")
+
+## Who got on alone gets off, and whom a finger put there stays, also if the train turns and gets a wagon during the stop.
+func _who_leaves() -> void:
+	for turns in [false, true]:
+		var hands := _ring()
+		var train := _train(hands, Vector2(4, 12.5), [Stock.OPEN_WAGON, Stock.OPEN_WAGON])
+		for car in [1, 2]:
+			hands.trains.put_on(train, Vector2i(car, 0), {"kind": "girl", "rides": true})
+			hands.trains.put_on(train, Vector2i(car, 1), {"kind": "boy"})
+			hands.trains.put_on(train, Vector2i(car, 2), {"kind": "farmer"})
+		_until(hands, func(): return train.stops_for > 0)
+		check.same(_riding(hands).size(), 6, "six ride to the station")
+		if turns:
+			_until(hands, func(): return train.stops_for < 3.4)
+			hands.trains.reverse(train)
+			hands.trains.add_wagon(train)
+		_until(hands, func(): return train.speed > 0)
+		check.same([_riding(hands), _walking(hands)], [["boy", "boy", "farmer", "farmer"], ["girl", "girl"]], "only those who got on alone get off, turned %s" % turns)
+
+## Whatever happens in the middle of a hop or of the way to the door, each is there once, and no one hangs between the floor and a seat.
+func _in_the_middle() -> void:
+	var at_seat := func(load): return load.get("walks", 0.0) == 0 and load.get("jumps", 0.0) == 0 and not load.has("leaves")
+	for moment in ["hop", "walk", "leave"]:
+		for what in ["lift", "crash", "no track", "minus", "wagon key", "tap", "file", "finger", "drive"]:
+			var name := "%s during %s" % [what, moment]
+			var it := _three_wait([BOX, Stock.OPEN_WAGON])
+			var hands: Hands = it[0]
+			var train: Trains.Train = it[1]
+			hands.trains.put_on(train, Vector2i(2, 2), {"kind": "boy", "rides": true})
+			var is_moment := func() -> bool: return train.loads.values().any(func(load):
+				match moment:
+					"hop": return load.get("jumps", 0.0) > 0.1 and load.jumps < 0.3
+					"walk": return load.get("jumps", 0.0) == 0 and load.get("walks", 0.0) > 0.1 and not load.has("leaves")
+				return load.has("leaves") and load.get("walks", 0.0) > 0.1)
+			check.yes(_until(hands, is_moment) < INF and train.doors, "%s: a door is open" % name)
+			var riding := _riding(hands)
+			var all := ["boy", "conductor", "girl", "traveler"]
+			match what:
+				"lift":
+					var at := hands.trains.cars(train)[0].origin
+					hands.down(1, at, at, false)
+					hands.move(1, at + Vector2(0, 5))
+					var held: Trains.Train = hands.carried[1].train
+					check.same([held.doors, held.loads.values().all(at_seat), held.loads.size()], [{}, true, riding.size()], "%s: in a hand the doors are shut and all sit" % name)
+					hands.up(1, Vector2(9, 0.5))
+					check.same(hands.trains.all.back().loads.size(), riding.size(), "%s: and they still do on the track" % name)
+				"crash":
+					hands.trains.call("_throw_off", [train] as Array[Trains.Train])
+					check.same([train.loads, train.doors, hands.trains.loose.size()], [{}, {}, 1], "%s: all are on the floor" % name)
+				"no track":
+					hands.trains.free_piece(train.track[0].x)
+					check.same([train.doors, train.loads.values().all(at_seat), train.loads.size()], [{}, true, riding.size()], "%s: all sit on the loose train" % name)
+				"minus":
+					hands.trains.take_wagon(train)
+					check.same([train.loads, train.doors], [{}, {}], "%s: all are on the floor" % name)
+				"wagon key":
+					hands.trains.change_wagon(train)
+					check.same([train.loads, train.doors], [{}, {}], "%s: all are on the floor" % name)
+				"tap", "drive":
+					train.goes = false
+					_step(hands)
+					check.same(_riding(hands), riding, "%s: nobody gets off once the train is stopped" % name)
+					if what == "drive":
+						train.goes = true
+						_until(hands, func(): return train.speed > 0, 3)
+						check.same([train.speed > 0, train.doors], [true, {}], "%s: and the doors are shut as soon as it drives" % name)
+					_until(hands, func(): return false, 1.0)
+					check.same([train.doors, train.loads.values().all(at_seat), _riding(hands)], [{}, true, riding], "%s: all go to their seats" % name)
+				"file":
+					hands = Saved.from_text(Saved.to_text(hands))
+					check.same([_riding(hands), hands.trains.all.map(func(other): return other.doors)], [riding, [{}, {}]], "%s: they ride after a restart" % name)
+				"finger":
+					var place: Vector2i = train.places_on(2)[0]
+					var kind: String = train.loads[place].kind
+					var at: Vector2 = hands.trains.cars(train)[2] * Vector2([0.27, 0.1, -0.07][place.y], 0)
+					hands.down(1, at, at, false)
+					for i in 20:
+						_step(hands)
+					check.yes(train.loads.has(place) and train.loads[place].kind == kind, "%s: a %s below a finger does not get off" % [name, kind])
+					hands.move(1, at + Vector2(0, 4))
+					check.same([hands.held.size(), hands.held[1].piece.kind], [1, kind], "%s: and can be taken" % name)
+					hands.up(1, at + Vector2(0, 4))
+			var found := _riding(hands) + _walking(hands)
+			found.sort()
+			check.same(found, all, "%s: each is there once" % name)
 
 func _full_platform() -> void:
 	var hands := _ring()

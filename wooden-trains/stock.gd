@@ -94,13 +94,23 @@ static func meshes(kind: int, colors: Array) -> Array:
 		var paint := _paint(kind, color)
 		return shape.painted_anew({UNPAINTED: paint, Shapes.below(UNPAINTED): Shapes.below(paint), Bodies.shaded(UNPAINTED): Bodies.shaded(paint)}))
 
+## An open wagon without its doors, and one of those. Only while one is open are they drawn apart.
+static func without_doors() -> ArrayMesh:
+	return _shape(OPEN_WAGON, UNPAINTED, false)._finish()
+
+static func door() -> ArrayMesh:
+	var shape := Shapes.new()
+	shape._coat = Shapes.PAINT
+	Bodies.door(shape)
+	return shape._finish()
+
 static func _paint(kind: int, color: Color) -> Color:
 	return OWN_PAINT.get(kind, {}).get(color, color)
 
 static func in_shade(color: Color, shade: int) -> Color:
 	return color.lightened(0.12 * shade)
 
-static func _shape(kind: int, color: Color) -> Shapes:
+static func _shape(kind: int, color: Color, has_doors := true) -> Shapes:
 	if kind == STEAM:
 		return Shapes.engine_shape(color)
 	if kind == BOX:
@@ -126,7 +136,7 @@ static func _shape(kind: int, color: Color) -> Shapes:
 		ELECTRIC_COACH:
 			_coach(shape, color)
 			Bodies.passengers(shape, 0.418, 0.162)
-		OPEN_WAGON: Bodies.open_wagon(shape)
+		OPEN_WAGON: Bodies.open_wagon(shape, has_doors)
 		COAL_CAR: Bodies.coal_car(shape, color)
 		LOOKOUT: Bodies.lookout(shape)
 		BALCONY: Bodies.balcony(shape)

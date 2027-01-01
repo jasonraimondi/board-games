@@ -54,6 +54,7 @@ func _run() -> void:
 	_full_floor()
 	_only_one_of_these()
 	_random_play()
+	_random_play_at_stations()
 	_files()
 	_bad_files()
 	_with_fingers()
@@ -503,6 +504,77 @@ func _random_play() -> void:
 				var again := Saved.from_text(text)
 				check.yes(again != null and _all(again) == wanted, "nor in its file at turn %d" % turn)
 		check.yes(rode > 30, "and things rode, found %d" % rode)
+
+## People get on and off open wagons by themselves, while fingers do all that can be done with a train, also in the middle of a hop.
+func _random_play_at_stations() -> void:
+	const PEOPLE := ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler", "girl", "boy"]
+	var midway := 0
+	var rode := 0
+	for table in 10:
+		seed(table + 50)
+		var hands := Hands.new()
+		for y in [0, 6]:
+			for x in 24:
+				if x in [6, 14]:
+					hands.layout.put("station", Vector2i(x, y), 0)
+				elif x not in [7, 8, 15, 16]:
+					hands.layout.put("straight", Vector2i(x, y), 0)
+		for i in PEOPLE.size():
+			hands.layout.put(PEOPLE[i], Vector2i(5 + i, 3), 0)
+		var wanted := _all(hands)
+		check.same(wanted.size(), 10, "ten people stand on the table")
+		for turn in 500:
+			for i in 12:
+				hands.trains.advance(1 / 30.0)
+				hands.walkers.advance(1 / 30.0)
+				hands.riders.advance(1 / 30.0, hands.waiting(), hands.touched_places())
+			var trains: Array = hands.trains.all + hands.trains.loose
+			if trains.size() < 2:
+				hands.carry(3, Vector2(randf_range(3, 20), [0.5, 6.5].pick_random()), Stock.WESTERN)
+				hands.carried[3].new.kinds.assign([Stock.OPEN_WAGON, Stock.OPEN_WAGON, Stock.LOOKOUT])
+				hands.up(3, hands.carried[3].at)
+			if trains.is_empty():
+				continue
+			var train: Trains.Train = trains.pick_random()
+			var is_midway: bool = train.loads.values().any(func(load): return load.get("walks", 0.0) > 0)
+			rode += train.loads.size()
+			if train in hands.trains.all and not train.goes:
+				train.goes = true
+			elif is_midway or randf() < 0.25:
+				midway += int(is_midway)
+				var is_on_track := train in hands.trains.all
+				match randi_range(0, 10):
+					0 when is_on_track: hands.trains.take_wagon(train)
+					1 when is_on_track: hands.trains.change_wagon(train)
+					2 when is_on_track: hands.trains.add_wagon(train)
+					3 when is_on_track: hands.trains.change_caboose(train)
+					4 when is_on_track: hands.trains.reverse(train)
+					5 when is_on_track: hands.trains.free_piece(train.track[0].x)
+					6 when is_on_track: hands.trains.call("_throw_off", [train] as Array[Trains.Train])
+					7:
+						var at := _wagon(hands, train, 0)
+						_pull(hands, at, Vector2(randf_range(0, 24), [0.5, 6.5, 12].pick_random()))
+						if randf() < 0.3:
+							hands.throw_away(1)
+						else:
+							hands.up(1, hands.carried[1].at if hands.carried.has(1) else Vector2(4, 9))
+					8:
+						_pull(hands, _wagon(hands, train, randi_range(0, train.wagons)), Vector2(randf_range(0, 24), 9), 2)
+						if hands.held.has(2):
+							hands.up(2, _wagon(hands, train, randi_range(0, train.wagons)))
+						hands.cancel(2)
+					9:
+						train.goes = false
+					10:
+						hands = Saved.from_text(Saved.to_text(hands))
+				for other in hands.trains.loose.duplicate():
+					if randf() < 0.3:
+						_pull(hands, _wagon(hands, other, 0), Vector2(randf_range(4, 20), [0.5, 6.5].pick_random()))
+						hands.up(1, hands.carried[1].at if hands.carried.has(1) else Vector2(4, 9))
+			if _all(hands) != wanted:
+				check.same(_all(hands), wanted, "in play %d at the stations, nobody is lost by turn %d" % [table, turn])
+				break
+	check.yes(midway > 100 and rode > 1000, "and many things happened in the middle of a hop, found %d, %d rode" % [midway, rode])
 
 func _again(hands: Hands) -> Hands:
 	var text := Saved.to_text(hands)

@@ -160,6 +160,15 @@ const RIDER_LEAST := 20.0
 const RIDER_MOST := 40.0
 ## At a platform, one gets off or on after the other.
 const RIDER_NEXT := 0.35
+## On an open wagon, from the door to a seat or back. Nobody begins to get on or off once less than RIDER_LAST is left of the stop, which is
+## enough for the hop, this way and the door.
+const RIDER_WALKS := 0.3
+const RIDER_LAST := 0.95
+## Over the seats between, in cells.
+const WALK_HOP := 0.2
+## The seconds in which a door opens or shuts, and for which it stays open after the last person.
+const DOOR_TIME := 0.25
+const DOOR_STAYS := 0.6
 ## So many cells of a way are tried in each frame.
 const RIDER_CELLS := 3
 ## She plays with a dog for the first time after a time between the first two, and again after one between the others.

@@ -42,6 +42,8 @@ const SITTER := 0.48
 const DOOR := -0.245
 const DOOR_WIDE := 0.16
 const SIDE_WALL := 0.15
+## How far a door turns to the outside.
+const DOOR_ANGLE := deg_to_rad(128)
 
 ## The color of a train on its vents.
 static func shaded(color: Color) -> Color:
@@ -137,14 +139,15 @@ static func _rail_wheel(s: Shapes, x: float, radius: float, motion: int) -> void
 	s._moves(Shapes.ROCK, Shapes.ROCKS_ABOUT)
 
 ## A low wagon with three seats in a row, and a door on each side at the back.
-static func open_wagon(s: Shapes) -> void:
+static func open_wagon(s: Shapes, has_doors := true) -> void:
 	_worn(s, 0, 0.215, 0, 0.74, 0.09, 0.32, RED, 0.02)
 	_bare(s, 0, 0.262, 0, 0.7, 0.034, 0.3)
 	for side in [-1, 1]:
 		_side_wall(s, -0.35, DOOR - DOOR_WIDE / 2, side * SIDE_WALL)
 		_side_wall(s, DOOR + DOOR_WIDE / 2, 0.35, side * SIDE_WALL)
 		_bare(s, DOOR, 0.222, side * 0.178, 0.16, 0.022, 0.03)
-		_door(s, Vector3(DOOR - DOOR_WIDE / 2, 0, side * SIDE_WALL))
+		if has_doors:
+			door(s, hinge(side))
 	for x in [-0.352, 0.352]:
 		_worn(s, x, 0.345, 0, 0.028, 0.15, 0.315, RED, 0.01)
 		_box(s, x, 0.425, 0, 0.036, 0.018, 0.322, CREAM, 0.007)
@@ -156,8 +159,11 @@ static func _side_wall(s: Shapes, from: float, to: float, z: float) -> void:
 	_worn(s, (from + to) / 2, 0.345, z, to - from, 0.13, 0.024, RED, 0.008)
 	_box(s, (from + to) / 2, 0.417, z, to - from, 0.018, 0.034, CREAM, 0.007)
 
+static func hinge(side: int) -> Vector3:
+	return Vector3(DOOR - DOOR_WIDE / 2, 0, side * SIDE_WALL)
+
 ## From its hinge forward.
-static func _door(s: Shapes, hinge: Vector3) -> void:
+static func door(s: Shapes, hinge := Vector3.ZERO) -> void:
 	_box(s, hinge.x + DOOR_WIDE / 2, 0.345, hinge.z, DOOR_WIDE - 0.012, 0.15, 0.024, CREAM, 0.008)
 	_box(s, hinge.x + DOOR_WIDE / 2, 0.345, hinge.z, DOOR_WIDE - 0.05, 0.1, 0.03, SKY, 0.004)
 	for out in [-1, 1]:

@@ -60,8 +60,12 @@ class Train:
 	## The kinds of all its wagons, or empty while they are the usual ones behind this engine.
 	var kinds: Array[int] = []
 	## By place, as Vector2i(wagon, seat) with seat 0 where there is only one, what rides there: its `kind`, whether it `rides` because it got on by itself, and for the picture the seconds
-	## until its hop ends in `jumps` and where that began in `from`.
+	## until its hop ends in `jumps` and where that began in `from`. On an open wagon `walks` has the seconds that are left from the door to the
+	## seat, and for someone who gets off `leaves` has the place on the floor to which that one goes.
 	var loads := {}
+	## The doors of its open wagons that are not shut, by wagon and side, as Vector2i(wagon, 1 or -1) with 1 on its right: how far each is
+	## `open`, from 0 to 1, and for how many seconds more it `stays` so.
+	var doors := {}
 	## The step of the lever at which it goes, or went before it stopped.
 	var pace := 2
 	## Only for a loose train: where its cars stand, and the cells of the track that it stood on.
@@ -193,6 +197,10 @@ func remove(train: Train) -> void:
 	train.ahead.clear()
 	train.stops_for = 0
 	train.served = 0
+	train.doors.clear()
+	for load in train.loads.values():
+		for what in ["jumps", "from", "walks", "leaves"]:
+			load.erase(what)
 	_forget_wait(train)
 	# One that waited for this train goes on, and does not keep it in memory.
 	for other in all:
@@ -343,6 +351,9 @@ func set_down(train: Train, wagons := range(1, train.wagons + 1), places := cars
 	for place in train.loads.keys():
 		if place.x in wagons:
 			lay_near(take_off(train, place).kind, places[place.x])
+	for door in train.doors.keys():
+		if door.x in wagons:
+			train.doors.erase(door)
 
 ## Puts a small thing onto the free floor that is nearest to this place, and returns its id.
 func lay_near(kind: String, at: Transform2D) -> int:
@@ -489,6 +500,8 @@ func advance(delta: float) -> void:
 	for train in all + loose:
 		for load in train.loads.values():
 			load.jumps = maxf(0, load.get("jumps", 0.0) - delta)
+			if load.jumps == 0 and (load.has("walks") or load.has("leaves")):
+				load.walks = move_toward(load.get("walks", 0.0), Feel.RIDER_WALKS if load.has("leaves") else 0.0, delta)
 	for id in layout.moves.keys():
 		layout.moves[id] -= delta
 		if layout.moves[id] <= 0:
@@ -500,6 +513,8 @@ func advance(delta: float) -> void:
 			_move_drawbridge(id)
 	for train in all:
 		_drive(train, delta)
+		if train.speed > 0:
+			train.doors.clear()
 		if not crashes:
 			_claim(train)
 	if crashes:
