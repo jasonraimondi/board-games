@@ -32,6 +32,7 @@ func _init() -> void:
 	_table_before_the_small_toys()
 	_table_before_the_cabooses()
 	_table_before_the_open_wagon()
+	_table_before_the_ten_vehicles()
 	_random_tables()
 	_forget()
 	check.finish(self, "Saving")
@@ -356,6 +357,24 @@ func _table_before_the_open_wagon() -> void:
 	check.same([written.trains[4].has("kinds"), again.trains[4].kinds], [false, ["coal_car", "flat"]], "the wagons of the smoke-stack engine had no names, and have them now")
 	again.trains[4].erase("kinds")
 	check.same(again, written, "and all else is saved as it was")
+
+## Written by the last game with a car, a truck and one kind of boat: those on roads, on water, beside both and on flat wagons, and people
+## on an open wagon.
+func _table_before_the_ten_vehicles() -> void:
+	var text := FileAccess.get_file_as_string("res://tests/table-a3dd48c.json")
+	var hands := _read(text)
+	var kind_of := func(id): return hands.layout.pieces[id].kind
+	check.same([hands.layout.cars.keys().map(kind_of), hands.layout.boats.keys().map(kind_of)], [["car", "truck", "truck"], ["boat", "boat"]], "a table of a3dd48c has a car and two trucks on its road, and two boats on its water")
+	var beside := hands.layout.pieces.keys().filter(func(id): return hands.layout.pieces[id].kind in ["car", "truck", "boat"] and not hands.layout.cars.has(id) and not hands.layout.boats.has(id))
+	check.same(beside.map(func(id): return [kind_of.call(id), hands.layout.pieces[id].cell]), [["car", Vector2i(10, 4)], ["truck", Vector2i(10, 6)], ["boat", Vector2i(12, 5)]], "one of each stands on the floor")
+	check.same(hands.trains.all.map(func(train): return train.loads.values().map(func(load): return load.kind)), [["car", "truck", "boat"], ["girl", "farmer", "boy"]], "and rides, with three people behind it")
+	var written: Dictionary = JSON.parse_string(text)
+	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	for piece in written.pieces + again.pieces:
+		if piece.has("heading"):
+			piece.heading = snappedf(piece.heading, 0.001)
+	again.pieces.sort_custom(func(one, other): return one.id < other.id)
+	check.same(again, written, "and all is saved as it was")
 
 ## Written by the last game without roads, with all its kinds in every turn and way, and toy cars beside its road crossings.
 func _table_before_the_roads() -> void:

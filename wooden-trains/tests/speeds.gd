@@ -780,7 +780,7 @@ func _saved() -> void:
 	for bad in [['"pace":"fast"', '"pace":"stop"'], ['"pace":"fast"', '"pace":"flying"'], ['"pace":"fast"', '"pace":3'], ['"wagons":15', '"wagons":16'], ['"wagons":5', '"wagons":-1'], ['"wagons":5', '"wagons":"many"'], ['"wagons":3', '"wagons":2']]:
 		check.same([text.contains(bad[0]), Saved.from_text(text.replace(bad[0], bad[1]))], [true, null], "%s is on no table" % bad[1])
 	for name in DirAccess.get_files_at("res://tests"):
-		if name.begins_with("table-") and name.ends_with(".json") and name not in ["table-f16b131.json", "table-0a849a4.json", "table-1ec1f6d.json", "table-d18bcc8.json"]:
+		if name.begins_with("table-") and name.ends_with(".json") and name not in ["table-f16b131.json", "table-0a849a4.json", "table-1ec1f6d.json", "table-d18bcc8.json", "table-a3dd48c.json"]:
 			var older := Saved.from_text(FileAccess.get_file_as_string("res://tests/" + name))
 			var trains := older.trains.all + older.trains.loose
 			check.yes(trains.size() > 0 and trains.all(func(train): return train.wagons == 2 and train.pace == 2 and older.trains.cars(train).size() == 3), "the trains of %s have two wagons and the usual step" % name)
