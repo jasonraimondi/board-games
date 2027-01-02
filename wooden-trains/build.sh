@@ -70,6 +70,10 @@ case "$mode" in
         run 'Feeding passed' --headless --script res://tests/feeding.gd
         run 'Visits passed' --headless --script res://tests/visits.gd --quit-after 60000
         run 'Sound passed' --headless --script res://tests/sound.gd
+        run 'Castle passed' --headless --script res://tests/castle.gd
+        run 'Castle meets passed' --headless --script res://tests/castle_meets.gd
+        run 'Night passed' --headless --script res://tests/night.gd --quit-after 60000
+        run 'Settings passed' --headless --script res://tests/settings.gd --quit-after 60000
         run 'Crashes passed' --headless --script res://tests/crashes.gd --quit-after 60000
         run 'Rescue passed' --headless --script res://tests/rescue.gd --quit-after 60000
         run 'Joined passed' --headless --script res://tests/joined.gd --quit-after 60000
@@ -113,6 +117,7 @@ case "$mode" in
         run 'Job pictures saved' --script res://tests/job_pictures.gd -- "$2"
         run 'Rail pictures saved' --script res://tests/rail_pictures.gd -- "$2"
         run 'Rescue pictures saved' --script res://tests/rescue_pictures.gd -- "$2"
+        run 'Castle pictures saved' --script res://tests/castle_pictures.gd -- "$2"
         run 'Engine pictures saved' --script res://tests/engine_pictures.gd -- "$2"
         ;;
     apk)

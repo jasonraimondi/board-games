@@ -322,16 +322,16 @@ func _rests() -> void:
 	_wait(500)
 	check.same(_rolls(), true, "and the table after it is not")
 
-func _title() -> Array:
-	return board.contexts.back().customButtons.filter(func(button): return button.id == "sound").map(func(button): return button.title)
+func _is_on() -> bool:
+	return main._settings().sound
 
 func _press_sound() -> void:
-	board.pause_result_received.emit("CUSTOM_ACTION", "sound", [])
+	Fixture.tap_setting(main, "sound")
 
 func _on_or_off() -> void:
 	_open()
 	_wait(1000)
-	check.same(_title(), ["Turn sound off"], "Board's menu offers to turn the sound off")
+	check.same(_is_on(), true, "at first there is sound")
 	_tap(main.hands.trains.all[0])
 	_wait(500)
 	var table := Saved.to_text(main.hands)
@@ -339,14 +339,14 @@ func _on_or_off() -> void:
 	check.same(_rolls(), false, "which ends the rolling at once")
 	check.same(Saved.to_text(main.hands), table, "and is no part of the table")
 	_tap(main.hands.trains.all[1])
-	check.same([_hear(1000), _rolls(), _title()], [[], false, ["Turn sound on"]], "nothing is heard, and the menu offers the way back")
+	check.same([_hear(1000), _rolls(), _is_on()], [[], false, false], "nothing is heard, and the page shows it")
 	_restart()
 	_wait(500)
 	_tap(main.hands.trains.all[0])
-	check.same([_hear(1000), _rolls(), _title()], [[], false, ["Turn sound on"]], "it is still off after a restart")
+	check.same([_hear(1000), _rolls(), _is_on()], [[], false, false], "it is still off after a restart")
 	_press_sound()
 	_wait(500)
-	check.same([_rolls(), _title()], [true, ["Turn sound off"]], "on again, the train is heard")
+	check.same([_rolls(), _is_on()], [true, true], "on again, the train is heard")
 	_restart()
 	_wait(500)
 	_tap(main.hands.trains.all[0])

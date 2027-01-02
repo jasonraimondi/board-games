@@ -142,9 +142,7 @@ func _menu_waits_for_the_services() -> void:
 	check.same([main._button_at(EXIT), main.EXIT in main._covers()], ["", false], "it goes away once the menu is ready")
 	check.same(board.contexts, [{"gameName": "Wooden Trains", "offerSaveOption": false, "customButtons": [
 		{"id": "tables", "title": "Saved tables", "icon": "square"}, {"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
-		{"id": "crashes", "title": "Turn crashes on", "icon": "square"},
-		{"id": "sound", "title": "Turn sound off", "icon": "square"},
-		{"id": "sizes", "title": "Toys: in scale", "icon": "square"},
+		{"id": "settings", "title": "Settings", "icon": "square"},
 		{"id": "speed", "title": "Speed test", "icon": "square"}]}], "Board's settings button has a menu, once")
 
 func _the_camera() -> void:
@@ -785,9 +783,11 @@ func _speed() -> void:
 	check.yes(range(boats.size()).filter(func(i): return boats[i].at.distance_to(from[i]) > 0.5).size() >= 5, "the boats sail")
 	check.yes(not main.view._cabinet.visible, "no controls are drawn there")
 	_wait(12000)
-	check.same([main.speed.row, main.view._cabinet.visible, main.view._cabinet._pulled.filter(func(drawer): return drawer.visible).size()], [8, true, 4], "the last row draws the controls with four open drawers")
+	check.same([main.speed.row, main.view._cabinet.visible, main.view._cabinet._pulled.filter(func(drawer): return drawer.visible).size()], [8, true, 4], "the next row draws the controls with four open drawers")
 	_wait(13500)
-	check.same(main.speed.results.keys(), [0, 1, 2, 3, 4, 5, 6, 7, 8], "it measures every row by itself")
+	check.same([main.speed.row, main.view.night.level, main.view._cabinet.visible], [9, 1.0, false], "the last row is at night")
+	_wait(13500)
+	check.same(main.speed.results.keys(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "it measures every row by itself")
 	check.yes(main.speed.results.values().all(func(result): return result.median == 16.0 and result.count >= 740), "for twelve seconds each")
 	check.same(Speed.summary(PackedFloat32Array(range(1, 201))), {"median": 101.0, "slow": 199.0, "count": 200}, "the median and the 99% of 200 frames")
 	_tap(Vector2(700, 370))

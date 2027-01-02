@@ -66,11 +66,11 @@ func _touch(phase: int, at: Vector2) -> void:
 	board.report([[50, phase, at.x, at.y]])
 	_wait(FRAME)
 
-func _tap_in_menu() -> void:
-	board.pause_result_received.emit("CUSTOM_ACTION", "sizes", [])
+func _tap_card() -> void:
+	Fixture.tap_setting(main, "sizes")
 
 func _title() -> String:
-	return board.contexts.back().customButtons.filter(func(button): return button.id == "sizes")[0].title
+	return "Toys: " + main._settings().sizes
 
 func _length(kind: String, poses: Array) -> float:
 	var bounds := Shapes.piece(kind).get_aabb().size
@@ -105,16 +105,16 @@ func _full_table() -> void:
 		_touch(2, at + Vector2(0, 150))
 		check.same(main.hands.held.size(), 1, "a finger holds a bush")
 		var before := _saved()
-		_tap_in_menu()
+		_tap_card()
 		check.same([main.hands.held.size(), _saved()], [0, before], "a change of the size leaves every toy, train and car where it is, and the bush goes back")
 		_wait(FRAME)
 		_touch(3, at + Vector2(0, 150))
 		check.same([layout.pieces.size(), layout.walkers.size(), layout.cars.size()], [124, 23, 5], "and none is lost once the finger lifts")
 	_wait(FRAME)
-	_tap_in_menu()
+	_tap_card()
 	_wait(FRAME)
 	check.yes(absf(_length("house", main.view._lying_shown.house) - 1.76) < 0.006, "a table on which nothing else changes is drawn anew too")
-	check.same(titles, ["Toys: in scale", "Toys: smaller", "Toys: big", "Toys: in scale"], "each tap in Board's menu goes on to the next size")
+	check.same(titles, ["Toys: in scale", "Toys: smaller", "Toys: big", "Toys: in scale"], "each tap on the card goes on to the next size")
 
 func _touch_in_each() -> void:
 	_open()
@@ -133,7 +133,7 @@ func _touch_in_each() -> void:
 			check.same([layout.piece_at(Vector2(6.9, 5.5)), layout.piece_at(Vector2(10.05, 5.5))], [on_road, on_floor], "%s: a finger beside a %s takes it, on a road and on the floor" % [_title(), kind])
 			main.hands.clear()
 			layout = main.hands.layout
-		_tap_in_menu()
+		_tap_card()
 		_wait(FRAME)
 	check.same(behind, {"Toys: in scale": true, "Toys: smaller": true, "Toys: big": false}, "the track right behind a horse is free for a finger, unless the horse is so big that it hides it")
 
@@ -189,7 +189,7 @@ func _erase_in_each() -> void:
 			_wait(Feel.ERASE_TIME)
 			_touch(3, Vector2(900, 200))
 			check.same(main.hands.layout.pieces.keys(), [street], "%s: an eraser right beside a %s on a road takes it, and not the road" % [_title(), kind])
-		_tap_in_menu()
+		_tap_card()
 		_wait(Feel.AFTER_MENU + FRAME)
 
 func _change_while_erasing() -> void:
@@ -200,7 +200,7 @@ func _change_while_erasing() -> void:
 		_take_eraser(_seen(Vector2(7.5, 5.5)))
 		_wait(150)
 		check.same(main.hands.fading.keys(), [id], "the cow is about to go")
-		_tap_in_menu()
+		_tap_card()
 		_touch(2, _seen(Vector2(7.5, 5.5)))
 		_wait(1000)
 		check.same([main.hands.layout.pieces.keys(), main.hands.fading, main.eraser.is_out(), main.eraser.is_in_hand(0)], [[id], {}, false, false], "%s: after a change of the size it stays, without a frame, and the eraser is back" % _title())
@@ -232,7 +232,7 @@ func _beside_a_switch() -> void:
 		check.same([layout.pieces[switch].get("alternates", false), layout.walkers[duck].heading], [true, heading], "%s: a tap on the button is for the switch" % _title())
 		_tap(_seen(Vector2(free) + Vector2(0.5, 0.5)))
 		check.same([layout.pieces[switch].get("alternates", false), layout.walkers[duck].heading != heading], [true, true], "%s: and one on the duck is for the duck" % _title())
-		_tap_in_menu()
+		_tap_card()
 		_wait(Feel.AFTER_MENU + FRAME)
 		check.same(main.alternating.shown.get(switch), button, "a change of the size leaves the button where it is")
 
@@ -240,7 +240,7 @@ func _hidden_controls() -> void:
 	for i in 3:
 		_open()
 		for k in i:
-			_tap_in_menu()
+			_tap_card()
 			_wait(Feel.AFTER_MENU + FRAME)
 		var title := _title()
 		var layout: RefCounted = main.hands.layout
@@ -264,7 +264,7 @@ func _hidden_controls() -> void:
 		check.same(main.view._outline.cow.multimesh.visible_instance_count, 1, "%s: a frame shows where it lands above a hidden drawer" % title)
 		_touch(3, goal)
 		check.same([main.hands.held, layout.walkers.size(), main.follow.hides], [{}, 1, true], "%s: and there it lands" % title)
-		_tap_in_menu()
+		_tap_card()
 		_wait(Feel.AFTER_MENU + FRAME)
 		check.yes(_title() != title and absf(_length("cow", main.view._walkers_shown.cow) - LENGTHS[_title()][0]) < 0.006, "%s: the size also changes while the controls are hidden" % _title())
 		if i < 2:
@@ -274,9 +274,9 @@ func _hidden_controls() -> void:
 func _restart() -> void:
 	_open()
 	check.same(_title(), "Toys: in scale", "a Board without the setting has toys in scale")
-	board.pause_result_received.emit("CUSTOM_ACTION", "crashes", [])
+	Fixture.tap_setting(main, "crashes")
 	for wanted in ["Toys: smaller", "Toys: big"]:
-		_tap_in_menu()
+		_tap_card()
 		main.free()
 		Sizes.shown = Sizes.USUAL
 		_open()
@@ -293,6 +293,6 @@ func _odd_files() -> void:
 		Sizes.shown = "big"
 		_open()
 		check.same([_title(), main.sound.is_on], ["Toys: in scale", false], "an unknown size %s in the file is the usual one, and the rest of the file counts" % [value])
-	_tap_in_menu()
+	_tap_card()
 	_wait(FRAME)
 	check.same(_title(), "Toys: smaller", "and a tap goes on from there")

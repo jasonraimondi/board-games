@@ -127,6 +127,7 @@ The code is in `bins.gd`.
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the drawer, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains stop at the station, as [below](#stations-and-what-rides).
 - **Crane, engine shed and train wash:** straight track of three cells each, with [work for the trains](#crane-engine-shed-and-train-wash).
+- **Castle on a mountain:** one piece of five by five cells, with [a track once round it](#the-castle).
 - **End stop:** a train stops at its beam and goes back.
 - **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
@@ -160,7 +161,7 @@ A train of up to two wagons that is dropped on the turntable stands in the middl
 
 **The toys are in scale with each other:** a wagon is longer than a car or a truck, a car longer than a cow, and a cow longer than a sheep, and people are lower than the doors of the barn. Beside the train, 8 m of nature are one wagon. Trees, houses and the barn are true to that, and the small toys are larger than true, because a duck would be 2 mm long on Board and less from further away. A drawer shows each toy as large as it can.
 
-**Other sizes:** touch Board's settings button at the top right. "Toys: in scale" names the size, and a tap on it goes on to the next, for the whole table at once. "Toys: smaller" makes the animals, people and houses smaller still, and "Toys: big" makes animals and people almost as large as a wagon, and what drives on a road larger beside it than on it. Board remembers it in `user://settings.cfg`, not with the table.
+**Other sizes:** tap the duck on the [page of the settings](#settings). Each tap goes on to the next size, for the whole table at once. "Toys: smaller" makes the animals, people and houses smaller still, and "Toys: big" makes animals and people almost as large as a wagon, and what drives on a road larger beside it than on it. It is kept with the settings, not with the table.
 
 The sizes are in `sizes.gd`, and only what is seen and touched has them. Each toy takes the same cells, walking room and place in the traffic as a large one would, so an animal stays a little further from track and cars than it looks. On bare floor or a road, a finger near a small toy takes it too.
 
@@ -230,7 +231,7 @@ Everywhere else, and at switches that do not alternate, two trains that meet bot
 
 A train never drives into itself. One that is too long for its loop stops before its own end, also with crashes on, and goes back like before another train.
 
-**Crashes on or off:** touch Board's settings button at the top right, then "Turn crashes on" or "Turn crashes off". Board remembers it in `user://settings.cfg`, with the sound.
+**Crashes on or off:** tap the two engines on the [page of the settings](#settings).
 
 With crashes on, no train waits for another, except in the line behind a train that is at a station or a crane, in a shed or in a wash. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
 
@@ -281,6 +282,29 @@ In a file, a train has `loads` if something rides on it, each with its `seat` un
 
 `cranes.gd` has the work of the cranes, `hands.gd` the finger on a hook, `trains.gd` the stops and the slow drive, `rails.gd` the meshes, `rails_view.gd` what moves on them, and the numbers are in `feel.gd`. A table is saved with the three pieces and nothing else about them: a thing on a hook is in the file as the load of its wagon. A game from before refuses such a table.
 
+## The castle
+
+The castle is the last toy in the yellow drawer. Its track comes in on the floor, climbs once round the mountain, goes over its own way in on a bridge, and leaves on the floor in the same line. It goes into straight track, and its bridge is always on the side where the train goes out.
+
+- **One train at a time.** With crashes off, a train that wants in waits before the castle until the other is off it, from whichever end. With crashes on, two trains can meet on the climb and tumble off. All their cars land on the floor beside the mountain.
+- **A finger takes what it sees.** A car on the climb takes its train, and a tower, a wall or the slope takes the castle. A train that is hidden behind the mountain cannot be touched through it.
+- **A castle that someone lifts** or erases throws its trains off, and one that is put over a wreck makes the wreck jump aside.
+- On the way in, a train goes below the bridge and is hidden for a moment there, as in a tunnel.
+
+`climb.gd` has the way of the track, its height and what a finger hits. `castle.gd` has the mesh. A game from before refuses a table with a castle.
+
+## Night
+
+Play begins in the morning. After 8 minutes it gets dark within 40 seconds, after 4 more minutes it gets light again, and so on. The [page of the settings](#settings) turns the night off, and on again with a dusk right away. A start, also after a crash of the app, is always a morning.
+
+- Windows and lamps shine, each engine has a headlight with a beam, also the one of the rescue train, and hearts stay red. A faint light goes with the shepherd, who is black and could not be found on the dark floor.
+- Racks, drawers, shelf and bins stay as bright as by day. A toy in a hand carries light with it and its windows shine, and so does a finger on the table.
+- Night is only a picture: trains, animals and people do the same as by day. The time of day stands still while a page or the speed test is open. Pictures of saved tables are always by day.
+
+No lamp is a real light. One sheet lies between the table and the controls and darkens the finished picture of the day. A small picture of 480×270 says how bright each place is, and lamps and beams are painted into that, so more lamps cost hardly more. What is made of glass is drawn once more over the sheet. By day nothing of this is drawn. Only the first frame after a start draws it once, too pale to see, because the first time takes long and that frame is long anyway.
+
+`night.gd` has the times and the sheet, and `LAMPS` in `view.gd` where each kind of piece shines. A new piece with windows needs only an entry there: `Shapes.glow()` finds glass and lamps by their paint, one toy in each frame of the first dusk.
+
 ## Engines and wagons
 
 **To choose an engine**, open the blue drawer and drag the train out that you want. Each engine there has the color with which it will come. Once every color is on the table, all are pale and no more come out.
@@ -324,7 +348,7 @@ Every train on the track has a button in its color on the shelf. A tap on it sel
 
 A very long train goes round a ring that is at least 15.3 cells long. Turntables and drawbridges in its way move only once its last wagon is off them, so in a ring that is not much longer than the train they never do. At slow, it takes 15 seconds to go over a level crossing, so some of the cars that wait there turn round.
 
-The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap on the horn cuts off the horn that still sounds and begins it again, for all trains, and so does the bell. So many taps never get louder. With the sound turned off in Board's menu they are silent. The pitches are in `feel.gd`.
+The horn and the bell sound at once when a finger comes down. Each train has its own pitch, one step of a scale higher than the one before it, from red to gray over one octave. A new tap on the horn cuts off the horn that still sounds and begins it again, for all trains, and so does the bell. So many taps never get louder. With the sound turned off they are silent. The pitches are in `feel.gd`.
 
 **The screen stops following** when fingers slide the floor, when someone draws or erases, and with the button that shows all track. The menu stays, and the button of the train at its left end brings the camera back. While the screen follows, that button deselects the train. The menu also goes when the train loses its track or is taken off it. The frame on the button shows that the screen follows. The code is in `follow.gd`.
 
@@ -346,6 +370,21 @@ While the page is open, all trains, people and boats stand still, and the sound 
 **Files.** `user://table.json` is the table on the floor, and `"place"` in it says which place it has. The places are `user://tables/1.json` to `9.json`, each with a `.jpg`, and the last one thrown away is `thrown.json`. There is no list: a place is taken if its `.json` is there. `"saved"` in a file of a place is the day, as `2027-01-31`; the floor's own file has none. A file without it, or with one that is no day, opens all the same and shows no day. So does a table from before there were places. A table that cannot be read, or is from a newer game, stays where it is and can be thrown away.
 
 No table is lost if the app is killed or the disk is full. Each file is written beside the old one, read back and only then put in its place, and the file of the floor always changes last. `saved.gd` has all of this, `tables.gd` is the page, and `view.gd` takes the pictures.
+
+## Settings
+
+Touch Board's settings button at the top right, then "Settings". A page with four large cards covers the table. Each has a picture and words for both long sides, and a tap changes it at once.
+
+| Card | What it is at first | Other |
+|---|---|---|
+| Moon | Night comes | Always day |
+| Two engines | Trains wait | Trains crash |
+| Loudspeaker | Sound | Quiet |
+| Three ducks | Toys: in scale | Toys: smaller, Toys: big |
+
+A cross at each end closes the page. While it is open, all stands still, also the time of day. Several people can tap different cards at once, and a finger that slides off its card changes nothing.
+
+Board remembers all four in `user://settings.cfg`, apart from the table. A value there that makes no sense counts as the one at first. `settings_page.gd` draws the page, and `main.gd` does what a card says.
 
 ## The wooden look
 
@@ -377,7 +416,7 @@ The game takes the left speaker to be on the left for someone who sees Board's s
 
 Many pieces laid at once are one click, and clicks that follow each other fast are softer. The numbers for that are in `feel.gd`.
 
-**On or off:** touch Board's settings button at the top right, then "Turn sound off" or "Turn sound on". Board remembers it in `user://settings.cfg`, apart from the table.
+**On or off:** tap the loudspeaker on the [page of the settings](#settings).
 
 **Under Board's menu** the sound rests. Board tells a game when the menu closes, but not when it opens. So the sound stops when a finger touches the settings button, and comes back when the menu closes or at the next touch on the table. The speed test is silent too.
 
@@ -385,7 +424,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, one of each vehicle from the fire engine to the tractor, and a field with an open gate, with all their small motions. The farmer there feeds the animals near him. One of the trains has people on all seats of two open wagons. Since these vehicles, the other four boats and the field came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats, two of each kind, below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, one of each vehicle from the fire engine to the tractor, and a field with an open gate, with all their small motions. The farmer there feeds the animals near him. One of the trains has people on all seats of two open wagons. Since these vehicles, the other four boats and the field came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats, two of each kind, below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The next one draws the first table with the controls and four open drawers above it; the other rows draw no controls. The last one is the first table at night.
 
 ## Build on this Mac
 

@@ -177,6 +177,8 @@ func _pick_up(finger: int, id: int, at: Vector2) -> void:
 		var to_middle := Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn) - at
 		grip = to_middle.project(Vector2.RIGHT.rotated(piece.turn * PI / 2))
 		aside = to_middle - grip
+	elif piece.kind == "castle":
+		grip = Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn) - at
 	held[finger] = {"at": at, "from": at, "id": id, "piece": piece, "grip": grip, "aside": aside, "known": {}}
 
 ## Whether there is only one of this kind, and she is on the table, on a train or in a hand.

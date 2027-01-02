@@ -297,7 +297,7 @@ func _rides() -> void:
 				var jumps := 0
 				var been := {}
 				# A train stands at a station for a while, sleeps in a shed and is slow in a wash.
-				for i in {"station": 720, "shed": 1380, "wash": 720}.get(kind, 420):
+				for i in {"castle": 1200, "station": 720, "shed": 1380, "wash": 720}.get(kind, 420):
 					hands.trains.advance(STEP)
 					var at := hands.trains.cars(train)[1].origin
 					jumps += int(at.distance_to(last) > 2 * STEP + 0.001)

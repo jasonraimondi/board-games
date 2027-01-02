@@ -18,7 +18,7 @@ static var TOOLS := {
 }
 ## `front` is the toy on the front of a drawer. The toys fill its columns from above.
 static var DRAWERS := [
-	{"paint": Color("d29c33"), "front": "switch_left", "toys": ["tight_curve", "wide_curve", "short_left", "short_right", "switch_left", "switch_right", "switch_y", "switch_three", "cross", "wash"]},
+	{"paint": Color("d29c33"), "front": "switch_left", "toys": ["tight_curve", "wide_curve", "short_left", "short_right", "switch_left", "switch_right", "switch_y", "switch_three", "cross", "wash", "castle"]},
 	{"paint": Color("bd4437"), "front": "tunnel", "toys": ["bridge", "long_bridge", "drawbridge", "station", "crane", "shed", "turntable", "tunnel", "road", "end_stop"]},
 	{"paint": Color("558d48"), "front": "tree", "toys": ["tree", "round_tree", "bush", "house", "barn", "windmill", "pond", "gate"]},
 	{"paint": Color("d08598"), "front": "cow", "toys": ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]},

@@ -130,6 +130,8 @@ var crashes := false
 ## Changes with every crash.
 var crashes_version := 0
 var _times_given := 0
+## The version of the layout for which no loose train is inside a castle that someone put over it.
+var _cleared_for := -1
 ## The one that the rescue train has just put back. It stands still until the track around it is open again.
 var held: Train = null
 ## Whether a crane wants this wagon of a train below its hook.
@@ -155,7 +157,7 @@ func landing(at: Vector2, like := Train.new()) -> Train:
 	var best := Vector2i.ZERO
 	var along := 0.0
 	var covered := layout.raised_at(at)
-	for id in [covered] if covered and Kinds.DECKS.has(layout.pieces[covered].kind) else _pieces_near(at):
+	for id in [covered] if covered and layout.pieces[covered].kind in Kinds.CLIMBS else _pieces_near(at):
 		var kind: String = layout.pieces[id].kind
 		for path in Kinds.paths[kind].size():
 			if layout.is_closed(Vector2i(id, path + 1)):
@@ -461,7 +463,8 @@ func loaded_at(at: Vector2, train: Train) -> Vector2i:
 ## falls from a bridge onto another one goes back into its drawer.
 func free_piece(id: int) -> void:
 	for train in _trains_on(id):
-		if train.track.any(func(entry): return layout.has_loose_train(entry.x)):
+		# Nothing would hold up those who stand on the mountain.
+		if layout.pieces[id].kind == "castle" or train.track.any(func(entry): return layout.has_loose_train(entry.x)):
 			_throw_off([train])
 			continue
 		train.stands = cars(train)
@@ -491,6 +494,7 @@ func train_at(at: Vector2) -> Train:
 	var found: Train = null
 	var floor := at - Layout.lean * Shapes.CAR_MIDDLE
 	var deck := Vector2i((floor + Layout.lean * (Kinds.BRIDGE_HEIGHT + Kinds.TRACK_HEIGHT)).floor())
+	var castle := layout.castle_over(floor)
 	var is_on_deck := layout.is_bridged(deck) and layout.raised_at(floor) == layout.owner_of(deck)
 	for train in all + loose:
 		var cars := cars(train)
@@ -498,7 +502,7 @@ func train_at(at: Vector2) -> Train:
 		for i in cars.size():
 			var up := (ups[i].x + ups[i].y) / 2
 			var distance := (at + Layout.lean * up).distance_to(cars[i].origin)
-			if distance <= nearest and (up > 0 or not is_on_deck):
+			if distance <= nearest and (up > 0 or not is_on_deck) and up > castle - Shapes.CAR_MIDDLE - Kinds.TRACK_HEIGHT:
 				nearest = distance
 				found = train
 	return found
@@ -506,7 +510,7 @@ func train_at(at: Vector2) -> Train:
 ## How high the track lies below the front and the back axle of each car.
 func heights(train: Train) -> Array[Vector2]:
 	var found: Array[Vector2] = []
-	var is_flat := train.decks.is_empty() and not train.track.any(func(entry): return layout.pieces.has(entry.x) and Kinds.DECKS.has(layout.pieces[entry.x].kind))
+	var is_flat := train.decks.is_empty() and not train.track.any(func(entry): return layout.pieces.has(entry.x) and layout.pieces[entry.x].kind in Kinds.CLIMBS)
 	var axles := [] if is_flat or train.stands else _axles(train)
 	for i in train.wagons + 1:
 		if is_flat:
@@ -549,6 +553,9 @@ func cars(train: Train) -> Array[Transform2D]:
 	return found
 
 func advance(delta: float) -> void:
+	if _cleared_for != layout.version:
+		_cleared_for = layout.version
+		_throw_off(loose.filter(_is_in_mountain))
 	for train in loose:
 		train.tumbles = maxf(0, train.tumbles - delta)
 	for train in all + loose:
@@ -613,6 +620,11 @@ func _move_drawbridge(id: int) -> void:
 func _start_move(id: int) -> void:
 	layout.wishes.erase(id)
 	layout.start_move(id)
+
+func _is_in_mountain(train: Train) -> bool:
+	return train.cells.keys().any(func(cell):
+		var id := layout.owner_of(cell)
+		return layout.pieces.has(id) and layout.pieces[id].kind == "castle")
 
 func _touching() -> Array[Train]:
 	var found: Array[Train] = []
