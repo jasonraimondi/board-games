@@ -283,6 +283,8 @@ func _touches() -> void:
 	_draws_from_a_bar()
 	_hand_or_players()
 	_floor_moves_below()
+	_rests_on_bars()
+	_rests_while_the_floor_follows()
 
 ## Board can report that a finger lifts before the game has drawn a frame with it.
 func _fast() -> void:
@@ -349,3 +351,77 @@ func _floor_moves_below() -> void:
 	found.append_array(_frame([[3, 3, bar.x, bar.y]]))
 	_frame([[1, 3, hand[0].x + 180, hand[0].y], [2, 3, hand[1].x + 180, hand[1].y]])
 	check.same([found, main.view.camera.middle.distance_to(start) > 1.5], [[7], true], "a finger that rests on a bar while the floor moves below it rings no other one")
+
+func _chimes() -> Array:
+	return main.hands.layout.pieces.values().filter(func(piece): return piece.kind == "chimes").map(func(piece): return piece.cell)
+
+func _held() -> Array:
+	return main.hands.held.values().map(func(it): return it.piece.kind)
+
+## A finger comes down and goes this way on the screen, in pixels in a second. All that rings until it lifts, and what it held then.
+func _slowly(from: Vector2, speed: Vector2, seconds: float) -> Array:
+	var found := _frame([[1, 1, from.x, from.y]])
+	var at := from
+	for i in roundi(seconds * 1000 / FRAME):
+		at += speed * FRAME / 1000.0
+		found.append_array(_frame([[1, 2, at.x, at.y]]))
+	var held := _held()
+	_frame([[1, 3, at.x, at.y]])
+	return [found, held]
+
+## Rests and then goes four cells across the bars. What the finger holds after the rest, and after that way.
+func _pulls_out(from: Vector2) -> Array:
+	_frame([[1, 1, from.x, from.y]])
+	_wait(1000)
+	var rested := _held()
+	for i in range(1, 11):
+		_frame([[1, 2, from.x, from.y - i * 35]])
+	var pulled := _held()
+	_frame([[1, 3, from.x, from.y - 350]])
+	return [rested, pulled]
+
+func _put_back() -> void:
+	var layout: RefCounted = main.hands.layout
+	for id in layout.pieces.keys():
+		if layout.pieces[id].kind == "chimes":
+			layout.take(id)
+	layout.put("chimes", Vector2i(5, 5), 0)
+	_wait(500)
+
+## The piece lies in a line.
+func _rests_on_bars() -> void:
+	main.view.camera.look_at_floor(Vector2(6, 5), 104)
+	_put_back()
+	var trains: RefCounted = main.hands.trains
+	var train: Trains.Train = trains.landing(Vector2(5.6, 5.5), Trains.Train.new())
+	trains.add(train)
+	_wait(100)
+	check.same(_slowly(_seen(Vector2(7.4375, 5.5)), Vector2.ZERO, 1), [[6], []], "a finger that stays on a bar plays it and lifts nothing")
+	check.same([_chimes(), trains.all, trains.loose], [[Vector2i(5, 5)], [train], []], "and a train on the piece stays on the track")
+	trains.remove(train)
+	for speed in [20, 30, 40]:
+		check.same(_slowly(_seen(Vector2(5.1875, 5.5)), Vector2(speed, 0), 117.0 / speed), [[0, 1, 2, 3], []], "a stroke of %d pixels a second only plays" % speed)
+		check.same(_slowly(_seen(Vector2(7.8125, 5.5)), Vector2(-speed, 0), 117.0 / speed), [[7, 6, 5, 4], []], "also back")
+	check.same(_chimes(), [Vector2i(5, 5)], "and the piece lies where it was")
+	check.same([_pulls_out(_seen(Vector2(6.5, 5.5))), _chimes()], [[[], ["chimes"]], [Vector2i(5, 1)]], "a rest and then a way across the bars takes the piece out of the line")
+	_put_back()
+	main.drawers.picked = "track"
+	check.same(_slowly(_seen(Vector2(5.1875, 5.5)), Vector2(30, 0), 3.9), [[0, 1, 2, 3], []], "with the track piece picked, a slow stroke plays too")
+	check.same([_pulls_out(_seen(Vector2(6.5, 5.5))), _chimes()], [[[], ["chimes"]], [Vector2i(5, 1)]], "and a rest and a way across takes it out")
+	main.drawers.picked = ""
+	_put_back()
+
+func _rests_while_the_floor_follows() -> void:
+	var trains: RefCounted = main.hands.trains
+	for x in range(-4, 24):
+		main.hands.layout.put("straight", Vector2i(x, 8), 0)
+	var train: Trains.Train = trains.landing(Vector2(0, 8.5), Trains.Train.new())
+	train.set_step(1)
+	trains.add(train)
+	main.follow.selected = train
+	main.follow.start(train, trains, main.view.camera)
+	_wait(2000)
+	var start: Vector2 = main.view.camera.middle
+	check.same(_slowly(_seen(Vector2(5.1875, 5.5)), Vector2(30, 0), 1.3)[1], [], "a slow stroke lifts nothing while the floor follows a train")
+	check.same([_pulls_out(_seen(Vector2(5.5625, 5.5))), _chimes().size()], [[[], ["chimes"]], 1], "but a rest and then a way across does")
+	check.same([main.follow.train, main.view.camera.middle.x > start.x + 2], [train, true], "and the floor followed all the time")

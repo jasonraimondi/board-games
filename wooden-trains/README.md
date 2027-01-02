@@ -38,7 +38,7 @@ A tap on the piece of track in either rack picks it, and the next tap puts it aw
 | drags on bare floor | draws track | slides the floor, if no other finger is on the floor or in a drawer |
 | drags something loose: a train, an animal, a person, scenery, or a piece that is joined to nothing | moves a train at once, and the rest after a hold | moves it at once |
 | drags joined track | draws on from an end of the line | does nothing |
-| rests on joined track | lifts the piece | lifts the piece |
+| rests on joined track | lifts the piece, a [musical track](#musical-track) only when it is then pulled across the bars | the same |
 | taps | starts a train, sets a switch, moves a turntable or a drawbridge, turns any other loose piece | the same |
 
 Two fingers slide and zoom the floor in both cases. A line that someone draws goes on until the finger lifts, also when another person puts the piece away or opens a drawer. Only the next finger draws nothing. What a finger does is in `main.gd` and `hands.gd`.
@@ -290,6 +290,7 @@ Its eight bars are a scale of five tones that rises from the red bar to the pink
 
 - **A train plays each bar that the middle of a car comes over**, the engine at full level and each wagon half as loud. From the red end the scale goes up, and from the pink end it goes down, so a turned piece plays the other way round. A faster train plays faster. A train that stands, or that a finger puts onto the bars, rings nothing. The rescue train plays too.
 - **A finger rings the bar that it comes down on, and each bar that it strokes over**, however fast. It does not play while it holds a toy, draws, erases or moves the floor. Two fingers that both come down on musical track play, and do not slide or zoom the floor as they do elsewhere.
+- **A piece in a line** stays there while a finger rests on a bar or strokes slowly along the bars, and so does a train on it. To take it out, rest on it and pull across the bars.
 - **A piece that is joined to nothing** can be played and taken: a stroke along the bars plays, a stroke across them takes the piece, and so does any way after a short rest. A tap rings the bar and turns the piece.
 
 `chimes.gd` decides which bar rings, `rails.gd` has the meshes, `rails_view.gd` the bars that dip and the notes that rise, and `sound.gd` plays the one file `bar.wav` at eight pitches. A table is saved with the piece and nothing else about it. A game from before refuses such a table.

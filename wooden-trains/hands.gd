@@ -74,7 +74,7 @@ var _touched := {}
 var _touched_at := {}
 ## By finger on the hook of a crane: the `crane`, where the finger went down in `from`, and whether it leads the hook by now.
 var _hooks := {}
-## The fingers that went down without a tool, and the tools of the others.
+## By finger that went down without a tool, whether it has rested on a musical track in a line, and the tools of the others.
 var _movers := {}
 var _tools := {}
 
@@ -96,16 +96,21 @@ func down(finger: int, at: Vector2, raised := at, draws := true, tool := "track"
 			_tools[finger] = tool
 			_begin(finger, at)
 		else:
-			_movers[finger] = true
+			_movers[finger] = false
 
-## The finger has rested since it went down. If it still is on the same piece, it lifts it.
+## The finger has rested since it went down. If it still is on the same piece, it lifts it. A musical track in a line only comes out once the
+## finger goes across its bars, because whoever plays also rests on a bar and strokes slowly.
 func hold(finger: int, at: Vector2) -> void:
 	var id: int = _touched.get(finger, 0)
 	_touched.erase(finger)
 	if not _may_lift(id) or layout.piece_at(at) != id or strokes.has(finger) and strokes[finger].is_drawing:
 		return
 	strokes.erase(finger)
-	_pick_up(finger, id, at)
+	if layout.pieces[id].kind == "chimes" and layout.is_joined(id):
+		_touched[finger] = id
+		_movers[finger] = true
+	else:
+		_pick_up(finger, id, at)
 
 ## The pieces that wait for what a finger or an eraser does with them, so that nobody has to catch a car.
 func waiting() -> Array:
@@ -339,7 +344,7 @@ func move(finger: int, at: Vector2) -> void:
 			# This finger plays from now on. It does not take the toy.
 			_touched.erase(finger)
 			_movers.erase(finger)
-		elif _may_lift(id) and not layout.is_joined(id):
+		elif _may_lift(id) and (not layout.is_joined(id) or _movers[finger] and layout.piece_at(_touched_at[finger]) == id):
 			_touched.erase(finger)
 			_pick_up(finger, id, _touched_at[finger])
 			held[finger].at = at
