@@ -36,7 +36,7 @@ const PICTURE := 4
 ## Pixels of the picture of a saved table. It is cut off below the part of the screen in which a whole layout is shown, so nothing is missing.
 const SMALL := Vector2i(480, 270)
 const SMALL_HEIGHT := 236
-static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "crane", "shed", "wash", "tree", "house"] + Scenery.ALL.keys()
+static var RAISED := ["castle", "bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "crane", "shed", "wash", "tree", "house"] + Scenery.ALL.keys()
 ## Of these only the part that stands still is drawn as a piece of the table.
 const MOVING_PARTS := ["windmill", "crane", "wash"]
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
@@ -61,8 +61,8 @@ const WAGONS_APART := 0.6
 ## How far a toy that walks leans with each step, and how high it hops.
 const SWING := 0.1
 const SWING_HOP := 0.05
-## In cells. So much nearer to the eye than the floor, nothing on it sticks out through a bin. The crane, the tallest toy, needs 2.46.
-const BINS_NEARER := 2.5
+## In cells from the eye: right behind the racks, so that no tower of the castle sticks out through a bin.
+const BINS_FROM_EYE := Cabinet.DISTANCE + 0.01
 ## A piece in the hand is drawn this much larger, and so is its shadow.
 const LIFTED_SIZE := 1.12
 ## The erasers slant toward the middle of the table. In a hand they are smaller, so that a piece is seen on both sides of them.
@@ -406,7 +406,7 @@ func _follow_camera() -> void:
 	var out := camera.zoomed_out()
 	_ground.position = middle - Vector3(0, 0.01, 0)
 	_cabinet.fit(camera.cell)
-	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
+	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), camera.position - camera.basis.z * BINS_FROM_EYE)
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
 	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_doors, _wakes, _leaves, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:

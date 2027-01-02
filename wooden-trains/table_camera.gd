@@ -12,8 +12,8 @@ const CELL_NEAR := 156.0
 const START := Vector2(8, 5.5)
 ## How far the camera is from the middle of the floor at the start, and how far it sees. The controls and what a finger holds above them
 ## lie between it and the tallest toy.
-const AWAY := 15.0
-const FAR := 20.0
+const AWAY := 19.5
+const FAR := 24.5
 ## The part of the screen between the chests of drawers and above the shelf, in which a whole layout is shown.
 const CLEAR := Rect2(140, 40, 1640, 908)
 
@@ -30,9 +30,11 @@ func look_at_floor(new_middle: Vector2, new_cell: float) -> void:
 	middle = new_middle
 	cell = clampf(new_cell, CELL_FAR, CELL_NEAR)
 	size = SCREEN.y / cell
-	far = FAR * zoomed_out()
+	# The towers of the castle must not come nearer than the controls.
+	var away := maxf(1, zoomed_out())
+	far = FAR * away
 	var turn := Basis(Vector3.RIGHT, TILT - PI / 2)
-	transform = Transform3D(turn, Vector3(middle.x, 0, middle.y) + turn.z * AWAY * zoomed_out())
+	transform = Transform3D(turn, Vector3(middle.x, 0, middle.y) + turn.z * AWAY * away)
 
 ## How much more floor is seen than at the start.
 func zoomed_out() -> float:

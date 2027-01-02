@@ -34,7 +34,7 @@ const REACH_CLOSE := 4.0
 ## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
 const REACH_JOIN := 2.0
 ## The middle of these is so much further from their ends than that of a straight.
-const REACH_JOIN_MORE := {"bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "crane": 1.0, "shed": 1.0, "wash": 1.0, "drawbridge": 1.0, "turntable": 1.0, "wide_curve": 1.0}
+const REACH_JOIN_MORE := {"castle": 3.5, "bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "crane": 1.0, "shed": 1.0, "wash": 1.0, "drawbridge": 1.0, "turntable": 1.0, "wide_curve": 1.0}
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
 ## No more track than this is added to close a gap.

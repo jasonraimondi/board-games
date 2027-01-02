@@ -22,6 +22,7 @@ extends RefCounted
 
 const Scenery := preload("res://scenery.gd")
 const Sizes := preload("res://sizes.gd")
+const Climb := preload("res://climb.gd")
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
 const TIGHT_RADIUS := 0.5
@@ -48,8 +49,10 @@ const PLATFORM_ASIDE := Vector2(0, -0.38)
 const BOAT := Vector2(0.66, 0.36)
 ## With crashes on, a train waits behind another one that is on one of these.
 const HOLDS_UP := ["station", "shed", "crane", "wash"]
+## Track that leaves the ground.
+const CLIMBS := ["bridge", "long_bridge", "castle"]
 ## Track that is no line but a building, which cannot stand in water.
-const DRY := ["tunnel", "station", "turntable", "crane", "shed", "wash"]
+const DRY := ["castle", "tunnel", "station", "turntable", "crane", "shed", "wash"]
 ## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.
 const SHARED := {"curve": [Vector2i(1, 0), [0, 1]], "wide_curve": [Vector2i(1, 1), [RIM, RIM + 1, STREET]]}
 ## By kind of bridge, its cells that have a deck.
@@ -63,7 +66,7 @@ const TRACK_HEIGHT := 0.1
 ## Where a finger hits a raised piece: this far to the side of a bridge's track, and on others half of the size that tall() gives. This
 ## is the size of the models.
 const BRIDGE_SIDE := 0.35
-static var TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "drawbridge": Vector3(2, 0.95, 0.5), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8),
+static var TALL := {"castle": Vector3(4.4, 1.5, 4.4), "tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "drawbridge": Vector3(2, 0.95, 0.5), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8),
 	"crane": Vector3(0.5, 1.3, 0.5), "shed": Vector3(2.9, 1.05, 0.95), "wash": Vector3(2.9, 1.05, 0.95)}.merged(Scenery.sizes())
 ## From the middle of a piece to that of its raised part.
 const TALL_ASIDE := {"station": Vector2(0, -0.5), "crane": Vector2(0, -0.5)}
@@ -223,6 +226,16 @@ const OWN := {
 		"paths": [[0, 1, "straight", 3.0], [2, 3, "across_table", 3.0]],
 		"middle": Vector2(1, 0),
 	},
+	"castle": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0),
+			Vector2i(0, -1), Vector2i(1, -1), Vector2i(2, -1), Vector2i(3, -1), Vector2i(4, -1),
+			Vector2i(0, -2), Vector2i(1, -2), Vector2i(2, -2), Vector2i(3, -2), Vector2i(4, -2),
+			Vector2i(0, -3), Vector2i(1, -3), Vector2i(2, -3), Vector2i(3, -3), Vector2i(4, -3),
+			Vector2i(0, -4), Vector2i(1, -4), Vector2i(2, -4), Vector2i(3, -4), Vector2i(4, -4)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(12, 1, 0)],
+		"paths": [[0, 1, "castle", Climb.LENGTH]],
+		"middle": Vector2(2, -2),
+	},
 	"street": {
 		"cells": [Vector2i(0, 0)],
 		"ends": [],
@@ -362,6 +375,10 @@ static func spot(kind: String, cell: Vector2i, turn: int, along: float, path := 
 		angle = (length - along if is_past else along) / radius
 		var gone := Vector2(sin(angle), 1 - cos(angle)) * radius
 		place = Vector2(ALL[kind].ends[1].x / 2.0 - 0.5, 1) - gone if is_past else gone - Vector2(0.5, 0)
+	elif shape == "castle":
+		var at := Climb.spot(along)
+		angle = at.get_rotation()
+		place = at.origin
 	elif shape == "across":
 		angle = PI / 2
 		place = Vector2(0, along - 0.5)
@@ -373,6 +390,8 @@ static func spot(kind: String, cell: Vector2i, turn: int, along: float, path := 
 
 ## How high the track of a piece lies above the floor at this distance from its first end.
 static func height(kind: String, along: float) -> float:
+	if kind == "castle":
+		return Climb.height(along)
 	if not DECKS.has(kind):
 		return 0.0
 	var up := minf(along, ALL[kind].length - along)
@@ -391,6 +410,8 @@ static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
 	if piece.kind == "fence":
 		return up <= tall("fence").y and _is_on_fence(piece.way, place - Vector2(piece.cell) - Vector2(0.5, 0.5))
 	var from_middle := (place - Vector2(piece.cell) - middle(piece.kind, piece.turn)).rotated(-piece.turn * PI / 2)
+	if piece.kind == "castle":
+		return Climb.has_point(from_middle, up)
 	if TALL.has(piece.kind) and (piece.kind != "drawbridge" or piece.way):
 		var size := tall(piece.kind)
 		from_middle -= TALL_ASIDE.get(piece.kind, Vector2.ZERO)

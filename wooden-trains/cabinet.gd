@@ -13,8 +13,8 @@ const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 ## From the camera. At the nearest zoom, all toys on the floor are further away than the controls, and what a finger holds above these
 ## has room before them.
-const DISTANCE := 4.6
-const IN_HAND := 2.6
+const DISTANCE := 9.2
+const IN_HAND := 5.4
 const LAYER := 2
 const FLOOR := Color("7c5429")
 const RIM := Color("9a6a3a")

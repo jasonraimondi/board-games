@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Climb := preload("res://climb.gd")
 const Feel := preload("res://feel.gd")
 const Kinds := preload("res://kinds.gd")
 const Lanes := preload("res://lanes.gd")
@@ -358,7 +359,8 @@ func _owner_at(at: Vector2) -> int:
 ## The piece whose raised part a finger covers, or 0.
 func raised_at(at: Vector2) -> int:
 	var near := walkers.keys().filter(func(id): return walkers[id].at.distance_squared_to(at) < 4) if lean else []
-	for step in range(9, 0, -1) if lean else []:
+	var highest := roundi(Climb.CASTLE_TOP * 10) if find("castle") else 9
+	for step in range(highest, 0, -1) if lean else []:
 		var place: Vector2 = at + lean * step / 10.0
 		for car in cars:
 			var from_car: Vector2 = (place - cars[car].place().origin).rotated(-cars[car].place().get_rotation()).abs()
@@ -378,6 +380,15 @@ func raised_at(at: Vector2) -> int:
 		if pieces.has(id) and Kinds.is_raised_at(pieces[id], place, step / 10.0):
 			return id
 	return 0
+
+## How high above the floor a finger touches a castle here, or 0. All that lies lower there is hidden behind it.
+func castle_over(at: Vector2) -> float:
+	for step in range(roundi(Climb.CASTLE_TOP * 10), 0, -1) if find("castle") else []:
+		var place: Vector2 = at + lean * step / 10.0
+		var id := owner_of(Vector2i(place.floor()))
+		if pieces.has(id) and pieces[id].kind == "castle" and Kinds.is_raised_at(pieces[id], place, step / 10.0):
+			return step / 10.0
+	return 0.0
 
 func _car_beside(at: Vector2) -> int:
 	var nearest := Feel.REACH_CAR

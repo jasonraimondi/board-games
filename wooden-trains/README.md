@@ -127,6 +127,7 @@ The code is in `bins.gd`.
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the drawer, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains stop at the station, as [below](#stations-and-what-rides).
 - **Crane, engine shed and train wash:** straight track of three cells each, with [work for the trains](#crane-engine-shed-and-train-wash).
+- **Castle on a mountain:** one piece of five by five cells, with [a track once round it](#the-castle).
 - **End stop:** a train stops at its beam and goes back.
 - **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
@@ -280,6 +281,17 @@ In a file, a train has `loads` if something rides on it, each with its `seat` un
 **Through the train wash, every train drives slowly,** at 0.8 cells in a second until its last wagon is out, and does not stop. Trains behind it wait or follow slowly, also with crashes on, and the crossings behind the wash know when it comes. Its load is washed too and stays on the wagon.
 
 `cranes.gd` has the work of the cranes, `hands.gd` the finger on a hook, `trains.gd` the stops and the slow drive, `rails.gd` the meshes, `rails_view.gd` what moves on them, and the numbers are in `feel.gd`. A table is saved with the three pieces and nothing else about them: a thing on a hook is in the file as the load of its wagon. A game from before refuses such a table.
+
+## The castle
+
+The castle is the last toy in the yellow drawer. Its track comes in on the floor, climbs once round the mountain, goes over its own way in on a bridge, and leaves on the floor in the same line. It goes into straight track, and its bridge is always on the side where the train goes out.
+
+- **One train at a time.** With crashes off, a train that wants in waits before the castle until the other is off it, from whichever end. With crashes on, two trains can meet on the climb and tumble off. All their cars land on the floor beside the mountain.
+- **A finger takes what it sees.** A car on the climb takes its train, and a tower, a wall or the slope takes the castle. A train that is hidden behind the mountain cannot be touched through it.
+- **A castle that someone lifts** or erases throws its trains off, and one that is put over a wreck makes the wreck jump aside.
+- On the way in, a train goes below the bridge and is hidden for a moment there, as in a tunnel.
+
+`climb.gd` has the way of the track, its height and what a finger hits. `castle.gd` has the mesh. A game from before refuses a table with a castle.
 
 ## Engines and wagons
 

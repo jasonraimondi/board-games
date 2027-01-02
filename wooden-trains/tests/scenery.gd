@@ -226,6 +226,26 @@ func _controls_cover_all() -> void:
 		var lowest: Vector3 = main.view._cabinet.global_transform * Cabinet.before_eye(Vector2(960, 1080))
 		check.yes(lowest.y > tallest and main.view._bin_tray.position.y > tallest, "at %d pixels for a cell, no toy on the floor sticks out through a drawer or a bin" % cell)
 		check.yes(Cabinet.DISTANCE - Cabinet.IN_HAND > tallest and Cabinet.IN_HAND - tallest > main.view.camera.near, "and there is room for a toy in a hand before the drawers")
+		_held_over_the_controls("castle")
+
+## The largest toy in a hand over the controls, each way round: the eye sees all of it, and it does not reach into the drawers.
+func _held_over_the_controls(kind: String) -> void:
+	var at := Fixture.slot(main.drawers, kind)
+	main._down(70, at)
+	main._move(70, at + Vector2(300, 0))
+	_frame()
+	for turn in 4:
+		main.hands.held[70].piece.turn = turn
+		main._move(70, Vector2(60, 300 + turn))
+		_frame()
+		var depths := [INF, -INF]
+		for shown in main.view._above.filter(func(node): return node.visible):
+			for vertex in shown.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var depth: float = -(main.view.camera.global_transform.affine_inverse() * shown.global_transform * vertex).z
+				depths = [minf(depths[0], depth), maxf(depths[1], depth)]
+		check.yes(depths[0] > 0.1 and depths[1] < Cabinet.DISTANCE, "a %s in a hand over the controls is not cut off, turned %d times, found %s" % [kind, turn, depths])
+	main._up(70, Vector2(60, 300))
+	_frame()
 	main._press("show all")
 
 func _save_all() -> void:

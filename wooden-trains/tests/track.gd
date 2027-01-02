@@ -54,10 +54,10 @@ func _wrong_places(kind: String, turn: int, path: int) -> int:
 			wrong += 1
 		if Kinds.cell_ahead(Kinds.opposite(end)) not in Kinds.cells(kind, cell, turn):
 			wrong += 1
-	for i in 20:
-		var before := Kinds.spot(kind, cell, turn, length * i / 20.0, path)
-		var after := Kinds.spot(kind, cell, turn, length * (i + 1) / 20.0, path)
-		if absf(before.origin.distance_to(after.origin) - length / 20) > 0.001:
+	for i in 400:
+		var before := Kinds.spot(kind, cell, turn, length * i / 400.0, path)
+		var after := Kinds.spot(kind, cell, turn, length * (i + 1) / 400.0, path)
+		if absf(before.origin.distance_to(after.origin) - length / 400) > 0.001:
 			wrong += 1
 		var middle := before.origin.lerp(after.origin, 0.5)
 		# The side of a curve touches its fourth cell.

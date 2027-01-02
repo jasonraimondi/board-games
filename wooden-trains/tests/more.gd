@@ -18,7 +18,7 @@ const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
-const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "crane", "shed", "wash", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
+const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "crane", "shed", "wash", "castle", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
 ## Roads and water have tests of their own.
 static var KINDS := Kinds.ALL.keys().filter(func(kind): return kind not in ["street", "water"])
 static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
@@ -699,7 +699,7 @@ func _has_free_way(hands: Hands, train: Trains.Train) -> bool:
 		return entry.x > 0 and not hands.trains._is_taken(entry.x, train) and not hands.layout.is_closed(entry))
 
 func _traffic() -> void:
-	seed(38)
+	seed(39)
 	var people := RandomNumberGenerator.new()
 	people.seed = 37
 	var wrong := [0, 0]

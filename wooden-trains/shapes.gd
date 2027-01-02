@@ -4,6 +4,7 @@ extends RefCounted
 
 const Kinds := preload("res://kinds.gd")
 const Scenery := preload("res://scenery.gd")
+const Castle := preload("res://castle.gd")
 
 const SUN := Vector3(0.55, -1, -0.4)
 ## Of the sun while it casts shadows.
@@ -272,6 +273,8 @@ static func piece(name: String) -> ArrayMesh:
 			var shape := new()
 			Scenery.gate_leaf(shape)
 			return shape._finish()
+		"castle":
+			return Castle.piece()
 		"tree":
 			return tree()
 		"house":
