@@ -28,7 +28,9 @@ func _run() -> void:
 	_eight_trains()
 	_cargo()
 	_saved_in_between()
+	_interrupted()
 	_all_tables()
+	_on_the_screen()
 	tables.map(func(hands): hands.trains.clear())
 	check.finish(self, "Rescue")
 
@@ -293,12 +295,12 @@ func _on_a_crossing() -> void:
 	var other := _train(hands, Vector2(17.5, -6), 2, 2)
 	other.way = 1 if hands.trains.cars(other)[0].x.y > 0 else -1
 	var nearest := INF
-	while _is_there(hands):
+	while hands.rescue.is_at_work():
 		_tick(hands)
-		for car in hands.trains.cars(other):
-			for orange in hands.rescue.cars:
-				nearest = minf(nearest, car.origin.distance_to(orange.origin))
-	check.yes(nearest > 0.55, "a train on the crossing track stays away from it, found %.2f" % nearest)
+		if hands.rescue.is_at_work():
+			for car in hands.trains.cars(other):
+				nearest = minf(nearest, absf(car.origin.y - 0.5))
+	check.yes(nearest > 0.9 and nearest < 1.5, "a train on the crossing track waits before the crossing, found %.2f" % nearest)
 
 func _gates() -> void:
 	var hands := _straight(0, 20)
@@ -324,23 +326,23 @@ func _gates() -> void:
 	check.same(line.layout.is_barred(line.layout.find("turntable")), false, "one that lies across is the end of the track")
 
 func _tapped_too_early() -> void:
-	var hands := _straight()
-	_wreck(hands, Vector2(15, 0.5))
-	_until(hands, func(): return hands.trains.all.size() == 1)
-	_wait(hands, 1)
-	var train := hands.trains.all[0]
-	var stood := hands.trains.cars(train)
-	hands.down(1, stood[1].origin)
-	hands.up(1, stood[1].origin)
-	check.same(train.goes, true, "a tap on the train that hangs there starts it")
-	while _is_there(hands):
-		_tick(hands)
-		if _is_there(hands) and hands.trains.cars(train) != stood:
-			check.yes(false, "but it does not drive into the rescue train")
-			break
-	_until(hands, func(): return not hands.rescue.is_at_work())
-	_wait(hands, 2)
-	check.yes(hands.trains.cars(train)[0].origin.distance_to(stood[0].origin) > 1, "and drives once that one has gone")
+	for is_turned in [false, true]:
+		var hands := _straight(-20, 60)
+		_wreck(hands, Vector2(15, 0.5))
+		_until(hands, func(): return hands.trains.all.size() == 1)
+		_wait(hands, 1)
+		var train := hands.trains.all[0]
+		if is_turned:
+			hands.trains.reverse(train)
+		var stood := hands.trains.cars(train)
+		hands.down(1, stood[1].origin)
+		hands.up(1, stood[1].origin)
+		check.same(train.goes, true, "a tap on the train that hangs there starts it")
+		_until(hands, func(): return not _is_there(hands) or hands.trains.cars(train) != stood)
+		check.same([_is_there(hands), hands.trains.cars(train)], [false, stood], "but it stands still until the rescue train has gone, turned %s" % is_turned)
+		_until(hands, func(): return not hands.rescue.is_at_work())
+		_wait(hands, 2)
+		check.yes(hands.trains.cars(train)[0].origin.distance_to(stood[0].origin) > 1, "and then it drives")
 	var other := _straight()
 	_wreck(other, Vector2(15, 0.5))
 	_until(other, func(): return other.trains.all.size() == 1)
@@ -486,3 +488,161 @@ func _all_tables() -> void:
 	print("%d wrecks and %d rescues on %d tables; for %.0f s a train waited before one; the slowest step took %d us" % [wrecks, lifts, TABLES.size(), waited * STEP, slowest])
 	check.same(wrong.slice(0, 5), [], "on all tables no train touches the rescue train, comes onto its track, or crashes again within 5 seconds")
 	check.yes(wrecks > 80 and lifts > wrecks * 0.9 and waited * STEP > 20, "and nearly every wreck is put back")
+
+## Two trains crash on a loop, and while they are put back, people do what they like.
+func _interrupted() -> void:
+	var what := ["take train", "take track", "crashes", "fewer", "more", "turn", "tap", "save", "new train", "caboose", "take toy", "erase", "crossing", "throw away", "clear"]
+	var wrong := []
+	var in_time := 0
+	for play in 300:
+		var hands := _straight(2, 14)
+		for piece in [["curve", 14, 0, 0], ["curve", 15, 9, 1], ["curve", 1, 10, 2], ["curve", 0, 1, 3]]:
+			hands.layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3])
+		for i in range(2, 14):
+			hands.layout.put("straight", Vector2i(i, 10), 0)
+		for i in range(2, 9):
+			hands.layout.put("straight", Vector2i(0, i), 1)
+			hands.layout.put("straight", Vector2i(15, i), 1)
+		var left := _flats(hands, Vector2(4, 0.5), [FLAT, BOX])
+		_train(hands, Vector2(12, 0.5), 2, 2, -1)
+		hands.trains.put_on(left, Vector2i(1, 0), {"kind": "pig"})
+		_until(hands, func(): return hands.trains.loose.size() == 2)
+		_wait(hands, 19.5)
+		_until(hands, _is_there.bind(hands), 3)
+		_wait(hands, randf_range(0, 14))
+		var done: String = what[play % what.size()]
+		var was_there := hands.rescue.is_at_work()
+		in_time += int(was_there)
+		var trains := 2
+		var toys := ["pig"]
+		var all: Array = hands.trains.all + hands.trains.loose
+		var train: Trains.Train = all.pick_random()
+		match done:
+			"take train", "throw away":
+				hands._taps[1] = [train, Vector2.ZERO, Vector2i.ZERO]
+				hands.move(1, Vector2(7, 6))
+				_wait(hands, randf_range(0, 3), [Vector2(7, 6)])
+				if done == "throw away":
+					hands.throw_away(1)
+				else:
+					hands.up(1, [Vector2(7, 6), Vector2(7, 0.5), Vector2(7, 10.5)].pick_random())
+				trains = hands.trains.all.size() + hands.trains.loose.size()
+			"take track":
+				var ids: Array = hands.layout.guarded.keys() if was_there else hands.layout.pieces.keys().filter(func(id): return hands.layout.pieces[id].kind == "straight")
+				hands._pick_up(1, ids.pick_random(), Vector2(7, 6))
+				_wait(hands, randf_range(0, 2))
+				hands.up(1, [Vector2(7, 6), Vector2(7, 20)].pick_random())
+			"crashes":
+				hands.trains.let_crash(false)
+			"fewer":
+				hands.trains.take_wagon(train) if train in hands.trains.all else null
+			"more":
+				hands.trains.add_wagon(train) if train in hands.trains.all else null
+			"caboose":
+				hands.trains.change_caboose(train) if train in hands.trains.all else null
+			"turn":
+				hands.trains.reverse(train) if train in hands.trains.all else null
+			"tap":
+				hands.down(1, hands.trains.cars(train)[1].origin)
+				hands.up(1, hands.trains.cars(train)[1].origin)
+			"save":
+				var again := Saved.from_text(Saved.to_text(hands))
+				hands.trains.clear()
+				again.trains.let_crash(true)
+				tables.append(again)
+				hands = again
+			"new train":
+				hands.carry(1, Vector2(randf_range(3, 13), 0.5))
+				hands.up(1, Vector2(randf_range(3, 13), 0.5))
+				trains = hands.trains.all.size() + hands.trains.loose.size()
+			"take toy":
+				var pig := _find_toy(hands, "pig")
+				if pig:
+					hands._pick_up(1, pig, _place(hands, "pig"))
+					_wait(hands, randf_range(0, 2))
+					hands.up(1, Vector2(7, 6))
+			"erase":
+				for id in hands.layout.guarded.keys():
+					if hands.may_erase(id):
+						wrong.append([play, "closed track can be erased"])
+			"crossing":
+				hands.layout.put("straight", Vector2i(randi_range(3, 13), 0), 1)
+			"clear":
+				hands.clear()
+				trains = 0
+				toys = []
+		for frame in roundi(12 / STEP):
+			_tick(hands)
+			for other in hands.trains.all + hands.trains.loose:
+				if _is_there(hands) and _hits(hands, other):
+					wrong.append([play, done, "touches the rescue train"])
+			if not hands.rescue.is_at_work() and (hands.layout.guarded or hands.trains.held) or hands.rescue.is_at_work() and not hands.layout.guarded:
+				wrong.append([play, done, "track is closed for nobody, or open below it"])
+		if _toys(hands) != toys or hands.trains.all.size() + hands.trains.loose.size() != trains:
+			wrong.append([play, done, _toys(hands), hands.trains.all.size(), hands.trains.loose.size()])
+		if Saved.from_text(Saved.to_text(hands)) == null:
+			wrong.append([play, done, "no table"])
+	check.same(wrong.slice(0, 6), [], "after each of 300 interruptions all trains and toys are there once, and no track stays closed")
+	check.yes(in_time > 200, "most of them came during a rescue, found %d" % in_time)
+
+## With the real screen: what a finger does, what is heard, and that the rescue train has no button.
+func _on_the_screen() -> void:
+	Saved.path = "user://rescue-test.json"
+	Sound.path = "user://rescue-test.cfg"
+	board.bound = true
+	var forget := func(): [Saved.path, Sound.path].map(DirAccess.remove_absolute)
+	forget.call()
+	root.size = Vector2i(1920, 1080)
+	main = load("res://main.tscn").instantiate()
+	main.now = func(): return clock
+	root.add_child(main)
+	main.set_process(false)
+	var hands: Hands = main.hands
+	hands.trains.let_crash(true)
+	for x in 24:
+		hands.layout.put("straight", Vector2i(x, 5), 0)
+	main._press("show all")
+	_train(hands, Vector2(7, 5.5))
+	_train(hands, Vector2(16, 5.5), 2, 2, -1)
+	_frames_until(func(): return hands.trains.loose.size() == 2)
+	_frames(1)
+	for wreck in hands.trains.loose:
+		main._down(hands.trains.loose.find(wreck), main.view.camera.ground_to_screen(wreck.stands[1].origin, Shapes.CAR_MIDDLE))
+	_frames(30)
+	check.same([_is_there(hands), hands.trains.loose.size()], [false, 2], "two fingers rest on two wrecks for 30 seconds, and nothing comes")
+	for finger in 2:
+		main._up(finger, main.places[finger])
+	_frames(19.5)
+	check.same(_is_there(hands), false, "nor within 20 seconds after that")
+	main.sound.players.values().map(func(player): player.stop())
+	var heard := []
+	for i in roundi(12000.0 / FRAME):
+		clock += FRAME
+		main._process(FRAME / 1000.0)
+		for sound in ["whistle", "knock", "click", "bump"]:
+			if main.sound.players[sound].playing:
+				heard.append(sound)
+				main.sound.players[sound].stop()
+		if hands.trains.all.size() == 1 and not _is_there(hands):
+			break
+	check.same(heard, ["whistle", "knock", "knock", "knock"], "the rescue train toots as it comes, and each of three cars knocks on the track")
+	check.same(main.follow.buttons(hands.trains.all).keys().filter(func(button): return button.begins_with("follow ")), ["follow %d" % hands.trains.all[0].color], "the train that is back has its button, and the rescue train has none")
+	_frames_until(_is_there.bind(hands))
+	check.yes(_is_there(hands), "it comes for the second wreck too")
+	_frames(1)
+	main._press("tables")
+	var stood := hands.rescue.cars.duplicate()
+	_frames(3)
+	check.same(hands.rescue.cars, stood, "it stands still below the page of the saved tables")
+	main._press("close")
+	main._press("clear")
+	_frames(0.5)
+	check.same([_is_there(hands), hands.layout.guarded, hands.layout.pieces], [false, {}, {}], "with a cleared table it is gone too")
+	main.free()
+	forget.call()
+
+func _frames_until(done: Callable) -> void:
+	for i in 400:
+		if done.call():
+			return
+		_frames(0.1)
