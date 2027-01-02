@@ -193,7 +193,9 @@ func _carry(id: int, round: Round, delta: float, waiting: Array) -> void:
 		it.at = seat(id, number)
 		it.goal = it.at
 		it.heading = number * TAU / CarouselShapes.SEATS + angles[id] + PI / 2
-		it.up = (CarouselShapes.DECK + CarouselShapes.SADDLE + rise(id, number % 2)) * (1 - it.jumps / Feel.JUMP_TIME)
+		# Whoever hops on the pony itself is up already.
+		var is_rising := it.from.distance_to(round.at) > CarouselShapes.DECK_RADIUS
+		it.up = (CarouselShapes.DECK + CarouselShapes.SADDLE + rise(id, number % 2)) * (1 - it.jumps / Feel.JUMP_TIME * float(is_rising))
 		if _left[who] <= 0 and it.jumps == 0 and absf(round.speed) < Feel.CAROUSEL_CALM and who not in waiting and not _is_held(id):
 			var spot := _spot_beside(round.at, it.at)
 			if spot != Vector2.INF:

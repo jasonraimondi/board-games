@@ -65,6 +65,7 @@ func _run() -> void:
 	_touches()
 	_first_goes_inward()
 	_follows_a_train()
+	_shown_while_riding()
 	_drawn()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
@@ -844,6 +845,23 @@ func _follows_a_train() -> void:
 	hands.clear()
 	put(hands)
 	_frame()
+
+## A second one from the drawer only shows where she is.
+func _shown_while_riding() -> void:
+	var hands: Hands = main.hands
+	var id: int = hands.carousel.all.keys()[0]
+	var girl := stand(hands, "red_haired_girl", Vector2(3.5, 4.5))
+	var it: Layout.Walker = hands.layout.walkers[girl]
+	until(hands, func(): return it.carrier == id and it.jumps == 0)
+	main._seek("red_haired_girl")
+	var hops := false
+	var lowest := 1.0
+	for i in 120:
+		_frame()
+		hops = hops or it.jumps > 0
+		lowest = minf(lowest, it.up)
+	check.same([hops, lowest > 0.3], [true, true], "she hops on her pony and does not sink into it, lowest at %.2f" % lowest)
+	hands.layout.take(girl)
 
 ## By seat, the color of the pony there in this mesh. Its body has the most corners of one color.
 static func _pony_colors(mesh: Mesh, seats: Array) -> Array:
