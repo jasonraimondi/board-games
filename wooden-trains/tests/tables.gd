@@ -37,7 +37,7 @@ func _run() -> void:
 	Sound.path = "user://tables-test.cfg"
 	Saved.day = "2027-01-31"
 	board.bound = true
-	for test in [_page, _old_file, _save, _go_on, _days, _without_a_place, _empty_floor, _erased_by_hand, _clear, _no_room, _no_room_for_the_floor, _unreadable, _throw_away, _bring_back, _cancelled, _settings, _menu, _stands_still, _random]:
+	for test in [_page, _old_file, _save, _go_on, _days, _without_a_place, _empty_floor, _erased_by_hand, _clear, _no_room, _no_room_for_the_floor, _unreadable, _throw_away, _slip, _pull_from_beside_a_bin, _bring_back, _cancelled, _settings, _menu, _stands_still, _random]:
 		_forget()
 		DirAccess.make_dir_absolute(Saved.folder())
 		test.call()
@@ -389,6 +389,57 @@ func _throw_away() -> void:
 	_wait(2000)
 	_frame([[next_id, ENDED, MIDDLES[1].x, MIDDLES[1].y]])
 	check.same([_saved(), main.hands.place, _pieces()], [{1: 1, 2: 2}, 2, 2], "a finger that rests for two seconds throws nothing away. It continues the table, as a tap does")
+
+## The bins come up right beside the pictures at the two bottom corners, and a little over them.
+func _open_beside_the_bins() -> void:
+	for place in [1, 7, 9]:
+		_store(_row(place, place), _in_place(place))
+	_store(_row(1, 1), Saved.path)
+	_open()
+	_page_open()
+
+## What the page wants after a finger went this way.
+func _wish(way: Array) -> String:
+	main.tables.down(1, way[0])
+	for at in way.slice(1):
+		main.tables.move(1, at)
+	return main.tables.up(1, way.back())
+
+func _slip() -> void:
+	_open_beside_the_bins()
+	for end in [[7, 216, -1], [9, 1703, 1]]:
+		var button := "go on %d" % end[0]
+		var out := Vector2(end[2], 0)
+		var edge := Vector2(end[1], 900)
+		var wishes := {}
+		for inside in range(0, 49, 3):
+			for y in range(790, 969, 8):
+				for width in range(4, 41, 4):
+					for angle in range(0, 360, 30):
+						var from := Vector2(end[1] - end[2] * inside, y)
+						wishes[_wish([from, from + Vector2.from_angle(deg_to_rad(angle)) * width])] = true
+		check.same(wishes.keys().filter(func(wish): return wish not in ["", button]), [], "no slip of up to 11 mm at the edge of picture %d is more than a tap" % end[0])
+		check.same(_wish([edge, edge - out * 3]), button, "one that starts where the bin lies over the picture and stays on it is a tap")
+		check.same(_wish([edge - out * 9, edge + out * 120, edge + out * 8]), "", "a finger that wanders across the bin and lifts beside its start throws nothing away")
+		check.same(_wish([edge - out * 9, edge + Vector2(0, -300), edge + out * 8]), "", "nor one that wanders elsewhere")
+		check.same(_wish([edge - out * 9, edge + out * 120, edge - out * 9]), button, "back on its start it is a tap")
+		_wait(400)
+		_pull([edge - out * 9, edge + out * 8])
+		check.same([_saved(), main.tables != null], [{1: 1, 7: 7, 9: 9}, true], "a finger that slips off the edge of picture %d throws nothing away, and the page stays" % end[0])
+
+func _pull_from_beside_a_bin() -> void:
+	_open_beside_the_bins()
+	for end in [[7, Vector2(154, 894)], [9, BIN]]:
+		var rect := Tables.place(end[0])
+		var missed := []
+		for x in range(rect.position.x, rect.end.x):
+			for y in range(rect.position.y, rect.end.y, 3):
+				if _wish([Vector2(x, y), end[1]]) != "throw away %d" % end[0]:
+					missed.append(Vector2(x, y))
+		check.same(missed.size(), 0, "from everywhere in picture %d, a pull to the middle of the bin beside it throws the table away" % end[0])
+		_wait(400)
+		_pull([Vector2(217 if end[0] == 7 else 1703, 894), end[1]])
+		check.same(_saved().has(end[0]), false, "also with Board's touches, from the very edge")
 
 func _bring_back() -> void:
 	_store(_row(1, 1), Saved.path)

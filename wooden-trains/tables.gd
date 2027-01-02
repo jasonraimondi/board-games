@@ -18,6 +18,8 @@ const ARROWS: Array[Rect2] = [Rect2(104, 550, 100, 100), Rect2(1716, 550, 100, 1
 ## They are there only while somebody pulls a picture.
 const BINS: Array[Rect2] = [Rect2(94, 820, 120, 149), Rect2(1706, 820, 120, 149)]
 const BIN_REACH := 8.0
+## A finger that lifts this near to where it went down (17 mm) only slipped. From everywhere in a picture, the middle of a bin is further away.
+const SLIP_WIDTH := 60.0
 const FLOOR := Color("4a2e1f")
 const EMPTY := Color("3b291f")
 const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -149,7 +151,10 @@ func _button_at(at: Vector2) -> String:
 			return button
 	return ""
 
+## The bin in which the picture would land if the finger lifted now, or -1.
 func _bin() -> int:
+	if _at.distance_to(_from) <= SLIP_WIDTH:
+		return -1
 	for side in BINS.size():
 		if BINS[side].grow(BIN_REACH).has_point(_at):
 			return side
