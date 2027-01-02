@@ -60,6 +60,10 @@ static func piece(name: String) -> ArrayMesh:
 			return _drop()
 		"wash_bubble":
 			return _bubble()
+		"wash_foam_high":
+			return _foam(0.56)
+		"wash_foam_low":
+			return _foam(0.3)
 	return _sparkle()
 
 static func _with_track(kind: String) -> Shapes:
@@ -205,10 +209,12 @@ static func _shutter() -> ArrayMesh:
 		shape._box(Vector3(0, -0.06 - i * 0.123, 0), Vector3(0.05, 0.115, 0.6), Shapes.GREEN if i % 2 else Shapes.GREEN.lightened(0.15), 0.008)
 	return shape._finish()
 
-## The moon of a shed in which a train sleeps. It lies on the other one, is larger, and needs no light.
+## The moon of a shed in which a train sleeps. It lies on the other one, is larger, has a bright rim, and needs no light.
 static func _shining_moon() -> ArrayMesh:
 	var shape := Shapes.new()
-	_add_moon(shape, MOON_SIZE * 1.3, Color("fff08a"), Color.WHITE)
+	shape._coat = Shapes.PAINT
+	shape._turned([Vector2(0, 0.01), Vector2(MOON_SIZE * 1.95, 0.01), Vector2(MOON_SIZE * 1.95, 0)], Transform3D.IDENTITY, Color("ffe98c"))
+	_add_moon(shape, MOON_SIZE * 1.2, Color("fff08a"), Color.WHITE)
 	return shape._finish()
 
 static func _drop_sign(shape: Shapes, at: Vector3, size: float) -> void:
@@ -283,7 +289,25 @@ static func _drop() -> ArrayMesh:
 static func _bubble() -> ArrayMesh:
 	var shape := Shapes.new()
 	shape._coat = Shapes.PAINT
-	shape._ball(Vector3.ZERO, 1, SUDS, Shapes.STILL, 8)
+	shape._ball(Vector3.ZERO, 0.1, Color("a9dcff"), Shapes.STILL, 12)
+	shape._ball(Vector3(-0.035, 0.07, -0.02), 0.028, Color.WHITE, Shapes.STILL, 6)
+	return shape._finish()
+
+static func soap() -> StandardMaterial3D:
+	var material := Shapes.painted()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(1.1, 1.1, 1.1, 0.6)
+	material.roughness = 0.1
+	return material
+
+## Lumps of foam on both sides of a car that is this high.
+static func _foam(height: float) -> ArrayMesh:
+	var shape := Shapes.new()
+	shape._coat = Shapes.PAINT
+	for i in 22:
+		var along := -0.37 + 0.74 * fposmod(i * 0.618, 1)
+		var side := -1 if i % 2 else 1
+		shape._ball(Vector3(along, height + 0.06 * sin(i * 2.3), side * (0.1 + 0.07 * fposmod(i * 0.37, 1))), 0.026 + 0.024 * fposmod(i * 0.73, 1), SUDS, Shapes.STILL, 7)
 	return shape._finish()
 
 ## A small star that lies toward the eye.

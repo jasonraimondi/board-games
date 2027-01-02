@@ -33,6 +33,7 @@ func _init() -> void:
 	_table_before_the_cabooses()
 	_table_before_the_open_wagon()
 	_table_before_the_ten_vehicles()
+	_trains_in_the_shed_and_the_wash()
 	_random_tables()
 	_places()
 	_places_of_old_tables()
@@ -424,6 +425,33 @@ func _table_before_the_small_toys() -> void:
 		return [found.kind, found.cell, found.turn] != [piece.kind, Vector2i(piece.cell[0], piece.cell[1]), int(piece.turn)]), [], "and each stands or drives where it was")
 	hands.walkers.advance(0.0)
 	check.same(layout.walkers.values().filter(func(it): return it.jumps > 0).size(), 0, "nobody has to jump aside")
+
+func _trains_in_the_shed_and_the_wash() -> void:
+	var hands := Hands.new()
+	hands.layout.put("shed", Vector2i(2, 0), 0)
+	hands.layout.put("wash", Vector2i(6, 0), 0)
+	hands.layout.put("crane", Vector2i(10, 0), 0)
+	for x in range(0, 15):
+		hands.layout.put("straight", Vector2i(x, 0), 0)
+	for at in [Vector2(3.5, 0.5), Vector2(7.5, 0.5)]:
+		var like := Trains.Train.new()
+		like.wagons = 0
+		var train := hands.trains.landing(at, like)
+		train.color = hands.next_color()
+		hands.trains.add(train)
+		train.goes = true
+	while not hands.trains.all.any(hands.trains.is_asleep):
+		hands.trains.advance(1 / 60.0)
+		hands.motion.advance(1 / 60.0)
+	var file: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	check.same(file.format, 1.0, "the format stays 1")
+	check.same(file.pieces.slice(0, 3), [
+		{"id": 1.0, "kind": "shed", "cell": [2.0, 0.0], "turn": 0.0},
+		{"id": 2.0, "kind": "wash", "cell": [6.0, 0.0], "turn": 0.0},
+		{"id": 3.0, "kind": "crane", "cell": [10.0, 0.0], "turn": 0.0}], "only the pieces themselves are in the file")
+	var again := Saved.from_text(Saved.to_text(hands))
+	check.same(again.layout.pieces, hands.layout.pieces, "a shed, a wash and a crane come back")
+	check.same([again.trains.all.map(func(train): return [train.goes, train.stops_for]), again.layout.guarded], [[[false, 0.0], [false, 0.0]], {}], "with their trains parked, and the shed is open")
 
 func _random_tables() -> void:
 	seed(29)

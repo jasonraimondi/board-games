@@ -278,6 +278,12 @@ const CHIMNEY_SIZE := 0.13
 ## The lamps of a level crossing blink if a train will be there within this time, looked up this often.
 const CROSSING_AHEAD := 2.5
 const CROSSING_LOOKS := 0.2
+## A shutter of a shed goes up or down in this time, and its chimney smokes this often while a train sleeps in it. A train sparkles for a
+## while after it has slept, and each car of it after it was washed. The brushes of a wash go round in this time.
+const SHUTTER_TIME := 0.35
+const NAP_PUFF_TIME := 1.6
+const SHINE_TIME := 3.0
+const BRUSH_TIME := 0.9
 
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150

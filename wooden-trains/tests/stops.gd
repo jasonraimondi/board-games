@@ -13,6 +13,7 @@ func _run() -> void:
 	_taps_wake()
 	_taps_on_the_shed()
 	_stopped_by_the_lever()
+	_shutters()
 	_another_one()
 	_one_with_crashes_leaves_last()
 	_turned_round_asleep()
@@ -117,6 +118,30 @@ func _stopped_by_the_lever() -> void:
 	check.same([train.speed, hands.layout.guarded, _ends(hands, train).x >= 20], [0.0, {}, true], "a train that the lever stops in the shed stays there, and sleeps no more")
 	train.set_step(2)
 	check.yes(_until(hands, func(): return _ends(hands, train).x > 23) < 4, "until the lever starts it")
+
+func _shutters() -> void:
+	for wagons in [2, 5]:
+		for way in WAYS:
+			var hands := _line_with("shed")
+			var shed := hands.layout.owner_of(Vector2i(20, 0))
+			var train := _train(hands, Vector2(10.5 if way > 0 else 33.5, 0.5), wagons, 2, way)
+			var before := Vector2.ONE
+			while train.stops_for == 0:
+				before = hands.motion.shutters.get(shed, Vector2.ZERO)
+				hands.trains.advance(STEP)
+				hands.motion.advance(STEP)
+			check.same(before, Vector2.ZERO, "the shutters are up when a train comes")
+			var puffs := hands.motion.puffed
+			for i in roundi(5 / STEP):
+				hands.trains.advance(STEP)
+				hands.motion.advance(STEP)
+			check.same(hands.motion.shutters[shed], Vector2.ONE if wagons == 2 else Vector2(0, 1) if way > 0 else Vector2(1, 0), "then they come down, but not onto a train with %d wagons, way %d" % [wagons, way])
+			check.same(hands.motion.puffed - puffs, 3, "and the chimney smokes slowly")
+			hands.trains.end_stop(train)
+			for i in roundi(0.5 / STEP):
+				hands.trains.advance(STEP)
+				hands.motion.advance(STEP)
+			check.same([hands.motion.shutters[shed], hands.motion.shines[train].size()], [Vector2.ZERO, wagons + 1], "when it wakes they are up again, and it sparkles")
 
 func _another_one() -> void:
 	for crashes in [false, true]:

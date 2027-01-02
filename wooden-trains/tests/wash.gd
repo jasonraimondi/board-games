@@ -15,6 +15,7 @@ func _run() -> void:
 	_turned_in_the_wash()
 	_stopped_in_the_wash()
 	_file()
+	_brushes()
 	_round_and_round()
 	tables.map(func(hands): hands.trains.clear())
 	check.finish(self, "Wash")
@@ -194,6 +195,39 @@ func _file() -> void:
 	same.goes = true
 	_drive_on(again, 10)
 	check.yes(not _is_in(again, same), "and it drives out")
+
+func _watch(hands: Hands, seconds: float) -> void:
+	for i in roundi(seconds / STEP):
+		hands.trains.advance(STEP)
+		hands.motion.advance(STEP)
+
+func _brushes() -> void:
+	for way in WAYS:
+		var hands := _line_with("wash")
+		var wash := hands.layout.owner_of(Vector2i(20, 0))
+		var motion := hands.motion
+		var train := _train(hands, Vector2(15 if way > 0 else 28, 0.5), 2, 2, way)
+		_watch(hands, 0.5)
+		check.same([motion.washing, motion.scrubs, motion.soapy], [{}, {}, {}], "the brushes of an empty wash stand still")
+		while not _is_in(hands, train):
+			_watch(hands, STEP)
+		_watch(hands, 2)
+		var turned: float = motion.scrubs.get(wash, 0.0)
+		_watch(hands, 0.1)
+		check.yes(motion.washing.has(wash) and motion.scrubs[wash] != turned, "they turn while a train drives in it")
+		check.same(motion.soapy[train], {0 if way > 0 else 2: true}, "foam is on the first car, and not yet on what has not come to the brushes, way %d" % way)
+		train.goes = false
+		_watch(hands, 1)
+		turned = motion.scrubs[wash]
+		_watch(hands, 1)
+		check.same([motion.washing, motion.scrubs[wash]], [{}, turned], "and stand still while the train stands")
+		train.goes = true
+		while _is_in(hands, train):
+			_watch(hands, STEP)
+		_watch(hands, 0.5)
+		check.same([motion.washing, motion.soapy, motion.shines[train].has(2)], [{}, {}, true], "behind the wash the cars sparkle and have no foam")
+		_watch(hands, 4)
+		check.same(motion.shines, {}, "for a few seconds")
 
 ## Three trains on a loop with a wash, a shed and a station, for ten minutes.
 func _round_and_round() -> void:
