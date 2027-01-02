@@ -88,7 +88,16 @@ func _go(heading: int, length: float) -> bool:
 	_heading = heading
 	_cell = next
 	_add(next, 1 << (heading + 2) % 4)
+	if _has_come_round():
+		for i in 4:
+			_undo()
 	return true
+
+## Where a finger turns on track or a road, the fence turns one cell before it. On its way back, the finger then goes around that corner
+## by the other side.
+func _has_come_round() -> bool:
+	var last := _steps.slice(-4)
+	return last.size() == 4 and last[0].cell == _cell and last.any(func(step): return not _may_turn(step.cell))
 
 func _may_turn(cell: Vector2i) -> bool:
 	return layout.takes_fence(cell, ALL_SIDES)
@@ -106,6 +115,10 @@ func _add(cell: Vector2i, arms: int) -> void:
 func _take_back(heading: int) -> bool:
 	if _steps.is_empty() or _steps.back().heading != (heading + 2) % 4:
 		return false
+	_undo()
+	return true
+
+func _undo() -> void:
 	var last: Dictionary = _steps.pop_back()
 	for cell in last.arms:
 		layout.cut_fence(cell, last.arms[cell])
@@ -113,7 +126,6 @@ func _take_back(heading: int) -> bool:
 			laid.erase(cell)
 	_cell = last.cell
 	_heading = last.heading
-	return true
 
 ## Joins the end of a fence to the wall or the fence that it points at, or to an end that points at it. Returns whether it did.
 func _join_near(cell: Vector2i, heading: int) -> bool:

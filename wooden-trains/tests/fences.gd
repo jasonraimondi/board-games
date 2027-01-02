@@ -35,7 +35,9 @@ func _run() -> void:
 	_drop_gate()
 	_tap_gate()
 	_lift_gate()
+	_back_round_a_corner_on_track()
 	_gate_on_a_road()
+	_gate_at_the_end_of_a_road()
 	_gate_on_track()
 	_traffic()
 	view = View.new()
@@ -444,6 +446,36 @@ func _advance(hands: Hands, seconds: float) -> void:
 		hands.trains.advance(1 / 60.0)
 		hands.cars.advance(1 / 60.0)
 		hands.motion.advance(1 / 60.0)
+
+func _back_round_a_corner_on_track() -> void:
+	var hands := Hands.new()
+	hands.layout.put("straight", Vector2i(4, 0), 0)
+	var there := [Vector2(4.5, 5.5), Vector2(4.5, 0.5), Vector2(9.5, 0.5), Vector2(9.5, 4.5)]
+	start(hands, there)
+	check.same(hands.layout.pieces.size(), 16, "a fence turns before track on which the finger turns")
+	for point in [Vector2(9.5, 0.5), Vector2(4.5, 0.5), Vector2(4.5, 2.5)]:
+		hands.move(0, point)
+	check.same(hands.layout.pieces.size(), 5, "and a finger that comes back there takes it up")
+	hands.move(0, Vector2(4.5, 5.5))
+	check.same(hands.layout.pieces.size(), 1, "until nothing is left")
+	hands = Hands.new()
+	start(hands, [Vector2(2.5, 2.5), Vector2(3.5, 2.5), Vector2(3.5, 3.5), Vector2(2.5, 3.5), Vector2(2.5, 2.5)])
+	check.same(hands.layout.pieces.size(), 4, "on bare floor a finger can draw a ring of four cells")
+
+func _gate_at_the_end_of_a_road() -> void:
+	for end in [6.5, 20.5]:
+		var hands := Hands.new()
+		_pave(hands, [Vector2(27 - end, 5.5), Vector2(end, 5.5)])
+		draw(hands, [Vector2(end, 2.5), Vector2(end, 8.5)])
+		var car: Layout.Car = hands.layout.cars[hands.layout.put("car", Vector2i(13, 5), 0 if end > 13 else 2)]
+		var gate := hands.layout.fence_at(Vector2i(floori(end), 5))
+		var opened := INF
+		for i in 1200:
+			_advance(hands, 1 / 60.0)
+			if hands.motion.gates.open[gate] == 1:
+				opened = minf(opened, absf(end - car.place().origin.x))
+				break
+		check.yes(opened > 0.77 and opened < 1.5, "at the end of a road a gate is open before the front of a car is there, found %.2f" % opened)
 
 func _gate_on_a_road() -> void:
 	var hands := Hands.new()

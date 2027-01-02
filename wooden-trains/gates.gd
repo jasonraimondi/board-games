@@ -53,5 +53,5 @@ func _open_before(at: Vector2, wanted: Dictionary) -> void:
 		for step in 3:
 			var cell := Vector2i(at.floor()) + Kinds.STEPS[heading] * step
 			var away := (Vector2(cell) + Vector2(0.5, 0.5) - at).dot(Kinds.STEPS[heading])
-			if _on_roads.has(cell) and layout.arms(cell) & 1 << heading and away < Feel.GATE_SEES:
+			if _on_roads.has(cell) and layout.arms(cell) & 1 << (heading + 2) % 4 and away < Feel.GATE_SEES:
 				wanted[_on_roads[cell]] = true
