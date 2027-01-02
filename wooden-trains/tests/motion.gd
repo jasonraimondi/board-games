@@ -15,7 +15,7 @@ const Trains := preload("res://trains.gd")
 const FRAME := 16
 const STEP := 1 / 60.0
 ## These move only when a piece is put down beside them.
-const PLAIN := ["straight", "curve", "bend_right", "bend_left", "tight_curve", "short_right", "short_left", "wide_curve", "switch_right", "switch_left", "switch_y", "switch_three", "cross", "street", "fence", "gate", "house", "shed", "wash", "chimes", "windmill", "tugboat", "sailboat", "ferry", "fishing_boat"]
+const PLAIN := ["straight", "curve", "bend_right", "bend_left", "tight_curve", "short_right", "short_left", "wide_curve", "switch_right", "switch_left", "switch_y", "switch_three", "cross", "street", "fence", "gate", "house", "shed", "wash", "chimes", "ball", "windmill", "tugboat", "sailboat", "ferry", "fishing_boat"]
 
 var check := preload("res://tests/check.gd").new()
 var board := Fixture.new()
