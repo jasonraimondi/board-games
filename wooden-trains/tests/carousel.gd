@@ -63,6 +63,7 @@ func _run() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	_touches()
+	_first_goes_inward()
 	_drawn()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
@@ -772,6 +773,31 @@ func _touches() -> void:
 	check.same(hands.held.values().map(func(it): return it.piece.kind), ["carousel"], "a finger that rests on it lifts it")
 	_frame([_contact(40, ENDED, around(0))])
 	check.same(heads(hands), {"carousel": 1}, "and it goes back")
+
+## A hand whose second finger lands a little after the first one has gone toward the middle.
+func _first_goes_inward() -> void:
+	var camera: Camera3D = main.view.camera
+	var hands: Hands = main.hands
+	for later in [3, 6, 8]:
+		camera.look_at_floor(Vector2(6, 5), 104)
+		var id: int = hands.carousel.all.keys()[0]
+		var girl := stand(hands, "girl", Vector2(3.5, 4.5))
+		until(hands, func(): return hands.layout.walkers[girl].carrier == id and hands.layout.walkers[girl].jumps == 0)
+		var stays := true
+		for i in later + 1:
+			var contacts := [_contact(50, BEGAN if i == 0 else MOVED, around(0, 0.8 - i * 0.15))]
+			if i == later:
+				contacts.append(_contact(51, BEGAN, around(PI)))
+			_frame(contacts)
+			stays = stays and hands.layout.walkers[girl].carrier == id
+		check.same([stays, main.pair, camera.cell], [true, [], 104.0], "%d frames later: until then she rides on, and the two are no pinch" % later)
+		_frame([_contact(50, ENDED, around(0, 0.0)), _contact(51, ENDED, around(PI))])
+		for i in 60:
+			_frame()
+		check.same(heads(hands), {"carousel": 1, "girl": 1}, "%d frames later: and all are there after that" % later)
+		hands.layout.take(hands.layout.find("girl"))
+		for i in 600:
+			_frame()
 
 ## By seat, the color of the pony there in this mesh. Its body has the most corners of one color.
 static func _pony_colors(mesh: Mesh, seats: Array) -> Array:

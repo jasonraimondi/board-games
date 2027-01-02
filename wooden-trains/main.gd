@@ -459,7 +459,7 @@ func _point(finger: int) -> void:
 	var at := view.camera.screen_to_ground(places[finger])
 	var age: int = now.call() - landed[finger].time if landed.has(finger) else Feel.HAND_TIME
 	if (age >= Feel.HAND_TIME or hands.is_on_carousel(finger)) and not _rests_while_following(finger):
-		hands.move(finger, at)
+		hands.move(finger, at, age >= Feel.HAND_TIME)
 		_stop_following_a_line()
 	if age >= Feel.HOLD_TIME and not pressed.has(finger) and resting.erase(finger):
 		hands.hold(finger, at)

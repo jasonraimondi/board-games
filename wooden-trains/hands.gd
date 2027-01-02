@@ -369,7 +369,8 @@ func next_color(engine := Trains.Stock.STEAM) -> int:
 			return color
 	return -1
 
-func move(finger: int, at: Vector2) -> void:
+## A hand can still become a pinch until `may_lift` is true.
+func move(finger: int, at: Vector2, may_lift := true) -> void:
 	if _hooks.has(finger):
 		_lead(finger, at)
 	elif strokes.has(finger):
@@ -392,7 +393,7 @@ func move(finger: int, at: Vector2) -> void:
 			_touched.erase(finger)
 			_movers.erase(finger)
 			carousel.begin(finger, id, _touched_at[finger].move_toward(at, Feel.START), at)
-		elif _may_lift(id) and (not layout.is_joined(id) or _movers[finger] and layout.piece_at(_touched_at[finger]) == id):
+		elif may_lift and _may_lift(id) and (not layout.is_joined(id) or _movers[finger] and layout.piece_at(_touched_at[finger]) == id):
 			_touched.erase(finger)
 			_pick_up(finger, id, _touched_at[finger])
 			held[finger].at = at
