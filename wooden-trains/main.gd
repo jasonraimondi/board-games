@@ -28,6 +28,8 @@ const EXIT := Rect2(1800, 976, 112, 88)
 const EXIT_AFTER := 5000
 ## Milliseconds from a change to the file.
 const SAVE_AFTER := 500
+## Milliseconds from a save that failed to the next try.
+const SAVE_AGAIN := 3000
 const MENU := {
 	"game_name": "Wooden Trains",
 	"offer_save_option": false,
@@ -147,11 +149,14 @@ func _quit() -> void:
 	_save()
 	Board.application.quit()
 
-func _save() -> void:
+## Returns whether the file has the table as it is now.
+func _save() -> bool:
 	# A start that failed must not write its empty table over the file.
-	if known:
-		save_at = -1
-		Saved.write(hands)
+	if not known:
+		return false
+	var is_saved := Saved.write(hands)
+	save_at = -1 if is_saved else now.call() + SAVE_AGAIN
+	return is_saved
 
 ## Must follow whenever there is a new table.
 func _let_crash(is_on: bool) -> void:
