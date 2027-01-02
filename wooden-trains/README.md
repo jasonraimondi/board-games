@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches, the train wash and the musical track, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings, the gate, the ball and the birdhouse, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches, the train wash and the musical track, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings, the gate, the ball, the birdhouse and the merry-go-round, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - A drawer that opens, and a toy that a finger takes out of one, put the picked track, road, water or fence piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
@@ -130,7 +130,7 @@ The code is in `bins.gd`.
 - **Castle on a mountain:** one piece of five by five cells, with [a track once round it](#the-castle).
 - **Musical track:** straight track of three cells with eight colored bars that [trains and fingers play](#musical-track).
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, ball, [birdhouse](#the-birdhouse), round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, ball, [birdhouse](#the-birdhouse), merry-go-round, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one, or gives the merry-go-round a push. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -207,6 +207,19 @@ The sizes are in `sizes.gd`, and only what is seen and touched has them. Each to
 - **No file has the birds,** only the birdhouse. A table that is opened has all six of each at once. A game from before refuses a table with a birdhouse.
 
 `birds.gd` decides where they sit and when they fly, `birds_view.gd` draws them, and the numbers are in `feel.gd`. To let them sit on another toy, add its places to `PERCHES`.
+
+## The merry-go-round
+
+**People come to it by themselves.** Whoever is within eight cells and has nothing else to do walks to it, one after another, hops onto a pony, rides for 14 to 24 seconds and hops off where the floor beside it is free. Six can ride. Animals and the farmer do not. While somebody rides it turns by itself, and with nobody on it it stands still.
+
+**A finger that goes round on it turns it,** and it runs on for a few seconds after a flick. Two fingers turn it together and do not zoom the floor. A tap gives it a push. A finger that goes across it or away from it takes it along, as with any toy, and one that goes outward from a rider takes that one off the pony.
+
+- **Other things come first.** Someone who waits for a train or whom the shepherd visits finishes that before a ride, and nobody takes a rider off for a train or a visit.
+- **Nobody gets on or off while it turns fast** or while a finger is on it. If no place beside it is free, they ride on.
+- **If it goes away**, in a hand, a bin or under the eraser, its riders hop down where they are.
+- **Riders are always things on the floor,** also on a pony. A table that is saved then opens with them beside it or back on it. A game from before refuses a table with a merry-go-round.
+
+`carousel.gd` decides who rides and how it turns, `carousel_shapes.gd` has its shape, and the numbers are in `feel.gd`.
 
 ## Small motions
 

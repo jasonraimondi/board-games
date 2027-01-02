@@ -309,6 +309,8 @@ func _down(finger: int, at: Vector2) -> void:
 		var raised := view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE)
 		landed[finger].plays = hands.plays_at(on_floor, raised)
 		var partner := _same_hand(finger, at)
+		if partner >= 0 and hands.is_on_carousel(partner) and hands.carousel.under(hands.layout.piece_at(view.camera.screen_to_ground(at))):
+			partner = -1
 		places[finger] = at
 		bins.down(finger, at)
 		if partner < 0:
@@ -456,8 +458,8 @@ func _slide_alone(finger: int, before: Vector2) -> void:
 func _point(finger: int) -> void:
 	var at := view.camera.screen_to_ground(places[finger])
 	var age: int = now.call() - landed[finger].time if landed.has(finger) else Feel.HAND_TIME
-	if age >= Feel.HAND_TIME and not _rests_while_following(finger):
-		hands.move(finger, at)
+	if (age >= Feel.HAND_TIME or hands.is_on_carousel(finger)) and not _rests_while_following(finger):
+		hands.move(finger, at, age >= Feel.HAND_TIME)
 		_stop_following_a_line()
 	if age >= Feel.HOLD_TIME and not pressed.has(finger) and resting.erase(finger):
 		hands.hold(finger, at)
@@ -473,10 +475,14 @@ func _floor_moved() -> void:
 ## While the floor follows a train, a finger counts from where it landed on the screen. Returns whether it still is there, and
 ## otherwise puts what it began on the floor that is there now.
 func _rests_while_following(finger: int) -> bool:
-	if not follow.train or not landed.has(finger) or hands.has_toy(finger):
+	if not follow.train or not landed.has(finger) or hands.has_toy(finger) or hands.carousel.fingers.has(finger):
 		return false
+	var is_still: bool = places[finger].distance_to(landed[finger].at) <= Feel.REST_WIDTH
+	# On a merry-go-round a finger goes along with that, and not with the screen.
+	if is_still or hands.is_on_carousel(finger):
+		return is_still
 	var from := view.camera.screen_to_ground(landed[finger].at)
-	if places[finger].distance_to(landed[finger].at) <= Feel.REST_WIDTH or view.camera.screen_to_ground(places[finger]).distance_to(from) <= Feel.START:
+	if view.camera.screen_to_ground(places[finger]).distance_to(from) <= Feel.START:
 		return true
 	hands.floor_moved(finger, from)
 	return false
@@ -884,6 +890,7 @@ func _process(delta: float) -> void:
 	active.walkers.advance(minf(delta, 0.05), _pointers())
 	active.measure(delta)
 	active.ball.advance(minf(delta, 0.05), active.waiting())
+	active.carousel.advance(minf(delta, 0.05), active.waiting())
 	active.visits.advance(minf(delta, 0.05))
 	active.herding.advance(minf(delta, 0.05), active.waiting())
 	active.feeding.advance(minf(delta, 0.05), active.waiting())

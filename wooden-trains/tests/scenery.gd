@@ -95,7 +95,9 @@ func _touch_it(kind: String) -> void:
 	_frame()
 	var middle := Vector2(6, 5) + Kinds.middle(kind, 0)
 	_tap(_seen(middle, Kinds.tall(kind).y * 0.9))
-	check.same(layout.pieces.values().map(func(piece): return piece.turn), [1], "a tap near the top of a %s turns it" % kind)
+	# A tap gives a merry-go-round a push, and nobody would see it turn.
+	var turn := 0 if kind == "carousel" else 1
+	check.same([layout.pieces.values()[0].turn, main.hands.carousel.all.values().any(func(round): return round.speed > 0)], [turn, kind == "carousel"], "a tap near the top of a %s turns it" % kind)
 	var piece: Dictionary = layout.pieces.values()[0]
 	var finger := _down(_seen(Vector2(piece.cell) + Kinds.middle(kind, piece.turn)))
 	_wait(Feel.HOLD_TIME + 2 * FRAME)
@@ -103,8 +105,8 @@ func _touch_it(kind: String) -> void:
 	_touch(MOVED, finger, _seen(Vector2(11, 8)))
 	_touch(ENDED, finger, _seen(Vector2(11, 8)))
 	var lying: Array = layout.pieces.values()
-	check.same(lying.map(func(it): return [it.kind, it.turn]), [[kind, 1]], "and puts it down, turned as it was")
-	check.yes((Vector2(lying[0].cell) + Kinds.middle(kind, 1)).distance_to(Vector2(11, 8)) <= 1.2, "a %s lies near the finger, found %s" % [kind, lying[0].cell])
+	check.same(lying.map(func(it): return [it.kind, it.turn]), [[kind, turn]], "and puts it down, turned as it was")
+	check.yes((Vector2(lying[0].cell) + Kinds.middle(kind, turn)).distance_to(Vector2(11, 8)) <= 1.2, "a %s lies near the finger, found %s" % [kind, lying[0].cell])
 	main._press("clear")
 
 ## As they are drawn, in cells. A car of a train is 0.82 long.

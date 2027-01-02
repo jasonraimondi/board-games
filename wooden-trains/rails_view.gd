@@ -3,6 +3,7 @@ extends RefCounted
 ## Draws what moves of the cranes, sheds, washes and musical tracks on the table: arms and hooks, shutters and the moon of a shed in which a train sleeps,
 ## brushes, drops, bubbles, foam and sparkles, and the crane on the rescue train. Nothing of it is a toy that can be touched or saved.
 
+const Carousel := preload("res://carousel.gd")
 const Chimes := preload("res://chimes.gd")
 const Cranes := preload("res://cranes.gd")
 const Feel := preload("res://feel.gd")
@@ -14,7 +15,7 @@ const Shapes := preload("res://shapes.gd")
 const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
 const PARTS := ["crane_arm", "crane_trolley", "crane_rope", "crane_hook", "shed_shutter", "wash_brush_pink", "wash_brush_yellow", "rescue_cab", "rescue_jib"]
-const BUILDINGS := ["crane", "shed", "wash", "chimes"]
+const BUILDINGS := ["crane", "shed", "wash", "chimes", "carousel"]
 ## These cast no shadow and need no light.
 const LIGHTS := ["shed_moon", "wash_drop", "wash_foam_high", "wash_foam_low", "sparkle"]
 const DROPS := 26
@@ -35,6 +36,8 @@ func _init(make: Callable) -> void:
 	for bar in Rails.BARS.size():
 		for part in ["chimes_bar %d", "chimes_note %d"]:
 			shapes[part % bar] = make.call(Rails.piece(part % bar), Shapes.wood())
+	for name in ["carousel_deck", "carousel_ponies"]:
+		shapes[name] = make.call(Shapes.piece(name), Shapes.wood())
 	for name in LIGHTS:
 		shapes[name] = make.call(Rails.piece(name), plain)
 	shapes.wash_bubble = make.call(Rails.piece("wash_bubble"), Rails.soap())
@@ -57,6 +60,8 @@ func poses(hands: Hands, pieces: Dictionary, eye: Basis) -> Dictionary:
 					_show_wash(hands.motion, id, pieces[id])
 				"chimes":
 					_show_bars(hands.chimes, id, pieces[id])
+				"carousel":
+					_show_carousel(hands.carousel, id)
 				"crane":
 					_show_crane(hands.cranes.all.get(id), hands.cranes.mast(id))
 	for note in hands.chimes.notes:
@@ -97,6 +102,14 @@ func _show_bars(chimes: Chimes, id: int, pose: Transform3D) -> void:
 		var age: float = chimes.clock - chimes.rang.get(Vector2i(id, bar), -INF)
 		var dip := Feel.CHIME_DIP * exp(-age * 5) * cos(age * 28) if age < Feel.CHIME_TIME else 0.0
 		_add("chimes_bar %d" % bar, pose * Transform3D(Basis.IDENTITY, Rails.bar_place(bar) - Vector3(0, dip, 0)))
+
+## The ponies between the first three are the same ones, a sixth further round.
+func _show_carousel(carousel: Carousel, id: int) -> void:
+	var middle := carousel.middle_of(id)
+	var on := Transform3D(Basis(Vector3.UP, -carousel.angles.get(id, 0.0)), Vector3(middle.x, 0, middle.y))
+	_add("carousel_deck", on)
+	for group in 2:
+		_add("carousel_ponies", on * Transform3D(Basis(Vector3.UP, -group * PI / 3), Vector3(0, carousel.rise(id, group), 0)))
 
 ## It pops up, sways while it rises, and shrinks at the end.
 func _show_note(note: Dictionary, age: float, eye: Basis) -> void:
