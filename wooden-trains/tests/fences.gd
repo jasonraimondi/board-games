@@ -212,7 +212,7 @@ func _back() -> void:
 	check.same(hands.layout.pieces.size(), 1, "also over a house")
 
 func _obstacles() -> void:
-	for it in [["tree", 1], ["house", 2], ["pond", 2], ["windmill", 1], ["tight_curve", 1], ["end_stop", 1], ["crane", 3], ["wash", 3]]:
+	for it in [["tree", 1], ["house", 2], ["pond", 2], ["windmill", 1], ["tight_curve", 1], ["end_stop", 1], ["crane", 3], ["wash", 3], ["chimes", 3]]:
 		var hands := Hands.new()
 		var thing := hands.layout.put(it[0], Vector2i(4, 2), 0)
 		var right := 0
@@ -330,7 +330,7 @@ func _buildings() -> void:
 		check.same(_gaps("barn", turn), {"long": [0.38, 0.38, 0.38, 0.38], "end": [0.24, 0.24, 0.24, 0.24]}, "and a barn, turned %d" % turn)
 		check.same(_gaps("windmill", turn), {"long": [0.2, 0.2], "end": [0.2, 0.2]}, "and a windmill, turned %d" % turn)
 		check.same(_gaps("station", turn), {"long": [0.07, 0.07, 0.07], "end": [0.04, 0.04]}, "and the platform of a station, but not its track, turned %d" % turn)
-	for kind in ["tree", "crane", "shed", "wash", "pond"]:
+	for kind in ["tree", "crane", "shed", "wash", "chimes", "pond"]:
 		check.same(_gaps(kind, 0), {}, "a %s has no wall for it" % kind)
 	var hands := Hands.new()
 	hands.layout.put("house", Vector2i(2, 1), 0)

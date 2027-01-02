@@ -37,9 +37,9 @@ const PICTURE := 4
 ## Pixels of the picture of a saved table. It is cut off below the part of the screen in which a whole layout is shown, so nothing is missing.
 const SMALL := Vector2i(480, 270)
 const SMALL_HEIGHT := 236
-static var RAISED := ["castle", "bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "crane", "shed", "wash", "tree", "house"] + Scenery.ALL.keys()
+static var RAISED := ["castle", "bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "crane", "shed", "wash", "chimes", "tree", "house"] + Scenery.ALL.keys()
 ## Of these only the part that stands still is drawn as a piece of the table.
-const MOVING_PARTS := ["windmill", "crane", "wash"]
+const MOVING_PARTS := ["windmill", "crane", "wash", "chimes"]
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1", "gate 1"]
 ## The shapes of a road that turns or ends, and a level crossing.
@@ -187,7 +187,7 @@ var _leaves: MultiMeshInstance3D
 var _sails: MultiMeshInstance3D
 ## By id, the poses of the windmills on the table.
 var _mills := {}
-## By id, the poses of the cranes, sheds and washes on the table.
+## By id, the poses of the cranes, sheds, washes and musical tracks on the table.
 var _buildings := {}
 var _rails_view: RailsView
 ## The poses of all sails, on the table and in a hand, that were drawn last.
@@ -233,7 +233,7 @@ func _ready() -> void:
 			_outline[kind] = _many(Shapes.outline(kind) if Kinds.ALL[kind].has("length") else Shapes.frame(kind), _pale, 16, STANDING)
 			_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind != "crossing":
-			_held[kind] = _many(mesh if kind in ["crane", "wash"] else _track[kind].multimesh.mesh, _painted, 16, STANDING)
+			_held[kind] = _many(mesh if kind in ["crane", "wash", "chimes"] else _track[kind].multimesh.mesh, _painted, 16, STANDING)
 	for shape in Shapes.water_shapes():
 		_track[shape] = _many(Shapes.piece(shape), _alive, 16, FLAT)
 		_track[shape].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -296,7 +296,7 @@ func _ready() -> void:
 	use(0)
 
 static func _still_part(kind: String) -> Mesh:
-	return Shapes.piece("tower") if kind == "windmill" else Rails.piece({"crane": "crane_base", "wash": "wash_frame"}[kind])
+	return Shapes.piece("tower") if kind == "windmill" else Rails.piece({"crane": "crane_base", "wash": "wash_frame", "chimes": "chimes_frame"}[kind])
 
 func _flat(mesh: Mesh) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -596,7 +596,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	_show_held(hands)
 	_set_poses({"sails": _sails}, {"sails": _sails_shown})
 	_show_marks(hands)
-	var moving := _rails_view.poses(hands, _buildings)
+	var moving := _rails_view.poses(hands, _buildings, camera.basis)
 	_car_count = 0
 	_cars_shown.clear()
 	var poses := {}

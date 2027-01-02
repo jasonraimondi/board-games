@@ -226,7 +226,7 @@ func _turned_round_asleep() -> void:
 		check.yes(_ends(hands, train).y < 20, "and that is where it drives out, at %s" % _ends(hands, train))
 
 func _shed_is_lifted() -> void:
-	for kind in ["shed", "wash", "crane"]:
+	for kind in ["shed", "wash", "chimes", "crane"]:
 		var hands := _line_with(kind)
 		var train := _train(hands, Vector2(15, 0.5))
 		train.kinds.assign([Trains.Stock.BOX, Trains.Stock.FLAT])

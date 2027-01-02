@@ -4,12 +4,13 @@ extends SceneTree
 
 const RATE := 24000
 ## By sound, its peak. All sounds at once without the horn, the bell and the woof, but with two whistles, must stay below 1.
-const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "woof": 0.2, "roll": 0.075}
+const PEAKS := {"click": 0.18, "knock": 0.24, "bump": 0.24, "whistle": 0.12, "woof": 0.2, "bar": 0.055, "roll": 0.075}
 ## Wood rings at a few pitches that fade fast. Each is [start in seconds, pitch in Hz, fade to a third in seconds, strength].
 const RINGS := {
 	"click": [[0, 880, 0.011, 1.0], [0, 2050, 0.006, 0.5], [0, 3300, 0.003, 0.2]],
 	"knock": [[0, 310, 0.032, 1.0], [0, 760, 0.018, 0.6], [0, 1420, 0.008, 0.3]],
 	"bump": [[0, 190, 0.045, 1.0], [0, 430, 0.03, 0.7], [0, 900, 0.01, 0.3], [0.07, 350, 0.025, 0.4], [0.07, 820, 0.012, 0.25]],
+	"bar": [[0, 523.25, 0.13, 1.0], [0, 2056, 0.05, 0.3], [0, 4814, 0.015, 0.12]],
 }
 const RINGS_FOR := 6
 const WHISTLE := [[659, 1.0], [831, 0.8], [988, 0.6]]

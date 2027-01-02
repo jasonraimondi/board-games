@@ -82,7 +82,8 @@ var calm_until := 0
 var pressed := {}
 ## By finger, where on the screen it is, for all that went down on the floor or beside the buttons of the racks and drawers.
 var places := {}
-## By finger, when and where on the screen it went down, for all that went down on the floor or a button: {time, at}.
+## By finger, when and where on the screen it went down, for all that went down on the floor or a button: {time, at, plays}. It plays if
+## that was on a musical track.
 var landed := {}
 ## The fingers that have stayed where they went down on the floor.
 var resting := {}
@@ -169,6 +170,7 @@ func _save() -> bool:
 ## Must follow whenever there is a new table.
 func _let_crash(is_on: bool) -> void:
 	hands.trains.seen_floor = _seen_floor
+	hands.chimes.to_floor = view.camera.screen_to_ground
 	hands.trains.let_crash(is_on)
 
 ## As Trains.seen_floor wants it.
@@ -286,7 +288,7 @@ func _down(finger: int, at: Vector2) -> void:
 			_take_toy(finger, at)
 		return
 	var others := _palm_with(at)
-	landed[finger] = {"time": now.call(), "at": at}
+	landed[finger] = {"time": now.call(), "at": at, "plays": false}
 	if others:
 		for touch in others + [finger]:
 			_ignore(touch)
@@ -302,6 +304,9 @@ func _down(finger: int, at: Vector2) -> void:
 	elif speed:
 		return
 	else:
+		var on_floor := view.camera.screen_to_ground(at)
+		var raised := view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE)
+		landed[finger].plays = hands.plays_at(on_floor, raised)
 		var partner := _same_hand(finger, at)
 		places[finger] = at
 		bins.down(finger, at)
@@ -311,7 +316,7 @@ func _down(finger: int, at: Vector2) -> void:
 			var switch := alternating.switch_at(at)
 			if switch:
 				pressed[finger] = "switch %d" % switch
-			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), drawers.picked != "", drawers.picked)
+			hands.down(finger, on_floor, raised, drawers.picked != "", drawers.picked)
 			if hands.is_on_floor(finger):
 				sliders[finger] = false
 		elif partner not in pair:
@@ -386,12 +391,12 @@ func _ignore(touch: int) -> void:
 			view.camera.look_at_floor(view_before_pair[0], view_before_pair[1])
 			_floor_moved()
 
-## The finger that landed on the floor just before and beside this place, or -1.
+## The finger that landed on the floor just before and beside this place, or -1. Two that play on a musical track are no hand.
 func _same_hand(finger: int, at: Vector2) -> int:
 	# A finger that rests while the floor follows a train draws nothing yet, so a slow second finger can still make it a pinch.
 	var time := Feel.HOLD_TIME if follow.train else Feel.HAND_TIME
 	for other in landed:
-		if other != finger and places.has(other) and now.call() - landed[other].time < time and places[other].distance_to(at) <= Feel.HAND_WIDTH:
+		if other != finger and places.has(other) and not (landed[finger].plays and landed[other].plays) and now.call() - landed[other].time < time and places[other].distance_to(at) <= Feel.HAND_WIDTH:
 			return other
 	return -1
 
@@ -590,6 +595,8 @@ func _up(finger: int, at: Vector2) -> void:
 		if _rests_while_following(finger):
 			hands.floor_moved(finger, view.camera.screen_to_ground(at))
 		hands.move(finger, view.camera.screen_to_ground(at))
+		if _can_play(finger):
+			hands.chimes.lift(finger, at)
 		_stop_following_a_line()
 		_find_over_bins()
 		if hands.over_bin.has(finger):
@@ -826,6 +833,22 @@ func _throw_away(place: int) -> void:
 func _pointers() -> Array:
 	return (places.values() + eraser.places_out()).map(func(at): return view.camera.screen_to_ground(at))
 
+func _slides(finger: int) -> bool:
+	return finger in pair or sliders.get(finger, false)
+
+## Whether the finger is on the floor and does nothing else.
+func _can_play(finger: int) -> bool:
+	return landed.has(finger) and hands.is_idle(finger) and not _slides(finger)
+
+func _play_fingers(on: Hands, delta: float) -> void:
+	var fingers := {}
+	for finger in places:
+		if _slides(finger):
+			on.chimes.pass_over(finger, places[finger])
+		if _slides(finger) or _can_play(finger):
+			fingers[finger] = places[finger]
+	on.chimes.advance(delta, fingers)
+
 func _leave_speed() -> void:
 	if speed:
 		speed.free()
@@ -868,6 +891,7 @@ func _process(delta: float) -> void:
 	active.mills.advance(minf(delta, 0.05))
 	active.motion.advance(minf(delta, 0.05))
 	active.woofs.advance(minf(delta, 0.05))
+	_play_fingers(active, minf(delta, 0.05))
 	if not speed:
 		_follow(minf(delta, 0.05))
 		if seek.advance(view.camera, minf(delta, 0.05), not _is_floor_in_use() and not follow.train):

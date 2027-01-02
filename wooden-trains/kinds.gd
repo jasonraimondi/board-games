@@ -52,7 +52,7 @@ const HOLDS_UP := ["station", "shed", "crane", "wash"]
 ## Track that leaves the ground.
 const CLIMBS := ["bridge", "long_bridge", "castle"]
 ## Track that is no line but a building, which cannot stand in water.
-const DRY := ["castle", "tunnel", "station", "turntable", "crane", "shed", "wash"]
+const DRY := ["castle", "tunnel", "station", "turntable", "crane", "shed", "wash", "chimes"]
 ## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.
 const SHARED := {"curve": [Vector2i(1, 0), [0, 1]], "wide_curve": [Vector2i(1, 1), [RIM, RIM + 1, STREET]]}
 ## By kind of bridge, its cells that have a deck.
@@ -196,6 +196,12 @@ const OWN := {
 		"middle": Vector2(1, 0),
 	},
 	"wash": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
+		"paths": [[0, 1, "straight", 3.0]],
+		"middle": Vector2(1, 0),
+	},
+	"chimes": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
 		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
 		"paths": [[0, 1, "straight", 3.0]],
