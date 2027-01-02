@@ -33,6 +33,8 @@ class Errand:
 	var to := Vector2.INF
 	var route: Array[Vector2] = []
 	var search: Ways
+	## The clock when it began to look for a way.
+	var looks_since := 0.0
 
 var layout: Layout
 var trains: Trains
@@ -48,7 +50,10 @@ var errands: Array[Errand] = []
 var turned := {}
 var _known := []
 var _clock := 0.0
-## By ball and dog, as Vector2i, the clock when that dog has found no way to it. It looks again once the table has changed.
+## The clock when the table last changed.
+var _changed := 0.0
+## By ball and dog, as Vector2i, the clock when that dog began to look for a way to it, and when it had found none. It looks again once the
+## table has changed since it began.
 var _blocked := {}
 
 func _init(on: Layout, with: Trains, walk: Walkers, she_visits: Visits, she_herds: Herding) -> void:
@@ -74,9 +79,10 @@ func advance(delta: float, waiting := []) -> void:
 	var now := [layout.version, layout.loose_trains]
 	if now != _known:
 		_known = now.duplicate(true)
-		for pair in _blocked.keys():
-			if _blocked[pair] + Feel.FETCH_BLOCKED < _clock:
-				_blocked.erase(pair)
+		_changed = _clock
+	for pair in _blocked.keys():
+		if _blocked[pair][0] < _changed and _blocked[pair][1] + Feel.FETCH_BLOCKED < _clock:
+			_blocked.erase(pair)
 	for known in [speeds, thrown, turned]:
 		for id in known.keys():
 			if not layout.walkers.has(id):
@@ -223,7 +229,7 @@ func _go_on(errand: Errand, delta: float) -> void:
 					errand.state = TAKES
 					errand.next = Feel.FETCH_TAKES
 				LOST:
-					_blocked[Vector2i(errand.ball, errand.dog)] = _clock
+					_blocked[Vector2i(errand.ball, errand.dog)] = [errand.looks_since, _clock]
 					_end(errand)
 		TAKES:
 			walkers.hold(errand.dog)
@@ -265,6 +271,20 @@ static func _turn_to(it: Layout.Walker, at: Vector2, delta: float) -> bool:
 static func _reaches(on: Layout, from: Vector2, to: Vector2) -> bool:
 	return from.distance_to(to) < Feel.FETCH_REACH and on.is_open("ball", from, to)
 
+## False if `to` is in a small closed room without this dog. A search would try the whole floor outside before it knew.
+func _can_lead(dog: int, to: Vector2) -> bool:
+	var kind: String = layout.pieces[dog].kind
+	var at: Vector2 = layout.walkers[dog].at
+	var room := {}
+	for i in 9:
+		var start := Vector2i(to.floor()) + Vector2i(i % 3 - 1, i / 3 - 1)
+		if not room.has(start) and _reaches(layout, _middle(start), to):
+			room.merge(Ways.room(layout, kind, start, Feel.FIELD_MOST, true))
+	return room.size() > Feel.FIELD_MOST or room.keys().any(func(cell): return _middle(cell).distance_to(at) < 1.6 and layout.is_open(kind, at, _middle(cell)))
+
+static func _middle(cell: Vector2i) -> Vector2:
+	return Vector2(cell) + Vector2(0.5, 0.5)
+
 func _run_to(errand: Errand, to: Vector2) -> int:
 	var it := errand.it
 	if errand.left <= 0:
@@ -300,6 +320,9 @@ func _run_to(errand: Errand, to: Vector2) -> int:
 		errand.waits = Feel.HERD_RETRY
 		return GOES
 	errand.route.clear()
+	errand.looks_since = _clock
+	if not _can_lead(errand.dog, to):
+		return LOST
 	# Without this object itself, or the two would keep each other in memory.
 	var on := layout
 	errand.search = Ways.begin(layout, errand.dog, func(place): return _reaches(on, place, to), func(place): return Ways.length(place, to), Feel.WAY_FAR)
