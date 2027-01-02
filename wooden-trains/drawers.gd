@@ -14,6 +14,7 @@ static var TOOLS := {
 	"track": {"picture": "straight", "edge": Color("ecc78f")},
 	"road": {"picture": "street", "edge": Color("626266")},
 	"water": {"picture": "water", "edge": Color("3f9ded")},
+	"fence": {"picture": "fence", "edge": Color("7fae3c")},
 }
 ## `front` is the toy on the front of a drawer. The toys fill its columns from above.
 static var DRAWERS := [

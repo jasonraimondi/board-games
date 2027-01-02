@@ -53,7 +53,7 @@ func _run() -> void:
 ## Draws a road through the middles of these cells.
 static func draw(hands: Hands, cells: Array, finger := 0, is_road := true) -> void:
 	var middle := func(cell: Vector2i) -> Vector2: return Vector2(cell) + Vector2(0.5, 0.5)
-	hands.down(finger, middle.call(cells[0]), Vector2(-99, -99), true, is_road)
+	hands.down(finger, middle.call(cells[0]), Vector2(-99, -99), true, "road" if is_road else "track")
 	for cell in cells.slice(1):
 		hands.move(finger, middle.call(cell))
 	hands.up(finger, middle.call(cells.back()))
@@ -67,11 +67,11 @@ func _draw() -> void:
 	check.same(_arms(hands, 3, 1, 6), [0, E, E | W, E | W, W | S, 0], "a finger draws a road with a corner")
 	check.same([hands.layout.arms(Vector2i(5, 4)), hands.layout.arms(Vector2i(5, 5))], [N | S, N], "down to its end")
 	check.same(hands.layout.pieces.size(), 6, "with one piece for each cell")
-	hands.down(0, Vector2(9.5, 9.5), Vector2(-99, -99), true, true)
+	hands.down(0, Vector2(9.5, 9.5), Vector2(-99, -99), true, "road")
 	hands.up(0, Vector2(9.6, 9.5))
 	check.same(hands.layout.pieces.size(), 6, "a tap lays nothing")
-	hands.down(0, Vector2(9.5, 3.5), Vector2(-99, -99), true, true)
-	hands.down(1, Vector2(9.5, 8.5), Vector2(-99, -99), true, false)
+	hands.down(0, Vector2(9.5, 3.5), Vector2(-99, -99), true, "road")
+	hands.down(1, Vector2(9.5, 8.5), Vector2(-99, -99))
 	hands.move(0, Vector2(12.5, 3.5))
 	hands.move(1, Vector2(12.5, 8.5))
 	hands.up(0, Vector2(12.5, 3.5))
@@ -93,7 +93,7 @@ func _junctions() -> void:
 
 func _wobble() -> void:
 	var hands := Hands.new()
-	hands.down(0, Vector2(1.5, 3.5), Vector2(-99, -99), true, true)
+	hands.down(0, Vector2(1.5, 3.5), Vector2(-99, -99), true, "road")
 	for i in 60:
 		hands.move(0, Vector2(1.5 + i * 0.1, 3.5 + 0.6 * sin(i * 0.7)))
 	hands.up(0, Vector2(7.5, 3.5))
@@ -101,7 +101,7 @@ func _wobble() -> void:
 
 func _back() -> void:
 	var hands := Hands.new()
-	hands.down(0, Vector2(1.5, 3.5), Vector2(-99, -99), true, true)
+	hands.down(0, Vector2(1.5, 3.5), Vector2(-99, -99), true, "road")
 	hands.move(0, Vector2(6.5, 3.5))
 	hands.move(0, Vector2(3.5, 3.5))
 	hands.move(0, Vector2(3.5, 6.5))
@@ -179,7 +179,7 @@ func _crossings() -> void:
 	for x in [4, 5]:
 		for y in 7:
 			double.layout.put("straight", Vector2i(x, y), 1)
-	double.down(0, Vector2(2.5, 3.5), Vector2(-99, -99), true, true)
+	double.down(0, Vector2(2.5, 3.5), Vector2(-99, -99), true, "road")
 	double.move(0, Vector2(5.5, 3.5))
 	check.same(_arms(double, 3, 2, 6), [E, W, 0, 0, 0], "a road waits before two tracks")
 	double.move(0, Vector2(6.5, 3.5))

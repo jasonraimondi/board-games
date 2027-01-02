@@ -300,7 +300,7 @@ func _down(finger: int, at: Vector2) -> void:
 			var switch := alternating.switch_at(at)
 			if switch:
 				pressed[finger] = "switch %d" % switch
-			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), drawers.picked != "", drawers.picked == "road", drawers.picked == "water")
+			hands.down(finger, view.camera.screen_to_ground(at), view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE), drawers.picked != "", drawers.picked)
 			if hands.is_on_floor(finger):
 				sliders[finger] = false
 		elif partner not in pair:

@@ -20,6 +20,13 @@ func _run() -> void:
 	_erase()
 	_old_fences_stay_apart()
 	_layers()
+	_ring()
+	_joints()
+	_two_fingers()
+	_back()
+	_obstacles()
+	_roads_and_track()
+	_lost()
 	view = View.new()
 	root.add_child(view)
 	_picture()
@@ -106,6 +113,172 @@ func _layers() -> void:
 	check.same([layout.takes_fence(Vector2i(2, 2), N), layout.pieces[layout.owner_of(Vector2i(2, 2))].kind, layout.pieces[layout.through_fence(Vector2i(2, 2))].kind], [false, "fence", "straight"], "nor does it where track goes through, and there the fence is the upper one")
 	layout.put("water", Vector2i(8, 2), 0)
 	check.same(layout.takes_fence(Vector2i(8, 2), E | W), false, "there is no fence on water")
+
+## Draws a fence over these places.
+static func draw(hands: Hands, points: Array, finger := 0) -> void:
+	start(hands, points, finger)
+	hands.up(finger, points.back())
+
+static func start(hands: Hands, points: Array, finger := 0) -> void:
+	hands.down(finger, points[0], Vector2(-99, -99), true, "fence")
+	for point in points.slice(1):
+		hands.move(finger, point)
+
+const RING := [Vector2(2.5, 2.5), Vector2(7.5, 2.5), Vector2(7.5, 6.5), Vector2(2.5, 6.5), Vector2(2.5, 4.6)]
+
+func _ring() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	check.same([hands.layout.pieces.size(), arms(hands, [[2, 2], [7, 2], [7, 6], [2, 6], [2, 3]])], [18, [3, 6, 12, 9, 10]], "a ring closes if the finger lifts two cells before its start")
+	hands = Hands.new()
+	draw(hands, RING.slice(0, 3) + [Vector2(4.5, 6.5)])
+	check.same(arms(hands, [[2, 4], [4, 6], [2, 2]]), [0, E, E], "and stays open if it lifts far from there")
+	for it in [[[Vector2(2.5, 2.5), Vector2(5.5, 2.5)], 4, "a short line"], [[Vector2(2.5, 2.5), Vector2(4.5, 2.5), Vector2(4.5, 3.5)], 4, "a hook"],
+			[[Vector2(2.5, 2.5), Vector2(4.5, 2.5), Vector2(4.5, 4.5), Vector2(2.5, 4.5)], 8, "three sides of a square become a ring"]]:
+		hands = Hands.new()
+		draw(hands, it[0])
+		check.same(hands.layout.pieces.size(), it[1], "%s has %d fences" % [it[2], it[1]])
+	hands = Hands.new()
+	hands.layout.put("tree", Vector2i(2, 3), 0)
+	draw(hands, RING)
+	check.same(arms(hands, [[2, 4], [2, 2]]), [S, E], "a ring does not close over a tree")
+	hands = Hands.new()
+	draw(hands, [Vector2(2.5, 2.5), Vector2(2.9, 2.5)])
+	check.same(hands.layout.pieces, {}, "a finger that stays in its cell draws nothing")
+
+func _joints() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	draw(hands, [Vector2(7.5, 4.5), Vector2(10.5, 4.5)], 1)
+	check.same(arms(hands, [[7, 4], [8, 4], [10, 4]]), [11, 5, 4], "a branch makes a T joint")
+	draw(hands, [Vector2(5.5, 1.5), Vector2(5.5, 4.5)], 1)
+	check.same(arms(hands, [[5, 1], [5, 2], [5, 4]]), [2, 15, 8], "a line across makes a crossing")
+	draw(hands, [Vector2(13.5, 4.5), Vector2(11.5, 4.5)], 1)
+	check.same(arms(hands, [[10, 4], [11, 4]]), [5, 5], "a line that lifts right before an end joins it")
+	draw(hands, [Vector2(14.5, 4.5), Vector2(16.5, 4.5)], 1)
+	check.same(arms(hands, [[13, 4], [14, 4]]), [5, 5], "and so does one that starts right behind an end")
+	draw(hands, [Vector2(16.5, 5.5), Vector2(13.5, 5.5)], 1)
+	check.same(arms(hands, [[16, 5], [13, 5], [13, 4]]), [4, 1, 5], "but not one that only runs beside another")
+	hands = Hands.new()
+	for x in [7, 8]:
+		draw(hands, [Vector2(x + 0.5, 1.5), Vector2(x + 0.5, 5.5)])
+	draw(hands, [Vector2(4.5, 3.5), Vector2(7.5, 3.5)])
+	check.same(arms(hands, [[7, 3], [8, 3]]), [14, 10], "a line that ends on a fence goes no further")
+	hands = Hands.new()
+	hands.layout.put("fence", Vector2i(5, 5), 0)
+	hands.layout.put("fence", Vector2i(6, 5), 1)
+	draw(hands, [Vector2(4.5, 5.5), Vector2(6.5, 5.5), Vector2(6.5, 6.5)])
+	check.same(arms(hands, [[5, 5], [6, 5], [6, 6]]), [5, 14, 8], "a finger that draws over two old fences joins them")
+
+func _two_fingers() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	start(hands, [Vector2(7.5, 4.5)], 1)
+	start(hands, [Vector2(5.5, 1.5)], 2)
+	for i in 12:
+		hands.move(1, Vector2(7.5 + (i + 1) * 0.25, 4.5))
+		hands.move(2, Vector2(5.5, 1.5 + (i + 1) * 0.25))
+	hands.up(1, Vector2(10.5, 4.5))
+	hands.up(2, Vector2(5.5, 4.5))
+	check.same([hands.layout.pieces.size(), arms(hands, [[7, 4], [10, 4], [5, 1], [5, 2], [5, 4]])], [24, [11, 4, 2, 15, 8]], "two people draw at once")
+
+func _back() -> void:
+	var hands := Hands.new()
+	draw(hands, [Vector2(2.5, 2.5), Vector2(7.5, 2.5), Vector2(4.5, 2.5)])
+	check.same([hands.layout.pieces.size(), arms(hands, [[2, 2], [3, 2], [4, 2]])], [3, [1, 5, 4]], "a finger that goes back takes up what it drew")
+	hands = Hands.new()
+	draw(hands, RING)
+	var before := lying(hands)
+	draw(hands, [Vector2(5.5, 4.5), Vector2(5.5, 0.5), Vector2(5.5, 4.5)])
+	check.same(lying(hands), before, "and leaves the fence that it crossed as it was")
+	hands = Hands.new()
+	hands.layout.put("house", Vector2i(4, 2), 0)
+	draw(hands, [Vector2(2.5, 2.5), Vector2(8.5, 2.5), Vector2(2.5, 2.5)])
+	check.same(hands.layout.pieces.size(), 1, "also over a house")
+
+func _obstacles() -> void:
+	for it in [["tree", 1], ["house", 2], ["pond", 2], ["windmill", 1], ["tight_curve", 1], ["end_stop", 1], ["crane", 3], ["wash", 3]]:
+		var hands := Hands.new()
+		var thing := hands.layout.put(it[0], Vector2i(4, 2), 0)
+		var right := 0
+		for cell in hands.layout.cells_of(thing):
+			right = maxi(right, cell.x)
+		draw(hands, [Vector2(2.5, 2.5), Vector2(8.5, 2.5)])
+		check.same([arms(hands, [[3, 2], [4, 2], [right, 2], [right + 1, 2], [8, 2]]), right], [[5, 0, 0, 5, 4], 3 + it[1]], "a fence stops before a %s and goes on behind it, and both ends point at it" % it[0])
+	var hands := Hands.new()
+	for y in 5:
+		hands.layout.put("water", Vector2i(4, y), 0)
+	draw(hands, [Vector2(4.5, 2.5), Vector2(6.5, 2.5)])
+	check.same(arms(hands, [[4, 2], [5, 2], [6, 2]]), [0, 5, 4], "one that starts on water begins beside it")
+	hands = Hands.new()
+	hands.layout.put("gate", Vector2i(4, 2), 1)
+	draw(hands, [Vector2(4.5, 4.5), Vector2(4.5, 0.5)])
+	check.same([arms(hands, [[4, 3], [4, 2], [4, 1]]), hands.layout.pieces.size()], [[10, 10, 10], 5], "it goes through a gate that lies along it")
+	draw(hands, [Vector2(2.5, 2.5), Vector2(6.5, 2.5)])
+	check.same([arms(hands, [[3, 2], [4, 2], [5, 2]]), hands.layout.pieces.size()], [[5, 10, 5], 9], "and stops before one that lies across")
+
+func _roads_and_track() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	_pave(hands, [Vector2(5.5, 0.5), Vector2(5.5, 8.5)])
+	_rail(hands, 5)
+	var wanted := [["street", "straight"], 5, 5, 10, 10]
+	check.same(_through(hands), wanted, "a road and track go through a fence")
+	hands = Hands.new()
+	_pave(hands, [Vector2(5.5, 0.5), Vector2(5.5, 8.5)])
+	_rail(hands, 5)
+	draw(hands, RING)
+	check.same(_through(hands), wanted, "and a fence goes through a road and track")
+	hands.erase(hands.layout.owner_of(Vector2i(5, 2)))
+	check.same([hands.layout.fence_at(Vector2i(5, 2)), hands.layout.street_at(Vector2i(5, 2)) > 0], [0, true], "an eraser takes the fence before the road")
+	hands.take_back()
+	hands.erase(hands.layout.street_at(Vector2i(5, 2)))
+	check.same([hands.layout.through_fence(Vector2i(5, 2)), hands.layout.fence_arms(Vector2i(5, 2))], [0, 5], "without the road, the fence is whole again")
+	hands = Hands.new()
+	draw(hands, RING)
+	_pave(hands, [Vector2(2.5, 0.5), Vector2(2.5, 4.5)])
+	check.same([hands.layout.street_at(Vector2i(2, 1)) > 0, hands.layout.street_at(Vector2i(2, 2))], [true, 0], "a road stops before a corner")
+	for count in [8, 9]:
+		hands = Hands.new()
+		for x in count:
+			for y in range(1, 4):
+				hands.layout.put("straight", Vector2i(4 + x, y), 1)
+		draw(hands, [Vector2(2.5, 2.5), Vector2(15.5, 2.5)])
+		check.same([hands.layout.fence_arms(Vector2i(11, 2)), hands.layout.fence_arms(Vector2i(12, 2))], [5, 5 if count == 8 else 0], "a fence goes over eight tracks side by side and not over nine, here %d" % count)
+	hands = Hands.new()
+	hands.layout.put("long_bridge", Vector2i(3, 2), 1)
+	var deck: Array = hands.layout.cells_of(hands.layout.pieces.keys()[0]).filter(func(cell): return hands.layout.fits("fence", cell, 0))
+	check.yes(not deck.is_empty(), "there is room below a bridge")
+	draw(hands, [Vector2(deck[0]) + Vector2(-1.5, 0.5), Vector2(deck[0]) + Vector2(2.5, 0.5)])
+	check.same([hands.layout.fence_arms(deck[0]), hands.layout.through_fence(deck[0])], [5, 0], "a fence goes below a bridge, without a gate")
+
+static func _pave(hands: Hands, points: Array) -> void:
+	hands.down(5, points[0], Vector2(-99, -99), true, "road")
+	for point in points.slice(1):
+		hands.move(5, point)
+	hands.up(5, points.back())
+
+static func _rail(hands: Hands, y: int) -> void:
+	for x in 11:
+		hands.layout.put("straight", Vector2i(x, y), 0)
+
+func _through(hands: Hands) -> Array:
+	var layout := hands.layout
+	var found := []
+	for cell in [[5, 2], [5, 6], [2, 5], [7, 5]]:
+		var id := layout.through_fence(Vector2i(cell[0], cell[1]))
+		var kind: String = layout.pieces[id].kind if id else ""
+		if kind not in found:
+			found.append(kind)
+	return [found] + arms(hands, [[5, 2], [5, 6], [2, 5], [7, 5]])
+
+func _lost() -> void:
+	var hands := Hands.new()
+	start(hands, [Vector2(2.5, 2.5), Vector2(7.5, 2.5)])
+	hands.erase(hands.layout.fence_at(Vector2i(4, 2)))
+	hands.move(0, Vector2(2.5, 2.5))
+	hands.up(0, Vector2(2.5, 2.5))
+	check.same(arms(hands, [[2, 2], [3, 2], [4, 2]]), [1, 5, 5], "after someone erased a part of it, a finger that goes back draws over the gap")
 
 func _shapes() -> Array:
 	var found := []
