@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with six painted drawers: yellow has curves and switches, red has bridges, the station and other large track pieces, green has plants and buildings, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with six painted drawers: yellow has curves and switches, red has bridges, the station, the crane, the engine shed, the train wash and other large track pieces, green has plants and buildings, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - A drawer that opens, and a toy that a finger takes out of one, put the picked track, road or water piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
@@ -113,6 +113,7 @@ The code is in `bins.gd`.
 - **Drawbridge:** a tap raises its two halves, and another lowers them, also when it is joined to nothing. First the lamps turn red and the gates close. A train waits before the open bridge for five seconds, drives on if someone lowers it in that time, and otherwise goes back. The bridge never opens below a train: a tap while one drives over it opens it afterwards, and a tap while one stands on it does nothing.
 - **Turntable:** a round piece of three by three cells with track on up to four sides. A tap turns the red deck by a quarter, clockwise. From the drawer, it lies so that the deck points to the track that it joins.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains stop at the station, as [below](#stations-and-what-rides).
+- **Crane, engine shed and train wash:** straight track of three cells each, with [work for the trains](#crane-engine-shed-and-train-wash).
 - **End stop:** a train stops at its beam and goes back.
 - **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, fence, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
@@ -168,6 +169,9 @@ Every toy on the table has some small motion. It is only in the picture: no toy 
 | Rivers and lakes | the water shimmers, and waves drift |
 | Boats | rock a little, and leave a wake while they sail |
 | Station | two lamps glow, and the long hand of the clock goes round once in a minute |
+| Crane | the arm turns, the hook runs along it and goes up and down, and what hangs there swings with it |
+| Engine shed | while a train sleeps, the moon glows, the shutters are down and the chimney smokes slowly. A train that leaves sparkles for three seconds |
+| Train wash | while a train drives in it, the brushes turn, water drips and bubbles rise. Cars are foamy behind the first brushes, and sparkle behind the wash |
 | Level crossing and road crossing piece | two red lamps on each sign blink by turns while a train is on it or comes within 2.5 seconds |
 | Drawbridge | its red lamps glow while it is open |
 | End stop and turntable | lamps glow |
@@ -180,7 +184,7 @@ The parts move in the vertex shader `wood.gdshader`, so the game does no work fo
 
 ## Trains that meet
 
-At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, or one that stands at a station, it does not go back, but follows. If someone takes the train in its way off the track, it drives on at once. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
+At first, trains wait for each other: one that finds the next piece taken stops, and goes back after two seconds. Behind a slower train that drives on, one that stands at a station, in a shed or below a crane, or one in a wash, it does not go back, but follows. If someone takes the train in its way off the track, it drives on at once. The faster a train is, the sooner it brakes, and it keeps the track free that it needs for that.
 
 **At a switch that alternates** (yellow button), with crashes off, a train goes on forward if it can:
 
@@ -198,7 +202,7 @@ A train never drives into itself. One that is too long for its loop stops before
 
 **Crashes on or off:** touch Board's settings button at the top right, then "Turn crashes on" or "Turn crashes off". Board remembers it in `user://settings.cfg`, with the sound.
 
-With crashes on, no train waits for another, except in the line behind a train that stands at a station. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
+With crashes on, no train waits for another, except in the line behind a train that is at a station or a crane, in a shed or in a wash. When two touch, from the front, from behind or from the side, both tumble off the track with a knock and lie beside it. Drag them back onto the track like any loose train. A train below a bridge does not touch one on it. Before an open drawbridge and a turntable that lies across, trains wait with crashes on too.
 
 Each car lands on the nearest free floor, and with a fast train in the crash up to two cells further away: not on track, toys or other trains, and not below a drawer, a button or Board's settings button. If there is no such room nearby on the screen, it lands outside, and the button that shows all track shows it too.
 
@@ -219,6 +223,21 @@ The code is in `trains.gd`. A saved table with `"shared": true` has trains that 
 **Nothing that rides is lost.** If trains crash, if the wagon goes or changes its kind, or if the train has no room to land or is put away or thrown away, all that rode on it stands on the floor nearby. Only what is thrown away by itself goes.
 
 In a file, a train has `loads` if something rides on it, each with its `seat` unless that is the first. So a table from before still loads the same, but a game from before refuses a table with a flat or open wagon or one of the new people. In files from before the open wagon, a train with the smoke stack keeps its flat wagons and what stands on them. `trains.gd` has the stops and the loads, `riders.gd` the people, and `Stock.takes()` says what goes on which wagon.
+
+## Crane, engine shed and train wash
+
+**The crane loads and unloads flat wagons.** A train with work there stops with the wagon below the hook. The crane puts an animal, a parked vehicle or a boat from the floor within 2.5 cells of its mast on an empty flat wagon, and takes what it finds on a flat wagon off. The thing that has lain there longest comes first. At most four things move at one stop, each only once, so a stop takes at most 16 seconds. A train without a flat wagon, or without work, drives through.
+
+- It leaves people, the shepherd, trees, bushes, cars that drive and boats that sail. What a finger put on the floor stays for 10 seconds, and what the crane put there for 30.
+- What a finger puts on a wagon below the crane stays there for that stop. At another crane it is taken off.
+- What hangs on the hook still belongs to its wagon. So it is never lost or there twice, also when someone lifts the train or the crane, or the game stops. When the work ends early, it hops onto its wagon.
+- **A finger can lead the hook.** It takes what the hook rests on for a moment, and lets go where the finger lifts: on a wagon or on the floor. The place glows first. The hook stays within reach of its crane, and no bin or drawer takes what hangs there. A train waits up to 30 seconds for the finger. Five seconds after the finger has gone, the crane works by itself again. Each crane takes one finger, and two people can lead two cranes.
+
+**In the engine shed, every driving train sleeps** for 15 seconds, and then goes on the way it was going. A tap on the shed or the train wakes it at once. Nobody gets on or off there. No other train comes in from the front while one sleeps, and one from behind waits in line, also with crashes on.
+
+**Through the train wash, every train drives slowly,** at 0.8 cells in a second until its last wagon is out, and does not stop. Trains behind it wait or follow slowly, also with crashes on, and the crossings behind the wash know when it comes. Its load is washed too and stays on the wagon.
+
+`cranes.gd` has the work of the cranes, `hands.gd` the finger on a hook, `trains.gd` the stops and the slow drive, `rails.gd` the meshes, `rails_view.gd` what moves on them, and the numbers are in `feel.gd`. A table is saved with the three pieces and nothing else about them: a thing on a hook is in the file as the load of its wagon. A game from before refuses such a table.
 
 ## Engines and wagons
 
