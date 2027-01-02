@@ -297,11 +297,11 @@ The castle is the last toy in the yellow drawer. Its track comes in on the floor
 
 Play begins in the morning. After 8 minutes it gets dark within 40 seconds, after 4 more minutes it gets light again, and so on. The [page of the settings](#settings) turns the night off, and on again with a dusk right away. A start, also after a crash of the app, is always a morning.
 
-- Windows and lamps shine, each engine has a headlight with a beam, also the one of the rescue train, and hearts stay red.
-- Racks, drawers, shelf and bins stay as bright as by day. A toy in a hand carries light with it, and so does a finger on the table.
+- Windows and lamps shine, each engine has a headlight with a beam, also the one of the rescue train, and hearts stay red. A faint light goes with the shepherd, who is black and could not be found on the dark floor.
+- Racks, drawers, shelf and bins stay as bright as by day. A toy in a hand carries light with it and its windows shine, and so does a finger on the table.
 - Night is only a picture: trains, animals and people do the same as by day. The time of day stands still while a page or the speed test is open. Pictures of saved tables are always by day.
 
-No lamp is a real light. One sheet lies between the table and the controls and darkens the finished picture of the day. A small picture of 480×270 says how bright each place is, and lamps and beams are painted into that, so more lamps cost hardly more. What is made of glass is drawn once more over the sheet. By day nothing of this is drawn. Only in the tenth frame after a start it is drawn once, too pale to see, because the first time takes long.
+No lamp is a real light. One sheet lies between the table and the controls and darkens the finished picture of the day. A small picture of 480×270 says how bright each place is, and lamps and beams are painted into that, so more lamps cost hardly more. What is made of glass is drawn once more over the sheet. By day nothing of this is drawn. Only the first frame after a start draws it once, too pale to see, because the first time takes long and that frame is long anyway.
 
 `night.gd` has the times and the sheet, and `LAMPS` in `view.gd` where each kind of piece shines. A new piece with windows needs only an entry there: `Shapes.glow()` finds glass and lamps by their paint, one toy in each frame of the first dusk.
 
