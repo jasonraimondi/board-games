@@ -30,6 +30,9 @@ func _run() -> void:
 	_two_wrecks()
 	_eight_trains()
 	_cargo()
+	_cargo_beside_a_finger()
+	_cargo_of_an_older_crash()
+	_low_bridge()
 	_saved_in_between()
 	_interrupted()
 	_all_tables()
@@ -455,6 +458,58 @@ func _cargo() -> void:
 	_until(hands, func(): return hands.trains.all.size() == 1)
 	_until(hands, func(): return not hands.rescue.is_at_work())
 	check.same([_toys(hands), hands.trains.all[0].loads[Vector2i(1, 0)].kind], [["cow", "pig", "truck"], "cow"], "what someone put on the wreck stays on it")
+
+func _cargo_beside_a_finger() -> void:
+	var hands := _loaded()
+	_until(hands, _is_lifted.bind(hands))
+	var truck := _place(hands, "truck")
+	var finger := truck + Vector2(0, 1.1 if truck.y > 0.5 else -1.1)
+	_until(hands, func(): return not hands.rescue.is_at_work(), 60, [finger])
+	check.same([hands.rescue.is_at_work(), hands.trains.all[0].loads.keys(), _place(hands, "truck")], [false, [Vector2i(1, 0)], truck], "the truck beside a finger stays, and the pig goes back")
+
+static func _is_lifted(hands: Hands) -> bool:
+	return hands.trains.all.size() == 1
+
+func _cargo_of_an_older_crash() -> void:
+	var hands := _loaded()
+	_until(hands, _is_lifted.bind(hands))
+	var train := hands.trains.all[0]
+	var truck := _place(hands, "truck")
+	var below := hands.layout.guarded.keys().filter(func(id): return not hands.layout.busy.has(id))
+	var at := Vector2(hands.layout.pieces[below[0]].cell) + Vector2(0.5, 0.5)
+	hands._pick_up(1, below[0], at)
+	_tick(hands)
+	hands.cancel(1)
+	check.same([hands.rescue.is_at_work(), train.loads, _place(hands, "truck")], [false, {}, truck], "a rescue that loses its track leaves the cargo on the floor")
+	var other := _train(hands, Vector2(32, 0.5), 0)
+	other.goes = false
+	train.goes = true
+	_until(hands, func(): return train in hands.trains.loose)
+	hands.trains.remove(other)
+	check.yes(train.stands[0].origin.x > truck.x + 8, "the train crashes again far away")
+	_until(hands, _is_lifted.bind(hands))
+	_until(hands, func(): return not hands.rescue.is_at_work())
+	check.same([hands.trains.all.size(), hands.trains.all[0].loads, _place(hands, "truck")], [1, {}, truck], "and the truck does not fly to it")
+
+func _low_bridge() -> void:
+	var hands := _straight()
+	var wreck := _wreck(hands, Vector2(15, 0.5))
+	_until(hands, _is_there.bind(hands))
+	var under: Vector2i = hands.layout.pieces[hands.rescue._path.back().x].cell
+	check.yes(wreck.stands[0].origin.distance_to(Vector2(under)) > 2, "the rescue train comes from further away")
+	hands.clear()
+	hands = _straight()
+	for y in range(-3, 4):
+		hands.layout.put("water", Vector2i(under.x, y), 0)
+	_wreck(hands, Vector2(15, 0.5))
+	var before := hands.boats.bridges.soonest(under)
+	_until(hands, _is_there.bind(hands))
+	var closed := hands.layout.guarded.has(hands.layout.over_water(under))
+	check.same([before, closed, hands.boats.bridges.soonest(under)], [Vector2(INF, INF), true, Vector2.ZERO], "a low bridge on its way counts as used")
+	_until(hands, _is_lifted.bind(hands))
+	hands.trains.remove(hands.trains.all[0])
+	_tick(hands)
+	check.same(hands.boats.bridges.soonest(under), Vector2(INF, INF), "and opens again after it")
 
 func _saved_in_between() -> void:
 	for after in [0.0, 1.5, 3.0, 5.0, 6.5, 8.0]:
