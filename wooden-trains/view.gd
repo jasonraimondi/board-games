@@ -54,6 +54,8 @@ const LIFTED := 0.4
 const BRIDGE_ANGLE := deg_to_rad(74)
 ## These have lamps that blink while they are closed.
 const CROSSINGS := ["road", "level"]
+## The rails of a fence go so far into a wall, so that no gap is seen.
+const INTO_WALL := 0.02
 ## In cells, so that the wagons of a train do not rock in step.
 const WAGONS_APART := 0.6
 ## How far a toy that walks leans with each step, and how high it hops.
@@ -667,8 +669,14 @@ func _show_track(hands: Hands) -> void:
 
 ## A gate in a fence, or one that is there because a road or track goes through, has its leaves apart from these.
 static func _fence_parts(hands: Hands, id: int) -> Array:
-	var piece: Dictionary = hands.layout.pieces[id]
-	return [["gate_posts", piece.cell, piece.turn] if piece.kind == "gate" or hands.layout.through_fence(piece.cell) else _lies(hands, id)]
+	var layout := hands.layout
+	var piece: Dictionary = layout.pieces[id]
+	var found := [["gate_posts", piece.cell, piece.turn] if piece.kind == "gate" or layout.through_fence(piece.cell) else _lies(hands, id)]
+	for heading in 4:
+		if layout.fence_arms(piece.cell) & 1 << heading and layout.wall_beside(piece.cell, heading):
+			var side := _sized(_pose(Transform2D(heading * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5) + Vector2(Kinds.STEPS[heading]) / 2)), "fence")
+			found.append(["fence_link", piece.cell, 0, side.scaled_local(Vector3(layout.gap_to_wall(piece.cell, heading) + INTO_WALL, 1, 1))])
+	return found
 
 static func _spans_water(kind: String) -> bool:
 	return Kinds.DECKS.has(kind) or kind == "drawbridge" or kind in Kinds.DRY

@@ -100,6 +100,7 @@ case "$mode" in
         run 'Speed pictures saved' --script res://tests/speed_pictures.gd -- "$2"
         run 'Road pictures saved' --script res://tests/road_pictures.gd -- "$2"
         run 'Water pictures saved' --script res://tests/water_pictures.gd -- "$2"
+        run 'Fence pictures saved' --script res://tests/fence_pictures.gd -- "$2"
         run 'Scale pictures saved' --script res://tests/scale_pictures.gd -- "$2"
         run 'Scenery pictures saved' --script res://tests/scenery_pictures.gd -- "$2"
         run 'Stock pictures saved' --script res://tests/stock_pictures.gd -- "$2"

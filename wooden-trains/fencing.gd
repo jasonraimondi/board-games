@@ -115,8 +115,11 @@ func _take_back(heading: int) -> bool:
 	_heading = last.heading
 	return true
 
-## Joins the end of a fence to one that it points at, or that points at it. Returns whether it did.
+## Joins the end of a fence to the wall or the fence that it points at, or to an end that points at it. Returns whether it did.
 func _join_near(cell: Vector2i, heading: int) -> bool:
+	if layout.wall_beside(cell, heading):
+		_add(cell, 1 << heading)
+		return true
 	for way: int in [heading, (heading + 1) % 4, (heading + 3) % 4]:
 		var other: Vector2i = cell + Kinds.STEPS[way]
 		var back := 1 << (way + 2) % 4

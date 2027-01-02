@@ -4,6 +4,8 @@ extends SceneTree
 
 const Hands := preload("res://hands.gd")
 const Saved := preload("res://saved.gd")
+const Kinds := preload("res://kinds.gd")
+const Sizes := preload("res://sizes.gd")
 const View := preload("res://view.gd")
 const E := 1
 const S := 2
@@ -27,9 +29,12 @@ func _run() -> void:
 	_obstacles()
 	_roads_and_track()
 	_lost()
+	_buildings()
+	_station()
 	view = View.new()
 	root.add_child(view)
 	_picture()
+	_rails_to_a_wall()
 	view.free()
 	check.finish(self, "Fences")
 
@@ -279,6 +284,71 @@ func _lost() -> void:
 	hands.move(0, Vector2(2.5, 2.5))
 	hands.up(0, Vector2(2.5, 2.5))
 	check.same(arms(hands, [[2, 2], [3, 2], [4, 2]]), [1, 5, 5], "after someone erased a part of it, a finger that goes back draws over the gap")
+
+## Lays a fence from the side of a building outward, one from each free cell beside it, and says how wide the gaps to its walls are.
+func _gaps(kind: String, turn: int) -> Dictionary:
+	var hands := Hands.new()
+	var id := hands.layout.put(kind, Vector2i(5, 5), turn)
+	var inside := hands.layout.cells_of(id)
+	var found := {}
+	for cell in inside:
+		for heading in 4:
+			var beside: Vector2i = cell + Kinds.STEPS[heading]
+			if beside in inside:
+				continue
+			hands = Hands.new()
+			hands.layout.put(kind, Vector2i(5, 5), turn)
+			var at := Vector2(beside) + Vector2(0.5, 0.5)
+			draw(hands, [at, at + Vector2(Kinds.STEPS[heading])])
+			var back := (heading + 2) % 4
+			if hands.layout.fence_arms(beside) == 1 << heading | 1 << back:
+				var side := "long" if (heading + turn) % 2 else "end"
+				found.get_or_add(side, []).append(snappedf(hands.layout.gap_to_wall(beside, back), 0.001))
+	return found
+
+func _buildings() -> void:
+	for turn in 4:
+		check.same(_gaps("house", turn), {"long": [0.17, 0.17, 0.17, 0.17], "end": [0.22, 0.22]}, "a fence joins a house at each side, turned %d" % turn)
+		check.same(_gaps("barn", turn), {"long": [0.38, 0.38, 0.38, 0.38], "end": [0.24, 0.24, 0.24, 0.24]}, "and a barn, turned %d" % turn)
+		check.same(_gaps("windmill", turn), {"long": [0.2, 0.2], "end": [0.2, 0.2]}, "and a windmill, turned %d" % turn)
+		check.same(_gaps("station", turn), {"long": [0.07, 0.07, 0.07], "end": [0.04, 0.04]}, "and the platform of a station, but not its track, turned %d" % turn)
+	for kind in ["tree", "crane", "shed", "wash", "pond"]:
+		check.same(_gaps(kind, 0), {}, "a %s has no wall for it" % kind)
+	var hands := Hands.new()
+	hands.layout.put("house", Vector2i(2, 1), 0)
+	draw(hands, [Vector2(4.5, 1.5), Vector2(7.5, 1.5)])
+	draw(hands, [Vector2(3.5, 1.5), Vector2(3.5, 4.5)])
+	draw(hands, [Vector2(2.5, 4.5), Vector2(2.5, 2.5)])
+	check.same(arms(hands, [[4, 1], [7, 1], [3, 2], [2, 2]]), [5, 4, 10, 10], "a line joins the house where it starts beside it or on it, and where it lifts before it")
+	draw(hands, [Vector2(0.5, 0.5), Vector2(8.5, 0.5)])
+	check.same(range(2, 4).map(func(x): return hands.layout.fence_arms(Vector2i(x, 0))), [5, 5], "and not where it only passes")
+
+func _station() -> void:
+	var hands := Hands.new()
+	hands.layout.put("station", Vector2i(3, 3), 0)
+	draw(hands, [Vector2(4.5, 5.5), Vector2(4.5, 0.5)])
+	check.same(arms(hands, [[4, 4], [4, 3], [4, 2], [4, 1]]), [10, 0, 0, 10], "a fence goes on behind a station")
+
+func _rails() -> Array:
+	return view._lying_shown.get("fence_link", []).map(func(pose): return [snappedf(pose.origin.x, 0.01), snappedf(pose.origin.z, 0.01), snappedf(pose.basis.x.length(), 0.01)])
+
+func _rails_to_a_wall() -> void:
+	var hands := Hands.new()
+	var house := hands.layout.put("house", Vector2i(2, 1), 0)
+	draw(hands, [Vector2(4.5, 1.5), Vector2(7.5, 1.5)])
+	draw(hands, [Vector2(3.5, 2.5), Vector2(3.5, 4.5)])
+	view.present(hands)
+	check.same(_rails(), [[4.0, 1.5, 0.24], [3.5, 2.0, 0.19]], "rails go from the fence into the walls")
+	for it in [["smaller", [[4.0, 1.5, 0.4], [3.5, 2.0, 0.26]]], ["big", [[4.0, 1.5, 0.24], [3.5, 2.0, 0.19]]], ["in scale", [[4.0, 1.5, 0.24], [3.5, 2.0, 0.19]]]]:
+		Sizes.show(it[0])
+		view.present(hands)
+		check.same(_rails(), it[1], "%s: also there" % it[0])
+	hands.layout.take(house)
+	view.present(hands)
+	check.same([_rails(), arms(hands, [[4, 1], [3, 2]])], [[], [5, 10]], "without the house the fence stays and has no rails there")
+	hands.layout.put("house", Vector2i(2, 1), 0)
+	view.present(hands)
+	check.same(_rails().size(), 2, "and with another one it has them again")
 
 func _shapes() -> Array:
 	var found := []

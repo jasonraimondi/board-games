@@ -805,6 +805,22 @@ func _drop_fence_arm(cell: Vector2i, heading: int) -> void:
 	if left and not left & 1 << (heading + 2) % 4:
 		_set_fence(cell, left)
 
+## The building whose wall a fence in this cell reaches on this side, or 0.
+func wall_beside(cell: Vector2i, heading: int) -> int:
+	var next: Vector2i = cell + Kinds.STEPS[heading]
+	var id := owner(Vector3i(next.x, next.y, 0))
+	if not pieces.has(id) or not Kinds.WALLS.has(pieces[id].kind):
+		return 0
+	return 0 if pieces[id].kind == "station" and next in cells_of(id).slice(0, 3) else id
+
+## From the side of this cell to the wall there, as it is drawn.
+func gap_to_wall(cell: Vector2i, heading: int) -> float:
+	var piece: Dictionary = pieces[wall_beside(cell, heading)]
+	var half: float = Kinds.WALLS[piece.kind][(heading + piece.turn) % 2] * Kinds.Sizes.of(piece.kind).x
+	var aside := Kinds.PLATFORM_ASIDE.rotated(piece.turn * PI / 2) if piece.kind == "station" else Vector2.ZERO
+	var middle := Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn) + aside
+	return (middle - Vector2(cell) - Vector2(0.5, 0.5)).dot(Kinds.STEPS[heading]) - 0.5 - half
+
 ## The road or track that goes through the straight fence or the gate in this cell, or 0. Below a bridge, a fence has no gate.
 func through_fence(cell: Vector2i) -> int:
 	var id := fence_at(cell)
