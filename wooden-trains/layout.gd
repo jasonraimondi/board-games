@@ -642,6 +642,10 @@ func fits(kind: String, cell: Vector2i, turn: int, own := 0) -> bool:
 ## The pieces that a new one here would take the place of, or nothing. It must cover each of them whole and lead on wherever they are
 ## joined to others, so that nothing changes outside of it and trains still find their way.
 func replaced(kind: String, cell: Vector2i, turn: int, own := 0) -> Array:
+	if kind == "gate":
+		var fence := fence_at(cell)
+		var is_along: bool = fence and pieces[fence].kind == "fence" and not pieces[fence].way & ~(5 << turn % 2)
+		return [fence] if is_along and not through_fence(cell) else []
 	var found := []
 	for layer in _poses[kind][turn].layers:
 		var id := owner(layer + Vector3i(cell.x, cell.y, 0))
@@ -1000,6 +1004,9 @@ func _set_arms(cell: Vector2i, arms: int) -> void:
 			_owners[layer] = id
 
 func is_joined(id: int) -> bool:
+	if pieces[id].kind == "gate":
+		var cell: Vector2i = pieces[id].cell
+		return joined_fences(cell) or through_fence(cell) or range(4).any(func(heading): return fence_arms(cell) & 1 << heading and wall_beside(cell, heading))
 	return ends(id).any(func(end): return next(end) != Vector2i.ZERO)
 
 func change_way(id: int) -> void:
@@ -1068,6 +1075,7 @@ func turn(id: int) -> void:
 			var cell: Vector2i = piece.cell + Kinds.turned(pivot, piece.turn) - Kinds.turned(pivot, turn)
 			if fits(piece.kind, cell, turn, id):
 				release(lift(id), id)
+				piece.erase("joined")
 				lay(piece.merged({"cell": cell, "turn": turn}, true), id)
 				taps_version += 1
 				tapped = id
@@ -1105,12 +1113,14 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 		for cell in cells:
 			var is_free := fits(kind, cell, turn, own)
 			# A bridge that lies across a line goes over it, and into one that runs its own way.
-			var may_replace: bool = not is_free and pose.ends and (i == 0 or not Kinds.DECKS.has(kind))
+			var may_replace: bool = not is_free and (pose.ends or kind == "gate") and (i == 0 or not Kinds.DECKS.has(kind))
 			var take := replaced(kind, cell, turn, own) if may_replace else []
 			var is_near: bool = corner.distance_to(cell) <= (Feel.REACH_PLACE if is_free else Feel.REACH_ONTO)
 			if is_free and (is_near or cell in at_ends) or take and (is_near or is_on_curve):
 				var place := piece.duplicate()
 				place.merge({"cell": cell, "turn": turn}, true)
+				place.erase("joined")
+				var is_in_fence := kind == "gate" and corner.distance_to(cell) <= Feel.REACH_ONTO and (not take.is_empty() or _is_gap_in_fence(cell, turn, own))
 				var joints: Array = pose.ends.map(func(end): return end + Vector3i(cell.x * 2, cell.y * 2, 0)).filter(func(end): return next(end).x not in take + [0])
 				if take and place.has("way") and joints.size() > 1:
 					# Two far ends have no path between them.
@@ -1119,9 +1129,15 @@ func places_near(piece: Dictionary, at: Vector2, own: int, grip := Vector2.ZERO)
 					place.way = _way_of_deck(place, joints)
 				# A piece that joins nothing has nothing to turn for, except to fit at all. Only a straight and a road
 				# crossing turn to cross what lies there.
-				var distance := spot_on_road(cell, turn).origin.distance_to(at) if kind in Scenery.DRIVERS and street_at(cell) else corner.distance_to(cell) + (0.0 if joints or kind in ["straight", "road"] else 10.0 * i)
-				found.append({"place": place, "joints": joints, "distance": distance, "middle": middle, "take": take, "is_near": is_near})
+				var distance := spot_on_road(cell, turn).origin.distance_to(at) if kind in Scenery.DRIVERS and street_at(cell) else corner.distance_to(cell) + (0.0 if joints or is_in_fence or kind in ["straight", "road"] else 10.0 * i)
+				found.append({"place": place, "joints": joints, "distance": distance, "middle": middle, "take": take, "is_near": is_near, "is_in_fence": is_in_fence})
 	return found
+
+## Whether a fence beside this cell goes toward a gate in it.
+func _is_gap_in_fence(cell: Vector2i, turn: int, own: int) -> bool:
+	return [turn % 2, turn % 2 + 2].any(func(heading):
+		var beside: Vector2i = cell + Kinds.STEPS[heading]
+		return fence_at(beside) not in [0, own] and fence_arms(beside) & 1 << (heading + 2) % 4)
 
 ## The deck of a turntable points to a joint, and stays as it is if it does already.
 static func _way_of_deck(place: Dictionary, joints: Array) -> int:

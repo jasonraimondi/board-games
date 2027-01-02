@@ -138,6 +138,11 @@ var _wakes: MultiMeshInstance3D
 ## drawn last. An open one is moved there, so that the rest of the table need not be drawn again.
 var _bridges := {}
 var _lifts_shown := {}
+## By id of a gate, where it stands, and how far each was open when its leaves were drawn last.
+var _gates := {}
+var _gates_shown := {}
+var _leaves_shown := []
+var _leaves: MultiMeshInstance3D
 var _sails: MultiMeshInstance3D
 ## By id, the poses of the windmills on the table.
 var _mills := {}
@@ -204,6 +209,7 @@ func _ready() -> void:
 		_drivers[kind] = _many(_track[kind].multimesh.mesh, _alive, 16, STANDING, true)
 	for kind in Scenery.BOATS:
 		_boats[kind] = _many(_track[kind].multimesh.mesh, _alive, 16, STANDING)
+	_leaves = _many(Shapes.piece("gate_leaf"), _lying, 16, STANDING)
 	_wakes = _many(Shapes.wake(), _alive, 16, STANDING)
 	_wakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
@@ -393,7 +399,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_doors, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_doors, _wakes, _leaves, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -445,6 +451,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	_show_drivers(hands)
 	_show_boats(hands)
 	_show_bridges(hands.layout)
+	_show_gates(hands.motion.gates.open)
 	_show_motion(hands.motion)
 	_sails_shown = _mills.keys().map(func(id): return _mills[id] * Scenery.sails(hands.mills.angle(id)))
 	_show_held(hands)
@@ -622,6 +629,8 @@ func _show_track(hands: Hands) -> void:
 	_mills.clear()
 	_buildings.clear()
 	_crossings.clear()
+	_gates.clear()
+	_gates_shown = {0: -1.0}
 	_closed = [-1]
 	for id in hands.layout.pieces:
 		if not leaving.has(id) and not hands.layout.walkers.has(id) and not hands.layout.cars.has(id) and not hands.layout.boats.has(id):
@@ -639,6 +648,8 @@ func _show_track(hands: Hands) -> void:
 				continue
 			if piece.kind in Kinds.FENCES:
 				lying.append_array(_fence_parts(hands, id))
+				if piece.kind == "gate" or hands.layout.through_fence(piece.cell):
+					_gates[id] = _standing("gate_posts", piece.cell, piece.turn)
 				continue
 			if piece.kind == "windmill":
 				_mills[id] = _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
@@ -767,6 +778,20 @@ func _show_bridges(layout: Layout) -> void:
 	_lifts_shown = layout.lifts.duplicate()
 	_refresh_picture()
 
+## Drawn apart from the posts, so that one that swings costs no more than itself.
+func _show_gates(open: Dictionary) -> void:
+	var now := {}
+	for id in _gates:
+		now[id] = open.get(id, 0.0)
+	if now == _gates_shown:
+		return
+	_gates_shown = now
+	_leaves_shown.clear()
+	for id in _gates:
+		for on in Scenery.gate_leaves(smoothstep(0, 1, now[id]) * Scenery.GATE_ANGLE):
+			_leaves_shown.append(_gates[id] * on)
+	_set_poses({"gate_leaf": _leaves}, {"gate_leaf": _leaves_shown})
+
 func _show_motion(motion: Motion) -> void:
 	for material in [_lying, _alive]:
 		material.set_shader_parameter("clock", motion.clock)
@@ -840,6 +865,8 @@ static func _lies(hands: Hands, id: int) -> Array:
 	if piece.kind == "water":
 		var water := Shapes.water_of(hands.layout.shores(piece.cell))
 		return [water[0], piece.cell, water[1]]
+	if piece.kind == "fence" and hands.layout.through_fence(piece.cell):
+		return ["gate", piece.cell, piece.turn]
 	if piece.kind == "fence":
 		var fence := Shapes.fence_of(piece.way)
 		return [fence[0], piece.cell, fence[1]]

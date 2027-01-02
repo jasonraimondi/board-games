@@ -301,6 +301,9 @@ const CHIMNEY_SIZE := 0.13
 ## The lamps of a level crossing blink if a train will be there within this time, looked up this often.
 const CROSSING_AHEAD := 2.5
 const CROSSING_LOOKS := 0.2
+## How long a gate takes to open or to shut, and how near a car on its road is for which it opens, in cells.
+const GATE_TIME := 0.5
+const GATE_SEES := 1.5
 ## A shutter of a shed goes up or down in this time, and its chimney smokes this often while a train sleeps in it. A train sparkles for a
 ## while after it has slept, and each car of it after it was washed. The brushes of a wash go round in this time.
 const SHUTTER_TIME := 0.35

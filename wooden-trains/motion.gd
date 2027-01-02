@@ -4,6 +4,7 @@ extends RefCounted
 ## only needs the clock. Here is what depends on the game: smoke, the lamps of level crossings, and where a piece was put down.
 
 const Feel := preload("res://feel.gd")
+const Gates := preload("res://gates.gd")
 const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
 const Rails := preload("res://rails.gd")
@@ -27,6 +28,9 @@ var puffed := 0
 var knocks := PackedVector3Array()
 ## The ids of the crossings on which a train is, or soon will be.
 var closed := {}
+var gates: Gates
+## The same for the track that goes through a fence.
+var _through_fences := {}
 ## By id of a shed, how far its left and its right shutter are down, from 0 to 1.
 var shutters := {}
 ## The ids of the washes through which a train drives just now, and by id how far the brushes of each have turned.
@@ -48,6 +52,7 @@ var _looks := 0.0
 func _init(on: Layout, with: Trains) -> void:
 	layout = on
 	trains = with
+	gates = Gates.new(on)
 	knocks.resize(KNOCKS)
 	knocks.fill(Vector3(0, 0, -1000))
 
@@ -70,6 +75,7 @@ func advance(delta: float) -> void:
 	if _looks <= 0:
 		_looks = Feel.CROSSING_LOOKS
 		_close_crossings()
+	gates.advance(delta, _through_fences)
 
 ## Something was put down here.
 func knock(at: Vector2) -> void:
@@ -171,9 +177,10 @@ func _smoke_from_house(house: Dictionary) -> void:
 
 func _close_crossings() -> void:
 	closed.clear()
-	if _crossings.is_empty():
+	_through_fences.clear()
+	if _crossings.is_empty() and gates.tracks.is_empty():
 		return
 	var arrivals := trains.arrivals()
-	for id in _crossings:
+	for id in _crossings + gates.tracks:
 		if layout.is_in_use(id) or arrivals.get(id, INF) < Feel.CROSSING_AHEAD:
-			closed[id] = true
+			(_through_fences if id in gates.tracks else closed)[id] = true

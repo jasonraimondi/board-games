@@ -3,6 +3,7 @@ extends SceneTree
 ## Fences: their arms, joints and erasing, what goes through them, and their picture.
 
 const Hands := preload("res://hands.gd")
+const Layout := preload("res://layout.gd")
 const Saved := preload("res://saved.gd")
 const Kinds := preload("res://kinds.gd")
 const Sizes := preload("res://sizes.gd")
@@ -31,10 +32,17 @@ func _run() -> void:
 	_lost()
 	_buildings()
 	_station()
+	_drop_gate()
+	_tap_gate()
+	_lift_gate()
+	_gate_on_a_road()
+	_gate_on_track()
+	_traffic()
 	view = View.new()
 	root.add_child(view)
 	_picture()
 	_rails_to_a_wall()
+	_leaves()
 	view.free()
 	check.finish(self, "Fences")
 
@@ -328,6 +336,202 @@ func _station() -> void:
 	hands.layout.put("station", Vector2i(3, 3), 0)
 	draw(hands, [Vector2(4.5, 5.5), Vector2(4.5, 0.5)])
 	check.same(arms(hands, [[4, 4], [4, 3], [4, 2], [4, 1]]), [10, 0, 0, 10], "a fence goes on behind a station")
+
+static func bring(hands: Hands, at: Vector2) -> Array:
+	hands.bring(3, "gate", at)
+	hands.up(3, at)
+	return gates(hands)
+
+static func gates(hands: Hands) -> Array:
+	return hands.layout.pieces.values().filter(func(piece): return piece.kind == "gate").map(func(piece): return [piece.cell, piece.turn, piece.way])
+
+func _drop_gate() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	draw(hands, [Vector2(7.5, 4.5), Vector2(10.5, 4.5)])
+	var count := hands.layout.pieces.size()
+	check.same([bring(hands, Vector2(2.9, 4.5)), hands.layout.pieces.size()], [[[Vector2i(2, 4), 1, 0]], count], "a gate that is dropped beside a fence goes into it and turns as it runs")
+	check.same([arms(hands, [[2, 3], [2, 4], [2, 5]]), hands.layout.fence_at(Vector2i(2, 4)) > 0], [[10, 10, 10], true], "and the fence goes on at both sides")
+	check.same(bring(hands, Vector2(8.5, 4.9))[1], [Vector2i(8, 4), 0, 0], "also right beside a T joint")
+	check.same(arms(hands, [[7, 4], [9, 4]]), [11, 5], "which stays one")
+	check.same(bring(hands, Vector2(10.6, 4.6))[2], [Vector2i(10, 4), 0, 0], "and into an end")
+	count = hands.layout.pieces.size()
+	var beside: Vector2i = bring(hands, Vector2(7.5, 2.5))[3][0]
+	check.same([arms(hands, [[7, 2]]), beside != Vector2i(7, 2), hands.layout.pieces.size()], [[6], true, count + 1], "but not into a corner, where it lies beside")
+	hands = Hands.new()
+	draw(hands, RING)
+	check.same(bring(hands, Vector2(2.9, 3.1)), [[Vector2i(2, 3), 1, 0]], "near a corner it takes the nearer of the two fences, also if it has to turn for it")
+	_pave(hands, [Vector2(5.5, 0.5), Vector2(5.5, 8.5)])
+	bring(hands, Vector2(5.5, 2.5))
+	check.same(hands.layout.pieces[hands.layout.fence_at(Vector2i(5, 2))].kind, "fence", "where a road goes through there is a gate already")
+	hands = Hands.new()
+	check.same(bring(hands, Vector2(4.5, 4.5)), [[Vector2i(4, 4), 0, 0]], "on bare floor it stands alone")
+	hands.layout.put("street", Vector2i(8, 4), 1)
+	check.same(bring(hands, Vector2(8.5, 4.5))[1], [Vector2i(8, 4), 0, 0], "and it can stand on a road")
+
+static func tap(hands: Hands, at: Vector2) -> void:
+	hands.down(4, at, Vector2(-99, -99), false)
+	hands.up(4, at)
+
+func _tap_gate() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	bring(hands, Vector2(4.5, 2.5))
+	tap(hands, Vector2(4.5, 2.5))
+	check.same(gates(hands), [[Vector2i(4, 2), 0, 1]], "a tap opens a gate in a fence")
+	tap(hands, Vector2(4.5, 2.5))
+	check.same(gates(hands), [[Vector2i(4, 2), 0, 0]], "and another one shuts it")
+	tap(hands, Vector2(5.5, 2.5))
+	tap(hands, Vector2(2.5, 2.5))
+	check.same(arms(hands, [[5, 2], [2, 2]]), [5, 3], "a tap on a fence does nothing")
+	bring(hands, Vector2(12.5, 4.5))
+	tap(hands, Vector2(12.5, 4.5))
+	check.same(gates(hands)[1], [Vector2i(12, 4), 1, 0], "one that stands alone turns")
+	tap(hands, Vector2(12.5, 4.5))
+	check.same(gates(hands)[1], [Vector2i(12, 4), 0, 0], "and back")
+	hands.layout.put("gate", Vector2i(8, 4), 1)
+	tap(hands, Vector2(8.5, 4.5))
+	check.same([gates(hands)[2], arms(hands, [[7, 4]])], [[Vector2i(8, 4), 0, 0], [11]], "one that turns toward a fence joins it")
+	hands = Hands.new()
+	hands.layout.put("house", Vector2i(2, 2), 0)
+	hands.layout.put("gate", Vector2i(4, 2), 0)
+	tap(hands, Vector2(4.5, 2.5))
+	check.same(gates(hands), [[Vector2i(4, 2), 0, 1]], "one at the wall of a house opens")
+	hands.layout.put("street", Vector2i(8, 4), 1)
+	hands.layout.put("gate", Vector2i(8, 4), 0)
+	tap(hands, Vector2(8.5, 4.5))
+	check.same(gates(hands)[1], [Vector2i(8, 4), 0, 1], "and so does one that has only a road through it")
+
+func _lift_gate() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	draw(hands, [Vector2(7.5, 4.5), Vector2(10.5, 4.5)])
+	bring(hands, Vector2(8.5, 4.5))
+	tap(hands, Vector2(8.5, 4.5))
+	var before := lying(hands)
+	hands.down(1, Vector2(8.5, 4.5), Vector2(-99, -99), false)
+	hands.move(1, Vector2(8.5, 5.5))
+	check.same(hands.held.size(), 0, "a finger that slides over a gate in a fence does not take it")
+	hands.cancel(1)
+	hands.down(1, Vector2(8.5, 4.5), Vector2(-99, -99), false)
+	hands.hold(1, Vector2(8.5, 4.5))
+	check.same([hands.held.size(), arms(hands, [[7, 4], [8, 4], [9, 4]])], [1, [10, 0, 5]], "one that rests lifts it, and leaves a gap")
+	hands.move(1, Vector2(8.5, 9.5))
+	hands.move(1, Vector2(8.8, 4.9))
+	hands.up(1, Vector2(8.8, 4.9))
+	check.same(lying(hands), before, "dropped near the gap, it goes back into it and is joined")
+	hands.erase(hands.layout.fence_at(Vector2i(8, 4)))
+	check.same(arms(hands, [[7, 4], [9, 4]]), [10, 5], "an eraser takes it")
+	hands.take_back()
+	check.same(lying(hands), before, "and the arrow brings it back, still open")
+	draw(hands, [Vector2(5.5, 2.5), Vector2(5.5, 4.5)])
+	hands.down(1, Vector2(8.5, 4.5), Vector2(-99, -99), false)
+	hands.hold(1, Vector2(8.5, 4.5))
+	hands.move(1, Vector2(5.5, 3.5))
+	hands.up(1, Vector2(5.5, 3.5))
+	check.same([gates(hands), arms(hands, [[5, 2]])], [[[Vector2i(5, 3), 1, 1]], [7]], "in another fence it is joined as that one was")
+
+func _advance(hands: Hands, seconds: float) -> void:
+	for i in roundi(seconds * 60):
+		hands.trains.advance(1 / 60.0)
+		hands.cars.advance(1 / 60.0)
+		hands.motion.advance(1 / 60.0)
+
+func _gate_on_a_road() -> void:
+	var hands := Hands.new()
+	_pave(hands, [Vector2(6.5, 5.5), Vector2(30.5, 5.5)])
+	draw(hands, [Vector2(18.5, 2.5), Vector2(18.5, 8.5)])
+	var car: Layout.Car = hands.layout.cars[hands.layout.put("car", Vector2i(8, 5), 0)]
+	var gate := hands.layout.fence_at(Vector2i(18, 5))
+	hands.motion.advance(0.0)
+	check.same(hands.motion.gates.open, {gate: 0.0}, "a gate on a road is shut")
+	var opened := INF
+	var passed := 0.0
+	while car.place().origin.x < 24 and passed < 30:
+		_advance(hands, 1 / 60.0)
+		passed += 1 / 60.0
+		if hands.motion.gates.open[gate] == 1:
+			opened = minf(opened, car.place().origin.x)
+	check.yes(opened > 17 and opened < 18 - 0.27, "it is open before the front of a car is there, found %.2f" % opened)
+	check.same(hands.motion.gates.open, {gate: 0.0}, "and shut behind it")
+	check.yes(car.place().origin.x >= 24, "the car has gone through")
+
+func _gate_on_track() -> void:
+	var hands := Hands.new()
+	for x in range(-20, 40):
+		hands.layout.put("straight", Vector2i(x, 5), 0)
+	draw(hands, [Vector2(18.5, 2.5), Vector2(18.5, 8.5)])
+	var train := hands.trains.landing(Vector2(4.5, 5.5))
+	hands.trains.add(train)
+	train.goes = true
+	var gate := hands.layout.fence_at(Vector2i(18, 5))
+	var faults := 0
+	var seen := [false, false]
+	for i in 60 * 30:
+		_advance(hands, 1 / 60.0)
+		var places := hands.trains.cars(train).map(func(car): return car.origin.x)
+		var open: float = hands.motion.gates.open[gate]
+		faults += int(open < 1 and places.max() + 0.41 > 18 and places.min() - 0.41 < 19)
+		seen[0] = seen[0] or open == 1
+		seen[1] = seen[1] or seen[0] and open == 0
+		if seen[1]:
+			break
+	check.same([faults, seen, hands.motion.closed], [0, [true, true], {}], "a gate on track is open while a train is there and shuts behind it, and no lamp blinks")
+
+## Where all cars and trains are after five minutes on roads and a ring of track.
+func _places_of_traffic(is_fenced: bool) -> Array:
+	seed(5)
+	var hands := Hands.new()
+	for piece in [["curve", 0, 1, 3], ["curve", 13, 0, 0], ["curve", 14, 10, 1], ["curve", 1, 11, 2]]:
+		hands.layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3])
+	for x in range(2, 13):
+		for y in [0, 11]:
+			hands.layout.put("straight", Vector2i(x, y), 0)
+	for y in range(2, 10):
+		for x in [0, 14]:
+			hands.layout.put("straight", Vector2i(x, y), 1)
+	_pave(hands, [Vector2(4.5, 3.5), Vector2(10.5, 3.5), Vector2(10.5, 8.5), Vector2(4.5, 8.5), Vector2(4.5, 3.5)])
+	_pave(hands, [Vector2(7.5, 3.5), Vector2(7.5, 14.5)])
+	if is_fenced:
+		draw(hands, [Vector2(-2.5, 5.5), Vector2(16.5, 5.5)])
+		draw(hands, [Vector2(6.5, -2.5), Vector2(6.5, 14.5)])
+		draw(hands, [Vector2(5.5, 10.5), Vector2(12.5, 10.5)])
+		check.same([[0, 5], [4, 5], [10, 5], [14, 5], [6, 0], [6, 3], [6, 8], [6, 11], [7, 10]].filter(func(cell): return hands.layout.through_fence(Vector2i(cell[0], cell[1])) == 0), [], "nine gates on roads and track")
+	for it in [["car", 5, 3], ["truck", 9, 8], ["school_bus", 10, 6], ["car", 7, 6]]:
+		hands.layout.put(it[0], Vector2i(it[1], it[2]), 0 if it[2] in [3, 8] else 1)
+	for place in [Vector2(7, 0.5), Vector2(8, 11.5)]:
+		var train := hands.trains.landing(place)
+		train.color = hands.next_color()
+		hands.trains.add(train)
+		train.goes = true
+	_advance(hands, 300)
+	return [hands.layout.cars.values().map(func(car): return car.place()), hands.trains.all.map(func(train): return hands.trains.cars(train)[0])]
+
+func _traffic() -> void:
+	var without := _places_of_traffic(false)
+	check.same([without[0].size(), without[1].size()], [4, 2], "four cars and two trains drive")
+	check.same(_places_of_traffic(true), without, "after five minutes they are at the same places with fences across their ways as without")
+
+func _leaves() -> void:
+	var hands := Hands.new()
+	draw(hands, RING)
+	bring(hands, Vector2(4.5, 2.5))
+	hands.motion.advance(0.0)
+	view.present(hands)
+	var long := func() -> Array: return view._leaves_shown.map(func(pose): return pose.basis.x.abs().snappedf(0.01))
+	check.same(long.call(), [Vector3(1, 0, 0), Vector3(1, 0, 0)], "the two leaves of a shut gate lie along the fence")
+	tap(hands, Vector2(4.5, 2.5))
+	for i in 15:
+		hands.motion.advance(1 / 60.0)
+	check.yes(absf(hands.motion.gates.open.values()[0] - 0.5) < 0.02, "after a quarter of a second it is half open")
+	for i in 16:
+		hands.motion.advance(1 / 60.0)
+	view.present(hands)
+	check.same(long.call(), [Vector3(0.07, 0, 1), Vector3(0.07, 0, 1)], "and after half a second its leaves stand along the way through")
+	hands.erase(hands.layout.fence_at(Vector2i(4, 2)))
+	hands.motion.advance(1 / 60.0)
+	view.present(hands)
+	check.same([view._leaves_shown, view._leaves.visible], [[], false], "without the gate there are no leaves")
 
 func _rails() -> Array:
 	return view._lying_shown.get("fence_link", []).map(func(pose): return [snappedf(pose.origin.x, 0.01), snappedf(pose.origin.z, 0.01), snappedf(pose.basis.x.length(), 0.01)])
