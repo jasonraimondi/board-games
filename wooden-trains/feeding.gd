@@ -284,7 +284,9 @@ func _look_again(id: int, guest: Guest) -> void:
 	guest.tries += 1
 	if guest.tries % 2 == 1:
 		var to := guest.to
-		var is_near := func(place): return place.distance_to(to) < 2 and guest.search.is_open(place, to) and guest.search.is_clear(place, to)
+		# Weak, or the guest and its search would keep each other in memory.
+		var who: WeakRef = weakref(guest)
+		var is_near := func(place): return place.distance_to(to) < 2 and who.get_ref().search.is_open(place, to) and who.get_ref().search.is_clear(place, to)
 		guest.search = Ways.begin(layout, id, is_near, func(place): return Ways.length(place, to), Feel.CORN_CALLS + 3)
 
 ## When the corn is gone, all hearts come at once.

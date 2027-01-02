@@ -224,8 +224,10 @@ func _search_in(one: Member) -> Ways:
 		together[other.id] = true
 	var to := one.to
 	var middle: Vector2 = fields[gate].middle
-	var field := gate
-	var left := func(at): return Ways.length(at, to) if _is_in(field, at) else Ways.length(at, middle) + Ways.length(middle, to)
+	# Without this object itself, or the two would keep each other in memory.
+	var on := layout
+	var cells: Dictionary = fields[gate].cells
+	var left := func(at): return Ways.length(at, to) if Ways.is_in(on, cells, at) else Ways.length(at, middle) + Ways.length(middle, to)
 	return Ways.begin(layout, one.id, func(at): return at == to, left, Feel.WAY_FAR, together)
 
 ## To the side of this sheep that is away from its way.
