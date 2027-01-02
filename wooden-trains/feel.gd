@@ -449,5 +449,26 @@ const CHIME_DIP := 0.035
 const CHIME_RISE := 0.75
 const CHIME_TIME := 0.9
 
+## A finger that lets a ball go faster than this, in cells in a second, throws it, and the ball is never faster than the second one. The
+## speed is that of about the last BALL_LAG seconds.
+const BALL_THROW := 2.0
+const BALL_FASTEST := 6.5
+const BALL_LAG := 0.04
+## The ball loses BALL_SLOWS of its speed in a second, and keeps BALL_KEEPS of it when it bounces. An animal pushes it aside at BALL_PUSHED.
+const BALL_SLOWS := 2.2
+const BALL_KEEPS := 0.7
+const BALL_PUSHED := 1.2
+## Cars see so many seconds ahead where it rolls.
+const BALL_SEEN := 0.5
+## A dog holds the ball by its edge, this part of its width before the mouth.
+const BALL_IN_MOUTH := 0.3
+## A dog takes a ball, or puts it down, that is at most FETCH_REACH away, looks at it for FETCH_TAKES seconds before, and bows for
+## FETCH_PRAISED. It gives up after FETCH_TIME, and one that has found no way does not look again before FETCH_BLOCKED.
+const FETCH_REACH := 1.05
+const FETCH_TAKES := 0.25
+const FETCH_PRAISED := 2.0
+const FETCH_TIME := 25.0
+const FETCH_BLOCKED := 12.0
+
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)

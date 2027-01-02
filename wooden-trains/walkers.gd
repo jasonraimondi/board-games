@@ -21,6 +21,8 @@ var _walking := 0
 ## anywhere.
 var herded := {}
 var fed := {}
+## By id of a dog that fetches a ball, whether it has that in its mouth. Nobody else sends it anywhere, and it comes near to fingers.
+var fetching := {}
 ## The ids of the sheep that go through no gate by themselves, because the shepherd looks after them.
 var stays := []
 
@@ -43,6 +45,14 @@ func advance(delta: float, pointers := []) -> void:
 		it.jumps = maxf(0, it.jumps - delta)
 		it.rest -= delta
 		it.strays = it.strays + delta if it.is_on_road else 0.0
+		if layout.pieces[id].kind == "ball":
+			# It never walks, but it must not stay on a road.
+			if it.at == it.goal and not it.carrier:
+				it.is_on_road = layout.is_on_road("ball", it.at)
+				if it.strays > Feel.ROAD_TIME:
+					it.strays = 0
+					_jump_aside(id, it, pointers)
+			continue
 		if it.rest > 0:
 			continue
 		if it.at == it.goal:
@@ -50,7 +60,7 @@ func advance(delta: float, pointers := []) -> void:
 		if it.strays > Feel.ROAD_TIME:
 			it.strays = 0
 			_jump_aside(id, it, pointers)
-		elif _is_shy(it.at, pointers):
+		elif not fetching.has(id) and _is_shy(it.at, pointers):
 			_stop(id, it, Feel.SHY_TIME)
 		elif it.at != it.goal:
 			_walking += 1
@@ -187,10 +197,17 @@ func _is_way_open(id: int, from: Vector2, to: Vector2) -> bool:
 func _make_room(pointers: Array) -> void:
 	for id in layout.walkers:
 		var it: Layout.Walker = layout.walkers[id]
+		if it.carrier:
+			continue
 		if it.crowds or not layout.is_open(layout.pieces[id].kind, it.at):
 			_jump_aside(id, it, pointers)
 		elif it.at != it.goal and not _is_way_open(id, it.at, it.goal):
 			_stop(id, it, Feel.SHY_TIME)
+
+## For one that has just come down here: it jumps aside if it has no room.
+func settle(id: int) -> void:
+	if not layout.is_open(layout.pieces[id].kind, layout.walkers[id].at):
+		_jump_aside(id, layout.walkers[id], [])
 
 ## To the nearest free cell beside all roads, and rather not where a finger is about to lay more track. That is its new home.
 func _jump_aside(id: int, it: Layout.Walker, pointers: Array) -> void:

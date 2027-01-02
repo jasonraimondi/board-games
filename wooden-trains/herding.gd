@@ -39,6 +39,8 @@ var gate := 0
 var members: Array[Member] = []
 ## By id of each open gate that leads into a closed field: its `cells`, the nearest to the gate first, and the `middle` of the gate.
 var fields := {}
+## Whether she has just fetched a ball, and looks for sheep before the next one.
+var is_next := false
 var _her := 0
 ## What lay on the table when the fields were found.
 var _known := []
@@ -73,6 +75,10 @@ func advance(delta: float, waiting := []) -> void:
 	walkers.stays = flock
 	if state != RESTS and (_her != her or not fields.has(gate)):
 		_rest(Feel.HERD_FIRST)
+	if state == ASKS and walkers.fetching.has(_her):
+		_rest(Feel.HERD_FIRST)
+	if not flock:
+		is_next = false
 	members = members.filter(func(one): return layout.walkers.get(one.id) == one.it)
 	match state:
 		RESTS:
@@ -99,8 +105,16 @@ func _name_herded() -> void:
 	if state > ASKS or walkers.herded and not visits.partner and layout.walkers[_her].bow == 0:
 		walkers.herded[_her] = true
 
+func come_next() -> void:
+	is_next = true
+	_left = 0
+
+func is_searching() -> bool:
+	return _search != null or state == ASKS or members.any(func(one): return one.search != null)
+
 func _rest(pause: float) -> void:
 	state = RESTS
+	is_next = false
 	gate = 0
 	members.clear()
 	_search = null
@@ -127,7 +141,7 @@ func _is_in(field: int, at: Vector2) -> bool:
 
 func _is_free(id: int, waiting: Array) -> bool:
 	var it: Layout.Walker = layout.walkers[id]
-	return it.jumps == 0 and not it.is_new and not layout.is_on_road(layout.pieces[id].kind, it.at) and id not in waiting and not walkers.fed.has(id)
+	return it.jumps == 0 and not it.is_new and not layout.is_on_road(layout.pieces[id].kind, it.at) and id not in waiting and not walkers.fed.has(id) and not walkers.fetching.has(id)
 
 func _look_around(her: int, flock: Array, waiting: Array) -> void:
 	if visits.partner or not _is_free(her, waiting):
@@ -142,6 +156,7 @@ func _look_around(her: int, flock: Array, waiting: Array) -> void:
 			nearest = near
 			gate = field
 	if nearest.is_empty():
+		is_next = false
 		return
 	_her = her
 	state = ASKS
@@ -341,7 +356,7 @@ func _make_way(one: Member) -> void:
 	for id in layout.walkers:
 		var it: Layout.Walker = layout.walkers[id]
 		var room: float = Scenery.WALKERS.sheep + Scenery.WALKERS[layout.pieces[id].kind]
-		if it == one.it or it.at != it.goal or walkers.fed.has(id) or members.any(func(other): return other.id == id and not other.is_in):
+		if it == one.it or it.at != it.goal or walkers.fed.has(id) or walkers.fetching.has(id) or layout.pieces[id].kind == "ball" or members.any(func(other): return other.id == id and not other.is_in):
 			continue
 		if away.call(it.at) >= room:
 			continue

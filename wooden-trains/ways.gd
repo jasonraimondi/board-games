@@ -95,7 +95,7 @@ func is_clear(one: Vector2, other: Vector2) -> bool:
 	var reach: float = Scenery.WALKERS[layout.pieces[id].kind]
 	for who in layout.walkers:
 		var at: Vector2 = layout.walkers[who].at
-		if who != id and not _with.has(who) and Geometry2D.get_closest_point_to_segment(at, one, other).distance_to(at) < reach + Scenery.WALKERS[layout.pieces[who].kind] - 0.001:
+		if who != id and not _with.has(who) and layout.pieces[who].kind != "ball" and Geometry2D.get_closest_point_to_segment(at, one, other).distance_to(at) < reach + Scenery.WALKERS[layout.pieces[who].kind] - 0.001:
 			return false
 	return true
 
