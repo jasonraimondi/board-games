@@ -87,6 +87,7 @@ const ALL := {
 	"barn": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
 		"size": Vector3(1.8, 1.2, 1.6)},
 	"ball": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.3, 0.3, 0.3)},
+	"birdhouse": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 1.0, 0.6)},
 }
 
 ## These walk around, and take this much room around their middle whichever way they are turned: as far as the nose or the tail
@@ -156,6 +157,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_shepherd(shape)
 		"ball":
 			_ball(shape)
+		"birdhouse":
+			_birdhouse(shape)
 		"duck":
 			_duck(shape)
 		"farmer":
@@ -455,6 +458,27 @@ static func _bush(shape: RefCounted) -> void:
 		_egg(shape, ball[0], Vector3.ONE * ball[1], LIGHT_LEAF, 14)
 	for flower in [Vector3(-0.24, 0.33, 0.08), Vector3(-0.1, 0.25, 0.19), Vector3(0.06, 0.42, 0), Vector3(0.24, 0.31, 0.03), Vector3(0.11, 0.24, 0.26), Vector3(-0.07, 0.38, -0.17), Vector3(0.24, 0.26, -0.17)]:
 		_egg(shape, flower + Vector3(0, 0.03, 0), Vector3.ONE * 0.04, WHITE, 6)
+
+## On a pole. The birds go in through the hole in front, and sit on the board below it and on the ridge.
+static func _birdhouse(shape: RefCounted) -> void:
+	shape._coat = shape.BARE
+	shape._turned([Vector2(0.035, 0.6), Vector2(0.035, 0.07), Vector2(0.14, 0.05), Vector2(0.15, 0)] as Array[Vector2], Transform3D.IDENTITY, shape.WOOD.darkened(0.25), 14)
+	shape._box(Vector3(0, 0.6, 0.06), Vector3(0.36, 0.04, 0.42), shape.WOOD, 0.01)
+	shape._coat = shape.WORN
+	shape._box(Vector3(0, 0.73, 0), Vector3(0.28, 0.22, 0.24), SKY, 0.01)
+	var first: int = shape._vertices.size()
+	for side in [-1, 1]:
+		for corner in [Vector2(-0.14, 0.82), Vector2(0, 0.97), Vector2(0.14, 0.82)]:
+			var place := Vector3(side * 0.139, corner.y, corner.x * 0.86)
+			shape._point(place, Vector3(side, 0, 0), SKY, shape._on_wood(place, Vector3.RIGHT))
+		shape._three(first, first + 1, first + 2)
+		first += 3
+	shape._coat = shape.PAINT
+	for side in [-1, 1]:
+		var slope := Basis(Vector3.RIGHT, side * atan2(0.17, 0.17))
+		shape._box(Vector3(0, 0.905, side * 0.085), Vector3(0.38, 0.03, 0.27), RED, 0.008, slope)
+	# The hole is a dark plate, a little before the wall.
+	shape._turned([Vector2(0, 0.006), Vector2(0.06, 0.006), Vector2(0.06, 0)] as Array[Vector2], Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.74, 0.12)), BLACK, 18)
 
 ## As long as its cell, so that fences in a row are one.
 static func _fence(shape: RefCounted) -> void:
