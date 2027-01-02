@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches and the train wash, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings and the gate, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches, the train wash and the musical track, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings and the gate, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - A drawer that opens, and a toy that a finger takes out of one, put the picked track, road, water or fence piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
@@ -128,6 +128,7 @@ The code is in `bins.gd`.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains stop at the station, as [below](#stations-and-what-rides).
 - **Crane, engine shed and train wash:** straight track of three cells each, with [work for the trains](#crane-engine-shed-and-train-wash).
 - **Castle on a mountain:** one piece of five by five cells, with [a track once round it](#the-castle).
+- **Musical track:** straight track of three cells with eight colored bars that [trains and fingers play](#musical-track).
 - **End stop:** a train stops at its beam and goes back.
 - **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
@@ -203,6 +204,7 @@ Every toy on the table has some small motion. It is only in the picture: no toy 
 | Gate | its two leaves swing in half a second |
 | Engine shed | while a train sleeps, the moon glows, the shutters are down and the chimney smokes slowly. A train that leaves sparkles for three seconds |
 | Train wash | while a train drives in it, the brushes turn, water drips and bubbles rise. Cars are foamy behind the first brushes, and sparkle behind the wash |
+| Musical track | a bar dips when it rings, and a note in its color rises from it. A wagon only dips the bar |
 | Level crossing and road crossing piece | two red lamps on each sign blink by turns while a train is on it or comes within 2.5 seconds |
 | Drawbridge | its red lamps glow while it is open |
 | End stop and turntable | lamps glow |
@@ -282,9 +284,19 @@ In a file, a train has `loads` if something rides on it, each with its `seat` un
 
 `cranes.gd` has the work of the cranes, `hands.gd` the finger on a hook, `trains.gd` the stops and the slow drive, `rails.gd` the meshes, `rails_view.gd` what moves on them, and the numbers are in `feel.gd`. A table is saved with the three pieces and nothing else about them: a thing on a hook is in the file as the load of its wagon. A game from before refuses such a table.
 
+## Musical track
+
+Its eight bars are a scale of five tones that rises from the red bar to the pink one, so whatever rings together sounds well. Bars are 0.375 cells apart, also from one piece to the next, so the beat stays even over several pieces.
+
+- **A train plays each bar that the middle of a car comes over**, the engine at full level and each wagon half as loud. From the red end the scale goes up, and from the pink end it goes down, so a turned piece plays the other way round. A faster train plays faster. A train that stands, or that a finger puts onto the bars, rings nothing. The rescue train plays too.
+- **A finger rings the bar that it comes down on, and each bar that it strokes over**, however fast. It does not play while it holds a toy, draws, erases or moves the floor.
+- **A piece that is joined to nothing** can be played and taken: a stroke along the bars plays, a stroke across them takes the piece, and so does any way after a short rest. A tap rings the bar and turns the piece.
+
+`chimes.gd` decides which bar rings, `rails.gd` has the meshes, `rails_view.gd` the bars that dip and the notes that rise, and `sound.gd` plays the one file `bar.wav` at eight pitches. A table is saved with the piece and nothing else about it. A game from before refuses such a table.
+
 ## The castle
 
-The castle is the last toy in the yellow drawer. Its track comes in on the floor, climbs once round the mountain, goes over its own way in on a bridge, and leaves on the floor in the same line. It goes into straight track, and its bridge is always on the side where the train goes out.
+The castle is in the yellow drawer. Its track comes in on the floor, climbs once round the mountain, goes over its own way in on a bridge, and leaves on the floor in the same line. It goes into straight track, and its bridge is always on the side where the train goes out.
 
 - **One train at a time.** With crashes off, a train that wants in waits before the castle until the other is off it, from whichever end. With crashes on, two trains can meet on the climb and tumble off. All their cars land on the floor beside the mountain.
 - **A finger takes what it sees.** A car on the climb takes its train, and a tower, a wall or the slope takes the castle. A train that is hidden behind the mountain cannot be touched through it.
@@ -406,6 +418,7 @@ Board remembers all four in `user://settings.cfg`, apart from the table. A value
 | The rescue train comes | a short wooden whistle |
 | It puts a car on the track | a knock |
 | The shepherd woofs, every 30 to 60 seconds and when she sends sheep into a field | one low, friendly woof, softer than the horn |
+| An engine, a wagon or a finger comes onto a bar of the musical track | the note of that bar, softer than the whistle. A wagon rings half as loud |
 | Trains drive | a quiet rolling for each train, higher for a fast one and lower for a slow one. Eight together are as loud as the file `roll.wav` by itself |
 
 **Left and right.** Every sound comes from where it happens on the screen. The rolling, the horn and the bell of a train come from its engine and wander with it, however long the train is and also when the engine pushes. At the edge of the screen the near speaker gets three times (9.5 dB) as much as the far one, so people on every side hear all of it. In the middle both get the same. The louder speaker never gets more than it would without stereo, also with eight trains at one edge.
