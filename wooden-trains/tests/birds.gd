@@ -4,6 +4,7 @@ extends SceneTree
 
 const Birds := preload("res://birds.gd")
 const BirdsView := preload("res://birds_view.gd")
+const Climb := preload("res://climb.gd")
 const Feel := preload("res://feel.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Hands := preload("res://hands.gd")
@@ -57,6 +58,8 @@ func _run() -> void:
 	_finger_stays()
 	_no_room()
 	_over_the_toys()
+	_over_the_castle()
+	_behind_the_castle()
 	_all_at_once()
 	_ten_minutes()
 	await process_frame
@@ -523,6 +526,51 @@ func _over_the_toys() -> void:
 	check.yes(passes.size() >= 6, "they flew over %s" % [passes.keys()])
 	_nothing_wrong("over the toys")
 
+## Their birdhouse goes from one side of the castle to the other and back, and a few trees are there to sit on.
+func _over_the_castle() -> void:
+	var hands := _table([["castle", 6, 7], ["birdhouse", 2, 5], ["tree", 3, 3], ["tree", 13, 6], ["house", 13, 3]])
+	var middle := Vector2(8.5, 5.5)
+	_tick(hands)
+	var over := 0
+	var highest_far := 0.0
+	for i in 20:
+		var to := Vector2(13.5, 5.5) if i % 2 == 0 else Vector2(2.5, 5.5)
+		var id := hands.layout.find("birdhouse")
+		hands._pick_up(1, id, Vector2(hands.layout.pieces[id].cell) + Vector2(0.5, 0.5))
+		hands.up(1, to)
+		for k in 5 * 60:
+			_tick(hands)
+			for bird in hands.birds.all().filter(func(bird): return bird.flies):
+				var from := _flat(bird.at) - middle
+				var top := Climb.top(from)
+				if top > 2:
+					over += 1
+					if bird.at.y < top + 0.3:
+						wrong["a bird flies into the castle"] = bird.at
+				elif from.length() > 5:
+					highest_far = maxf(highest_far, bird.at.y)
+	check.yes(over > 100, "they flew over its towers, in %d frames" % over)
+	check.yes(highest_far < 2.3, "and no higher than over other toys where it is not, found %.2f" % highest_far)
+	_nothing_wrong("over the castle")
+
+## With its gate at the back, which hides the floor for two cells. On the way from a bird to the eye there must be no castle.
+func _behind_the_castle() -> void:
+	var hands := _table([["castle", 6, 3, 1], ["birdhouse", 8, 1], ["tree", 6, 1], ["house", 10, 0], ["round_tree", 5, 2]])
+	var castle := TriangleMesh.new()
+	castle.create_from_faces(View._standing("castle", Vector2i(6, 3), 1) * Shapes.piece("castle").get_faces())
+	var hidden := {}
+	var seen := {}
+	for i in 240 * 60:
+		_tick(hands)
+		for bird in _sitting(hands):
+			if not seen.has(bird.at):
+				seen[bird.at] = true
+				if castle.intersect_ray(bird.at + Vector3(0, 0.1, 0), Vector3(0, 1, Layout.lean.y).normalized()):
+					hidden[bird.at] = bird.perch
+	check.yes(seen.size() > 30, "they sat in %d places" % seen.size())
+	check.same(hidden, {}, "and nobody behind the castle")
+	_nothing_wrong("behind the castle")
+
 ## Two in a frame look for a place, so that no frame costs much.
 func _all_at_once() -> void:
 	var houses := []
@@ -622,7 +670,7 @@ func _touches() -> void:
 	for cell in [TableCamera.CELL_NEAR, TableCamera.CELL, TableCamera.CELL_FAR]:
 		camera.look_at_floor(TableCamera.START, cell)
 		# At the lower edge of the screen, the upper side of a bird is nearest to the eye.
-		var highest := Feel.BIRD_HEIGHT + 0.22
+		var highest := Feel.BIRD_OVER_CASTLE + 0.22
 		var lowest := camera.screen_to_ground(Vector2(960, 1080), highest)
 		var away := -(camera.transform.affine_inverse() * Vector3(lowest.x, highest, lowest.y)).z
 		check.yes(away > main.view.BINS_FROM_EYE + 0.5, "at %d pixels for a cell, a bird flies %.2f from the eye, behind the bins" % [cell, away])

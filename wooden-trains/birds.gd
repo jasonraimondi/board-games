@@ -64,6 +64,8 @@ var leaving: Array[Flock] = []
 var _has_begun := false
 var _known := []
 var _homes := []
+## The middles of the castles.
+var _castles: Array[Vector2] = []
 ## Each as [the place, the piece and the number], for all pieces.
 var _perches := []
 var _pointers := []
@@ -130,11 +132,14 @@ func hear(signal_name: String, train: Trains.Train) -> void:
 
 func _look_over() -> void:
 	_homes.clear()
+	_castles.clear()
 	_perches.clear()
 	for id in layout.pieces:
 		var piece: Dictionary = layout.pieces[id]
 		if piece.kind == "birdhouse":
 			_homes.append(id)
+		if piece.kind == "castle":
+			_castles.append(Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn))
 		if PERCHES.has(piece.kind):
 			for i in PERCHES[piece.kind].size():
 				if piece.kind != "birdhouse" or i != BOARD or piece.turn != 2:
@@ -234,7 +239,7 @@ func _fly(bird: Bird, flock: Flock, delta: float) -> void:
 	# It goes on from the speed that it had, and ends without any.
 	var at := bird.from.lerp(bird.to, 3 * part ** 2 - 2 * part ** 3) + bird.pull * bird.time * (part ** 3 - 2 * part ** 2 + part)
 	var up := smoothstep(0, Feel.BIRD_RISES, bird.age) * (smoothstep(0, Feel.BIRD_RISES, bird.time - bird.age) if bird.lands else 1.0)
-	at.y = lerpf(at.y, Feel.BIRD_HEIGHT, up)
+	at.y = lerpf(at.y, _height_at(_on_floor(at)), up)
 	bird.speed = (at - bird.at) / maxf(delta, 0.001)
 	bird.at = at
 	var along := _on_floor(bird.speed)
@@ -253,6 +258,12 @@ func _fly(bird: Bird, flock: Flock, delta: float) -> void:
 			_set_out(bird, bird.to, true)
 		else:
 			_set_out(bird, _in_the_air(flock.home))
+
+func _height_at(at: Vector2) -> float:
+	var height := Feel.BIRD_HEIGHT
+	for castle in _castles:
+		height = maxf(height, lerpf(Feel.BIRD_OVER_CASTLE, Feel.BIRD_HEIGHT, smoothstep(Feel.BIRD_CLIMBS_TO, Feel.BIRD_CLIMBS_FROM, at.distance_to(castle))))
+	return height
 
 ## The place where it is about to land can have gone, or something can have come there.
 func _holds_there(bird: Bird) -> bool:
@@ -284,7 +295,7 @@ func _find_seat(bird: Bird, flock: Flock) -> bool:
 	for may_be_covered in ([false, true] if _is_covered(Vector3(flock.home.x, 0, flock.home.y)) else [false]):
 		for place in tries:
 			var at: Vector3 = place[0]
-			if at.is_finite() and not at.is_equal_approx(bird.at) and (may_be_covered or not _is_covered(at)) and not _is_taken(at, bird) and _scare(at, place[1] == FLOOR) == Vector2.INF:
+			if at.is_finite() and not at.is_equal_approx(bird.at) and (may_be_covered or not _is_covered(at)) and not _is_taken(at, bird) and _scare(at, place[1] == FLOOR) == Vector2.INF and layout.castle_over(_seen_at(at)) <= at.y:
 				bird.to = at
 				bird.perch = place[1]
 				return true

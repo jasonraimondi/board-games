@@ -488,8 +488,12 @@ const BIRD_GIVES_WAY := 0.7
 const BIRD_HEARS := 4.5
 const BIRD_AWAY := 2.0
 const BIRD_CIRCLES := 2.0
-## Above the crane, which is the tallest toy, and below the bins.
+## Above the crane, which is the tallest toy but for the castle, and over that above its flags. Both are below the bins.
 const BIRD_HEIGHT := 2.0
+const BIRD_OVER_CASTLE := 3.7
+## It climbs to that between so many cells from the middle of a castle.
+const BIRD_CLIMBS_FROM := 5.0
+const BIRD_CLIMBS_TO := 2.6
 ## In seconds: every flight takes BIRD_SETS_OUT and its way at BIRD_SPEED cells per second. It rises and comes down in BIRD_RISES, and
 ## looks for its next place BIRD_LOOKS before it is at one in the air.
 const BIRD_SETS_OUT := 0.9
