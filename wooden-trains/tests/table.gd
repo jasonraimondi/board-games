@@ -141,7 +141,7 @@ func _menu_waits_for_the_services() -> void:
 	_wait(50)
 	check.same([main._button_at(EXIT), main.EXIT in main._covers()], ["", false], "it goes away once the menu is ready")
 	check.same(board.contexts, [{"gameName": "Wooden Trains", "offerSaveOption": false, "customButtons": [
-		{"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
+		{"id": "tables", "title": "Saved tables", "icon": "square"}, {"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
 		{"id": "crashes", "title": "Turn crashes on", "icon": "square"},
 		{"id": "sound", "title": "Turn sound off", "icon": "square"},
 		{"id": "sizes", "title": "Toys: in scale", "icon": "square"},

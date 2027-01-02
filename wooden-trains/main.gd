@@ -17,6 +17,7 @@ const Sizes := preload("res://sizes.gd")
 const Sound := preload("res://sound.gd")
 const Speed := preload("res://speed.gd")
 const TableCamera := preload("res://table_camera.gd")
+const Tables := preload("res://tables.gd")
 const View := preload("res://view.gd")
 ## Board draws its settings button here.
 const KEPT := Rect2(1824, 16, 80, 80)
@@ -34,6 +35,7 @@ const MENU := {
 	"game_name": "Wooden Trains",
 	"offer_save_option": false,
 	"custom_buttons": [
+		{"id": "tables", "title": "Saved tables", "icon": "square"},
 		{"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
 		{"id": "speed", "title": "Speed test", "icon": "square"},
 	],
@@ -48,6 +50,8 @@ var bins := Bins.new()
 var shown_bins := []
 var view: View
 var speed: Speed
+## The page of the saved tables while it is open. All stands still below it.
+var tables: Tables
 var follow := Follow.new()
 var seek := Seek.new()
 var alternating := Alternating.new()
@@ -127,10 +131,10 @@ func _offer_menu() -> void:
 	if not Board.session.are_services_ready():
 		return
 	var menu := MENU.duplicate(true)
-	# The speed test stays last. In play nobody would miss it if Board had no room for five.
-	menu.custom_buttons.insert(1, {"id": "sizes", "title": "Toys: " + Sizes.shown, "icon": "square"})
-	menu.custom_buttons.insert(1, sound.menu_button())
-	menu.custom_buttons.insert(1, {"id": "crashes", "title": "Turn crashes off" if hands.trains.crashes else "Turn crashes on", "icon": "square"})
+	# The speed test stays last. In play nobody would miss it if Board had no room for six.
+	menu.custom_buttons.insert(2, {"id": "sizes", "title": "Toys: " + Sizes.shown, "icon": "square"})
+	menu.custom_buttons.insert(2, sound.menu_button())
+	menu.custom_buttons.insert(2, {"id": "crashes", "title": "Turn crashes off" if hands.trains.crashes else "Turn crashes on", "icon": "square"})
 	Board.pause.set_context(menu)
 	menu_offered = true
 	needs_exit = false
@@ -176,9 +180,9 @@ func _covers() -> Array:
 	return drawers.covers() + [KEPT, follow.shelf(hands.trains.all)] + ([EXIT] if needs_exit else [])
 
 ## All that has something on it, also a loose train far from the track.
-func _cells() -> Array:
-	var found := hands.layout.cells()
-	for train in hands.trains.loose:
+func _cells(on := hands) -> Array:
+	var found := on.layout.cells()
+	for train in on.trains.loose:
 		found.append_array(train.cells.keys())
 	return found
 
@@ -190,6 +194,9 @@ func _keep_table() -> void:
 	var toys := _toys()
 	if toys != known:
 		known = toys
+		# What is built on an empty floor is a new table. It must not take the place of the one that was there.
+		if Saved.is_empty(hands):
+			hands.place = 0
 		queue_redraw()
 		if save_at < 0:
 			save_at = now.call() + SAVE_AFTER
@@ -215,6 +222,8 @@ func _drop_fingers() -> void:
 	drawers.drop()
 	eraser.drop()
 	bins.drop()
+	if tables:
+		tables.drop()
 	places.clear()
 	landed.clear()
 	resting.clear()
@@ -228,6 +237,8 @@ func _notification(what: int) -> void:
 		_save()
 	elif what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
 		view.refresh()
+		if tables:
+			tables.look_again()
 		_drop_touches()
 
 func _input(event: InputEvent) -> void:
@@ -238,6 +249,8 @@ func _input(event: InputEvent) -> void:
 			pressed.erase(event.index)
 			hands.cancel(event.index)
 			_let_go(event.index)
+			if tables:
+				tables.let_go(event.index)
 		elif event.pressed:
 			# Board says only when its menu closes, and not even that if someone taps beside it. So the sound rests from a touch on the
 			# settings button until the next touch elsewhere.
@@ -251,6 +264,9 @@ func _input(event: InputEvent) -> void:
 		queue_redraw()
 
 func _down(finger: int, at: Vector2) -> void:
+	if tables:
+		tables.down(finger, at)
+		return
 	_let_go(finger)
 	var button := _button_at(at)
 	if not button and _is_in_drawers(at):
@@ -369,6 +385,9 @@ func _same_hand(finger: int, at: Vector2) -> int:
 	return -1
 
 func _move(finger: int, at: Vector2) -> void:
+	if tables:
+		tables.move(finger, at)
+		return
 	if pressed.get(finger, "").begins_with("pace "):
 		var button := _button_at(at)
 		if button.begins_with("pace ") and button != pressed[finger]:
@@ -529,6 +548,13 @@ func _let_go(finger: int) -> void:
 		pair.clear()
 
 func _up(finger: int, at: Vector2) -> void:
+	if tables:
+		var wish := tables.up(finger, at)
+		if wish:
+			_press(wish)
+			# The second tap of a child must not land on what is there now.
+			calm_until = now.call() + Feel.AFTER_MENU
+		return
 	if places.has(finger) and pressed.has(finger):
 		var switch: String = pressed[finger]
 		pressed.erase(finger)
@@ -598,21 +624,20 @@ func _press(button: String) -> void:
 			_quit()
 		"clear":
 			_leave_speed()
-			var table := Saved.to_text(hands)
-			if table != Saved.to_text(Hands.new()):
-				cleared = table
+			if not _keep_before_clear():
+				_open_tables()
+				tables.say(Saved.NO_ROOM)
+				return
+			_leave_tables()
+			if not Saved.is_empty(hands):
+				cleared = Saved.to_text(hands)
 			_drop_fingers()
 			_deselect()
 			hands.clear()
 			view.camera.show_all([])
 		"take back":
 			if cleared:
-				_drop_fingers()
-				var crashes := hands.trains.crashes
-				hands = Saved.from_text(cleared)
-				cleared = ""
-				view.camera.show_all(_cells())
-				_let_crash(crashes)
+				_change_table(Saved.from_text(cleared))
 			else:
 				hands.take_back()
 		"sound":
@@ -631,12 +656,23 @@ func _press(button: String) -> void:
 				_floor_moved()
 		"speed":
 			if not speed:
+				_leave_tables()
 				_drop_fingers()
 				_stop_following()
 				speed = Speed.new(view)
 				add_child(speed)
 		"back":
 			_leave_speed()
+		"tables":
+			_leave_speed()
+			_open_tables()
+		"close":
+			_leave_tables()
+		"keep":
+			_keep_in_new_place()
+		"bring back":
+			Saved.bring_back(hands)
+			tables.look_again()
 		"turn":
 			hands.trains.reverse(follow.selected)
 		"fewer":
@@ -652,7 +688,11 @@ func _press(button: String) -> void:
 		"eye 0", "eye 1":
 			follow.hides = not follow.hides
 		_:
-			if speed and button.begins_with("setting "):
+			if button.begins_with("go on "):
+				_go_on_with(int(button.trim_prefix("go on ")))
+			elif button.begins_with("throw away "):
+				_throw_away(int(button.trim_prefix("throw away ")))
+			elif speed and button.begins_with("setting "):
 				speed.choose(int(button.trim_prefix("setting ")))
 			elif button.begins_with("drawer "):
 				drawers.press(int(button.get_slice(" ", 1)), int(button.get_slice(" ", 2)), now.call())
@@ -672,6 +712,66 @@ func _keep_setting(section: String, key: String, value: Variant) -> void:
 	settings.save(Sound.path)
 	menu_offered = false
 
+func _change_table(table: Hands) -> void:
+	_drop_fingers()
+	_deselect()
+	var crashes := hands.trains.crashes
+	hands = table
+	cleared = ""
+	view.camera.show_all(_cells())
+	_let_crash(crashes)
+
+func _open_tables() -> void:
+	if tables:
+		return
+	_drop_fingers()
+	_stop_following()
+	Saved.check_place(hands)
+	_save()
+	tables = Tables.new(hands, view.picture_of(hands, _cells()))
+	add_child(tables)
+	# Nothing of it is seen.
+	get_viewport().disable_3d = true
+
+func _leave_tables() -> void:
+	if tables:
+		tables.free()
+		tables = null
+		get_viewport().disable_3d = false
+
+## A table with a place is there first, and then the floor is empty. Returns false if that cannot be written.
+func _keep_before_clear() -> bool:
+	Saved.check_place(hands)
+	if not hands.place:
+		return true
+	# A train in a hand is saved where it stood, so the picture shows it there.
+	var table := Saved.from_text(Saved.to_text(hands))
+	return Saved.save_in(hands.place, hands, view.picture_of(table, _cells(table))) and Saved.write(Hands.new())
+
+## The old place keeps the table as it is now, and play goes on in the new one.
+func _keep_in_new_place() -> void:
+	if hands.place and not Saved.save_in(hands.place, hands, tables.picture) or not Saved.save_in(tables.plus, hands, tables.picture):
+		tables.say(Saved.NO_ROOM)
+		return
+	hands.place = tables.plus
+	_save()
+	tables.look_again()
+
+func _go_on_with(place: int) -> void:
+	var found := Saved.go_on_with(place, hands, tables.picture)
+	if found.trouble:
+		tables.say(found.trouble)
+		return
+	_leave_tables()
+	_change_table(found.hands)
+
+func _throw_away(place: int) -> void:
+	# If the last save failed, the file of the floor may still name this place, and would go over the next table in it after a restart.
+	if save_at >= 0 and not _save() or not Saved.throw_away(place):
+		tables.say(Saved.NO_ROOM)
+		return
+	tables.look_again()
+
 ## The places on the floor below all fingers and erasers.
 func _pointers() -> Array:
 	return (places.values() + eraser.places_out()).map(func(at): return view.camera.screen_to_ground(at))
@@ -684,6 +784,9 @@ func _leave_speed() -> void:
 func _process(delta: float) -> void:
 	_offer_menu()
 	_keep_table()
+	if tables:
+		sound.follow(hands, delta, false, null)
+		return
 	if speed:
 		speed.advance(delta)
 	else:

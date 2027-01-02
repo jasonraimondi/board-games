@@ -345,20 +345,20 @@ func _press(button: String) -> void:
 	_wait(400)
 
 func _menu() -> void:
-	check.same([main.hands.trains.crashes, _titles()], [false, ["Clear the table", "Turn crashes on", "Turn sound off", "Toys: in scale", "Speed test"]], "at first trains wait, and Board's menu offers crashes")
+	check.same([main.hands.trains.crashes, _titles()], [false, ["Saved tables", "Clear the table", "Turn crashes on", "Turn sound off", "Toys: in scale", "Speed test"]], "at first trains wait, and Board's menu offers crashes")
 	_press("crashes")
 	_press("sound")
-	check.same([main.hands.trains.crashes, _titles().slice(1, 3)], [true, ["Turn crashes off", "Turn sound on"]], "both can be changed")
+	check.same([main.hands.trains.crashes, _titles().slice(2, 4)], [true, ["Turn crashes off", "Turn sound on"]], "both can be changed")
 	main.free()
 	_open()
-	check.same([main.hands.trains.crashes, _titles().slice(1, 3)], [true, ["Turn crashes off", "Turn sound on"]], "and stay so after a restart")
+	check.same([main.hands.trains.crashes, _titles().slice(2, 4)], [true, ["Turn crashes off", "Turn sound on"]], "and stay so after a restart")
 	main.hands.layout.put("straight", Vector2i(3, 3), 0)
 	_press("clear")
 	check.same([main.cleared != "", main.hands.trains.crashes], [true, true], "also after the table is cleared")
 	main._press("take back")
 	check.same([main.hands.layout.pieces.size(), main.hands.trains.crashes], [1, true], "and taken back")
 	_press("crashes")
-	check.same([main.hands.trains.crashes, _titles().slice(1, 3)], [false, ["Turn crashes on", "Turn sound on"]], "crashes can be turned off again, and the sound stays off")
+	check.same([main.hands.trains.crashes, _titles().slice(2, 4)], [false, ["Turn crashes on", "Turn sound on"]], "crashes can be turned off again, and the sound stays off")
 
 ## Two trains that crash after about two seconds.
 func _two_trains() -> void:

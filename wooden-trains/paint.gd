@@ -82,6 +82,27 @@ static func take_back_button(item: CanvasItem, rect: Rect2, is_held: bool, works
 	var end := middle + out * 24
 	item.draw_colored_polygon([end + out * 16, end - out * 16, end + out.orthogonal() * 24], ink)
 
+static func cross_button(item: CanvasItem, rect: Rect2, is_held: bool) -> void:
+	_key(item, rect, is_held)
+	for side in [-1, 1]:
+		item.draw_line(rect.get_center() - Vector2(28, 28 * side), rect.get_center() + Vector2(28, 28 * side), CHALK, 14, true)
+
+static func plus_button(item: CanvasItem, middle: Vector2, is_held: bool) -> void:
+	item.draw_circle(middle, 58 if is_held else 62, GO, true, -1, true)
+	for size in [Vector2(76, 16), Vector2(16, 76)]:
+		item.draw_rect(Rect2(middle - size / 2, size), CHALK)
+
+## Bright while something is above it that would be gone if the finger lifted.
+static func bin_button(item: CanvasItem, rect: Rect2, is_below: bool) -> void:
+	box(item, rect, BAD if is_below else DARK)
+	var ink := DARK if is_below else CHALK
+	var middle := rect.get_center()
+	item.draw_rect(Rect2(middle + Vector2(-14, -48), Vector2(28, 10)), ink)
+	item.draw_rect(Rect2(middle + Vector2(-42, -36), Vector2(84, 10)), ink)
+	item.draw_colored_polygon([middle + Vector2(-34, -20), middle + Vector2(34, -20), middle + Vector2(28, 46), middle + Vector2(-28, 46)], ink)
+	for x in [-15, 0, 15]:
+		item.draw_line(middle + Vector2(x, -10), middle + Vector2(x * 0.85, 36), BAD if is_below else DARK, 5, true)
+
 ## The eye alone is pale, for a table on which all else is hidden.
 static func eye_button(item: CanvasItem, rect: Rect2, is_held: bool, is_alone: bool) -> void:
 	if not is_alone:
