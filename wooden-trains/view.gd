@@ -29,6 +29,9 @@ const OPEN := 1
 const FLAT := 1
 const STANDING := Cabinet.LAYER
 const PICTURE := 4
+## Pixels of the picture of a saved table. It is cut off below the part of the screen in which a whole layout is shown, so nothing is missing.
+const SMALL := Vector2i(480, 270)
+const SMALL_HEIGHT := 236
 static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1"]
@@ -142,6 +145,8 @@ var _picture := SubViewport.new()
 var _picture_eye := TableCamera.new()
 var _backdrop := MeshInstance3D.new()
 var _seen_from := []
+var _small: SubViewport
+var _small_eye: TableCamera
 
 func _ready() -> void:
 	add_child(camera)
@@ -376,6 +381,31 @@ func _follow_camera() -> void:
 	_backdrop.position.z = 0.5 - camera.far
 	_picture_eye.look_at_floor(camera.middle, camera.cell)
 	_refresh_picture()
+
+## A picture of these cells of the table without any controls, as Show all shows them, or null if there is no screen.
+func picture_of(hands: Hands, cells: Array) -> Image:
+	if DisplayServer.get_name() == "headless":
+		return null
+	if not _small:
+		_small = SubViewport.new()
+		_small.size = SMALL
+		_small.msaa_3d = Viewport.MSAA_4X
+		_small_eye = TableCamera.new()
+		_small_eye.cull_mask = FLAT | STANDING
+		_small.add_child(_small_eye)
+		add_child(_small)
+	var before := [camera.middle, camera.cell]
+	camera.show_all(cells)
+	_small_eye.look_at_floor(camera.middle, camera.cell)
+	show_bins([], hands)
+	present(hands, false)
+	# It is drawn before the frame ends, when Godot would do this by itself.
+	for node: Node3D in [camera, _small_eye, _ground]:
+		node.force_update_transform()
+	_small.render_target_update_mode = SubViewport.UPDATE_ONCE
+	RenderingServer.force_draw(false)
+	camera.look_at_floor(before[0], before[1])
+	return _small.get_texture().get_image().get_region(Rect2i(0, 0, SMALL.x, SMALL_HEIGHT))
 
 func set_trees(places: Array) -> void:
 	_trees.multimesh.visible_instance_count = places.size()
