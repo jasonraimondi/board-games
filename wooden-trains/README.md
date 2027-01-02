@@ -269,6 +269,23 @@ The horn and the bell sound at once when a finger comes down. Each train has its
 
 **The eye.** While the screen follows a train, a tap on one of the two eyes hides all that lies over the table: the racks and drawers, the buttons, also those of the switches, and the menu. Only the eyes stay, pale, one near each long side. Another tap brings all back, and so does everything that ends the following. A touch where something is hidden goes to the table, so a finger that slides the floor or draws there also brings the controls back. What a finger holds stays in it, and lands on the table even above a hidden drawer. Board's settings button and its menu work as always.
 
+## Saved tables
+
+"Saved tables" is the first entry in Board's menu. It opens a page with nine places. Each saved table has a picture of its own toys there, and below it the day on which it was last saved. A table stays in its place.
+
+- **Save:** the first free place shows the table of now, pale, with a green plus. A tap puts it there. The plus is there only if people have changed something since the last save. What walks, drives and sails by itself does not count, also not when someone moves it by hand.
+- **Continue:** a tap on a picture. The table lies on the floor as it was saved, with all trains parked. The table that was there before is saved first, in its own place or in the first free one. If that cannot be done, nothing changes, and the page says why.
+- **Yellow frame:** the table on the floor. A tap on it, or the cross, goes back to play.
+- **A saved table grows.** What is built on it after it was continued is saved with it, when another table is continued or the table is cleared. To keep a state as it is, tap the plus: the old place keeps it, and play goes on in the new one.
+- **Throw away:** pull a picture onto one of the two bins that come up. The arrow brings back the last one, also after a restart.
+- **A new table:** "Clear the table" saves a table that has a place there, and then the floor is empty. A table that was never saved takes no place, and only the arrow on the shelf brings it back. A table whose toys were all erased by hand stays in its place, and what is built after that is a new one.
+
+While the page is open, all trains, people and boats stand still, and the sound rests. Sound, crashes and the sizes of the toys belong to the game, not to a table.
+
+**Files.** `user://table.json` is the table on the floor, and `"place"` in it says which place it has. The places are `user://tables/1.json` to `9.json`, each with a `.jpg`, and the last one thrown away is `thrown.json`. There is no list: a place is taken if its `.json` is there. `"saved"` in a file of a place is the day, as `2027-01-31`; the floor's own file has none. A file without it, or with one that is no day, opens all the same and shows no day. So does a table from before there were places. A table that cannot be read, or is from a newer game, stays where it is and can be thrown away.
+
+No table is lost if the app is killed or the disk is full. Each file is written beside the old one, read back and only then put in its place, and the file of the floor always changes last. `saved.gd` has all of this, `tables.gd` is the page, and `view.gd` takes the pictures.
+
 ## The wooden look
 
 `shapes.gd`, `scenery.gd` and `stock.gd` make all meshes in code, and `wood.gdshader` and `floor.gdshader` draw them with the one grain picture `grain.png`, which `make_grain.gd` makes. The train that a saved table calls `orange` is yellow.
