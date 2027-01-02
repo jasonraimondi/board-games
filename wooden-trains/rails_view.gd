@@ -1,8 +1,9 @@
 extends RefCounted
 
-## Draws what moves of the cranes, sheds and washes on the table: arms and hooks, shutters and the moon of a shed in which a train sleeps,
+## Draws what moves of the cranes, sheds, washes and musical tracks on the table: arms and hooks, shutters and the moon of a shed in which a train sleeps,
 ## brushes, drops, bubbles, foam and sparkles, and the crane on the rescue train. Nothing of it is a toy that can be touched or saved.
 
+const Chimes := preload("res://chimes.gd")
 const Cranes := preload("res://cranes.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
@@ -13,7 +14,7 @@ const Shapes := preload("res://shapes.gd")
 const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
 const PARTS := ["crane_arm", "crane_trolley", "crane_rope", "crane_hook", "shed_shutter", "wash_brush_pink", "wash_brush_yellow", "rescue_cab", "rescue_jib"]
-const BUILDINGS := ["crane", "shed", "wash"]
+const BUILDINGS := ["crane", "shed", "wash", "chimes"]
 ## These cast no shadow and need no light.
 const LIGHTS := ["shed_moon", "wash_drop", "wash_foam_high", "wash_foam_low", "sparkle"]
 const DROPS := 26
@@ -31,6 +32,9 @@ func _init(make: Callable) -> void:
 	plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for name in PARTS:
 		shapes[name] = make.call(Rails.piece(name), Shapes.wood())
+	for bar in Rails.BARS.size():
+		for part in ["chimes_bar %d", "chimes_note %d"]:
+			shapes[part % bar] = make.call(Rails.piece(part % bar), Shapes.wood())
 	for name in LIGHTS:
 		shapes[name] = make.call(Rails.piece(name), plain)
 	shapes.wash_bubble = make.call(Rails.piece("wash_bubble"), Rails.soap())
@@ -41,8 +45,8 @@ func _init(make: Callable) -> void:
 	for i in DROPS:
 		_places.append(Vector4(random.randf(), random.randf(), random.randf(), random.randf()))
 
-## The poses of all parts, by name. `pieces` has the pose of each such piece that lies on the table, by its id.
-func poses(hands: Hands, pieces: Dictionary) -> Dictionary:
+## The poses of all parts, by name. `pieces` has the pose of each such piece that lies on the table, by its id. `eye` turns a thing to the camera.
+func poses(hands: Hands, pieces: Dictionary, eye: Basis) -> Dictionary:
 	_poses = {}
 	for id in pieces:
 		if hands.layout.pieces.has(id):
@@ -51,8 +55,12 @@ func poses(hands: Hands, pieces: Dictionary) -> Dictionary:
 					_show_shed(hands, id, pieces[id])
 				"wash":
 					_show_wash(hands.motion, id, pieces[id])
+				"chimes":
+					_show_bars(hands.chimes, id, pieces[id])
 				"crane":
 					_show_crane(hands.cranes.all.get(id), hands.cranes.mast(id))
+	for note in hands.chimes.notes:
+		_show_note(note, hands.chimes.clock - note.clock, eye)
 	if hands.rescue.cars:
 		_show_rescue_crane(hands.rescue)
 	return _poses
@@ -83,6 +91,20 @@ func _show_wash(motion: Motion, id: int, pose: Transform3D) -> void:
 		var part := fposmod(motion.clock * 0.45 + at.w, 1)
 		var size := (0.35 + 0.65 * at.z) * (0.4 + 0.6 * part)
 		_add("wash_bubble", pose * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(at.y * 2.2 - 0.1 + 0.1 * sin(motion.clock * 3 + at.w * 9), 0.5 + 0.9 * part, at.x - 0.55)))
+
+func _show_bars(chimes: Chimes, id: int, pose: Transform3D) -> void:
+	for bar in Rails.BARS.size():
+		var age: float = chimes.clock - chimes.rang.get(Vector2i(id, bar), -INF)
+		var dip := Feel.CHIME_DIP * exp(-age * 5) * cos(age * 28) if age < Feel.CHIME_TIME else 0.0
+		_add("chimes_bar %d" % bar, pose * Transform3D(Basis.IDENTITY, Rails.bar_place(bar) - Vector3(0, dip, 0)))
+
+## It pops up, sways while it rises, and shrinks at the end.
+func _show_note(note: Dictionary, age: float, eye: Basis) -> void:
+	var part := age / Feel.CHIME_TIME
+	var size := 1.15 * minf(1, part * 7) * minf(1, (1 - part) * 4)
+	if size > 0:
+		var turn := eye * Basis(Vector3.BACK, 0.2 * sin(age * 9 + note.bar))
+		_add("chimes_note %d" % note.bar, Transform3D(turn.scaled_local(Vector3.ONE * size), Vector3(note.at.x, 0.35 + part * Feel.CHIME_RISE, note.at.y)))
 
 func _show_crane(crane: Cranes.Crane, mast: Vector2) -> void:
 	if not crane:

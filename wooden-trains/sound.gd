@@ -18,6 +18,9 @@ const SOUNDS := {
 	"woof": preload("res://sounds/woof.wav"),
 }
 const ROLL := preload("res://sounds/roll.wav")
+const BAR := preload("res://sounds/bar.wav")
+## By bar of the musical track, its note in half tones above that of the file. In this scale of five tones any two sound well together.
+const NOTES := [0, 2, 4, 7, 9, 12, 14, 16]
 
 static var path := "user://settings.cfg"
 
@@ -28,6 +31,8 @@ var camera: TableCamera
 var players := {}
 ## By color of the train.
 var rolls: Array[AudioStreamPlayer2D] = []
+## By bar of the musical track. With one player for each, many trains are never louder than all eight bars.
+var bars: Array[AudioStreamPlayer2D] = []
 ## The whistle before the last one can still sound, at another place.
 var _other_whistle := _player(SOUNDS.whistle)
 ## By player, how loud it is on the side where it is louder.
@@ -35,7 +40,7 @@ var _levels := {}
 ## By horn or bell, the train that it belongs to.
 var _callers := {}
 var _clock := 0.0
-## By sound, when it last began.
+## By sound, or number of a bar, when it last began.
 var _began := {}
 ## The table as it was at the last look.
 var _table: Hands
@@ -58,7 +63,10 @@ func _ready() -> void:
 		players[sound] = _player(SOUNDS[sound])
 	for color in Trains.MOST:
 		rolls.append(_player(ROLL))
-	for player in players.values() + rolls + [_other_whistle]:
+	for note in NOTES:
+		bars.append(_player(BAR))
+		bars.back().pitch_scale = 2 ** (note / 12.0)
+	for player in players.values() + rolls + bars + [_other_whistle]:
 		add_child(player)
 	# With the horn and the bell, all sounds at once could be too loud for the speaker.
 	if AudioServer.get_bus_effect_count(0) == 0:
@@ -113,6 +121,8 @@ func follow(hands: Hands, delta: float, is_heard: bool, followed: Trains.Train) 
 	if not is_new:
 		for sound in heard:
 			_play(sound[0], sound[1])
+		for ring in hands.chimes.heard:
+			_ring(ring.bar, ring.at, ring.level)
 	for sound in _callers:
 		if players[sound].playing and _callers[sound] in hands.trains.all:
 			_aim(players[sound], _engine_of(_callers[sound]), 1, delta / Feel.HEARD_MOVES)
@@ -205,6 +215,13 @@ func _play(sound: String, at: Vector2) -> void:
 	_aim(player, at, db_to_linear(remap(clampf(since, Feel.SOUND_GAP, Feel.SOUND_CALM), Feel.SOUND_GAP, Feel.SOUND_CALM, Feel.SOUND_SOFTEST, 0)))
 	player.pitch_scale = randf_range(0.96, 1.04)
 	player.play()
+
+func _ring(bar: int, at: Vector2, level: float) -> void:
+	if _clock - _began.get(bar, -INF) < Feel.SOUND_GAP:
+		return
+	_began[bar] = _clock
+	_aim(bars[bar], at, level)
+	bars[bar].play()
 
 func _roll(moving: Array, followed: Trains.Train, delta: float) -> void:
 	var by_color := {}

@@ -34,7 +34,7 @@ const REACH_CLOSE := 4.0
 ## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
 const REACH_JOIN := 2.0
 ## The middle of these is so much further from their ends than that of a straight.
-const REACH_JOIN_MORE := {"castle": 3.5, "bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "crane": 1.0, "shed": 1.0, "wash": 1.0, "drawbridge": 1.0, "turntable": 1.0, "wide_curve": 1.0}
+const REACH_JOIN_MORE := {"castle": 3.5, "bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "crane": 1.0, "shed": 1.0, "wash": 1.0, "chimes": 1.0, "drawbridge": 1.0, "turntable": 1.0, "wide_curve": 1.0}
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
 ## No more track than this is added to close a gap.
@@ -437,6 +437,17 @@ const NOT_FOLLOWED := 0.5
 const SIDE := 0.5
 ## A sound this many pixels outside the screen is half as loud as at its edge.
 const HALF_AWAY := 600.0
+
+## Each wagon rings a bar of the musical track this much softer than the engine and a finger.
+const CHIME_WAGON := 0.5
+## A finger plays within this distance of the middle of the track, and only if it moves by more than the second one, or one that rests
+## between two bars would ring them again and again.
+const CHIME_WIDE := 0.55
+const CHIME_STEP := 0.1
+## A bar that rang moves down by CHIME_DIP and swings, and a note rises from it by CHIME_RISE in this time.
+const CHIME_DIP := 0.035
+const CHIME_RISE := 0.75
+const CHIME_TIME := 0.9
 
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)

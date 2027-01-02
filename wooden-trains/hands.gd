@@ -4,6 +4,7 @@ extends RefCounted
 
 const Boats := preload("res://boats.gd")
 const Cars := preload("res://cars.gd")
+const Chimes := preload("res://chimes.gd")
 const Cranes := preload("res://cranes.gd")
 const Feel := preload("res://feel.gd")
 const Feeding := preload("res://feeding.gd")
@@ -50,6 +51,7 @@ var cranes := Cranes.new(layout, trains)
 var woofs := Woofs.new(layout, walkers, visits)
 var herding := Herding.new(layout, walkers, visits, woofs)
 var feeding := Feeding.new(layout, walkers, visits)
+var chimes := Chimes.new(layout, trains, rescue)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table, with the places
 ## of its cars.
@@ -159,6 +161,10 @@ func _lead(finger: int, at: Vector2) -> void:
 ## Roads, water and fences are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
 	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water", "fence"]
+
+## Whether a finger on the table does nothing else, so that it can play on a musical track.
+func is_idle(finger: int) -> bool:
+	return not (held.has(finger) or carried.has(finger) or _hooks.has(finger) or _taps.has(finger) or strokes.has(finger) and strokes[finger].is_drawing)
 
 ## Whether the finger went down on bare floor or water and does not draw.
 func is_on_floor(finger: int) -> bool:
@@ -325,7 +331,11 @@ func move(finger: int, at: Vector2) -> void:
 		_lift(finger, at)
 	elif _movers.has(finger) and at.distance_to(_touched_at[finger]) > Feel.START:
 		var id: int = _touched.get(finger, 0)
-		if _may_lift(id) and not layout.is_joined(id):
+		if chimes.is_along(id, at - _touched_at[finger]):
+			# This finger plays from now on. It does not take the toy.
+			_touched.erase(finger)
+			_movers.erase(finger)
+		elif _may_lift(id) and not layout.is_joined(id):
 			_touched.erase(finger)
 			_pick_up(finger, id, _touched_at[finger])
 			held[finger].at = at

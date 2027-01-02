@@ -826,6 +826,14 @@ func _throw_away(place: int) -> void:
 func _pointers() -> Array:
 	return (places.values() + eraser.places_out()).map(func(at): return view.camera.screen_to_ground(at))
 
+## By finger on the floor that does nothing else, its place.
+func _idle_fingers() -> Dictionary:
+	var found := {}
+	for finger in places:
+		if landed.has(finger) and hands.is_idle(finger):
+			found[finger] = view.camera.screen_to_ground(places[finger])
+	return found
+
 func _leave_speed() -> void:
 	if speed:
 		speed.free()
@@ -868,6 +876,7 @@ func _process(delta: float) -> void:
 	active.mills.advance(minf(delta, 0.05))
 	active.motion.advance(minf(delta, 0.05))
 	active.woofs.advance(minf(delta, 0.05))
+	active.chimes.advance(minf(delta, 0.05), _idle_fingers())
 	if not speed:
 		_follow(minf(delta, 0.05))
 		if seek.advance(view.camera, minf(delta, 0.05), not _is_floor_in_use() and not follow.train):

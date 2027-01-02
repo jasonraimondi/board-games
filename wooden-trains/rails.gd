@@ -1,7 +1,7 @@
 extends RefCounted
 
-## The shapes of the crane, the engine shed and the train wash, of what moves in them, and of the rescue train. One unit is one cell. The
-## three pieces lie along +x from the middle of their first cell.
+## The shapes of the crane, the engine shed, the train wash and the musical track, of what moves in them, and of the rescue train. One unit
+## is one cell. The four pieces lie along +x from the middle of their first cell.
 
 const Shapes := preload("res://shapes.gd")
 const Stock := preload("res://stock.gd")
@@ -30,12 +30,16 @@ const SHUTTER_TOP := 0.84
 const BRUSHES: Array[Vector3] = [Vector3(0.35, 0, -0.37), Vector3(0.35, 0, 0.37), Vector3(1.65, 0, -0.37), Vector3(1.65, 0, 0.37)]
 ## Where the boards of the tray end.
 const WASH_ENDS := Vector2(-0.48, 2.48)
+## The bars of the musical track, from the lowest note to the highest. They are as far apart from one piece to the next.
+const BARS: Array[Color] = [Color("c8322c"), Color("e2691c"), Color("f0b31f"), Color("5fa03a"), Color("2c8a86"), Color("2f66b0"), Color("7148a8"), Color("d9578f")]
+const BAR_APART := 0.375
+const FIRST_BAR := -0.3125
 ## The foot and the tip of the crane on the rescue train, along it and up. It is stretched along to where its hook is.
 const JIB_FOOT := Vector2(0.06, 0.45)
 const JIB_TIP := Vector2(1.3, 1.25)
 
 static func piece(name: String) -> ArrayMesh:
-	match name:
+	match name.get_slice(" ", 0):
 		"crane":
 			return _whole_crane()
 		"crane_base":
@@ -70,6 +74,14 @@ static func piece(name: String) -> ArrayMesh:
 			return _foam(0.56)
 		"wash_foam_low":
 			return _foam(0.3)
+		"chimes":
+			return _whole_chimes()
+		"chimes_frame":
+			return _chimes_frame()._finish()
+		"chimes_bar":
+			return _bar(int(name.get_slice(" ", 1)))._finish()
+		"chimes_note":
+			return _note(BARS[int(name.get_slice(" ", 1))])
 		"rescue_engine":
 			return _rescue_engine()
 		"rescue_wagon":
@@ -292,6 +304,42 @@ static func _whole_wash() -> ArrayMesh:
 	var shape := _wash_frame()
 	for i in BRUSHES.size():
 		_add(shape, _brush(PINK if i < 2 else SUNNY), Transform3D(Basis.IDENTITY, BRUSHES[i]))
+	return shape._finish()
+
+static func bar_place(bar: int) -> Vector3:
+	return Vector3(FIRST_BAR + bar * BAR_APART, 0, 0)
+
+static func _chimes_frame() -> Shapes:
+	var shape := _with_track("chimes")
+	for side in [-1, 1]:
+		shape._box(Vector3(1, 0.025, side * 0.345), Vector3(2.92, 0.05, 0.1), Shapes.WOOD.darkened(0.25), 0.012)
+	return shape
+
+## The track lies over its middle, so both ends are seen beside it, and a strip between the rails.
+static func _bar(bar: int) -> Shapes:
+	var shape := Shapes.new()
+	shape._coat = Shapes.PAINT
+	var end := 0.485 - 0.014 * bar
+	var long := end - 0.235
+	for side in [-1, 1]:
+		shape._box(Vector3(0, 0.082, side * (0.235 + long / 2)), Vector3(0.27, 0.06, long), BARS[bar], 0.022)
+		shape._turned([Vector2(0, 0.124), Vector2(0.018, 0.12), Vector2(0.024, 0.11)], Transform3D(Basis.IDENTITY, Vector3(0, 0, side * 0.345)), Shapes.CREAM, 8)
+	shape._box(Vector3(0, 0.1, 0), Vector3(0.27, 0.016, 0.17), BARS[bar], 0)
+	return shape
+
+static func _whole_chimes() -> ArrayMesh:
+	var shape := _chimes_frame()
+	for bar in BARS.size():
+		_add(shape, _bar(bar), Transform3D(Basis.IDENTITY, bar_place(bar)))
+	return shape._finish()
+
+## A note as in a music book, which faces +z.
+static func _note(color: Color) -> ArrayMesh:
+	var shape := Shapes.new()
+	shape._coat = Shapes.PAINT
+	Shapes.Scenery._egg(shape, Vector3(-0.05, 0, 0), Vector3(0.085, 0.066, 0.04), color, 12)
+	shape._box(Vector3(0.022, 0.15, 0), Vector3(0.026, 0.3, 0.03), color, 0.008)
+	shape._box(Vector3(0.07, 0.262, 0), Vector3(0.12, 0.045, 0.03), color, 0.012, Basis(Vector3.BACK, -0.55))
 	return shape._finish()
 
 static func _drop() -> ArrayMesh:
