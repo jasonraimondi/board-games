@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with six painted drawers: yellow has curves and switches, red has bridges, the station, the crane, the engine shed, the train wash and other large track pieces, green has plants and buildings, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches and the train wash, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants and buildings, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - A drawer that opens, and a toy that a finger takes out of one, put the picked track, road or water piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
