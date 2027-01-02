@@ -56,8 +56,8 @@ const WAGONS_APART := 0.6
 ## How far a toy that walks leans with each step, and how high it hops.
 const SWING := 0.1
 const SWING_HOP := 0.05
-## In cells. So much nearer to the eye than the floor, nothing on it sticks out through a bin. The windmill, the tallest toy, needs 2.1.
-const BINS_NEARER := 2.2
+## In cells. So much nearer to the eye than the floor, nothing on it sticks out through a bin. The crane, the tallest toy, needs 2.46.
+const BINS_NEARER := 2.5
 ## A piece in the hand is drawn this much larger, and so is its shadow.
 const LIFTED_SIZE := 1.12
 ## The erasers slant toward the middle of the table. In a hand they are smaller, so that a piece is seen on both sides of them.
