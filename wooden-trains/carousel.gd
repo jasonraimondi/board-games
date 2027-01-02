@@ -16,6 +16,9 @@ const Ways := preload("res://ways.gd")
 const KIND := "carousel"
 ## So near to the middle the way round a finger goes says nothing.
 const LEAST_OUT := 0.3
+## Between the deck and the heads of the riders. What is higher is seen further up than the floor below it, and so is the middle
+## round which a finger on it goes.
+const RIDER_HEIGHT := 0.35
 
 class Round:
 	var at := Vector2.ZERO
@@ -44,7 +47,7 @@ var riders: Riders
 var all := {}
 ## By id, how far it has turned, also while it is in a hand.
 var angles := {}
-## By finger that turns one: {id, from, at, is_up}. `from` is where it was in the last frame.
+## By finger that turns one: {id, from, at, is_up, height}. `from` is where it was in the last frame, and `height` that of what it came down on.
 var fingers := {}
 ## By id, the people on their way to one.
 var _guests := {}
@@ -71,18 +74,22 @@ func under(id: int) -> int:
 	return id if layout.pieces.has(id) and layout.pieces[id].kind == KIND else 0
 
 ## Whether a finger that goes from one place to another goes round on what it came down on, and not away from it or across.
+## Judged at the height of the riders, since most fingers come down there. On the deck below them it comes out the same.
 func is_round(id: int, from: Vector2, to: Vector2) -> bool:
 	if not under(id):
 		return false
-	var out := from - middle_of(under(id))
+	var out := from - _seen_middle(under(id), RIDER_HEIGHT)
 	var way := to - from
 	return out.length() > LEAST_OUT and absf(out.normalized().cross(way)) > absf(out.normalized().dot(way))
 
 func middle_of(id: int) -> Vector2:
 	return Vector2(layout.pieces[id].cell) + Kinds.middle(KIND, layout.pieces[id].turn)
 
+func _seen_middle(id: int, height: float) -> Vector2:
+	return middle_of(id) - Layout.lean * height
+
 func begin(finger: int, id: int, from: Vector2, at: Vector2) -> void:
-	fingers[finger] = {"id": under(id), "from": from, "at": at, "is_up": false}
+	fingers[finger] = {"id": under(id), "from": from, "at": at, "is_up": false, "height": RIDER_HEIGHT if layout.walkers.has(id) else CarouselShapes.DECK}
 
 ## The floor has moved below a finger that did not.
 func shift(finger: int, at: Vector2) -> void:
@@ -151,8 +158,9 @@ func _turn(id: int, round: Round, delta: float) -> void:
 		var along := 0.0
 		var weight := 0.0
 		for it in on:
-			var from: Vector2 = it.from - round.at
-			var to: Vector2 = it.at - round.at
+			var middle := _seen_middle(id, it.height)
+			var from: Vector2 = it.from - middle
+			var to: Vector2 = it.at - middle
 			along += from.angle_to(to) * from.length() * to.length()
 			weight += from.length() * to.length()
 		var by := along / maxf(weight, LEAST_OUT ** 2)

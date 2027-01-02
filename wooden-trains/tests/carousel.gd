@@ -47,6 +47,7 @@ func _run() -> void:
 	_slow_and_short()
 	_spun_without_end()
 	_directions()
+	_round_from_anywhere()
 	_floor_moves()
 	_goes_on_from_there()
 	_cost()
@@ -506,6 +507,44 @@ func _directions() -> void:
 	hands.move(2, around(1))
 	check.same([hands.carousel.fingers.size(), hands.strokes], [1, {}], "a finger with the track piece turns it and lays nothing")
 	Layout.lean = Vector2.ZERO
+
+## With the lean of the real camera. What stands up is seen further up than the floor below it, and so is the circle on which it goes.
+func _round_from_anywhere() -> void:
+	Layout.lean = Vector2(0, 0.839)
+	var found := {}
+	for way in [1, -1]:
+		for moment in 12:
+			var all := _two_ride()
+			var hands: Hands = all[0]
+			until(hands, func(): return false, moment * 0.3)
+			var up: float = hands.layout.walkers[all[2]].up + 0.25
+			var name := _go_round(hands, _seen_body(hands, all[2]), up, way)
+			found["rider: " + name] = found.get("rider: " + name, 0) + 1
+			all = _two_ride()
+			hands = all[0]
+			until(hands, func(): return false, moment * 0.3)
+			var girl := _seen_body(hands, all[2])
+			hands.down(1, girl, girl, false)
+			hands.move(1, girl + (hands.layout.walkers[all[2]].at - MIDDLE) * 1.5)
+			name = str(hands.held.values().map(func(it): return it.piece.kind))
+			found["outward: " + name] = found.get("outward: " + name, 0) + 1
+		for place in [["rim", 0.0, 0.65], ["rim", 0.0, 0.9], ["pony", 0.3, 0.65]]:
+			for i in 16:
+				var hands := Hands.new()
+				put(hands)
+				tick(hands)
+				var name: String = place[0] + ": " + _go_round(hands, around(i * TAU / 16, place[2]) - Layout.lean * place[1], place[1], way)
+				found[name] = found.get(name, 0) + 1
+	check.same(found, {"rider: turns": 24, 'outward: ["girl"]': 24, "rim: turns": 64, "pony: turns": 32}, "a finger that goes round turns it, wherever it came down, and one that goes outward from a girl takes her")
+	Layout.lean = Vector2.ZERO
+
+## Leads a finger from here round the middle, as that is seen at this height.
+static func _go_round(hands: Hands, from: Vector2, height: float, way: int) -> String:
+	var middle := MIDDLE - Layout.lean * height
+	hands.down(1, from, from, false)
+	for i in 20:
+		hands.move(1, middle + (from - middle).rotated(way * i * 0.05))
+	return "turns" if hands.held.is_empty() and hands.carousel.fingers.has(1) else "takes"
 
 ## The place on the floor behind the middle of this person, as the players see it.
 static func _seen_body(hands: Hands, id: int) -> Vector2:

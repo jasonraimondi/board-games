@@ -212,7 +212,7 @@ The sizes are in `sizes.gd`, and only what is seen and touched has them. Each to
 
 **People come to it by themselves.** Whoever is within eight cells and has nothing else to do walks to it, one after another, hops onto a pony, rides for 14 to 24 seconds and hops off where the floor beside it is free. Six can ride. Animals and the farmer do not. While somebody rides it turns by itself, and with nobody on it it stands still.
 
-**A finger that goes round on it turns it,** and it runs on for a few seconds after a flick. Two fingers turn it together and do not zoom the floor. A tap gives it a push. A finger that goes across it or away from it takes it along, as with any toy, and one that starts on a rider takes that one off the pony.
+**A finger that goes round on it turns it,** and it runs on for a few seconds after a flick. Two fingers turn it together and do not zoom the floor. A tap gives it a push. A finger that goes across it or away from it takes it along, as with any toy, and one that goes outward from a rider takes that one off the pony.
 
 - **Other things come first.** Someone who waits for a train or whom the shepherd visits finishes that before a ride, and nobody takes a rider off for a train or a visit.
 - **Nobody gets on or off while it turns fast** or while a finger is on it. If no place beside it is free, they ride on.
