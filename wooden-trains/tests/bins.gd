@@ -299,7 +299,7 @@ func _no_preview() -> void:
 			if x:
 				_put("straight", Vector2i(below.floor()) + Vector2i(x, 0))
 		var finger := _down(Fixture.slot(main.drawers, "tight_curve"))
-		var beside := _bin(bin) + Vector2(300 - 600 * bin, -250)
+		var beside := _bin(bin) + Vector2(400 - 800 * bin, -250)
 		_touch(MOVED, finger, beside)
 		check.same([main.hands.landing(_hand(finger)).is_empty(), _count(main.view._outline), main.hands.over_bin], [false, 1, {}], "a piece beside a bin shows where it will lie")
 		_touch(MOVED, finger, _bin(bin))
