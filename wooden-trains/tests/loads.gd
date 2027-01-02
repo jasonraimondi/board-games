@@ -19,7 +19,7 @@ const MOVED := 2
 const ENDED := 3
 const SMALL := ["cow", "horse", "sheep", "pig", "dog", "shepherd", "duck", "farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler", "car", "truck", "fire_engine", "ambulance", "police_car", "school_bus", "garbage_truck", "tractor",
 	"boat", "tugboat", "sailboat", "ferry", "fishing_boat", "tree", "round_tree", "bush"]
-const LARGE := ["house", "barn", "windmill", "pond", "fence", "station", "bridge"]
+const LARGE := ["house", "barn", "windmill", "pond", "fence", "gate", "station", "bridge"]
 const FLAT := Stock.FLAT
 const BOX := Stock.BOX
 const COACH := Stock.COACH

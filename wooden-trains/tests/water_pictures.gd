@@ -50,7 +50,7 @@ func _run() -> void:
 
 static func flood(hands: RefCounted, cells: Array) -> void:
 	var middle := func(cell: Vector2i) -> Vector2: return Vector2(cell) + Vector2(0.5, 0.5)
-	hands.down(0, middle.call(cells[0]), Vector2(-99, -99), true, false, true)
+	hands.down(0, middle.call(cells[0]), Vector2(-99, -99), true, "water")
 	for cell in cells.slice(1):
 		hands.move(0, middle.call(cell))
 	hands.up(0, middle.call(cells.back()))

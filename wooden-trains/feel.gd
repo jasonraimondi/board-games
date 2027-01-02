@@ -20,6 +20,8 @@ const LEFT_BEHIND := 2.0
 ## A road goes on to the next cell once the finger is this far from the middle of the last one. With 0.5, a finger that wobbles between
 ## two rows would draw steps.
 const NEXT_CELL := 0.7
+## A fence whose finger lifts at most so many cells before its start, over and across, becomes a ring.
+const FENCE_CLOSES := 3
 ## A finger must travel this far before track or a tap is decided.
 const START := 0.35
 ## A finger this near to the place half a cell ahead of an open end goes on from it.
@@ -154,6 +156,10 @@ const WALK_TURN := 5.0
 ## One walk leads at least this far, and at most this far from home.
 const WALK_LEAST := 0.6
 const WALK_HOME := 1.8
+## In cells: how far away an open gate is that an animal still finds, and the place on each side of it from where it walks straight
+## through. By chance alone hardly anyone would, because nearly all of them need the whole gate.
+const GATE_FINDS := 3
+const GATE_BEFORE := 0.9
 ## They rest between two walks for a time between these, and never more than this part of them, and one, walk at a time.
 const WALK_SHARE := 0.5
 const REST_LEAST := 1.0
@@ -299,6 +305,9 @@ const CHIMNEY_SIZE := 0.13
 ## The lamps of a level crossing blink if a train will be there within this time, looked up this often.
 const CROSSING_AHEAD := 2.5
 const CROSSING_LOOKS := 0.2
+## How long a gate takes to open or to shut, and how near a car on its road is for which it opens, in cells.
+const GATE_TIME := 0.5
+const GATE_SEES := 1.5
 ## A shutter of a shed goes up or down in this time, and its chimney smokes this often while a train sleeps in it. A train sparkles for a
 ## while after it has slept, and each car of it after it was washed. The brushes of a wash go round in this time.
 const SHUTTER_TIME := 0.35

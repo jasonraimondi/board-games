@@ -3,6 +3,7 @@ extends "res://tests/cranes.gd"
 ## The train that comes for a wreck after a crash: when it comes and when not, where it puts the wreck back, and what it leaves alone.
 ## All is judged by where the cars are.
 
+const Fences := preload("res://tests/fences.gd")
 const Traffic := preload("res://tests/traffic.gd")
 const TABLES := ["full-table-f16b131", "table-073bded", "table-0a849a4", "table-18ff237", "table-1ec1f6d", "table-3214462", "table-3498c14", "table-4a7c467", "table-4c15113",
 	"table-a3dd48c", "table-d18bcc8", "table-f16b131", "table-f541bd6", "table-fe38ab3", "everything-a7e4d87", "engines-a7e4d87", "wagons-60542fd", "water-48e76e8"]
@@ -24,6 +25,7 @@ func _run() -> void:
 	_waits_before_it()
 	_on_a_crossing()
 	_gates()
+	_among_fences()
 	_tapped_too_early()
 	_two_wrecks()
 	_eight_trains()
@@ -334,6 +336,32 @@ func _gates() -> void:
 	_wreck(line, Vector2(15, 0.5))
 	_until(line, _is_there.bind(line))
 	check.same(line.layout.is_barred(line.layout.find("turntable")), false, "one that lies across is the end of the track")
+
+## Fences cross the track at every second cell and run beside it, with a gate that someone put there. A cow walks in a field.
+func _among_fences() -> void:
+	var hands := _straight()
+	for x in range(1, 40, 2):
+		Fences.draw(hands, [Vector2(x + 0.5, -1.5), Vector2(x + 0.5, 2.5)])
+	Fences.draw(hands, [Vector2(0.5, 2.5), Vector2(39.5, 2.5)])
+	Fences.bring(hands, Vector2(14.5, 2.5))
+	check.same(Fences.gates(hands), [[Vector2i(14, 2), 0, 0]], "there is a gate beside the track")
+	var before := Fences.lying(hands)
+	var wreck := _wreck(hands, Vector2(15, 0.5))
+	var wanted := _describe(wreck)
+	var shut := 0
+	var was_there := false
+	for i in roundi(60 / STEP):
+		_tick(hands)
+		hands.motion.advance(STEP)
+		var places := hands.rescue.cars.map(func(car): return car.origin)
+		was_there = was_there or places.size() == 2
+		for at in places:
+			var gate := hands.layout.fence_at(Vector2i(at.floor()))
+			shut += int(gate > 0 and hands.motion.gates.open[gate] < 1)
+	check.same([was_there, hands.trains.loose.size(), hands.trains.all.map(_describe)], [true, 0, [wanted]], "the rescue train puts a wreck among fences back on the track")
+	check.yes(shut < 0.5 / STEP * 2, "the gates on its track stand open for it, but for the half second in which they swing, found %d" % shut)
+	check.same(hands.motion.gates.open.values().count(1.0) < 6, true, "and those elsewhere are shut")
+	check.same([hands.layout.guarded, Fences.lying(hands)], [{}, before], "and every fence and gate is as before")
 
 func _tapped_too_early() -> void:
 	for is_turned in [false, true]:

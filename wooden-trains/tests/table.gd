@@ -749,6 +749,8 @@ func _speed() -> void:
 		most = maxi(most, cells)
 		least = mini(least, cells)
 	check.same(most, 185 + _cells_of_toys(), "185 cells of track and houses, and the toys that move")
+	check.same(layout.pieces.values().filter(func(piece): return piece.kind in ["fence", "gate"]).size(), 22, "and a field")
+	check.same(layout.pieces[layout.fence_at(Vector2i(16, 5))].kind, "gate", "with a gate")
 	check.yes(least < 160 + _cells_of_toys(), "that four fingers lay and take up again, found %d" % least)
 	check.same([main.speed.hands.trains.all.size(), main.speed.hands.strokes.size(), main.view._trees.multimesh.visible_instance_count], [8, 4, 30], "eight trains, four drags and 30 trees")
 	check.yes(main.speed.hands.trains.all.all(func(train): return train.speed == 2.0), "all trains run")
@@ -799,8 +801,9 @@ func _speed() -> void:
 	check.same([main.speed, main.view.setting, _shown_track(), main.view._trees.multimesh.visible_instance_count], [null, 0, kept, 0], "Back returns to the table as it was")
 	check.same(_view(), view_before, "and to the same view")
 
+## The 22 are a fence.
 func _cells_of_toys() -> int:
-	return Speed.ROAD_LENGTH + Speed.ON_ROAD.size() + Speed.TOYS.map(func(toy): return Kinds.ALL[toy[0]].cells.size()).reduce(func(sum, count): return sum + count)
+	return 22 + Speed.ROAD_LENGTH + Speed.ON_ROAD.size() + Speed.TOYS.map(func(toy): return Kinds.ALL[toy[0]].cells.size()).reduce(func(sum, count): return sum + count)
 
 func _exit() -> void:
 	board.quits = 0

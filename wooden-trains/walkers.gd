@@ -88,8 +88,13 @@ func _walk(id: int, it: Layout.Walker, delta: float) -> void:
 func _choose(id: int, it: Layout.Walker) -> void:
 	it.is_new = false
 	it.pace = Feel.WALK
+	var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
+	var through := _through_gate(id, it)
+	if through != it.at:
+		it.goal = through
+		it.is_on_road = false
+		return
 	for i in TRIES:
-		var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
 		var way := home + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, Feel.WALK_HOME) - it.at
 		# Whole steps, so that it ends upright.
 		var goal := it.at + way.normalized() * floorf(way.length() / Feel.WALK_STEP) * Feel.WALK_STEP
@@ -97,14 +102,36 @@ func _choose(id: int, it: Layout.Walker) -> void:
 			it.goal = goal
 			it.is_on_road = false
 			return
-	# One that went far away and finds no way back lives here from now on.
-	if it.at.distance_to(Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)) > Feel.WALK_HOME + 1:
+	# One that went far away, or before which a gate was shut, and that finds no way back lives here from now on.
+	if it.at.distance_to(home) > Feel.WALK_HOME + 1 or layout.is_fence_between(it.at, home):
 		layout.pieces[id].cell = Vector2i(it.at.floor())
 	var turned := it.at + Vector2.from_angle(it.heading + randf_range(1, TAU - 1)) * TURN_STEP
 	if _is_way_open(id, it.at, turned):
 		it.goal = turned
 		return
 	_stop(id, it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
+
+## Where one goes that is near an open gate: to the place before it, and from there to the other side, which is its new home. Or its own
+## place, if it goes elsewhere.
+func _through_gate(id: int, it: Layout.Walker) -> Vector2:
+	for x in range(-Feel.GATE_FINDS, Feel.GATE_FINDS + 1):
+		for y in range(-Feel.GATE_FINDS, Feel.GATE_FINDS + 1):
+			var cell := Vector2i(it.at.floor()) + Vector2i(x, y)
+			if not layout.is_gate_open(cell):
+				continue
+			if randf() > 0.5:
+				return it.at
+			var middle := Vector2(cell) + Vector2(0.5, 0.5)
+			var side := Vector2.DOWN.rotated(layout.pieces[layout.fence_at(cell)].turn * PI / 2) * Feel.GATE_BEFORE
+			if (it.at - middle).dot(side) < 0:
+				side = -side
+			if it.at.distance_to(middle + side) < TURN_STEP:
+				if may_go(id, it.at, middle - side):
+					layout.pieces[id].cell = Vector2i((middle - side * 1.5).floor())
+					return middle - side
+			elif may_go(id, it.at, middle + side):
+				return middle + side
+	return it.at
 
 ## Whether a walk from one place to another is open, safe from cars, and ends beside all roads.
 func may_go(id: int, from: Vector2, to: Vector2) -> bool:

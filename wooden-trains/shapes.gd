@@ -32,6 +32,8 @@ const STREET_HALF := 0.39
 const STREET_HEIGHT := 0.036
 ## By name of a street's shape, the sides on which it goes on.
 const STREETS := {"street": 5, "street_corner": 3, "street_tee": 7, "street_four": 15, "street_end": 1, "street_alone": 0}
+## The same for a fence. The straight one is the toy "fence".
+const FENCES := {"fence": 5, "fence_corner": 3, "fence_tee": 7, "fence_four": 15, "fence_end": 1}
 ## Half the width of a river, and across its bank half the width and height from the water to the floor.
 const RIVER_HALF := 0.4
 const RIVER_HEIGHT := 0.018
@@ -241,14 +243,35 @@ static func outline(kind: String) -> ArrayMesh:
 			shape._quad(corners, Vector3.UP, Color.WHITE)
 	return shape._finish()
 
-## The mesh of a piece by its name: a kind, a switch that is set to another way than its first, as in "switch_left 1", or "crossing".
+## The mesh of a piece by its name: a kind, a switch that is set to another way than its first, as in "switch_left 1", an open gate as
+## "gate 1", or "crossing".
 static func piece(name: String) -> ArrayMesh:
 	var kind := name.get_slice(" ", 0)
+	if name == "gate 1":
+		var open := new()
+		Scenery.gate(open, Scenery.GATE_ANGLE)
+		return open._finish()
 	if Scenery.ALL.has(kind) or kind in Scenery.PARTS:
 		var toy := new()
 		Scenery.add(toy, kind)
 		return toy._finish()
 	match kind:
+		"fence_corner", "fence_tee", "fence_four", "fence_end":
+			var shape := new()
+			Scenery.fence_around(shape, FENCES[kind])
+			return shape._finish()
+		"fence_link":
+			var shape := new()
+			Scenery.fence_link(shape)
+			return shape._finish()
+		"gate_posts":
+			var shape := new()
+			Scenery.gate_posts(shape)
+			return shape._finish()
+		"gate_leaf":
+			var shape := new()
+			Scenery.gate_leaf(shape)
+			return shape._finish()
 		"tree":
 			return tree()
 		"house":
@@ -418,9 +441,15 @@ func _vault(from: float, to: float, half: float, up: float, color: Color) -> voi
 
 ## The shape and the turn of a street that goes on at these sides.
 static func street_of(arms: int) -> Array:
-	for name in STREETS:
+	return _shape_with(arms, STREETS)
+
+static func fence_of(arms: int) -> Array:
+	return _shape_with(arms, FENCES)
+
+static func _shape_with(arms: int, shapes: Dictionary) -> Array:
+	for name in shapes:
 		for turn in 4:
-			if (STREETS[name] << turn | STREETS[name] << turn >> 4) & 15 == arms:
+			if (shapes[name] << turn | shapes[name] << turn >> 4) & 15 == arms:
 				return [name, turn]
 	return []
 

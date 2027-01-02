@@ -184,7 +184,7 @@ func _check_places(what: String) -> void:
 
 func _places() -> void:
 	_check_places("as it is")
-	check.same([Drawers.tool(0, "track").size.y >= 84, Drawers.front(0, 0).size.y >= 84], [true, true], "tools and fronts are 23 mm high")
+	check.same([Drawers.tool(0, "track").size.y >= 76, Drawers.front(0, 0).size.y >= 76], [true, true], "tools and fronts are 21 mm high")
 	var small := []
 	for number in Drawers.DRAWERS.size():
 		var slots := Drawers.slots(number)
@@ -385,7 +385,7 @@ func _tools() -> void:
 			_tap(Drawers.tool(side, tool).get_center())
 			check.same([main.drawers.picked, main.view._cabinet._picks.keys().filter(func(name): return main.view._cabinet._picks[name].visible)], [tool, [tool]], "a tap picks %s, and only that is seen" % tool)
 			check.same(_shown(), [[side, GARDEN, 1]], "and the drawer stays open")
-		_tap(Drawers.tool(1 - side, "water").get_center())
+		_tap(Drawers.tool(1 - side, "fence").get_center())
 		check.same(main.drawers.picked, "", "a tap at the other side puts it away")
 		_press(side, GARDEN)
 
@@ -459,7 +459,7 @@ func _the_eraser_puts_the_tool_away() -> void:
 
 func _a_line_goes_on() -> void:
 	for side in 2:
-		for it in [["track", "straight"], ["road", "street"], ["water", "water"]]:
+		for it in [["track", "straight"], ["road", "street"], ["water", "water"], ["fence", "fence"]]:
 			for by in ["drawer", "toy", "eraser"]:
 				if by == "toy":
 					_press(side, TRACK)
@@ -590,7 +590,7 @@ func _edge_of_table() -> void:
 		_tap(Drawers.tool(0, tool).get_center())
 		var colors: PackedColorArray = edge.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] if edge.visible else PackedColorArray()
 		check.yes(colors.size() > 0 and colors[0].is_equal_approx(Drawers.TOOLS[tool].edge), "with %s its edge has that color" % tool)
-	_tap(Drawers.tool(0, "water").get_center())
+	_tap(Drawers.tool(0, "fence").get_center())
 	check.yes(not edge.visible, "and none again afterwards")
 
 func _while_hidden() -> void:

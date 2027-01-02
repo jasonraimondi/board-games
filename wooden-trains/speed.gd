@@ -28,7 +28,7 @@ const BACK := Rect2(1664, 976, 112, 88)
 const HALVES := [Vector2i(0, 0), Vector2i(8, 0), Vector2i(0, 6), Vector2i(8, 6)]
 const HOUSES := [Vector2i(3, -1), Vector2i(8, -1), Vector2i(5, 11), Vector2i(10, 11)]
 ## With the trees and the smoke of the trains and the houses, these have all kinds of small motions.
-const TOYS := [["pond", 0, 11], ["windmill", 15, 11], ["barn", 13, 11], ["bush", 3, 11], ["round_tree", 4, 11], ["fence", 7, 11], ["fence", 8, 11],
+const TOYS := [["pond", 0, 11], ["windmill", 15, 11], ["barn", 13, 11], ["bush", 3, 11], ["round_tree", 4, 11],
 	["cow", 0, -1], ["cow", 9, 11], ["horse", 1, -1], ["horse", 12, 11], ["sheep", 2, -1], ["sheep", 5, -1], ["pig", 6, -1], ["pig", 10, -1], ["dog", 11, -1],
 	["duck", 12, -1], ["farmer", 16, -1], ["conductor", 14, -1], ["girl", 15, -1]]
 ## By engine, the wagons of a train that does not have its usual ones. It has two, as the others, and a person in every seat.
@@ -37,6 +37,9 @@ const WAGONS := {
 	Trains.Stock.WESTERN: [Trains.Stock.COAL_CAR, Trains.Stock.LOOKOUT],
 	Trains.Stock.ELECTRIC: [Trains.Stock.ELECTRIC_COACH, Trains.Stock.BALCONY],
 }
+## The corners of a field beside the track, and the gate in it.
+const FENCE := [Vector2(16.5, 1.5), Vector2(19.5, 1.5), Vector2(19.5, 9.5), Vector2(16.5, 9.5)]
+const GATE := Vector2i(16, 5)
 const ROAD := Vector2i(0, 12)
 const ROAD_LENGTH := 12
 ## One of each that drives there but the car and the truck.
@@ -98,6 +101,12 @@ func _lay_table(new_row: int) -> void:
 			hands.layout.put("house", cell, 0)
 		for toy in TOYS:
 			hands.layout.put(toy[0], Vector2i(toy[1], toy[2]), 0)
+		hands.down(0, FENCE[0], FENCE[0], true, "fence")
+		for corner in FENCE.slice(1) + [FENCE[0]]:
+			hands.move(0, corner)
+		hands.up(0, FENCE[0])
+		hands.layout.take(hands.layout.fence_at(GATE))
+		hands.layout.put("gate", GATE, 1)
 		for i in ROAD_LENGTH - 1:
 			hands.layout.join_street(ROAD + Vector2i(i, 0), 0)
 		for i in ON_ROAD.size():

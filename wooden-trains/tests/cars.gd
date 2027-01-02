@@ -633,7 +633,7 @@ func _hands() -> void:
 	hands.up(0, Vector2(9.5, 5.8))
 	check.same([hands.layout.cars.values()[0].cell, hands.layout.cars.values()[0].to], [Vector2i(9, 5), 0], "where it drives on")
 	at = hands.layout.cars.values()[0].place().origin
-	hands.down(1, at, at, true, true)
+	hands.down(1, at, at, true, "road")
 	hands.hold(1, at)
 	check.yes(hands.has_toy(1), "with a road piece picked, a finger that rests picks it up")
 	hands.cancel(1)

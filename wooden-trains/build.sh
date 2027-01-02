@@ -72,6 +72,7 @@ case "$mode" in
         run 'Rescue passed' --headless --script res://tests/rescue.gd --quit-after 60000
         run 'Joined passed' --headless --script res://tests/joined.gd --quit-after 60000
         run 'Roads passed' --headless --script res://tests/roads.gd --quit-after 60000
+        run 'Fences passed' --headless --script res://tests/fences.gd --quit-after 60000
         run 'Water passed' --headless --script res://tests/water.gd
         run 'Boats passed' --headless --script res://tests/boats.gd --quit-after 60000
         run 'Cars passed' --headless --script res://tests/cars.gd
@@ -99,6 +100,7 @@ case "$mode" in
         run 'Speed pictures saved' --script res://tests/speed_pictures.gd -- "$2"
         run 'Road pictures saved' --script res://tests/road_pictures.gd -- "$2"
         run 'Water pictures saved' --script res://tests/water_pictures.gd -- "$2"
+        run 'Fence pictures saved' --script res://tests/fence_pictures.gd -- "$2"
         run 'Scale pictures saved' --script res://tests/scale_pictures.gd -- "$2"
         run 'Scenery pictures saved' --script res://tests/scenery_pictures.gd -- "$2"
         run 'Stock pictures saved' --script res://tests/stock_pictures.gd -- "$2"

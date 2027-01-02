@@ -6,6 +6,7 @@ const Boats := preload("res://boats.gd")
 const Cars := preload("res://cars.gd")
 const Cranes := preload("res://cranes.gd")
 const Feel := preload("res://feel.gd")
+const Fencing := preload("res://fencing.gd")
 const Flooding := preload("res://flooding.gd")
 const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
@@ -21,6 +22,8 @@ const Trains := preload("res://trains.gd")
 const Visits := preload("res://visits.gd")
 const Walkers := preload("res://walkers.gd")
 const Woofs := preload("res://woofs.gd")
+## By tool, the strokes that lay something else than track.
+const STROKES := {"road": Paving, "water": Flooding, "fence": Fencing}
 ## By engine, the wagons of a new train, if they are not the usual two.
 const NEW_WAGONS := {
 	Trains.Stock.STEAM: [Trains.Stock.BOX, Trains.Stock.FLAT],
@@ -65,12 +68,12 @@ var _touched := {}
 var _touched_at := {}
 ## By finger on the hook of a crane: the `crane`, where the finger went down in `from`, and whether it leads the hook by now.
 var _hooks := {}
-## The fingers that went down without the track piece.
+## The fingers that went down without a tool, and the tools of the others.
 var _movers := {}
+var _tools := {}
 
-## `raised` is the place that the finger points at on the height of a train. A finger that does not draw moves what is loose, and one
-## that paves draws road, or one that floods water.
-func down(finger: int, at: Vector2, raised := at, draws := true, paves := false, floods := false) -> void:
+## `raised` is the place that the finger points at on the height of a train. A finger that does not draw moves what is loose.
+func down(finger: int, at: Vector2, raised := at, draws := true, tool := "track") -> void:
 	cancel(finger)
 	var crane := cranes.hook_at(at)
 	if crane:
@@ -84,7 +87,8 @@ func down(finger: int, at: Vector2, raised := at, draws := true, paves := false,
 		_touched[finger] = layout.piece_at(at)
 		_touched_at[finger] = at
 		if draws:
-			_begin(finger, at, paves, floods)
+			_tools[finger] = tool
+			_begin(finger, at)
 		else:
 			_movers[finger] = true
 
@@ -148,9 +152,9 @@ func _lead(finger: int, at: Vector2) -> void:
 	if held.has(finger):
 		held[finger].at = at
 
-## Roads and water are drawn and erased, but never carried.
+## Roads, water and fences are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
-	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water"]
+	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water", "fence"]
 
 ## Whether the finger went down on bare floor or water and does not draw.
 func is_on_floor(finger: int) -> bool:
@@ -243,11 +247,11 @@ func joins() -> Array:
 		found.append_array(drop_of(finger).joins)
 	return found
 
-func _begin(finger: int, at: Vector2, paves: bool, floods: bool) -> void:
-	if paves or floods:
-		var road := Paving.begin(layout, at) if paves else Flooding.begin(layout, at)
-		if road:
-			strokes[finger] = road
+func _begin(finger: int, at: Vector2) -> void:
+	if STROKES.has(_tools[finger]):
+		var drawn: RefCounted = STROKES[_tools[finger]].begin(layout, at)
+		if drawn:
+			strokes[finger] = drawn
 		return
 	var is_bare := layout.is_free(Vector2i(at.floor())) and not layout.raised_at(at)
 	var stroke := Laying.begin(layout, at, strokes.values().filter(func(other): return other is Laying), is_bare)
@@ -270,10 +274,8 @@ func floor_moved(finger: int, at: Vector2) -> void:
 	elif held.has(finger):
 		held[finger].at = at
 	elif strokes.has(finger):
-		var paves: bool = strokes[finger] is Paving
-		var floods: bool = strokes[finger] is Flooding
 		strokes.erase(finger)
-		_begin(finger, at, paves, floods)
+		_begin(finger, at)
 	elif _taps.has(finger):
 		_taps[finger][1] = at
 
@@ -454,6 +456,7 @@ func cancel(finger: int) -> void:
 	_taps.erase(finger)
 	_touched.erase(finger)
 	_movers.erase(finger)
+	_tools.erase(finger)
 	if _hooks.has(finger):
 		cranes.let_go(_hooks[finger].crane, _hooks[finger].leads)
 		_hooks.erase(finger)
@@ -465,6 +468,7 @@ func drop() -> void:
 	_taps.clear()
 	_touched.clear()
 	_movers.clear()
+	_tools.clear()
 
 func clear() -> void:
 	drop()

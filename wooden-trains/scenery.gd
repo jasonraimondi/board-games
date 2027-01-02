@@ -68,6 +68,7 @@ const ALL := {
 	"round_tree": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.7, 1.05, 0.7)},
 	"bush": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.8, 0.45, 0.7)},
 	"fence": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.45, 0.5)},
+	"gate": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(1, 0.8, 0.5)},
 	"car": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
 	"truck": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.5, 0.6)},
 	"fire_engine": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.9, 0.59, 0.6)},
@@ -105,6 +106,11 @@ const HIP := Vector3(-0.2, 0.31, 0)
 const FOUR_LEGS := ["cow", "horse", "sheep", "pig", "dog", "shepherd"]
 ## The table never has a second one of these.
 const ONLY_ONE := ["shepherd", "red_haired_girl"]
+
+## Where the leaves of a gate hang, from its middle, how long each is, and how far it opens.
+const HINGE := 0.415
+const LEAF_LONG := 0.41
+const GATE_ANGLE := deg_to_rad(86)
 
 ## Where the sails of a windmill turn. They look between two sides of the cell, so they are never seen from their edge.
 static var hub := _hub()
@@ -168,6 +174,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_bush(shape)
 		"fence":
 			_fence(shape)
+		"gate":
+			gate(shape, 0)
 		"car":
 			_car(shape)
 		"truck":
@@ -435,7 +443,56 @@ static func _fence(shape: RefCounted) -> void:
 		shape._box(Vector3(0, y, 0), Vector3(1, 0.065, 0.05), shape.WOOD, 0.01)
 	shape._coat = shape.PAINT
 	for x in [-1 / 3.0, 0, 1 / 3.0]:
-		shape._turned([Vector2(0, 0.46), Vector2(0.02, 0.45), Vector2(0.065, 0.38), Vector2(0.065, 0)] as Array[Vector2], Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)), WHITE, 12)
+		_picket(shape, Vector3(x, 0, 0))
+
+static func _picket(shape: RefCounted, at: Vector3) -> void:
+	shape._turned([Vector2(0, 0.46), Vector2(0.02, 0.45), Vector2(0.065, 0.38), Vector2(0.065, 0)] as Array[Vector2], Transform3D(Basis.IDENTITY, at), WHITE, 12)
+
+## A post from which a fence goes toward these sides, each a bit by heading.
+static func fence_around(shape: RefCounted, arms: int) -> void:
+	for heading in 4:
+		if arms & 1 << heading:
+			var turn := Basis(Vector3.UP, -heading * PI / 2)
+			shape._coat = shape.BARE
+			for y in [0.13, 0.27]:
+				shape._box(turn * Vector3(0.25, y, 0), Vector3(0.5, 0.065, 0.05), shape.WOOD, 0.01, turn)
+			shape._coat = shape.PAINT
+			_picket(shape, turn * Vector3(1 / 3.0, 0, 0))
+	shape._coat = shape.PAINT
+	shape._turned([Vector2(0, 0.56), Vector2(0.05, 0.545), Vector2(0.085, 0.48), Vector2(0.085, 0)] as Array[Vector2], Transform3D.IDENTITY, WHITE, 12)
+
+## The rails of a fence along +x, one cell long. They are made shorter to reach from the side of a cell to a wall.
+static func fence_link(shape: RefCounted) -> void:
+	shape._coat = shape.BARE
+	for y in [0.13, 0.27]:
+		shape._box(Vector3(0.5, y, 0), Vector3(1, 0.065, 0.05), shape.WOOD, 0)
+
+## With its leaves turned by this angle.
+static func gate(shape: RefCounted, angle: float) -> void:
+	gate_posts(shape)
+	for on in gate_leaves(angle):
+		gate_leaf(shape, on)
+
+static func gate_posts(shape: RefCounted) -> void:
+	shape._coat = shape.PAINT
+	for side in [-1, 1]:
+		shape._turned([Vector2(0.06, 0.66), Vector2(0.085, 0.64), Vector2(0.085, 0)] as Array[Vector2], Transform3D(Basis.IDENTITY, Vector3(side * HINGE, 0, 0)), WHITE, 12)
+		_egg(shape, Vector3(side * HINGE, 0.7, 0), Vector3(0.07, 0.1, 0.07), GOLD, 10)
+
+## Where the two leaves of a gate hang. Both swing to the same side.
+static func gate_leaves(angle: float) -> Array:
+	return [Transform3D(Basis(Vector3.UP, angle), Vector3(-HINGE, 0, 0)), Transform3D(Basis(Vector3.UP, PI - angle), Vector3(HINGE, 0, 0))]
+
+## It hangs at the origin and goes along +x.
+static func gate_leaf(shape: RefCounted, on := Transform3D.IDENTITY) -> void:
+	shape._coat = shape.PAINT
+	var long := LEAF_LONG - 0.09
+	var middle := 0.09 + long / 2
+	for y in [0.12, 0.42]:
+		shape._box(on * Vector3(middle, y, 0), Vector3(long, 0.075, 0.05), RED, 0.01, on.basis)
+	for x in [0.115, LEAF_LONG - 0.025]:
+		shape._box(on * Vector3(x, 0.27, 0), Vector3(0.05, 0.38, 0.055), RED, 0.01, on.basis)
+	shape._box(on * Vector3(middle, 0.27, 0), Vector3(0.4, 0.055, 0.04), WHITE, 0, on.basis * Basis(Vector3.BACK, atan2(0.3, long)))
 
 static func _car(shape: RefCounted) -> void:
 	shape._moves(shape.ROCK, Vector3(0, 0.1, 0))

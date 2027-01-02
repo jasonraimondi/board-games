@@ -3,6 +3,7 @@ extends SceneTree
 ## People who walk to a station by themselves, ride in a train and get off again, in long games.
 
 const Feel := preload("res://feel.gd")
+const Fences := preload("res://tests/fences.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -40,6 +41,7 @@ func _run() -> void:
 	_far_away()
 	_around_things()
 	_over_a_road()
+	_in_a_field()
 	_in_a_hand()
 	_touched_at_the_platform()
 	_lifted_at_the_platform()
@@ -232,6 +234,17 @@ func _over_a_road() -> void:
 	_put(hands, "girl", 10, -6)
 	_train(hands, Vector2(4, 12.5), [COACH])
 	check.yes(_until(hands, func(): return _riding(hands) == ["girl"], 150) < INF, "she crosses a road")
+
+func _in_a_field() -> void:
+	var hands := _ring()
+	Fences.draw(hands, [Vector2(11.5, -6.5), Vector2(15.5, -6.5), Vector2(15.5, -2.5), Vector2(11.5, -2.5), Vector2(11.5, -5.5)])
+	Fences.bring(hands, Vector2(13.5, -2.5))
+	_put(hands, "girl", 13, -5)
+	_train(hands, Vector2(4, 12.5), [COACH, COACH])
+	check.same(_until(hands, func(): return _riding(hands) == ["girl"], 240), INF, "a girl behind a shut gate takes no train")
+	Fences.tap(hands, Vector2(13.5, -2.5))
+	var took := _until(hands, func(): return _riding(hands) == ["girl"], 90)
+	check.yes(took < 60, "and does soon after a tap on it, found %.0f seconds" % took)
 
 func _in_a_hand() -> void:
 	# A finger lies on him, and then it holds him.

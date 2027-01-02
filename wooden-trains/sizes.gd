@@ -31,8 +31,8 @@ const SCALES := {
 		"grandfather": Vector3.ONE * 0.6,
 		"traveler": Vector3.ONE * 0.57,
 		"bush": Vector3.ONE * 0.81,
-		# As long as its cell, so that fences in a row are one.
-		"fence": Vector3(1, 0.65, 0.85),
+		# Only lower, so that fences in a row and at a corner meet. All parts of a fence and a gate have this size.
+		"fence": Vector3(1, 0.65, 1),
 	},
 	"smaller": {
 		"car": Vector3.ONE * 0.55,
@@ -65,7 +65,7 @@ const SCALES := {
 		"traveler": Vector3.ONE * 0.421,
 		"bush": Vector3.ONE * 0.608,
 		"house": Vector3.ONE * 0.795,
-		"fence": Vector3(1, 0.45, 0.7),
+		"fence": Vector3(1, 0.45, 1),
 	},
 	# The models as they are. A car beside a road is larger than one on it.
 	"big": {},
@@ -83,4 +83,4 @@ static func next() -> String:
 	return all[(all.find(shown) + 1) % all.size()]
 
 static func of(kind: String) -> Vector3:
-	return SCALES[shown].get(kind, Vector3.ONE)
+	return SCALES[shown].get("fence" if kind.begins_with("fence") or kind.begins_with("gate") else kind, Vector3.ONE)

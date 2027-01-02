@@ -133,6 +133,9 @@ static func drop(on: Layout, piece: Dictionary, at: Vector2, known: Dictionary, 
 				known[found.place] = _fill(on, own, found)
 			gaps = known[found.place].filter(func(gap): return found.middle.distance_to(Kinds.place_of(gap.goal)) <= Feel.reach_join(piece.kind))
 		var joined: int = found.joints.size() * 2 + gaps.size() - (0 if found.take.is_empty() else 1 if found.is_near else 3)
+		# A gate goes into a fence rather than beside it.
+		if found.is_in_fence:
+			joined = 1
 		if joined > most or joined == most and found.distance < nearest - 0.001:
 			most = joined
 			nearest = found.distance

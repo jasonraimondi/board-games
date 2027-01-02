@@ -17,10 +17,10 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches and the train wash, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants and buildings, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches and the train wash, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings and the gate, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
-- A drawer that opens, and a toy that a finger takes out of one, put the picked track, road or water piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
+- A drawer that opens, and a toy that a finger takes out of one, put the picked track, road, water or fence piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
 - Two drawers can be open at each side, the first one in the lower place. A third one takes the place of the one that nobody has touched for longer.
 - A drawer closes by itself after 20 seconds without a touch. While a finger is in it or holds a toy from it, it stays open, whatever else is tapped.
 - What lies on the table below a drawer stays there, and no finger on the drawer reaches it. A toy that is let go over a rack, a chest or a drawer, open or closed, is put away.
@@ -78,6 +78,19 @@ The water piece lies below the road piece in both racks. It is picked and put aw
 
 `flooding.gd` draws water, `boats.gd` sails, and `bridges.gd` knows when the next train or car can be on a bridge. Both choices about bridges, `LOW_BRIDGES_OPEN` and `DRAWBRIDGE_STOPS_BOATS`, are in `feel.gd` with the other numbers. The table is saved with the place of each boat; one that was below a bridge comes back beside it.
 
+## Fences and gates
+
+The fence piece lies below the water piece in both racks. It is picked and put away like the other three, and only one of the four is picked at a time. While it is picked, a finger draws a fence.
+
+- **Drawing.** A fence lies through the middle of its cells, like a road. Corners, joints and ends form by themselves. A finger that lifts close to where it began closes the ring. Two fences side by side stay apart, and the finger that goes back takes the fence up again. A fence stops at a building, a pond, a station, a crane, an engine shed and a train wash, and goes on behind it. A tap with the piece puts down nothing.
+- **Houses, barns, windmills and the platform of a station** join a fence that ends at their wall: its rails reach to the wall, and no gap is left. If the building goes, the fence stays.
+- **A gate** comes from the green drawer. Let go on or near a fence, it takes the place of one straight piece. A tap opens it, and another tap shuts it. It stays as it is until someone taps it. A rest lifts a gate, which leaves a gap, and a gate that is dropped there joins both sides again. A fence cannot be lifted. The eraser takes one cell of it at a time.
+- **Roads and track** go straight through a fence. The fence makes a gate there by itself, which opens before a car or a train, also the rescue train, and shuts behind it. Cars and trains never wait for it. Over a fence below a bridge nothing changes.
+- **Animals and people** do not cross a fence, and a shut gate holds them. They walk through an open gate by themselves. One that stands where somebody draws a fence steps aside. If a fence comes between one and its home, its home is now on its side.
+- The crane leaves fences and gates where they are, and puts nothing down on them.
+
+`fencing.gd` draws fences, `gates.gd` opens and shuts gates, and the numbers are in `feel.gd`. A fence is a piece `fence` with its arms in `way`, as a road has them, and a gate is a piece `gate` whose `way` is 1 while it is open. A straight fence is saved without arms, as by older games, so their tables open as before.
+
 ## Pieces
 
 The drawers hold all pieces that a finger does not draw. A piece can also be put away by hand: hold it until it lifts and drag it back to any drawer, or throw it away.
@@ -115,7 +128,7 @@ The code is in `bins.gd`.
 - **Tunnel, road crossing and station:** straight track of two, one and three cells. The platform is on the side of the finger. Trains stop at the station, as [below](#stations-and-what-rides).
 - **Crane, engine shed and train wash:** straight track of three cells each, with [work for the trains](#crane-engine-shed-and-train-wash).
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, fence, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -131,7 +144,7 @@ Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
 A train of up to two wagons that is dropped on the turntable stands in the middle. Where the deck does not lead to its track, a train waits as before an open drawbridge. The table is saved with the turn finished. `Layout.wishes` has the pieces that someone tapped, `Layout.moves` those that move, `trains.gd` decides when one may, and the times are in `feel.gd`.
 
-**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. Only the shepherd and the animals that she woofs at go further, and come back later, and people who take the train. At most about half of them set out by themselves at once. One that was just put down turns or sets off within a second. They go only over free floor and across roads. A duck also swims on ponds, rivers and lakes, and keeps off boats. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. One that is far from home and finds no way back also stays where it is. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
+**Animals and people walk by themselves**, at most 1.8 cells from where they were put, and rest in between. Only the shepherd and the animals that she woofs at go further, and come back later, and people who take the train. At most about half of them set out by themselves at once. One that was just put down turns or sets off within a second. They go only over free floor, across roads and through open gates. A duck also swims on ponds, rivers and lakes, and keeps off boats. They keep nothing from lying where they stand: track or a toy goes down as if the floor were free, and they jump aside to the nearest free cell, which is their new home. One that is far from home and finds no way back also stays where it is. A train that falls off its track lands beside them. One stops when a finger or an eraser comes near. Then a tap turns it, a rest or a drag lifts it, and the eraser takes it, as with every toy. The arrow brings it back beside its place if something lies there now. After a restart they are where they were at the last save, which a walk alone does not cause until the app is left. The code is in `walkers.gd`, their places are in `layout.gd`, and the numbers are in `feel.gd`.
 
 **There is only one shepherd**, a black German shepherd with a white chest, a white tip on her tail and a red collar. While she is on the table, she is pale in her drawer, and a tap on her there or a drag brings no second one. The picture moves to where she is now, and she hops. That ends the following of a train. If someone draws or erases at that moment, the floor stays and she only hops, and if someone holds her, nothing moves, since she is on the screen already. After the eraser she can come out of the drawer again. A table with two of her loads with the first.
 
@@ -170,6 +183,7 @@ Every toy on the table has some small motion. It is only in the picture: no toy 
 | Boats | rock a little, and leave a wake while they sail |
 | Station | two lamps glow, and the long hand of the clock goes round once in a minute |
 | Crane | the arm turns, the hook runs along it and goes up and down, and what hangs there swings with it |
+| Gate | its two leaves swing in half a second |
 | Engine shed | while a train sleeps, the moon glows, the shutters are down and the chimney smokes slowly. A train that leaves sparkles for three seconds |
 | Train wash | while a train drives in it, the brushes turn, water drips and bubbles rise. Cars are foamy behind the first brushes, and sparkle behind the wash |
 | Level crossing and road crossing piece | two red lamps on each sign blink by turns while a train is on it or comes within 2.5 seconds |
@@ -355,7 +369,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, and one of each vehicle from the fire engine to the tractor, with all their small motions. One of the trains has people on all seats of two open wagons. Since these vehicles and the other four boats came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats, two of each kind, below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, one of each vehicle from the fire engine to the tractor, and a field with a gate, with all their small motions. One of the trains has people on all seats of two open wagons. Since these vehicles, the other four boats and the field came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats, two of each kind, below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
 
 ## Build on this Mac
 

@@ -37,6 +37,9 @@ func _init() -> void:
 func _run() -> void:
 	for kind in Scenery.ALL:
 		_check_mesh(kind)
+	for wanted in [["fence", 400], ["fence_corner", 620], ["fence_tee", 890], ["fence_four", 1170], ["fence_end", 340], ["gate", 1150]]:
+		var triangles := Shapes.piece(wanted[0]).surface_get_array_index_len(0) / 3
+		check.yes(triangles <= wanted[1], "%s: it has at most %d triangles, found %d" % [wanted[0], wanted[1], triangles])
 	for wanted in [["pond", Vector2(0.5, 1)], ["barn", Vector2(0, 1)], ["cow", Vector2(0.5, 0.5)]]:
 		check.yes(View._origin(wanted[0], 1).is_equal_approx(wanted[1]), "a turned %s is drawn in the middle of its cells" % wanted[0])
 	await process_frame
@@ -48,7 +51,8 @@ func _run() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
-	for kind in Scenery.ALL:
+	# A fence is drawn and never carried.
+	for kind in Scenery.ALL.keys().filter(func(it): return it != "fence"):
 		_touch_it(kind)
 	_sizes()
 	_one_of_each()
