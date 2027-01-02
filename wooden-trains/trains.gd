@@ -63,7 +63,8 @@ class Train:
 	var kinds: Array[int] = []
 	## By place, as Vector2i(wagon, seat) with seat 0 where there is only one, what rides there: its `kind`, whether it `rides` because it got on by itself, and for the picture the seconds
 	## until its hop ends in `jumps` and where that began in `from`. On an open wagon `walks` has the seconds that are left from the door to the
-	## seat, and for someone who gets off `leaves` has the place on the floor to which that one goes.
+	## seat, and for someone who gets off `leaves` has the place on the floor to which that one goes. What hangs on the hook of a crane
+	## has that place in `hangs`, with the height.
 	var loads := {}
 	## The doors of its open wagons that are not shut, by wagon and side, as Vector2i(wagon, 1 or -1) with 1 on its right: how far each is
 	## `open`, from 0 to 1, and for how many seconds more it `stays` so.
@@ -205,7 +206,7 @@ func remove(train: Train) -> void:
 	train.due = {}
 	train.doors.clear()
 	for load in train.loads.values():
-		for what in ["jumps", "from", "walks", "leaves"]:
+		for what in ["jumps", "from", "walks", "leaves", "hangs"]:
 			load.erase(what)
 	_forget_wait(train)
 	# One that waited for this train goes on, and does not keep it in memory.

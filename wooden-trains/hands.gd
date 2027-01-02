@@ -4,6 +4,7 @@ extends RefCounted
 
 const Boats := preload("res://boats.gd")
 const Cars := preload("res://cars.gd")
+const Cranes := preload("res://cranes.gd")
 const Feel := preload("res://feel.gd")
 const Flooding := preload("res://flooding.gd")
 const Kinds := preload("res://kinds.gd")
@@ -38,6 +39,7 @@ var mills := Mills.new(layout)
 var motion := Motion.new(layout, trains)
 var visits := Visits.new(layout, walkers)
 var riders := Riders.new(layout, trains, walkers, visits)
+var cranes := Cranes.new(layout, trains)
 var woofs := Woofs.new(layout, walkers, visits)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table, with the places
@@ -59,6 +61,8 @@ var _taps := {}
 var _touched := {}
 ## By finger, where it went down on that piece.
 var _touched_at := {}
+## By finger on the hook of a crane: the `crane`, where the finger went down in `from`, and whether it leads the hook by now.
+var _hooks := {}
 ## The fingers that went down without the track piece.
 var _movers := {}
 
@@ -66,6 +70,11 @@ var _movers := {}
 ## that paves draws road, or one that floods water.
 func down(finger: int, at: Vector2, raised := at, draws := true, paves := false, floods := false) -> void:
 	cancel(finger)
+	var crane := cranes.hook_at(at)
+	if crane:
+		_hooks[finger] = {"crane": crane, "from": at, "leads": false}
+		cranes.touch(crane)
+		return
 	var train := trains.train_at(raised)
 	if train:
 		_taps[finger] = [train, at, trains.loaded_at(raised, train)]
@@ -94,6 +103,47 @@ func waiting() -> Array:
 ## The places of the things on wagons on which a finger went down, each as [train, place].
 func touched_places() -> Array:
 	return _taps.values().filter(func(tap): return tap[2] != Vector2i.ZERO).map(func(tap): return [tap[0], tap[2]])
+
+## Must be called once in every frame, after the animals have walked.
+func work_cranes(delta: float) -> void:
+	cranes.advance(delta, waiting(), touched_places())
+	for finger in _hooks:
+		if not cranes.has_rested(_hooks[finger].crane):
+			continue
+		if not _hooks[finger].leads:
+			_take_over(finger)
+		if not held.has(finger):
+			var found := cranes.below(_hooks[finger].crane, waiting(), touched_places())
+			if found:
+				_hang(finger, found)
+
+## The crane stops its own work, and what hangs on the hook goes to this finger.
+func _take_over(finger: int) -> void:
+	_hooks[finger].leads = true
+	var load := cranes.hand_over(_hooks[finger].crane)
+	if load:
+		_hang(finger, load)
+
+## What the hook takes is in the hand of its finger from now on. `found` is the id of a thing on the floor, or a train and the place on it.
+func _hang(finger: int, found: Array) -> void:
+	var crane: int = _hooks[finger].crane
+	var at: Vector2 = cranes.all[crane].at
+	if found.size() > 1:
+		_take_load(finger, found[0], found[1], at)
+	else:
+		_pick_up(finger, found[0], at)
+	cranes.point(crane, at, held[finger].piece.kind)
+
+func _lead(finger: int, at: Vector2) -> void:
+	var it: Dictionary = _hooks[finger]
+	if not it.leads:
+		if at.distance_to(it.from) <= Feel.START:
+			return
+		_take_over(finger)
+	if cranes.all.has(it.crane):
+		at = cranes.point(it.crane, at, held[finger].piece.kind if held.has(finger) else "")
+	if held.has(finger):
+		held[finger].at = at
 
 ## Roads and water are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
@@ -168,7 +218,9 @@ func _lay(finger: int, place: Dictionary) -> void:
 	var id: int = held[finger].id
 	_forget_held(finger)
 	if place:
-		mills.go_on(id, layout.lay(place))
+		var laid := layout.lay(place)
+		mills.go_on(id, laid)
+		cranes.lay(laid)
 
 func _forget_held(finger: int) -> void:
 	if held[finger].id:
@@ -205,7 +257,12 @@ func is_drawing() -> bool:
 ## The floor has moved below a finger that rests on it, which must not count as drawing.
 func floor_moved(finger: int, at: Vector2) -> void:
 	_touched_at[finger] = at
-	if carried.has(finger):
+	if _hooks.has(finger):
+		if _hooks[finger].leads:
+			_lead(finger, at)
+		else:
+			_hooks[finger].from = at
+	elif carried.has(finger):
 		carried[finger].at = at
 	elif held.has(finger):
 		held[finger].at = at
@@ -245,7 +302,9 @@ func next_color(engine := Trains.Stock.STEAM) -> int:
 	return -1
 
 func move(finger: int, at: Vector2) -> void:
-	if strokes.has(finger):
+	if _hooks.has(finger):
+		_lead(finger, at)
+	elif strokes.has(finger):
 		strokes[finger].move(at)
 	elif carried.has(finger):
 		carried[finger].at = at
@@ -269,12 +328,15 @@ func _lift(finger: int, at: Vector2) -> void:
 		return
 	var stood := trains.cars(train)
 	if train.loads.has(place):
-		# It counts as standing beside the train, so that it can always go back.
-		_pick_up(finger, trains.lay_near(trains.take_off(train, place).kind, stood[place.x]), at)
-		held[finger].from = Vector2.INF
+		_take_load(finger, train, place, at)
 	else:
 		trains.remove(train)
 		carried[finger] = {"at": at, "color": train.color, "train": train, "stood": stood}
+
+## It counts as standing beside the train, so that it can always go back.
+func _take_load(finger: int, train: Trains.Train, place: Vector2i, at: Vector2) -> void:
+	_pick_up(finger, trains.lay_near(trains.take_off(train, place).kind, trains.cars(train)[place.x]), at)
+	held[finger].from = Vector2.INF
 
 func up(finger: int, at: Vector2) -> void:
 	move(finger, at)
@@ -297,6 +359,7 @@ func up(finger: int, at: Vector2) -> void:
 		var drop := drop_of(finger)
 		if drop.has("wagon"):
 			trains.put_on(drop.wagon[0], drop.wagon[1], {"kind": held[finger].piece.kind})
+			cranes.spare(drop.wagon[0], drop.wagon[1].x)
 			motion.knock(trains.cars(drop.wagon[0])[drop.wagon[1].x].origin)
 			_forget_held(finger)
 			cancel(finger)
@@ -361,8 +424,9 @@ func _has_room(piece: Dictionary) -> bool:
 		return false
 	return piece.kind in Scenery.WALKERS or piece.kind in Scenery.DRIVERS and layout.street_at(piece.cell) or piece.kind in Scenery.BOATS and layout.water_at(piece.cell) or layout.fits(piece.kind, piece.cell, piece.turn)
 
+## Whether it holds a toy that a bin or a drawer could take. What hangs on a hook stays at its crane.
 func has_toy(finger: int) -> bool:
-	return carried.has(finger) or held.has(finger)
+	return carried.has(finger) or held.has(finger) and not _hooks.has(finger)
 
 func put_away(finger: int) -> void:
 	if held.has(finger):
@@ -387,9 +451,12 @@ func cancel(finger: int) -> void:
 	_taps.erase(finger)
 	_touched.erase(finger)
 	_movers.erase(finger)
+	if _hooks.has(finger):
+		cranes.let_go(_hooks[finger].crane, _hooks[finger].leads)
+		_hooks.erase(finger)
 
 func drop() -> void:
-	for finger in held.keys() + carried.keys():
+	for finger in held.keys() + carried.keys() + _hooks.keys():
 		cancel(finger)
 	strokes.clear()
 	_taps.clear()
