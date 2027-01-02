@@ -42,8 +42,11 @@ func _run() -> void:
 	_opens_with_them()
 	_from_a_drawer()
 	_on_the_wood()
+	_in_sight()
+	_on_the_board()
 	_change_places()
 	_scared()
+	_trains_and_the_rescue_train()
 	_horn()
 	_people()
 	_moves()
@@ -194,6 +197,24 @@ func _on_the_wood() -> void:
 	check.yes(on_house > 0, "some sat on toys")
 	_nothing_wrong("another size of the toys makes them fly to the new places")
 
+## Behind a tree and behind a bridge only the top of its head would be seen.
+func _in_sight() -> void:
+	var hands := _table([["birdhouse", 8, 4], ["tree", 7, 6], ["bridge", 9, 6]])
+	var cells := {}
+	for i in 5000:
+		var at := hands.birds._on_bare_floor(Vector2(8.5, 4.5))
+		if at.is_finite():
+			cells[Vector2i(_flat(at).floor())] = true
+	check.same(range(5, 12).map(func(x): return cells.has(Vector2i(x, 5))), [true, true, false, true, false, false, false], "nobody lands right behind a tree or a bridge, but beside them")
+
+func _on_the_board() -> void:
+	var found := []
+	for turn in 4:
+		var hands := _table([["birdhouse", 8, 4, turn]])
+		found.append(_until(hands, func(): return _sitting(hands).any(func(bird): return bird.at.y > 0.5 and bird.at.y < 0.8), [], 200) < 200)
+	check.same(found, [true, true, false, true], "a bird sits on the board of a birdhouse, but not if that is turned round and the roof hides it")
+	_nothing_wrong("the board")
+
 func _change_places() -> void:
 	var hands := _village()
 	_tick(hands)
@@ -259,6 +280,27 @@ func _scared() -> void:
 	check.yes(beside.flies or beside.at != Vector3(12.5, 0, 6.4), "the one beside the track has gone")
 	check.yes(flew and nearest > 0.7, "but one that drives does, and comes no nearer than %.2f to one that sits" % nearest)
 	_nothing_wrong("a scare")
+
+func _trains_and_the_rescue_train() -> void:
+	var hands := _table([["birdhouse", 8, 4]])
+	for x in range(0, 17):
+		hands.layout.put("straight", Vector2i(x, 5), 0)
+	var train := hands.trains.landing(Vector2(3, 5.5), Trains.Train.new())
+	hands.trains.add(train)
+	train.goes = true
+	_until(hands, func(): return hands.trains.cars(train)[0].origin.x > 8)
+	train.goes = false
+	_for(hands, 3)
+	var bird := _one_on_the_floor(hands)
+	bird.at = Vector3(hands.trains.cars(train)[0].origin.x, 0, 6.4)
+	bird.rest = 99
+	_before.clear()
+	_for(hands, 1)
+	check.yes(not bird.flies, "a train that has stopped scares nobody any more")
+	hands.rescue.cars.assign([Transform2D(0, _flat(bird.at) - Vector2(0, 0.9))])
+	_for(hands, 0.2)
+	check.yes(bird.flies, "the rescue train does")
+	_nothing_wrong("a train that stops, and the rescue train")
 
 func _horn() -> void:
 	var hands := _table([["birdhouse", 8, 4]])

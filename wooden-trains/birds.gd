@@ -20,10 +20,12 @@ const PERCHES := {
 	"station": [Vector3(0.55, 0.7, -0.72), Vector3(0.95, 0.7, -0.68), Vector3(1.4, 0.7, -0.75)],
 	"shed": [Vector3(0.35, 1.05, 0), Vector3(0.75, 1.05, 0), Vector3(1.35, 1.05, 0)],
 }
+## The place on the board of a birdhouse. The roof hides it if the birdhouse is turned round.
+const BOARD := 2
 const DOGS := ["dog", "shepherd"]
 ## The perch of one on the floor.
 const FLOOR := Vector2i.ZERO
-## A toy that is higher than this hides a bird on the floor right behind it.
+## A toy that is higher than this hides a bird on the floor right behind it, and so does a bridge.
 const HIDES := 0.5
 
 class Bird:
@@ -135,7 +137,8 @@ func _look_over() -> void:
 			_homes.append(id)
 		if PERCHES.has(piece.kind):
 			for i in PERCHES[piece.kind].size():
-				_perches.append([perch_on(piece, i), Vector2i(id, i)])
+				if piece.kind != "birdhouse" or i != BOARD or piece.turn != 2:
+					_perches.append([perch_on(piece, i), Vector2i(id, i)])
 
 static func perch_on(piece: Dictionary, number: int) -> Vector3:
 	var place: Vector3 = PERCHES[piece.kind][number] * Sizes.of(piece.kind)
@@ -299,7 +302,9 @@ func _is_bare(cell: Vector2i) -> bool:
 	return layout.is_free(cell) and layout.owners_of(cell).is_empty()
 
 func _hides(cell: Vector2i) -> bool:
-	return layout.owners_of(cell).any(func(id): return Kinds.TALL.has(layout.pieces[id].kind) and Kinds.tall(layout.pieces[id].kind).y > HIDES)
+	return layout.owners_of(cell).any(func(id):
+		var kind: String = layout.pieces[id].kind
+		return Kinds.DECKS.has(kind) or Kinds.TALL.has(kind) and Kinds.tall(kind).y > HIDES)
 
 func _is_taken(at: Vector3, by: Bird) -> bool:
 	for flock in flocks.values():
