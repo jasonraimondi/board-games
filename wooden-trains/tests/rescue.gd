@@ -19,6 +19,7 @@ func _run() -> void:
 	_no_track()
 	_short_track()
 	_track_is_taken()
+	_table_is_cleared()
 	_lost_its_track()
 	_waits_before_it()
 	_on_a_crossing()
@@ -225,7 +226,8 @@ func _short_track() -> void:
 		_until(hands, func(): return hands.trains.all.size() == 1)
 		var rolled := hands.rescue.cars[1].origin.distance_to(from)
 		check.yes(absf(rolled - it[1]) < 0.1, what + " it rolls %.2f cells" % rolled)
-		_until(hands, func(): return not hands.rescue.is_at_work())
+		var closed := _until(hands, func(): return not hands.rescue.is_at_work())
+		check.yes(closed > 4.9, "the track stays closed for 5 seconds after the lift began, found %.2f" % closed)
 		check.same([hands.trains.all.size(), hands.layout.guarded], [1, {}], "and the train is back")
 
 func _track_is_taken() -> void:
@@ -246,6 +248,13 @@ func _track_is_taken() -> void:
 		check.same(hands.trains.loose, [wreck] as Array[Trains.Train], "the wreck still lies there")
 		var comes := _until(hands, _is_there.bind(hands))
 		check.yes(comes > 19.8 and comes < 20.2, "and it comes again after 20 seconds, found %.2f" % comes)
+
+func _table_is_cleared() -> void:
+	var hands := _straight()
+	_wreck(hands, Vector2(15, 0.5))
+	_until(hands, _is_there.bind(hands))
+	hands.clear()
+	check.same([_is_there(hands), hands.rescue.is_at_work()], [false, false], "with the table cleared it is gone at once")
 
 func _lost_its_track() -> void:
 	var hands := _straight()
@@ -301,6 +310,7 @@ func _on_a_crossing() -> void:
 			for car in hands.trains.cars(other):
 				nearest = minf(nearest, absf(car.origin.y - 0.5))
 	check.yes(nearest > 0.9 and nearest < 1.5, "a train on the crossing track waits before the crossing, found %.2f" % nearest)
+	check.same([hands.trains.loose.size(), hands.trains.all.size()], [0, 2], "and the rescue is finished meanwhile")
 
 func _gates() -> void:
 	var hands := _straight(0, 20)
@@ -411,6 +421,7 @@ func _cargo() -> void:
 	hands.up(1, Vector2(15.5, 6.5))
 	check.same(_after_rescue(hands), {1: "pig"}, "and so does a truck that someone moved")
 	hands = _loaded()
+	_until(hands, _is_there.bind(hands))
 	hands.trains.put_on(hands.trains.loose[0], Vector2i(1, 0), {"kind": "cow"})
 	hands.layout.take(_find_toy(hands, "boy"))
 	_until(hands, func(): return hands.trains.all.size() == 1)
