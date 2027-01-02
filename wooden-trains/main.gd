@@ -377,6 +377,7 @@ func _move(finger: int, at: Vector2) -> void:
 	if eraser.has(finger):
 		if eraser.move(finger, at):
 			drawers.picked = ""
+			queue_redraw()
 		# On a floor that moves, pieces would come to the tip by themselves.
 		if eraser.is_out():
 			_stop_following()

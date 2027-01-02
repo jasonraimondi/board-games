@@ -42,6 +42,7 @@ func _run() -> void:
 		test.call()
 		check.same(main.eraser.is_out(), false, "every eraser is back")
 		main._press("clear")
+	await _words_on_an_empty_table()
 	DirAccess.remove_absolute(Saved.path)
 	check.finish(self, "Eraser")
 
@@ -90,6 +91,20 @@ func _columns() -> Array:
 
 func _count(shapes: Dictionary, shape: String) -> int:
 	return shapes[shape].multimesh.visible_instance_count
+
+func _words_on_an_empty_table() -> void:
+	main.drawers.picked = "track"
+	main.queue_redraw()
+	await process_frame
+	var words := []
+	main.draw.connect(func(): words.append(main.drawers.picked))
+	var finger := _down(Eraser.PLACES[0].get_center())
+	await process_frame
+	words.clear()
+	_touch(MOVED, finger, Vector2(600, 300))
+	await process_frame
+	check.same(words, [""], "the words that track is picked go as soon as the eraser leaves its rack")
+	_touch(ENDED, finger, Vector2(600, 300))
 
 func _places() -> void:
 	var others: Array = main.Drawers.buttons().values() + main.Bins.PLACES + Follow.EYES + [main.KEPT, main.EXIT, Follow.MENU_SHELF]
