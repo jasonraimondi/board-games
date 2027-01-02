@@ -23,6 +23,8 @@ var herded := {}
 var fed := {}
 ## By id of a dog that fetches a ball, whether it has that in its mouth. Nobody else sends it anywhere, and it comes near to fingers.
 var fetching := {}
+## By id of a person who rides on a merry-go-round or goes to one. Nobody else sends that one anywhere, and a finger there is no reason to stop.
+var rides := {}
 ## The ids of the sheep that go through no gate by themselves, because the shepherd looks after them.
 var stays := []
 
@@ -53,6 +55,9 @@ func advance(delta: float, pointers := []) -> void:
 					it.strays = 0
 					_jump_aside(id, it, pointers)
 			continue
+		if it.carrier:
+			continue
+		it.up = maxf(0, it.up - delta)
 		if it.rest > 0:
 			continue
 		if it.at == it.goal:
@@ -60,7 +65,7 @@ func advance(delta: float, pointers := []) -> void:
 		if it.strays > Feel.ROAD_TIME:
 			it.strays = 0
 			_jump_aside(id, it, pointers)
-		elif not fetching.has(id) and _is_shy(it.at, pointers):
+		elif not fetching.has(id) and not rides.has(id) and _is_shy(it.at, pointers):
 			_stop(id, it, Feel.SHY_TIME)
 		elif it.at != it.goal:
 			_walking += 1

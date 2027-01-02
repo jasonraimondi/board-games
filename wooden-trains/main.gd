@@ -309,6 +309,8 @@ func _down(finger: int, at: Vector2) -> void:
 		var raised := view.camera.screen_to_ground(at, Shapes.CAR_MIDDLE)
 		landed[finger].plays = hands.plays_at(on_floor, raised)
 		var partner := _same_hand(finger, at)
+		if partner >= 0 and hands.is_on_carousel(partner) and hands.carousel.under(hands.layout.piece_at(view.camera.screen_to_ground(at))):
+			partner = -1
 		places[finger] = at
 		bins.down(finger, at)
 		if partner < 0:
@@ -456,7 +458,7 @@ func _slide_alone(finger: int, before: Vector2) -> void:
 func _point(finger: int) -> void:
 	var at := view.camera.screen_to_ground(places[finger])
 	var age: int = now.call() - landed[finger].time if landed.has(finger) else Feel.HAND_TIME
-	if age >= Feel.HAND_TIME and not _rests_while_following(finger):
+	if (age >= Feel.HAND_TIME or hands.is_on_carousel(finger)) and not _rests_while_following(finger):
 		hands.move(finger, at)
 		_stop_following_a_line()
 	if age >= Feel.HOLD_TIME and not pressed.has(finger) and resting.erase(finger):
@@ -884,6 +886,7 @@ func _process(delta: float) -> void:
 	active.walkers.advance(minf(delta, 0.05), _pointers())
 	active.measure(delta)
 	active.ball.advance(minf(delta, 0.05), active.waiting())
+	active.carousel.advance(minf(delta, 0.05), active.waiting())
 	active.visits.advance(minf(delta, 0.05))
 	active.herding.advance(minf(delta, 0.05), active.waiting())
 	active.feeding.advance(minf(delta, 0.05), active.waiting())

@@ -5,6 +5,7 @@ extends RefCounted
 const Ball := preload("res://ball.gd")
 const Birds := preload("res://birds.gd")
 const Boats := preload("res://boats.gd")
+const Carousel := preload("res://carousel.gd")
 const Cars := preload("res://cars.gd")
 const Chimes := preload("res://chimes.gd")
 const Cranes := preload("res://cranes.gd")
@@ -56,6 +57,7 @@ var feeding := Feeding.new(layout, walkers, visits)
 var ball := Ball.new(layout, trains, walkers, visits, herding)
 var chimes := Chimes.new(layout, trains, rescue)
 var birds := Birds.new(layout, trains, rescue)
+var carousel := Carousel.new(layout, walkers, visits, herding, ball, riders)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table, with the places
 ## of its cars.
@@ -99,7 +101,7 @@ func down(finger: int, at: Vector2, raised := at, draws := true, tool := "track"
 		_touched[finger] = layout.piece_at(at)
 		_touched_at[finger] = at
 		_touched_for[finger] = 0.0
-		if draws:
+		if draws and not carousel.under(_touched[finger]):
 			_tools[finger] = tool
 			_begin(finger, at)
 		else:
@@ -110,7 +112,9 @@ func down(finger: int, at: Vector2, raised := at, draws := true, tool := "track"
 func hold(finger: int, at: Vector2) -> void:
 	var id: int = _touched.get(finger, 0)
 	_touched.erase(finger)
-	if not _may_lift(id) or layout.piece_at(at) != id or strokes.has(finger) and strokes[finger].is_drawing:
+	# A merry-go-round can have brought another person below the finger.
+	var is_there := layout.piece_at(at) == id or carousel.under(id) and carousel.under(layout.piece_at(at)) == carousel.under(id)
+	if not _may_lift(id) or not is_there or strokes.has(finger) and strokes[finger].is_drawing:
 		return
 	strokes.erase(finger)
 	if layout.pieces[id].kind == "chimes" and layout.is_joined(id):
@@ -178,9 +182,13 @@ func _lead(finger: int, at: Vector2) -> void:
 func _may_lift(id: int) -> bool:
 	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water", "fence"]
 
+## Whether this finger came down on a merry-go-round, and has not taken that.
+func is_on_carousel(finger: int) -> bool:
+	return carousel.fingers.has(finger) or carousel.under(_touched.get(finger, 0)) > 0
+
 ## Whether a finger on the table does nothing else, so that it can play on a musical track.
 func is_idle(finger: int) -> bool:
-	return not (held.has(finger) or carried.has(finger) or _hooks.has(finger) or _taps.has(finger) or strokes.has(finger))
+	return not (carousel.fingers.has(finger) or held.has(finger) or carried.has(finger) or _hooks.has(finger) or _taps.has(finger) or strokes.has(finger))
 
 ## Whether a finger that goes down here is on a musical track, and not on what stands on it. `raised` is as in down().
 func plays_at(at: Vector2, raised: Vector2) -> bool:
@@ -278,6 +286,7 @@ func _lay(finger: int, place: Dictionary) -> void:
 	if place:
 		var laid := layout.lay(place)
 		mills.go_on(id, laid)
+		carousel.go_on(id, laid)
 		cranes.lay(laid)
 
 func _forget_held(finger: int) -> void:
@@ -325,6 +334,8 @@ func floor_moved(finger: int, at: Vector2) -> void:
 	elif held.has(finger):
 		held[finger].was += at - held[finger].at
 		held[finger].at = at
+	elif carousel.fingers.has(finger):
+		carousel.shift(finger, at)
 	elif strokes.has(finger):
 		strokes.erase(finger)
 		_begin(finger, at)
@@ -367,6 +378,8 @@ func move(finger: int, at: Vector2) -> void:
 		carried[finger].at = at
 	elif held.has(finger):
 		held[finger].at = at
+	elif carousel.fingers.has(finger):
+		carousel.fingers[finger].at = at
 	elif _taps.has(finger) and at.distance_to(_taps[finger][1]) > Feel.START:
 		_lift(finger, at)
 	elif _movers.has(finger) and at.distance_to(_touched_at[finger]) > Feel.START:
@@ -375,6 +388,10 @@ func move(finger: int, at: Vector2) -> void:
 			# This finger plays from now on. It does not take the toy.
 			_touched.erase(finger)
 			_movers.erase(finger)
+		elif carousel.is_round(id, _touched_at[finger], at):
+			_touched.erase(finger)
+			_movers.erase(finger)
+			carousel.begin(finger, id, _touched_at[finger].move_toward(at, Feel.START), at)
 		elif _may_lift(id) and (not layout.is_joined(id) or _movers[finger] and layout.piece_at(_touched_at[finger]) == id):
 			_touched.erase(finger)
 			_pick_up(finger, id, _touched_at[finger])
@@ -450,6 +467,9 @@ func up(finger: int, at: Vector2) -> void:
 ## Wakes a train in a shed, moves the deck of a turntable or a drawbridge, changes the way of a switch that is joined to other track, and turns any other piece
 ## that is not joined.
 func _tap(id: int) -> void:
+	if carousel.under(id):
+		carousel.push(carousel.under(id))
+		return
 	if layout.pieces.has(id) and layout.pieces[id].kind in Kinds.MOVING:
 		layout.wishes[id] = true
 		return
@@ -512,6 +532,7 @@ func cancel(finger: int) -> void:
 	if held.has(finger):
 		_lay(finger, held[finger].piece if held[finger].id else {})
 	strokes.erase(finger)
+	carousel.let_go(finger)
 	if carried.has(finger) and carried[finger].has("train"):
 		trains.set_down(carried[finger].train, range(1, carried[finger].train.wagons + 1), carried[finger].stood)
 	carried.erase(finger)
@@ -528,6 +549,7 @@ func drop() -> void:
 	for finger in held.keys() + carried.keys() + _hooks.keys():
 		cancel(finger)
 	strokes.clear()
+	carousel.fingers.clear()
 	_taps.clear()
 	_touched.clear()
 	_touched_for.clear()

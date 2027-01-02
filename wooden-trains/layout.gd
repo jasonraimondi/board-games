@@ -33,8 +33,10 @@ class Walker:
 	## Only after it was in the way: the seconds until it has jumped aside, and where from.
 	var jumps := 0.0
 	var from := Vector2.ZERO
-	## Only of a ball: the id of the dog that has it in its mouth, or 0.
+	## Of a ball the id of the dog that has it in its mouth, of a person that of the merry-go-round on which that one rides, or 0.
 	var carrier := 0
+	## How high a person is above the floor, on a merry-go-round or just after it.
+	var up := 0.0
 
 	## On its place.
 	func hop() -> void:
@@ -378,7 +380,7 @@ func raised_at(at: Vector2) -> int:
 		for walker in near:
 			var size := Kinds.tall(pieces[walker].kind)
 			var aside: Vector2 = (place - walkers[walker].at).rotated(-walkers[walker].heading).abs()
-			if aside.x <= size.x / 2 and aside.y <= size.z / 2 and step / 10.0 <= size.y:
+			if aside.x <= size.x / 2 and aside.y <= size.z / 2 and step / 10.0 <= walkers[walker].up + size.y:
 				return walker
 		var id := owner_of(Vector2i(place.floor()))
 		if pieces.has(id) and Kinds.is_raised_at(pieces[id], place, step / 10.0):

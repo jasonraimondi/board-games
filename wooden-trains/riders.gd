@@ -76,8 +76,12 @@ func advance(delta: float, waiting := [], touched := []) -> void:
 		_looks = Feel.RIDER_LOOKS
 		_look_around(waiting)
 
+## Whether this one is on the way to a train, or waits for one.
+func is_going(id: int) -> bool:
+	return _guests.has(id)
+
 func _is_busy(id: int, waiting: Array) -> bool:
-	return id in waiting or visits.partner == layout.walkers[id] or layout.walkers[id].jumps > 0
+	return id in waiting or walkers.rides.has(id) or visits.partner == layout.walkers[id] or layout.walkers[id].jumps > 0
 
 ## First they get off, one after the other, and then others get on.
 func _serve(train: Trains.Train, delta: float, waiting: Array, touched: Array) -> void:

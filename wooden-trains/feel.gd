@@ -513,5 +513,23 @@ const BIRD_TRIES := 6
 const BIRD_OUTSIDE := 3.2
 const BIRD_FAR := 12.0
 
+## A merry-go-round on which somebody rides turns by this angle in a second, and a tap adds CAROUSEL_PUSH. It never turns faster than
+## CAROUSEL_FASTEST by itself, and its speed changes by CAROUSEL_SLOWS in a second. Nobody gets on or off above CAROUSEL_CALM.
+const CAROUSEL_SPEED := 0.9
+const CAROUSEL_PUSH := 3.0
+const CAROUSEL_FASTEST := 9.0
+const CAROUSEL_SLOWS := 1.1
+const CAROUSEL_CALM := 1.5
+## The ponies go up and down by this much.
+const CAROUSEL_RISE := 0.08
+## People this near come to it. They hop on from this far beside it, give up after CAROUSEL_WALKS, and try again after CAROUSEL_BLOCKED.
+const CAROUSEL_NEAR := 8.0
+const CAROUSEL_REACH := 0.6
+const CAROUSEL_WALKS := 30.0
+const CAROUSEL_BLOCKED := 8.0
+## A ride lasts for a time between these.
+const CAROUSEL_RIDE_LEAST := 14.0
+const CAROUSEL_RIDE_MOST := 24.0
+
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)

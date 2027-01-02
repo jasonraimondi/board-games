@@ -40,7 +40,7 @@ const SMALL := Vector2i(480, 270)
 const SMALL_HEIGHT := 236
 static var RAISED := ["castle", "bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "crane", "shed", "wash", "chimes", "tree", "house"] + Scenery.ALL.keys()
 ## Of these only the part that stands still is drawn as a piece of the table.
-const MOVING_PARTS := ["windmill", "crane", "wash", "chimes"]
+const MOVING_PARTS := ["windmill", "crane", "wash", "chimes", "carousel"]
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1", "gate 1"]
 ## The shapes of a road that turns or ends, and a level crossing.
@@ -235,7 +235,7 @@ func _ready() -> void:
 			_outline[kind] = _many(Shapes.outline(kind) if Kinds.ALL[kind].has("length") else Shapes.frame(kind), _pale, 16, STANDING)
 			_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind != "crossing":
-			_held[kind] = _many(mesh if kind in ["crane", "wash", "chimes"] else _track[kind].multimesh.mesh, _painted, 16, STANDING)
+			_held[kind] = _many(mesh if kind in ["crane", "wash", "chimes", "carousel"] else _track[kind].multimesh.mesh, _painted, 16, STANDING)
 	for shape in Shapes.water_shapes():
 		_track[shape] = _many(Shapes.piece(shape), _alive, 16, FLAT)
 		_track[shape].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -299,7 +299,7 @@ func _ready() -> void:
 	use(0)
 
 static func _still_part(kind: String) -> Mesh:
-	return Shapes.piece("tower") if kind == "windmill" else Rails.piece({"crane": "crane_base", "wash": "wash_frame", "chimes": "chimes_frame"}[kind])
+	return Shapes.piece({"windmill": "tower", "carousel": "carousel_base"}[kind]) if kind in ["windmill", "carousel"] else Rails.piece({"crane": "crane_base", "wash": "wash_frame", "chimes": "chimes_frame"}[kind])
 
 func _flat(mesh: Mesh) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -1017,7 +1017,7 @@ static func _floor_height(layout: Layout, at: Vector2) -> float:
 static func _walker_pose(layout: Layout, it: Layout.Walker, kind: String) -> Transform3D:
 	var swing := sin(_step_of(it)) if it.bow == 0 else 0.0
 	var part := it.jumps / Feel.JUMP_TIME
-	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + absf(swing) * SWING_HOP * Sizes.of(kind).y + 4 * part * (1 - part) * Feel.JUMP_HOP)
+	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + it.up + absf(swing) * SWING_HOP * Sizes.of(kind).y + 4 * part * (1 - part) * Feel.JUMP_HOP)
 	pose.basis *= Basis(Vector3.BACK if kind in Scenery.FOUR_LEGS else Vector3.RIGHT, swing * SWING)
 	if it.eats > 0:
 		pose.basis *= Basis(Vector3.BACK, -Feel.NOD * minf(1, it.eats * 4) * (1 + 0.6 * sin(it.eats * 9)))
@@ -1086,6 +1086,8 @@ func _show_held(hands: Hands) -> void:
 			pose.origin += _to_hand(it.at)
 			_show_above(_preview[_shape_of(shown)].multimesh.mesh, _sized(pose, shown.kind))
 			continue
+		if shown.kind == "carousel":
+			pose.basis *= Basis(Vector3.UP, -hands.carousel.angles.get(it.id, 0.0))
 		lifted.get_or_add(_shape_of(shown), []).append(_sized(pose, shown.kind))
 		if shown.kind == "windmill":
 			_sails_shown.append(pose * Scenery.sails(hands.mills.angle(it.id)))

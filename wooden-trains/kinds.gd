@@ -22,6 +22,7 @@ extends RefCounted
 
 const Scenery := preload("res://scenery.gd")
 const Sizes := preload("res://sizes.gd")
+const CarouselShapes := preload("res://carousel_shapes.gd")
 const Climb := preload("res://climb.gd")
 const STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 const CURVE_RADIUS := 1.5
@@ -420,6 +421,8 @@ static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
 		return Climb.has_point(from_middle, up)
 	if TALL.has(piece.kind) and (piece.kind != "drawbridge" or piece.way):
 		var size := tall(piece.kind)
+		if piece.kind == "carousel":
+			return up <= size.y and from_middle.length() < CarouselShapes.ROOF_RADIUS or up <= CarouselShapes.RIDER_TOP and from_middle.length() < CarouselShapes.DECK_RADIUS
 		from_middle -= TALL_ASIDE.get(piece.kind, Vector2.ZERO)
 		return absf(from_middle.x) <= size.x / 2 and absf(from_middle.y) <= size.z / 2 and up <= size.y
 	if not DECKS.has(piece.kind) or absf(from_middle.y) > BRIDGE_SIDE:

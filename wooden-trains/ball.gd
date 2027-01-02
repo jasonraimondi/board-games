@@ -72,6 +72,9 @@ func throw(id: int, at: Vector2, speed: Vector2) -> void:
 func busy() -> Array:
 	return thrown.keys() + errands.map(func(errand): return errand.dog) + errands.map(func(errand): return errand.ball)
 
+func is_searching() -> bool:
+	return errands.any(func(errand): return errand.search != null)
+
 ## Must be called once in every frame, after the animals have walked and before the visits and the herding, which leave her alone while she
 ## is at work here. `waiting` has the ids of those that are below a finger.
 func advance(delta: float, waiting := []) -> void:

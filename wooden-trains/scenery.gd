@@ -4,6 +4,7 @@ extends RefCounted
 ## front of an animal, a person and the car is at +x.
 ## `Kinds` and `Shapes` load this file, so it does not load them: `shape` is a `Shapes` that collects one mesh.
 
+const CarouselShapes := preload("res://carousel_shapes.gd")
 const Vehicles := preload("res://vehicles.gd")
 
 const WHITE := Color("f3ead8")
@@ -86,6 +87,8 @@ const ALL := {
 	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
 	"barn": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
 		"size": Vector3(1.8, 1.2, 1.6)},
+	"carousel": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
+		"size": Vector3(1.9, 0.86, 1.9)},
 	"ball": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.3, 0.3, 0.3)},
 	"birdhouse": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.6, 1.0, 0.6)},
 }
@@ -98,8 +101,8 @@ const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog":
 const MOUTHS := {"shepherd": Vector3(0.4, 0.5, 0), "dog": Vector3(0.33, 0.4, 0)}
 const BALL_COLORS: Array[Color] = [Color("f3ead8"), Color("c8322c"), Color("f3ead8"), Color("2f66b0"), Color("f3ead8"), Color("f0b31f")]
 const PEOPLE := ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]
-## Of a windmill. They turn, so a windmill on the table is drawn as these.
-const PARTS := ["tower", "sails"]
+## Of a windmill and a merry-go-round. They turn, so these are drawn as their parts on the table.
+const PARTS := ["tower", "sails", "carousel_base", "carousel_deck", "carousel_ponies"]
 ## These drive on a road, and stand in a cell beside it. The traffic gives each the room of a car.
 const DRIVERS := ["car", "truck", "fire_engine", "ambulance", "police_car", "school_bus", "garbage_truck", "tractor"]
 ## These sail on water, and lie in a cell beside it. All have the room of the first.
@@ -202,6 +205,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_pond(shape)
 		"barn":
 			_barn(shape)
+		"carousel", "carousel_base", "carousel_deck", "carousel_ponies":
+			CarouselShapes.add(shape, kind)
 		_:
 			Vehicles.add(shape, kind)
 
