@@ -280,13 +280,13 @@ func _waits_before_it() -> void:
 ## The train on the other track of a crossing waits too, a road over the track is closed, and boats and turntables stay.
 func _on_a_crossing() -> void:
 	var hands := _straight()
-	_wreck(hands, Vector2(15, 0.5))
 	for y in range(-12, 13):
 		for x in [17, 20]:
 			if y != 0 or x == 17:
 				hands.layout.put("straight", Vector2i(x, y), 1)
 	for y in range(-3, 4):
 		hands.layout.put("street", Vector2i(19, y), 1, hands.layout._last_id + 1, 10)
+	_wreck(hands, Vector2(15, 0.5))
 	_until(hands, _is_there.bind(hands))
 	var closed := hands.layout.guarded.keys().map(func(id): return hands.layout.pieces[id].cell)
 	var is_over := closed.filter(func(cell): return cell == Vector2i(17, 0))
