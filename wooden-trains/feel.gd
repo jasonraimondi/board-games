@@ -156,6 +156,10 @@ const WALK_TURN := 5.0
 ## One walk leads at least this far, and at most this far from home.
 const WALK_LEAST := 0.6
 const WALK_HOME := 1.8
+## In cells: how far away an open gate is that an animal still finds, and the place on each side of it from where it walks straight
+## through. By chance alone hardly anyone would, because nearly all of them need the whole gate.
+const GATE_FINDS := 3
+const GATE_BEFORE := 0.9
 ## They rest between two walks for a time between these, and never more than this part of them, and one, walk at a time.
 const WALK_SHARE := 0.5
 const REST_LEAST := 1.0

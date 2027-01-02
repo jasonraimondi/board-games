@@ -42,6 +42,12 @@ func _run() -> void:
 	_pond()
 	_crowd()
 	_falling_train()
+	_as_before()
+	_fields()
+	_open_gate()
+	_gate_to_a_tree()
+	_gate_shut_in_between()
+	_fence_through_them()
 	await process_frame
 	root.size = Vector2i(1920, 1080)
 	await process_frame
@@ -245,6 +251,134 @@ func _falling_train() -> void:
 	hands.trains.add(train)
 	hands.trains._throw_off([train] as Array[Trains.Train])
 	check.same([hands.trains.loose.size(), _faults(hands, _taken(hands))], [1, [0, 0, 0]], "a train that falls off its track lies on no sheep")
+
+## Six toys in a field from (2, 2) to (9, 8).
+func _field(toys := ["cow", "sheep", "pig", "dog", "girl", "farmer"]) -> Hands:
+	var hands := Hands.new()
+	Fences.draw(hands, [Vector2(2.5, 2.5), Vector2(9.5, 2.5), Vector2(9.5, 8.5), Vector2(2.5, 8.5), Vector2(2.5, 3.5)])
+	for i in toys.size():
+		_put(hands, toys[i], 4 + i % 3 * 2, 4 + i / 3 * 2)
+	return hands
+
+static func _is_outside(at: Vector2, field := Rect2(2.5, 2.5, 7, 6)) -> bool:
+	return not field.has_point(at)
+
+## The places are those of a game in which nobody knew open gates.
+func _as_before() -> void:
+	seed(3)
+	var hands := _field()
+	hands.layout.put("tree", Vector2i(6, 5), 0)
+	Fences.bring(hands, Vector2(5.5, 8.5))
+	for i in 30 * 60:
+		hands.walkers.advance(STEP)
+	check.same(hands.layout.walkers.values().map(func(it): return Vector2i((it.at * 100).round())), [Vector2i(393, 408), Vector2i(665, 452), Vector2i(895, 480), Vector2i(489, 543), Vector2i(651, 737), Vector2i(828, 618)], "with a shut gate everybody walks as in a game without open ones")
+
+func _fields() -> void:
+	seed(20)
+	var wrong := {"outside": 0, "too near": 0}
+	var walked := 0.0
+	for number in 20:
+		var hands := Hands.new()
+		var size := Vector2i(randi_range(6, 8), randi_range(5, 7))
+		var field := Rect2(Vector2(2.5, 2.5), size)
+		var side: String = ["fence", "house", "river"][number % 3]
+		if side == "house":
+			hands.layout.put("house", Vector2i(4, 2), 0)
+		elif side == "river":
+			for y in range(0, size.y + 6):
+				hands.layout.put("water", Vector2i(2, y), 0)
+		Fences.draw(hands, [Vector2(3.5, 2.5), Vector2(field.end.x, 2.5), field.end, Vector2(2.5, field.end.y), Vector2(2.5, 2.5), Vector2(4.5, 2.5)])
+		if number % 2:
+			Fences.bring(hands, Vector2(field.end.x, 4.5))
+		for i in 6:
+			hands.layout.put(["cow", "horse", "sheep", "pig", "girl", "farmer"][i], Vector2i(3 + i % 3 * 2, 4 + i / 3 * 2), 0)
+		check.same(hands.layout.walkers.size(), 6, "six stand in the field with a %s" % side)
+		var last := {}
+		for i in 30 * 600:
+			hands.walkers.advance(STEP)
+			for id in hands.layout.walkers if i % 5 == 0 else []:
+				var at: Vector2 = hands.layout.walkers[id].at
+				wrong["outside"] += int(_is_outside(at, field))
+				wrong["too near"] += int(Fences.away(hands.layout, at) < REACH[hands.layout.pieces[id].kind])
+				walked += at.distance_to(last.get(id, at))
+				last[id] = at
+	check.same(wrong, {"outside": 0, "too near": 0}, "in ten minutes nobody leaves one of 20 closed fields or stands in a fence")
+	check.yes(walked > 5000, "while they walk, found %d cells" % walked)
+
+func _open_gate() -> void:
+	seed(4)
+	var hands := _field()
+	Fences.bring(hands, Vector2(5.5, 8.5))
+	Fences.tap(hands, Vector2(5.5, 8.5))
+	var went := {}
+	var back := {}
+	var wrong := 0
+	for i in 30 * 600:
+		hands.walkers.advance(STEP)
+		for id in hands.layout.walkers:
+			var it: Layout.Walker = hands.layout.walkers[id]
+			if _is_outside(it.at):
+				went[id] = true
+			elif went.has(id):
+				back[id] = true
+			wrong += int(Fences.away(hands.layout, it.at) < REACH[hands.layout.pieces[id].kind])
+	check.yes(went.size() >= 2 and back.size() >= 1, "through an open gate %d of 6 go out, and %d come back in" % [went.size(), back.size()])
+	check.same([wrong, hands.layout.walkers.size()], [0, 6], "and nobody touches the fence beside it or gets lost")
+
+func _gate_to_a_tree() -> void:
+	seed(4)
+	var hands := _field()
+	Fences.bring(hands, Vector2(5.5, 8.5))
+	Fences.tap(hands, Vector2(5.5, 8.5))
+	hands.layout.put("tree", Vector2i(5, 9), 0)
+	var outside := 0
+	for i in 30 * 300:
+		hands.walkers.advance(STEP)
+		outside += hands.layout.walkers.values().filter(func(it): return _is_outside(it.at)).size()
+	check.same(outside, 0, "nobody walks through an open gate into a tree")
+
+func _gate_shut_in_between() -> void:
+	var stuck := []
+	for number in 10:
+		seed(number)
+		var hands := _field(["cow"])
+		Fences.bring(hands, Vector2(5.5, 8.5))
+		Fences.tap(hands, Vector2(5.5, 8.5))
+		var cow: int = hands.layout.walkers.keys()[0]
+		for i in 30 * 1200:
+			hands.walkers.advance(STEP)
+			if hands.layout.pieces[cow].cell.y > 8 or _is_outside(hands.layout.walkers[cow].at):
+				break
+		Fences.tap(hands, Vector2(5.5, 8.5))
+		hands.walkers.advance(STEP)
+		var at: Vector2 = hands.layout.walkers[cow].at
+		var walked := 0.0
+		for i in 30 * 300:
+			hands.walkers.advance(STEP)
+			walked += hands.layout.walkers[cow].at.distance_to(at)
+			at = hands.layout.walkers[cow].at
+		if walked < 20 or Fences.away(hands.layout, at) < REACH.cow:
+			stuck.append([number, walked])
+	check.same(stuck, [], "a cow on its way through a gate that somebody shuts walks on at one of its sides")
+
+## A fence along y 5.5 that is drawn while an animal stands near to it.
+func _fence_through_them() -> void:
+	seed(6)
+	var crossed := 0
+	for i in 200:
+		var hands := Hands.new()
+		var kind: String = KINDS[i % KINDS.size()]
+		var at := Vector2(randf_range(4, 8), 5.5 + randf_range(0.05, 0.45) * (1 if i % 2 else -1))
+		var it: Layout.Walker = hands.layout.walkers[hands.layout.arrive(kind, at, 0)]
+		Fences.start(hands, [Vector2(0.5, 5.5)])
+		for step in 55:
+			var tip := Vector2(0.7 + step * 0.2, 5.5)
+			hands.move(0, tip)
+			hands.walkers.advance(0.0, [tip])
+		crossed += int((it.at.y > 5.5) != (at.y > 5.5))
+		if Fences.away(hands.layout, it.at) < REACH[kind]:
+			crossed += 1000
+	check.same(crossed, 0, "an animal where a fence is drawn jumps aside, and stays on its side")
 
 func _frame(contacts := []) -> void:
 	clock += FRAME

@@ -231,6 +231,13 @@ static func _distance_to_cell(corner: Vector2, from: Vector2, to: Vector2) -> fl
 		nearest = minf(nearest, points[0].distance_to(points[1]))
 	return nearest
 
+func is_fence_between(from: Vector2, to: Vector2) -> bool:
+	for x in range(floori(minf(from.x, to.x)), floori(maxf(from.x, to.x)) + 1):
+		for y in range(floori(minf(from.y, to.y)), floori(maxf(from.y, to.y)) + 1):
+			if _distance_to_fence(Vector2i(x, y), from, to) < 0.001:
+				return true
+	return false
+
 ## From the fence or the shut gate in this cell to the line between two places, or INF if there is none.
 func _distance_to_fence(cell: Vector2i, from: Vector2, to: Vector2) -> float:
 	var nearest := INF
