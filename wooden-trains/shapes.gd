@@ -26,6 +26,9 @@ const GREEN := Color("4c7a34")
 const CREAM := Color("efe0bf")
 const WALL := Color("dcb283")
 const GLASS := Color("4f7390")
+const DARK_GLASS := Color("33485a")
+## Of a window at night.
+const LAMPLIGHT := Color("ffd36b")
 const ROAD := Color("5d5a58")
 ## Half the width of a street with its wooden sides, and of the paint on it.
 const STREET_SIDE := 0.46
@@ -845,6 +848,25 @@ static func frame(kind: String) -> ArrayMesh:
 				var corners := [out * OUTLINE.x - side, out * OUTLINE.x + side, out * OUTLINE.y + side, out * OUTLINE.y - side]
 				shape._quad(corners.map(func(corner): return Vector3(middle.x + corner.x, OUTLINE_HEIGHT, middle.y + corner.y)), Vector3.UP, Color.WHITE)
 	return shape._finish()
+
+## Only what shines at night, or null: windows in the color of lamps, and lamps in their own.
+static func glow(mesh: ArrayMesh) -> ArrayMesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var motions: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0] if arrays[Mesh.ARRAY_CUSTOM0] else PackedFloat32Array()
+	var has_glass := colors.has(GLASS) or colors.has(DARK_GLASS)
+	if not has_glass and not motions.has(float(LAMP)):
+		return null
+	var shape := new()
+	var numbers := {}
+	for corner in arrays[Mesh.ARRAY_INDEX]:
+		var is_lamp: bool = motions and motions[corner * 4] == LAMP
+		if not is_lamp and colors[corner] != GLASS and colors[corner] != DARK_GLASS:
+			continue
+		if not numbers.has(corner):
+			numbers[corner] = shape._point(arrays[Mesh.ARRAY_VERTEX][corner], arrays[Mesh.ARRAY_NORMAL][corner], colors[corner] if is_lamp else LAMPLIGHT, Vector2.ZERO)
+		shape._indices.append(numbers[corner])
+	return shape._finish() if shape._indices else null
 
 ## The head of a person with all that is on it, about its middle.
 static func head(kind: String) -> ArrayMesh:

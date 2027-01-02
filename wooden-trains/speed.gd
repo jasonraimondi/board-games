@@ -10,12 +10,13 @@ const Paint := preload("res://paint.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
 const View := preload("res://view.gd")
-## The last four are drawn as the first.
-const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train", "A lake with ten boats", "Four drawers open"]
+## The last five are drawn as the first.
+const ROWS := ["Everything on", "Less smoothing", "Small shadow map", "Painted shadows", "Flat parts as picture", "600 cells, zoomed out", "Following a train", "A lake with ten boats", "Four drawers open", "At night"]
 const LARGE := 5
 const FOLLOWING := 6
 const LAKE := 7
 const DRAWERS := 8
+const NIGHT := 9
 const FIELD := Vector2i(16, 11)
 const SETTLE := 1.5
 const MEASURE := 12.0
@@ -205,6 +206,9 @@ func _measure(new_row: int) -> void:
 			_follow.start(hands.trains.all[0], hands.trains, view.camera)
 	row = new_row
 	view.use(0 if row >= LARGE else row)
+	# Only the night itself is measured, not its first dusk.
+	while row == NIGHT and view.find_glass():
+		pass
 	results.erase(row)
 	restart()
 
@@ -221,6 +225,9 @@ func choose(new_row: int) -> void:
 
 func shows_controls() -> bool:
 	return row == DRAWERS
+
+func is_at_night() -> bool:
+	return row == NIGHT
 
 func is_done() -> bool:
 	return _elapsed >= SETTLE + MEASURE
@@ -253,7 +260,7 @@ static func summary(frames: PackedFloat32Array) -> Dictionary:
 static func buttons() -> Dictionary:
 	var found := {"back": BACK}
 	for i in ROWS.size():
-		found["setting %d" % i] = Rect2(PANEL.position + Vector2(20, 205 + i * 88), Vector2(PANEL.size.x - 40, 80))
+		found["setting %d" % i] = Rect2(PANEL.position + Vector2(20, 205 + i * 79), Vector2(PANEL.size.x - 40, 72))
 	return found
 
 func _draw() -> void:

@@ -9,6 +9,7 @@ const Follow := preload("res://follow.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
 const Layout := preload("res://layout.gd")
+const Night := preload("res://night.gd")
 const Paint := preload("res://paint.gd")
 const Saved := preload("res://saved.gd")
 const Seek := preload("res://seek.gd")
@@ -58,6 +59,9 @@ var alternating := Alternating.new()
 ## What the menu of the selected train shows, as Follow.shown() gives it.
 var shown_menu := {}
 var sound := Sound.new()
+var has_night := true
+## Seconds of play since the morning.
+var day_time := 0.0
 var now := Time.get_ticks_msec
 var trouble := []
 ## The table before it was cleared, until new track lies on it.
@@ -831,6 +835,11 @@ func _process(delta: float) -> void:
 	view.show_erasers(eraser)
 	view.show_bins(shown_bins, hands)
 	view.present(active, speed.shows_controls() if speed else not follow.hides)
+	if speed:
+		view.show_night(float(speed.is_at_night()), active)
+	else:
+		day_time += minf(delta, 0.05)
+		view.show_night(Night.level_at(day_time) if has_night else 0.0, active, places.values())
 
 func _needs_first_step() -> bool:
 	return hands.layout.pieces.is_empty() and hands.trains.loose.is_empty() and not trouble

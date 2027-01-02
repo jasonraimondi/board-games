@@ -293,6 +293,18 @@ The castle is the last toy in the yellow drawer. Its track comes in on the floor
 
 `climb.gd` has the way of the track, its height and what a finger hits. `castle.gd` has the mesh. A game from before refuses a table with a castle.
 
+## Night
+
+Play begins in the morning. After 8 minutes it gets dark within 40 seconds, after 4 more minutes it gets light again, and so on. A start, also after a crash of the app, is always a morning.
+
+- Windows and lamps shine, each engine has a headlight with a beam, also the one of the rescue train, and hearts stay red.
+- Racks, drawers, shelf and bins stay as bright as by day. A toy in a hand carries light with it, and so does a finger on the table.
+- Night is only a picture: trains, animals and people do the same as by day. The time of day stands still while a page or the speed test is open. Pictures of saved tables are always by day.
+
+No lamp is a real light. One sheet lies between the table and the controls and darkens the finished picture of the day. A small picture of 480×270 says how bright each place is, and lamps and beams are painted into that, so more lamps cost hardly more. What is made of glass is drawn once more over the sheet. By day nothing of this is drawn. Only in the tenth frame after a start it is drawn once, too pale to see, because the first time takes long.
+
+`night.gd` has the times and the sheet, and `LAMPS` in `view.gd` where each kind of piece shines. A new piece with windows needs only an entry there: `Shapes.glow()` finds glass and lamps by their paint, one toy in each frame of the first dusk.
+
 ## Engines and wagons
 
 **To choose an engine**, open the blue drawer and drag the train out that you want. Each engine there has the color with which it will come. Once every color is on the table, all are pale and no more come out.
@@ -397,7 +409,7 @@ Many pieces laid at once are one click, and clicks that follow each other fast a
 
 ## Speed test
 
-"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, one of each vehicle from the fire engine to the tractor, and a field with an open gate, with all their small motions. The farmer there feeds the animals near him. One of the trains has people on all seats of two open wagons. Since these vehicles, the other four boats and the field came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats, two of each kind, below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The last one draws the first table with the controls and four open drawers above it; the other rows draw no controls.
+"Speed test" in Board's menu measures the time for each frame on a full table: eight trains, with every engine and both cabooses, four fingers that draw, switches, crossings, bridges, trees, houses, animals, people, one of each vehicle from the fire engine to the tractor, and a field with an open gate, with all their small motions. The farmer there feeds the animals near him. One of the trains has people on all seats of two open wagons. Since these vehicles, the other four boats and the field came, its numbers are not to be compared with older ones. One row follows a train, so that the whole floor moves in every frame. The next one adds a lake of 112 cells with ten boats, two of each kind, below the road, and shows all of it from further away, so its numbers are to be compared with the row of 600 cells, not with the first. The next one draws the first table with the controls and four open drawers above it; the other rows draw no controls. The last one is the first table at night.
 
 ## Build on this Mac
 

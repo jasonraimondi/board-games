@@ -14,6 +14,7 @@ const Lanes := preload("res://lanes.gd")
 const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
 const Motion := preload("res://motion.gd")
+const Night := preload("res://night.gd")
 const Paint := preload("res://paint.gd")
 const Rails := preload("res://rails.gd")
 const RailsView := preload("res://rails_view.gd")
@@ -81,7 +82,43 @@ const CORN := Color("ffc21f")
 const GRAIN_RADIUS := 0.055
 const SMALL_HEART := 0.55
 
+## By kind, where its lamps shine: each with its place from the middle of the first cell and its height, in cells, the radius of its light and
+## its strength.
+const LAMPS := {
+	"castle": [[Vector2(2, -0.9), 0.0, 1.9, 0.5], [Vector2(2, -2), 1.3, 1.9, 0.75], [Vector2(0, -2), 1.8, 1.0, 0.6], [Vector2(1.6, 0.2), 0.0, 1.2, 0.5]],
+	"house": [[Vector2(0, 0.6), 0.0, 1.5, 0.85]],
+	"barn": [[Vector2(0, 0.7), 0.0, 1.3, 0.7]],
+	"station": [[Vector2(0.2, -0.2), 0.0, 1.5, 0.8], [Vector2(1.8, -0.2), 0.0, 1.5, 0.8]],
+	"crane": [[Vector2(1, -0.2), 0.0, 1.9, 0.8], [Vector2(1, -1), 1.2, 0.7, 0.5]],
+	"shed": [[Vector2(-0.6, 0), 0.0, 0.9, 0.7], [Vector2(2.6, 0), 0.0, 0.9, 0.7], [Vector2(1, 0.6), 0.2, 1.4, 0.6]],
+	"wash": [[Vector2(-0.3, 0), 0.0, 0.9, 0.6], [Vector2(2.3, 0), 0.0, 0.9, 0.6], [Vector2(1, 0), 0.6, 1.2, 0.6]],
+	"windmill": [[Vector2(0, 0.5), 0.0, 1.0, 0.7]],
+	"tunnel": [[Vector2(-0.6, 0), 0.0, 0.8, 0.6], [Vector2(1.6, 0), 0.0, 0.8, 0.6]],
+	"end_stop": [[Vector2(0.2, 0), 0.3, 0.6, 0.6]],
+	"road": [[Vector2(0, 0), 0.0, 0.9, 0.5]],
+	"drawbridge": [[Vector2(1, 0), 0.0, 1.3, 0.5]],
+	"turntable": [[Vector2(1, 0), 0.0, 1.6, 0.4]],
+}
+## On an engine, and how far and how wide its light shines.
+const HEADLIGHT := Vector3(0.44, 0.33, 0)
+const BEAM := Vector2(3.4, 1.15)
+const HAND_LIGHT := 2.0
+## In this frame after the start the night is drawn once, too pale to see. The first time it takes long, and here nobody plays yet.
+const TRIED_IN := 10
+const TRIED_AT := 0.001
+## Pixels.
+const FINGER_LIGHT := 190.0
+
 var camera := TableCamera.new()
+var night := Night.new()
+## By the node of a toy, the node of what shines on it. Filled at the first dusk.
+var _glows := {}
+## The nodes of toys that were not yet searched for glass.
+var _unsearched := []
+var _shining := ShaderMaterial.new()
+var _headlights: MultiMeshInstance3D
+var _heart_light := MeshInstance3D.new()
+var _frames := 0
 var sun: DirectionalLight3D
 ## 0 to 4. Each keeps the savings of the ones before it.
 var setting := 0
@@ -256,6 +293,7 @@ func _ready() -> void:
 	_picture_of_flat_parts()
 	_add_cabinet()
 	_add_bins()
+	_add_lights()
 	use(0)
 
 static func _still_part(kind: String) -> Mesh:
@@ -299,6 +337,90 @@ func _blobs(most: int, layer: int) -> MultiMeshInstance3D:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
+func _add_lights() -> void:
+	camera.add_child(night)
+	_shining.shader = preload("res://glow.gdshader")
+	_unsearched = _track.values() + _rolling.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_small_hearts]
+	var ball := Shapes.new()
+	ball._ball(Vector3.ZERO, 0.055, Color("fff3c4"), Shapes.STILL, 8)
+	_headlights = _glow_of(ball._finish())
+	_heart_light.mesh = _heart.mesh
+	_heart_light.material_override = _shining
+	_heart_light.layers = Night.LAYER
+	_heart_light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_heart_light.visible = false
+	_heart.add_child(_heart_light)
+
+func _glow_of(mesh: Mesh) -> MultiMeshInstance3D:
+	var node := _many(mesh, _shining, 16, Night.LAYER)
+	node.multimesh.custom_aabb = _ground_seen()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visible = false
+	return node
+
+## Searches the next toy for glass. All at once would be a long frame, and at the start of the dusk nobody sees which window shines first.
+func find_glass() -> bool:
+	if _unsearched.is_empty():
+		return false
+	var many: MultiMeshInstance3D = _unsearched.pop_back()
+	var mesh: ArrayMesh = many.multimesh.mesh if many == _small_hearts or many == _rails_view.shapes.shed_moon else Shapes.glow(many.multimesh.mesh)
+	if mesh:
+		_glows[many] = _glow_of(mesh)
+		_set_poses({0: _glows[many]}, {0: range(many.multimesh.visible_instance_count).map(many.multimesh.get_instance_transform)})
+	return true
+
+## From 0 by day to 1 at night. Must be called after present(). `fingers` are places on the screen.
+func show_night(level: float, hands: Hands, fingers := []) -> void:
+	_frames += 1
+	if _frames == TRIED_IN:
+		night.present(TRIED_AT, [[Vector2.ZERO, Vector2.ONE, 0.0, 1.0, true]], camera.cell)
+		_set_poses({"headlight": _headlights}, {"headlight": [Transform3D(Basis.IDENTITY, _ground.position)]})
+		_shining.set_shader_parameter("night", TRIED_AT)
+		return
+	if level == 0 and not night.visible:
+		return
+	if level > 0:
+		find_glass()
+	night.present(level, _lamps(hands, fingers), camera.cell)
+	_shining.set_shader_parameter("night", level)
+	for many in _glows:
+		_glows[many].visible = many.visible and level > 0
+	_heart_light.visible = level > 0
+	_headlights.visible = level > 0 and _headlights.multimesh.visible_instance_count > 0
+
+## As Night.Map has them. Also puts the headlights onto the engines.
+func _lamps(hands: Hands, fingers: Array) -> Array:
+	var found := []
+	var flat := Vector2(1, cos(TableCamera.TILT)) * camera.cell
+	var add := func(at: Vector2, up: float, wide: float, strength: float) -> void:
+		found.append([camera.ground_to_screen(at, up), flat * wide, 0.0, strength, false])
+	for piece in hands.layout.pieces.values():
+		for lamp in LAMPS.get(piece.kind, []):
+			var middle: Vector2 = Vector2(piece.cell) + _origin(piece.kind, piece.turn)
+			add.call(middle + lamp[0].rotated(piece.turn * PI / 2), lamp[1], lamp[2], lamp[3])
+	var rows := [[hands.rescue.cars, hands.rescue.heights]] if hands.rescue.cars else []
+	for train in hands.trains.all + hands.trains.loose:
+		if train.tumbles == 0 and not hands.rescue.in_air(train):
+			rows.append([hands.trains.cars(train), hands.trains.heights(train)])
+	var fronts := []
+	for row in rows:
+		var cars: Array[Transform2D] = row[0]
+		var heights: Array[Vector2] = row[1]
+		for i in cars.size():
+			add.call(cars[i].origin, heights[i].x + 0.2, 0.95 if i else 1.1, 0.34)
+		var front: Vector2 = cars[0] * Vector2(HEADLIGHT.x, 0)
+		var up: float = heights[0].x + HEADLIGHT.y
+		var from := camera.ground_to_screen(front, up)
+		var ahead := camera.ground_to_screen(front + cars[0].x * BEAM.x, up * 0.6) - from
+		found.append([from, Vector2(ahead.length(), BEAM.y * camera.cell), ahead.angle(), 0.95, true])
+		fronts.append(Transform3D(Basis.IDENTITY, Vector3(front.x, up, front.y)))
+	for it in hands.held.values() + hands.carried.values():
+		add.call(it.at, 0.4, HAND_LIGHT, 0.8)
+	for at in fingers:
+		found.append([at, Vector2.ONE * FINGER_LIGHT, 0.0, 0.6, false])
+	_set_poses({"headlight": _headlights}, {"headlight": fronts})
+	return found
+
 func _picture_of_flat_parts() -> void:
 	_picture.size = Vector2i(TableCamera.SCREEN)
 	_picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -324,7 +446,7 @@ func use(new_setting: int) -> void:
 	sun.light_energy = Shapes.LIGHT if sun.shadow_enabled else 1.3
 	_tree_blobs.visible = setting >= 3
 	_car_blobs.visible = setting >= 3
-	camera.cull_mask = FLAT | STANDING if setting < 4 else STANDING | PICTURE
+	camera.cull_mask = (FLAT | STANDING if setting < 4 else STANDING | PICTURE) | Night.LAYER
 	_refresh_picture()
 
 func _refresh_picture() -> void:
@@ -408,13 +530,16 @@ func _follow_camera() -> void:
 	_cabinet.fit(camera.cell)
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), camera.position - camera.basis.z * BINS_FROM_EYE)
 	sun.directional_shadow_max_distance = camera.far
-	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_doors, _wakes, _leaves, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	var seen := _ground_seen()
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_doors, _wakes, _leaves, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs, _headlights] + _glows.values():
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
 	_picture_eye.look_at_floor(camera.middle, camera.cell)
 	_refresh_picture()
+
+func _ground_seen() -> AABB:
+	return AABB(Vector3(camera.middle.x - 30, -1, camera.middle.y - 30), Vector3(60, 5, 60))
 
 ## A picture of these cells of the table without any controls, as Show all shows them, or null if there is no screen.
 func picture_of(hands: Hands, cells: Array) -> Image:
@@ -1008,6 +1133,9 @@ func _set_poses(shapes: Dictionary, poses: Dictionary) -> void:
 		many.visible_instance_count = shown.size()
 		# An empty one still costs time.
 		shapes[shape].visible = shown.size() > 0
+		if _glows.has(shapes[shape]):
+			_set_poses({shape: _glows[shapes[shape]]}, {shape: shown})
+			_glows[shapes[shape]].visible = shown.size() > 0 and night.visible
 
 ## From the corner of a piece's first cell to the origin of its mesh.
 static func _origin(shape: String, turn: int) -> Vector2:
