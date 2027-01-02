@@ -12,6 +12,8 @@ const Trains := preload("res://trains.gd")
 const AROUND: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]
 ## A boat sails below at most this many bridges side by side at a time.
 const MOST_BRIDGES := 6
+## As far from the middle between two posts, along the bridge, a boat still touches neither.
+const POST_ROOM := 0.08
 ## By how far it turns, in eighths, how much rather a boat goes there.
 const LIKES := [6.0, 3.0, 1.0, 0.3]
 
@@ -51,9 +53,9 @@ func _check_water() -> void:
 		var here := Vector2i(boat.at.floor())
 		var is_on := func(cell: Vector2i) -> bool: return layout.is_sea(cell) or boat.passes and layout.passage(cell) == _axis(boat)
 		var is_below_shut: bool = _is_low(here) and layout.lifts.get(here, 0.0) < 1
-		if not is_on.call(here) or not is_on.call(boat.cell) or is_below_shut or _has_new_shore(boat):
+		if not is_on.call(here) or not is_on.call(boat.cell) or is_below_shut or _has_new_shore(boat) or _meets_post(boat):
 			_jump_aside(id, boat)
-		elif boat.route and not (boat.route.all(is_on) and layout.is_sea(boat.route.back())):
+		elif boat.route and not (boat.route.all(is_on) and layout.is_sea(boat.route.back()) and _clears_posts(boat.cell, boat.route.back())):
 			if layout.is_sea(boat.cell):
 				_stay(boat)
 			else:
@@ -65,6 +67,21 @@ func _has_new_shore(boat: Layout.Boat) -> bool:
 	var cells := boat.cells()
 	return boat.rests and boat.at != layout.berth(boat.cell) or boat.shore.keys().any(func(cell):
 		return not boat.rests and not layout.water_at(cell) or cell in cells and layout.water_at(cell) and layout.berth(cell) != boat.shore[cell])
+
+## Whether a long bridge has come down with a post in the way of a boat.
+func _meets_post(boat: Layout.Boat) -> bool:
+	if boat.rests:
+		return false
+	if boat.behind != Vector2i.MAX and not _clears_posts(boat.behind, boat.cell) or boat.route and not _clears_posts(boat.cell, boat.route[0]):
+		return true
+	var axis := layout.between_posts(boat.cell)
+	return axis >= 0 and absf(boat.at[1 - axis] - layout.berth(boat.cell)[1 - axis]) > POST_ROOM
+
+## Whether the straight way between two cells leads past the posts of the long bridges above them.
+func _clears_posts(from: Vector2i, to: Vector2i) -> bool:
+	return [from, to].all(func(cell):
+		var axis := layout.between_posts(cell)
+		return axis < 0 or from[1 - axis] == to[1 - axis])
 
 func _see_shore(boat: Layout.Boat) -> void:
 	boat.shore.clear()
@@ -250,13 +267,13 @@ func _ways_from(cell: Vector2i) -> Array:
 		var next := cell + step
 		if eighth % 2:
 			var beside: Array[Vector2i] = [cell + Vector2i(step.x, 0), cell + Vector2i(0, step.y)]
-			if layout.is_sea(next) and beside.all(layout.is_sea):
+			if layout.is_sea(next) and beside.all(layout.is_sea) and _clears_posts(cell, next):
 				found.append({"eighth": eighth, "cells": [next], "bridges": 0, "beside": beside})
 			continue
 		var cells := [next]
 		while cells.size() <= MOST_BRIDGES and layout.passage(cells.back()) == eighth / 2 % 2:
 			cells.append(cells.back() + step)
-		if layout.is_sea(cells.back()):
+		if layout.is_sea(cells.back()) and _clears_posts(cell, cells.back()):
 			found.append({"eighth": eighth, "cells": cells, "bridges": cells.size() - 1, "beside": []})
 	_ways[cell] = found
 	return found

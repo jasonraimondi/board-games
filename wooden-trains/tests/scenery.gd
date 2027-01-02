@@ -137,6 +137,7 @@ func _one_of_each() -> void:
 		var long: float = ON_ROAD[kind] if is_on_road else ON_WATER[kind]
 		var pose: Transform3D = shown[kind][0]
 		check.same([shown[kind].size(), _count(nodes, kind), nodes[kind].visible, _count(main.view._track, kind)], [1, 1, true, 0], "a %s on its %s is drawn once" % [kind, "road" if is_on_road else "water"])
+		check.yes(nodes[kind].multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == Shapes.piece(kind).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], "a %s there looks like a %s" % [kind, kind])
 		check.yes(absf(pose.basis.x.length() * Shapes.piece(kind).get_aabb().size.x - long) < 0.005, "a %s is as long there as beside it" % kind)
 		check.yes(nodes[kind].multimesh.custom_aabb.get_center().is_equal_approx(Vector3(9, 1, 5)), "a %s is still seen after the floor slides" % kind)
 	main.view.camera.look_at_floor(TableCamera.START, TableCamera.CELL)
