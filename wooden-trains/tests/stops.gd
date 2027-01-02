@@ -21,6 +21,8 @@ func _run() -> void:
 	_turned_round_asleep()
 	_shed_is_lifted()
 	_sleeper_is_lifted()
+	_gets_shorter()
+	_gets_shorter_on_its_way()
 	_nobody_gets_off()
 	_below_the_hook()
 	_not_wanted()
@@ -249,6 +251,46 @@ func _sleeper_is_lifted() -> void:
 	hands.move(1, at + Vector2(0, 3))
 	check.same([hands.carried.has(1), hands.layout.guarded, train.stops_for], [true, {}, 0.0], "a train that is lifted out of the shed leaves it open")
 	hands.cancel(1)
+
+## A train that loses its wagons can stand beside the piece at which it stopped, and then somebody can take that away. Meanwhile
+## people get off at a station.
+func _gets_shorter() -> void:
+	for kind in ["crane", "shed", "station"]:
+		var hands := _line_with(kind)
+		for x in [40, 41, 42]:
+			hands.layout.take(hands.layout.owner_of(Vector2i(x, 0)))
+		hands.layout.put("station", Vector2i(40, 0), 0)
+		hands.trains.wants_wagon = func(_id, train, wagon): return train.wagons == 5 and wagon == 5
+		var train := _train(hands, Vector2(15.5, 0.5), 5, 2, 1, kind == "crane")
+		_until(hands, func(): return train.stops_for > 0)
+		train.stops_for = 16
+		var other := _train(hands, Vector2(37.5, 0.5), 1)
+		other.kinds.assign([Trains.Stock.COACH])
+		hands.trains.put_on(other, Vector2i(1, 0), {"kind": "girl", "rides": true})
+		while other.stops_for == 0 and train.stops_for > 0:
+			hands.trains.advance(STEP)
+		for i in 5:
+			hands.trains.take_wagon(train)
+		check.same([train.stops_for, hands.layout.guarded], [0.0, {}], "a train that is no longer at a %s stops there no more" % kind)
+		var id := hands.layout.owner_of(Vector2i(20, 0))
+		hands.trains.free_piece(id)
+		hands.layout.take(id)
+		for i in roundi(3.5 / STEP):
+			hands.trains.advance(STEP)
+			hands.riders.advance(STEP)
+		check.same(_count(hands, "girl"), 1, "while people get off at a station, without the %s" % kind)
+
+## It loses the wagon that a crane wants, when its engine is already past that crane.
+func _gets_shorter_on_its_way() -> void:
+	var hands := _line_with("crane")
+	hands.trains.wants_wagon = func(_id, _train, wagon): return wagon == 5
+	var train := _train(hands, Vector2(15.5, 0.5), 5)
+	_until(hands, func(): return _ends(hands, train).y > 24.5)
+	check.yes(not train.due.is_empty(), "a crane waits for the last wagon")
+	for i in 5:
+		hands.trains.take_wagon(train)
+	hands.layout.take(hands.layout.owner_of(Vector2i(20, 0)))
+	check.same(_stops(hands, train, 8), [], "an engine without that wagon drives on")
 
 ## Someone who got on at a station rides through a shed and past a crane.
 func _nobody_gets_off() -> void:

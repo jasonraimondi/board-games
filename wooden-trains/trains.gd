@@ -292,6 +292,11 @@ func _unhook(train: Train, wagon: int) -> void:
 	if train.engine == Stock.WESTERN and train.ordinary() == train.wagons and has_usual_wagons(train):
 		train.kinds.clear()
 	_leave_behind(train)
+	# Anybody can lift that piece from now on.
+	if not _is_under(train, train.served):
+		end_stop(train)
+	if train.due and not _is_under(train, train.due.id):
+		train.due = {}
 
 ## The last wagon before the caboose becomes one of the next kind. From then on, a new wagon is like that one.
 func change_wagon(train: Train) -> void:
