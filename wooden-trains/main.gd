@@ -297,6 +297,7 @@ func _down(finger: int, at: Vector2) -> void:
 		# The others act when the finger lifts.
 		if button in ["horn", "bell"]:
 			sound.play_signal(button, follow.selected)
+			hands.birds.hear(button, follow.selected)
 		elif button.begins_with("pace "):
 			_pull_lever(button)
 		else:
@@ -894,6 +895,7 @@ func _process(delta: float) -> void:
 	active.motion.advance(minf(delta, 0.05))
 	active.woofs.advance(minf(delta, 0.05))
 	_play_fingers(active, minf(delta, 0.05))
+	active.move_birds(minf(delta, 0.05), _pointers())
 	if not speed:
 		_follow(minf(delta, 0.05))
 		if seek.advance(view.camera, minf(delta, 0.05), not _is_floor_in_use() and not follow.train):

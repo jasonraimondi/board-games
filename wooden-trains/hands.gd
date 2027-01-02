@@ -3,6 +3,7 @@ extends RefCounted
 ## What every finger on the table does, from down to up. Places are cells.
 
 const Ball := preload("res://ball.gd")
+const Birds := preload("res://birds.gd")
 const Boats := preload("res://boats.gd")
 const Cars := preload("res://cars.gd")
 const Chimes := preload("res://chimes.gd")
@@ -54,6 +55,7 @@ var herding := Herding.new(layout, walkers, visits, woofs)
 var feeding := Feeding.new(layout, walkers, visits)
 var ball := Ball.new(layout, trains, walkers, visits, herding)
 var chimes := Chimes.new(layout, trains, rescue)
+var birds := Birds.new(layout, trains, rescue)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table, with the places
 ## of its cars.
@@ -138,6 +140,10 @@ func work_cranes(delta: float) -> void:
 			var found := cranes.below(_hooks[finger].crane, waiting(), touched_places())
 			if found:
 				_hang(finger, found)
+
+## Must be called once in every frame, after all others have moved.
+func move_birds(delta: float, pointers: Array) -> void:
+	birds.advance(delta, pointers, held.values().map(func(it): return it.id))
 
 ## The crane stops its own work, and what hangs on the hook goes to this finger.
 func _take_over(finger: int) -> void:

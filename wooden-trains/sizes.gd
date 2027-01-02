@@ -34,6 +34,7 @@ const SCALES := {
 		"bush": Vector3.ONE * 0.81,
 		# Only lower, so that fences in a row and at a corner meet. All parts of a fence and a gate have this size.
 		"fence": Vector3(1, 0.65, 1),
+		"bird": Vector3.ONE * 0.85,
 	},
 	"smaller": {
 		"car": Vector3.ONE * 0.55,
@@ -68,6 +69,7 @@ const SCALES := {
 		"bush": Vector3.ONE * 0.608,
 		"house": Vector3.ONE * 0.795,
 		"fence": Vector3(1, 0.45, 1),
+		"bird": Vector3.ONE * 0.7,
 	},
 	# The models as they are. A car beside a road is larger than one on it.
 	"big": {},

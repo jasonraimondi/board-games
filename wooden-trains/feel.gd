@@ -474,6 +474,44 @@ const FETCH_TAKES := 0.25
 const FETCH_PRAISED := 2.0
 const FETCH_TIME := 25.0
 const FETCH_BLOCKED := 12.0
+## The birds of a birdhouse. They live within BIRD_ROAMS cells of it, and peck on the floor within BIRD_PECKS_AWAY. That is the part of
+## their places given by BIRD_PECKS. Each place has BIRDS_APART cells around it to itself.
+const BIRDS := 6
+const BIRD_ROAMS := 5.0
+const BIRD_PECKS := 0.4
+const BIRD_PECKS_AWAY := 3.5
+const BIRDS_APART := 0.25
+## A bird flies up from a finger, a moving train or a walking dog that is this near, and on the floor from anybody else who is BIRD_GIVES_WAY
+## away. It hears a horn from BIRD_HEARS cells, goes BIRD_AWAY cells to the other side, and stays within BIRD_CIRCLES while it looks for a place.
+const BIRD_SHY := 1.2
+const BIRD_GIVES_WAY := 0.7
+const BIRD_HEARS := 4.5
+const BIRD_AWAY := 2.0
+const BIRD_CIRCLES := 2.0
+## Above the crane, which is the tallest toy but for the castle, and over that above its flags. Both are below the bins.
+const BIRD_HEIGHT := 2.0
+const BIRD_OVER_CASTLE := 3.7
+## It climbs to that between so many cells from the middle of a castle.
+const BIRD_CLIMBS_FROM := 5.0
+const BIRD_CLIMBS_TO := 2.6
+## In seconds: every flight takes BIRD_SETS_OUT and its way at BIRD_SPEED cells per second. It rises and comes down in BIRD_RISES, and
+## looks for its next place BIRD_LOOKS before it is at one in the air.
+const BIRD_SETS_OUT := 0.9
+const BIRD_SPEED := 5.0
+const BIRD_RISES := 0.45
+const BIRD_LOOKS := 0.35
+const BIRD_TURN := 9.0
+## It sits for this long, and below a control no longer than BIRD_HIDDEN.
+const BIRD_RESTS_LEAST := 6.0
+const BIRD_RESTS_MOST := 30.0
+const BIRD_HIDDEN := 3.0
+## Each looks around in one of so many frames. In a frame so many look for a new place, each at so many on the floor.
+const BIRD_TURNS := 6
+const BIRD_SEARCHES := 2
+const BIRD_TRIES := 6
+## Birds come from and go to a place so far outside the picture, or BIRD_FAR cells away if there is none.
+const BIRD_OUTSIDE := 3.2
+const BIRD_FAR := 12.0
 
 static func reach_join(kind: String) -> float:
 	return REACH_JOIN + REACH_JOIN_MORE.get(kind, 0.0)

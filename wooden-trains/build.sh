@@ -67,6 +67,7 @@ case "$mode" in
         run 'Walking passed' --headless --script res://tests/walking.gd --quit-after 60000
         run 'Shepherd passed' --headless --script res://tests/shepherd.gd
         run 'Ball passed' --headless --script res://tests/ball.gd --quit-after 60000
+        run 'Birds passed' --headless --script res://tests/birds.gd --quit-after 60000
         run 'Herding passed' --headless --script res://tests/herding.gd
         run 'Feeding passed' --headless --script res://tests/feeding.gd
         run 'Visits passed' --headless --script res://tests/visits.gd --quit-after 60000

@@ -3,6 +3,7 @@ extends Node3D
 ## Draws the table from the state of the game. It decides nothing.
 
 const Bins := preload("res://bins.gd")
+const BirdsView := preload("res://birds_view.gd")
 const Cabinet := preload("res://cabinet.gd")
 const Drawers := preload("res://drawers.gd")
 const Eraser := preload("res://eraser.gd")
@@ -190,6 +191,7 @@ var _mills := {}
 ## By id, the poses of the cranes, sheds, washes and musical tracks on the table.
 var _buildings := {}
 var _rails_view: RailsView
+var _birds_view: BirdsView
 ## The poses of all sails, on the table and in a hand, that were drawn last.
 var _sails_shown := []
 ## By shape of a level crossing, the ids of those that are drawn, and the ids of all that were closed when they were drawn last.
@@ -257,6 +259,7 @@ func _ready() -> void:
 	_wakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
 	_rails_view = RailsView.new(func(mesh, material): return _many(mesh, material, 16, STANDING))
+	_birds_view = BirdsView.new(func(mesh): return _many(mesh, _painted, 16, STANDING))
 	_smoky.shader = preload("res://smoke.gdshader")
 	_smoke = _many(QuadMesh.new(), _smoky, Motion.PUFFS, STANDING)
 	_smoke.multimesh.mesh.size = Vector2(2, 2)
@@ -534,7 +537,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), camera.position - camera.basis.z * BINS_FROM_EYE)
 	sun.directional_shadow_max_distance = camera.far
 	var seen := _ground_seen()
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_doors, _wakes, _leaves, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs, _headlights] + _glows.values():
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + _birds_view.shapes.values() + [_doors, _wakes, _leaves, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs, _headlights] + _glows.values():
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -628,6 +631,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
 	_set_poses(_rails_view.shapes, moving)
+	_set_poses(_birds_view.shapes, _birds_view.poses(hands))
 	_set_poses({"door": _doors}, {"door": _doors_shown})
 	_show_loads(_loads, on_wagons[WHOLE])
 	_show_loads(_riders, on_wagons[HEAD])
