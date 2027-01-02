@@ -2,7 +2,7 @@ extends RefCounted
 
 ## How much smaller than its model each toy is, by scale. In the true scale of the train, whose cars are 8 m long, a duck would be no
 ## larger than a grain of rice, so the small toys are larger than that. The first two scales keep the order of nature: a cow is shorter
-## than a car, and a car shorter than a wagon. The names are those in Board's menu and in the settings file.
+## than a car, and a car shorter than a wagon. The names are those on the page of the settings and in their file.
 ## Only what is seen and touched has these sizes. The cells of a toy, the room in which it walks and the traffic are the same in every
 ## scale, as the largest toys need them, so any table fits any scale.
 const SCALES := {

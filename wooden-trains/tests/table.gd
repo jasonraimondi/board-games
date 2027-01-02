@@ -142,9 +142,7 @@ func _menu_waits_for_the_services() -> void:
 	check.same([main._button_at(EXIT), main.EXIT in main._covers()], ["", false], "it goes away once the menu is ready")
 	check.same(board.contexts, [{"gameName": "Wooden Trains", "offerSaveOption": false, "customButtons": [
 		{"id": "tables", "title": "Saved tables", "icon": "square"}, {"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
-		{"id": "crashes", "title": "Turn crashes on", "icon": "square"},
-		{"id": "sound", "title": "Turn sound off", "icon": "square"},
-		{"id": "sizes", "title": "Toys: in scale", "icon": "square"},
+		{"id": "settings", "title": "Settings", "icon": "square"},
 		{"id": "speed", "title": "Speed test", "icon": "square"}]}], "Board's settings button has a menu, once")
 
 func _the_camera() -> void:

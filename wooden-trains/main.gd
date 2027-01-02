@@ -13,6 +13,7 @@ const Night := preload("res://night.gd")
 const Paint := preload("res://paint.gd")
 const Saved := preload("res://saved.gd")
 const Seek := preload("res://seek.gd")
+const SettingsPage := preload("res://settings_page.gd")
 const Shapes := preload("res://shapes.gd")
 const Sizes := preload("res://sizes.gd")
 const Sound := preload("res://sound.gd")
@@ -38,6 +39,7 @@ const MENU := {
 	"custom_buttons": [
 		{"id": "tables", "title": "Saved tables", "icon": "square"},
 		{"id": "clear", "title": "Clear the table", "icon": "circulararrow"},
+		{"id": "settings", "title": "Settings", "icon": "square"},
 		{"id": "speed", "title": "Speed test", "icon": "square"},
 	],
 }
@@ -51,6 +53,8 @@ var bins := Bins.new()
 var shown_bins := []
 var view: View
 var speed: Speed
+## The page of the settings while it is open.
+var page: SettingsPage
 ## The page of the saved tables while it is open. All stands still below it.
 var tables: Tables
 var follow := Follow.new()
@@ -113,7 +117,8 @@ func _ready() -> void:
 	view.camera.show_all(_cells())
 	var settings := ConfigFile.new()
 	settings.load(Sound.path)
-	_let_crash(settings.get_value("trains", "crash", false))
+	_let_crash(Sound.switch_in(settings, "trains", "crash", false))
+	has_night = Sound.switch_in(settings, "table", "night", true)
 	Sizes.show(settings.get_value("toys", "size", Sizes.USUAL))
 
 func _start_board() -> void:
@@ -134,12 +139,7 @@ func _offer_menu() -> void:
 	# The SDK drops a context that is set before Board's services are bound, soon after initialize().
 	if not Board.session.are_services_ready():
 		return
-	var menu := MENU.duplicate(true)
-	# The speed test stays last. In play nobody would miss it if Board had no room for six.
-	menu.custom_buttons.insert(2, {"id": "sizes", "title": "Toys: " + Sizes.shown, "icon": "square"})
-	menu.custom_buttons.insert(2, sound.menu_button())
-	menu.custom_buttons.insert(2, {"id": "crashes", "title": "Turn crashes off" if hands.trains.crashes else "Turn crashes on", "icon": "square"})
-	Board.pause.set_context(menu)
+	Board.pause.set_context(MENU)
 	menu_offered = true
 	needs_exit = false
 	queue_redraw()
@@ -228,6 +228,8 @@ func _drop_fingers() -> void:
 	bins.drop()
 	if tables:
 		tables.drop()
+	if page:
+		page.drop()
 	places.clear()
 	landed.clear()
 	resting.clear()
@@ -255,6 +257,8 @@ func _input(event: InputEvent) -> void:
 			_let_go(event.index)
 			if tables:
 				tables.let_go(event.index)
+			if page:
+				page.let_go(event.index)
 		elif event.pressed:
 			# Board says only when its menu closes, and not even that if someone taps beside it. So the sound rests from a touch on the
 			# settings button until the next touch elsewhere.
@@ -270,6 +274,9 @@ func _input(event: InputEvent) -> void:
 func _down(finger: int, at: Vector2) -> void:
 	if tables:
 		tables.down(finger, at)
+		return
+	if page:
+		page.down(finger, at)
 		return
 	_let_go(finger)
 	var button := _button_at(at)
@@ -391,6 +398,8 @@ func _same_hand(finger: int, at: Vector2) -> int:
 func _move(finger: int, at: Vector2) -> void:
 	if tables:
 		tables.move(finger, at)
+		return
+	if page:
 		return
 	if pressed.get(finger, "").begins_with("pace "):
 		var button := _button_at(at)
@@ -559,6 +568,11 @@ func _up(finger: int, at: Vector2) -> void:
 			# The second tap of a child must not land on what is there now.
 			calm_until = now.call() + Feel.AFTER_MENU
 		return
+	if page:
+		_press(page.up(finger, at))
+		if not page:
+			calm_until = now.call() + Feel.AFTER_MENU
+		return
 	if places.has(finger) and pressed.has(finger):
 		var switch: String = pressed[finger]
 		pressed.erase(finger)
@@ -628,6 +642,7 @@ func _press(button: String) -> void:
 			_quit()
 		"clear":
 			_leave_speed()
+			_leave_settings()
 			if not _keep_before_clear():
 				_open_tables()
 				tables.say(Saved.NO_ROOM)
@@ -646,7 +661,11 @@ func _press(button: String) -> void:
 				hands.take_back()
 		"sound":
 			sound.toggle()
-			menu_offered = false
+		"night":
+			has_night = not has_night
+			# So one sees at once what it does.
+			day_time = Night.DAY if has_night else 0.0
+			_keep_setting("table", "night", has_night)
 		"crashes":
 			_let_crash(not hands.trains.crashes)
 			_keep_setting("trains", "crash", hands.trains.crashes)
@@ -661,6 +680,7 @@ func _press(button: String) -> void:
 		"speed":
 			if not speed:
 				_leave_tables()
+				_leave_settings()
 				_drop_fingers()
 				_stop_following()
 				speed = Speed.new(view)
@@ -669,9 +689,15 @@ func _press(button: String) -> void:
 			_leave_speed()
 		"tables":
 			_leave_speed()
+			_leave_settings()
 			_open_tables()
+		"settings":
+			_leave_speed()
+			_leave_tables()
+			_open_settings()
 		"close":
 			_leave_tables()
+			_leave_settings()
 		"keep":
 			_keep_in_new_place()
 		"bring back":
@@ -706,15 +732,15 @@ func _press(button: String) -> void:
 					hands.layout.let_alternate(id, not hands.layout.pieces[id].get("alternates", false))
 			elif button.begins_with("follow "):
 				_press_follow(int(button.trim_prefix("follow ")))
+	if page:
+		page.show_states(_settings())
 	queue_redraw()
 
-## Board's menu shows it from now on.
 func _keep_setting(section: String, key: String, value: Variant) -> void:
 	var settings := ConfigFile.new()
 	settings.load(Sound.path)
 	settings.set_value(section, key, value)
 	settings.save(Sound.path)
-	menu_offered = false
 
 func _change_table(table: Hands) -> void:
 	_drop_fingers()
@@ -741,6 +767,26 @@ func _leave_tables() -> void:
 	if tables:
 		tables.free()
 		tables = null
+		get_viewport().disable_3d = false
+
+func _settings() -> Dictionary:
+	return {"night": has_night, "crashes": hands.trains.crashes, "sound": sound.is_on, "sizes": Sizes.shown}
+
+func _open_settings() -> void:
+	if page:
+		return
+	_drop_fingers()
+	_stop_following()
+	page = SettingsPage.new()
+	page.show_states(_settings())
+	add_child(page)
+	# Nothing of it is seen.
+	get_viewport().disable_3d = true
+
+func _leave_settings() -> void:
+	if page:
+		page.free()
+		page = null
 		get_viewport().disable_3d = false
 
 ## A table with a place is there first, and then the floor is empty. Returns false if that cannot be written.
@@ -788,7 +834,7 @@ func _leave_speed() -> void:
 func _process(delta: float) -> void:
 	_offer_menu()
 	_keep_table()
-	if tables:
+	if tables or page:
 		sound.follow(hands, delta, false, null)
 		return
 	if speed:

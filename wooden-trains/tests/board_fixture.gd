@@ -39,6 +39,14 @@ func subscribe_touch() -> void:
 func terminate_application() -> void:
 	quits += 1
 
+## Opens the page of the settings, taps this card, and closes the page.
+static func tap_setting(main: Node, card: String) -> void:
+	main._press("settings")
+	var at: Vector2 = main.page.card(card).get_center()
+	main._down(99, at)
+	main._up(99, at)
+	main._press("close")
+
 ## Opens the drawer with this toy, so that it stays open, and returns the middle of the toy's place.
 static func slot(drawers: RefCounted, toy: String, side := 0) -> Vector2:
 	var number: int = range(drawers.DRAWERS.size()).filter(func(i): return toy in drawers.DRAWERS[i].toys)[0]

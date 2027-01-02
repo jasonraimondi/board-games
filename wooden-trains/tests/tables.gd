@@ -510,9 +510,9 @@ func _settings() -> void:
 	for place in [1, 2]:
 		_store(_row(place, place), _in_place(place))
 	_open()
-	_menu_button("crashes")
+	Fixture.tap_setting(main, "crashes")
 	while Sizes.shown != "big":
-		_menu_button("sizes")
+		Fixture.tap_setting(main, "sizes")
 	_page_open()
 	_tap(MIDDLES[1])
 	check.same([main.hands.place, main.hands.trains.crashes, Sizes.shown], [2, true, "big"], "another table changes neither crashes nor the size of the toys")
@@ -526,10 +526,10 @@ func _menu() -> void:
 	_page_open()
 	check.same(main.get_children().filter(func(child): return child is Tables).size(), 1, "the page opens once")
 	check.same(root.disable_3d, true, "and nothing is drawn below it")
-	var sound: bool = main.sound.is_on
-	_menu_button("crashes")
-	_menu_button("sound")
-	check.same([main.hands.trains.crashes, main.sound.is_on, main.tables != null], [true, not sound, true], "the other entries work while it is open")
+	_menu_button("settings")
+	check.same([main.tables, main.page != null, root.disable_3d], [null, true, true], "the page of the settings closes it")
+	_page_open()
+	check.same([main.tables != null, main.page, root.disable_3d], [true, null, true], "and it closes the page of the settings")
 	_menu_button("speed")
 	check.same([main.tables, main.speed != null, root.disable_3d], [null, true, false], "the speed test closes it")
 	_page_open()

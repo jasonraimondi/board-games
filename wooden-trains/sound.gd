@@ -53,7 +53,7 @@ var _trains := {}
 func _ready() -> void:
 	var settings := ConfigFile.new()
 	settings.load(path)
-	is_on = settings.get_value("sound", "on", true)
+	is_on = switch_in(settings, "sound", "on", true)
 	for sound in SOUNDS:
 		players[sound] = _player(SOUNDS[sound])
 	for color in Trains.MOST:
@@ -76,8 +76,10 @@ static func _player(stream: AudioStream) -> AudioStreamPlayer2D:
 	player.panning_strength = 4 * Feel.SIDE
 	return player
 
-func menu_button() -> Dictionary:
-	return {"id": "sound", "title": "Turn sound off" if is_on else "Turn sound on", "icon": "square"}
+## What a file of settings has for a switch, or the usual if that is neither on nor off.
+static func switch_in(settings: ConfigFile, section: String, key: String, usual: bool) -> bool:
+	var value: Variant = settings.get_value(section, key, usual)
+	return value if value is bool else usual
 
 func toggle() -> void:
 	is_on = not is_on

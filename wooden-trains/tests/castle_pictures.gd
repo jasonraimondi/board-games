@@ -1,9 +1,10 @@
 extends SceneTree
 
-## Saves pictures of the castle and of the night to the folder that is given.
+## Saves pictures of the castle, of the night and of the page of the settings to the folder that is given.
 
 const Kinds := preload("res://kinds.gd")
 const Saved := preload("res://saved.gd")
+const Sound := preload("res://sound.gd")
 const Stock := preload("res://stock.gd")
 const TableCamera := preload("res://table_camera.gd")
 const Trains := preload("res://trains.gd")
@@ -22,6 +23,8 @@ func _run() -> void:
 	root.size = Vector2i(1920, 1080)
 	await process_frame
 	Saved.path = "user://pictures-test.json"
+	Sound.path = "user://pictures-test.cfg"
+	DirAccess.remove_absolute(Sound.path)
 	DirAccess.remove_absolute(Saved.path)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -59,6 +62,7 @@ func _run() -> void:
 	await _farm()
 	main.hands.clear()
 	await _rescue()
+	await _settings_page()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
 	print("Castle pictures saved")
@@ -73,6 +77,9 @@ func _picture(name: String, middle: Vector2, cell: float, bins := []) -> void:
 	while dark and main.view.find_glass():
 		pass
 	main.view.show_night(dark, main.hands)
+	await _shot(name)
+
+func _shot(name: String) -> void:
 	main.queue_redraw()
 	for i in 5:
 		await process_frame
@@ -161,3 +168,13 @@ func _rescue() -> void:
 	for level in [0.0, 1.0]:
 		dark = level
 		await _picture("rescue-by-%s" % ("night" if level else "day"), Vector2(7, 4.5), 130)
+
+func _settings_page() -> void:
+	main._press("settings")
+	await _shot("settings")
+	for card in ["night", "crashes", "sound", "sizes"]:
+		main._press(card)
+	await _shot("settings-changed")
+	for card in ["night", "crashes", "sound", "sizes", "sizes"]:
+		main._press(card)
+	main._press("close")
