@@ -454,6 +454,11 @@ const CHIME_TIME := 0.9
 const BALL_THROW := 2.0
 const BALL_FASTEST := 6.5
 const BALL_LAG := 0.04
+## A finger that moves by no more than BALL_STILL cells stands still, and after BALL_RESTS seconds of that it throws nothing. Until then it
+## throws if it came at BALL_THROW_LATE. With less, a hand that slows down to put the ball down would throw it.
+const BALL_STILL := 0.005
+const BALL_RESTS := 0.09
+const BALL_THROW_LATE := 3.0
 ## The ball loses BALL_SLOWS of its speed in a second, and keeps BALL_KEEPS of it when it bounces. An animal pushes it aside at BALL_PUSHED.
 const BALL_SLOWS := 2.2
 const BALL_KEEPS := 0.7

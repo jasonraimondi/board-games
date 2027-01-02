@@ -74,6 +74,8 @@ var _taps := {}
 var _touched := {}
 ## By finger, where it went down on that piece.
 var _touched_at := {}
+## And for how many seconds it has been on the table since.
+var _touched_for := {}
 ## By finger on the hook of a crane: the `crane`, where the finger went down in `from`, and whether it leads the hook by now.
 var _hooks := {}
 ## By finger that went down without a tool, whether it has rested on a musical track in a line, and the tools of the others.
@@ -94,6 +96,7 @@ func down(finger: int, at: Vector2, raised := at, draws := true, tool := "track"
 	else:
 		_touched[finger] = layout.piece_at(at)
 		_touched_at[finger] = at
+		_touched_for[finger] = 0.0
 		if draws:
 			_tools[finger] = tool
 			_begin(finger, at)
@@ -177,11 +180,21 @@ func is_idle(finger: int) -> bool:
 func plays_at(at: Vector2, raised: Vector2) -> bool:
 	return chimes.has_point(at) and not trains.train_at(raised) and not cranes.hook_at(at)
 
-## Must be called once in every frame, before the ball rolls. A finger that stops for a moment before it lets go throws nothing.
+## Must be called once in every frame, before the ball rolls. A finger that stops before it lets go throws nothing, but many stand still for a
+## few frames when they lift, so that does not count yet.
 func measure(delta: float) -> void:
+	for finger in _touched_for:
+		_touched_for[finger] += delta
 	for it in held.values():
-		it.speed = it.speed.lerp((it.at - it.was) / maxf(delta, 0.001), 1 - exp(-delta / Feel.BALL_LAG))
+		it.since += delta
+		if it.at.distance_to(it.was) > Feel.BALL_STILL:
+			it.speed = it.speed.lerp((it.at - it.was) / maxf(it.since, 0.001), 1 - exp(-it.since / Feel.BALL_LAG))
+		elif it.since > Feel.BALL_RESTS:
+			it.speed = Vector2.ZERO
+		else:
+			continue
 		it.was = it.at
+		it.since = 0.0
 
 ## Whether the finger went down on bare floor or water and does not draw.
 func is_on_floor(finger: int) -> bool:
@@ -202,7 +215,10 @@ func _pick_up(finger: int, id: int, at: Vector2) -> void:
 		aside = to_middle - grip
 	elif piece.kind == "castle":
 		grip = Vector2(piece.cell) + Kinds.middle(piece.kind, piece.turn) - at
-	held[finger] = {"at": at, "from": at, "id": id, "piece": piece, "grip": grip, "aside": aside, "known": {}, "was": at, "speed": Vector2.ZERO}
+	held[finger] = {"at": at, "from": at, "id": id, "piece": piece, "grip": grip, "aside": aside, "known": {}, "was": at, "since": 0.0, "speed": Vector2.ZERO}
+
+static func _throws(it: Dictionary) -> bool:
+	return it.speed.length() > (Feel.BALL_THROW if it.since == 0 else Feel.BALL_THROW_LATE)
 
 ## Whether there is only one of this kind, and she is on the table, on a train or in a hand.
 func is_out(kind: String) -> bool:
@@ -220,7 +236,7 @@ func bring(finger: int, kind: String, at: Vector2) -> bool:
 	var piece := {"kind": kind, "cell": Vector2i.ZERO, "turn": 0}
 	if Kinds.ways(kind) > 1:
 		piece.way = 0
-	held[finger] = {"at": at, "from": Vector2.INF, "id": 0, "piece": piece, "grip": Vector2.ZERO, "aside": Vector2.ZERO, "known": {}, "was": at, "speed": Vector2.ZERO}
+	held[finger] = {"at": at, "from": Vector2.INF, "id": 0, "piece": piece, "grip": Vector2.ZERO, "aside": Vector2.ZERO, "known": {}, "was": at, "since": 0.0, "speed": Vector2.ZERO}
 	return true
 
 ## Where the piece that this finger holds would land, and the pieces that the game would add, as Laying.drop gives it. In `wagon` is
@@ -357,6 +373,8 @@ func move(finger: int, at: Vector2) -> void:
 			_touched.erase(finger)
 			_pick_up(finger, id, _touched_at[finger])
 			held[finger].at = at
+			held[finger].was = at
+			held[finger].speed = (at - _touched_at[finger]) / maxf(_touched_for[finger], 0.001)
 
 ## Takes the train off the track. From here on it is like one from a drawer. A thing on a flat wagon comes off alone.
 func _lift(finger: int, at: Vector2) -> void:
@@ -394,7 +412,7 @@ func up(finger: int, at: Vector2) -> void:
 		elif carried[finger].has("train"):
 			for i in carried[finger].stood.size():
 				carried[finger].stood[i].origin = at
-	elif held.has(finger) and held[finger].piece.kind == "ball" and held[finger].speed.length() > Feel.BALL_THROW and not _hooks.has(finger):
+	elif held.has(finger) and held[finger].piece.kind == "ball" and _throws(held[finger]) and not _hooks.has(finger):
 		var it: Dictionary = held[finger]
 		_forget_held(finger)
 		ball.throw(layout.lay(it.piece.merged({"cell": Vector2i(at.floor())}, true)), at, it.speed)
@@ -493,6 +511,7 @@ func cancel(finger: int) -> void:
 	carried.erase(finger)
 	_taps.erase(finger)
 	_touched.erase(finger)
+	_touched_for.erase(finger)
 	_movers.erase(finger)
 	_tools.erase(finger)
 	if _hooks.has(finger):
@@ -505,6 +524,7 @@ func drop() -> void:
 	strokes.clear()
 	_taps.clear()
 	_touched.clear()
+	_touched_for.clear()
 	_movers.clear()
 	_tools.clear()
 
