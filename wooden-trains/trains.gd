@@ -38,11 +38,13 @@ class Train:
 	## It waits for a turntable or a drawbridge.
 	var is_at_gate := false
 	var speed := 0.0
-	## The seconds that are left at the platform, or 0 if it does not stand at a station.
+	## The seconds that are left at a station, in a shed or below a crane, or 0 if it does not stand there.
 	var stops_for := 0.0
-	## The station below its front at which it has stopped already, or 0.
+	## The station, shed or crane at which it has stopped already, or 0.
 	var served := 0
-	## It stands, or brakes, behind a train that stands at a station, or behind another one in this line.
+	## On the way to its place below a crane: {id, left}, the piece and how far it still goes.
+	var due := {}
+	## It stands, or brakes, behind a train that makes a stop, or behind another one in this line.
 	var is_in_line := false
 	var waits := 0.0
 	## While it waits: the train in its way, if any, and whether it waits for that one at a switch that alternates.
@@ -61,7 +63,8 @@ class Train:
 	var kinds: Array[int] = []
 	## By place, as Vector2i(wagon, seat) with seat 0 where there is only one, what rides there: its `kind`, whether it `rides` because it got on by itself, and for the picture the seconds
 	## until its hop ends in `jumps` and where that began in `from`. On an open wagon `walks` has the seconds that are left from the door to the
-	## seat, and for someone who gets off `leaves` has the place on the floor to which that one goes.
+	## seat, and for someone who gets off `leaves` has the place on the floor to which that one goes. What hangs on the hook of a crane
+	## has that place in `hangs`, with the height.
 	var loads := {}
 	## The doors of its open wagons that are not shut, by wagon and side, as Vector2i(wagon, 1 or -1) with 1 on its right: how far each is
 	## `open`, from 0 to 1, and for how many seconds more it `stays` so.
@@ -123,6 +126,8 @@ var crashes := false
 ## Changes with every crash.
 var crashes_version := 0
 var _times_given := 0
+## Whether a crane wants this wagon of a train below its hook.
+var wants_wagon := func(_crane: int, _train: Train, _wagon: int) -> bool: return false
 ## Gives the part of the floor that is seen, empty if all of it is, and the places on it that something on the screen covers.
 var seen_floor := func() -> Array: return [Rect2(), []]
 
@@ -135,6 +140,7 @@ func clear() -> void:
 	all.clear()
 	loose.clear()
 	layout.busy.clear()
+	layout.guarded.clear()
 
 ## Where a train that is dropped here would stand, or null. It has the engine, the wagons and the pace of the other one.
 func landing(at: Vector2, like := Train.new()) -> Train:
@@ -195,11 +201,12 @@ func remove(train: Train) -> void:
 	train.way = train.heads()
 	train.turns = false
 	train.ahead.clear()
-	train.stops_for = 0
+	end_stop(train)
 	train.served = 0
+	train.due = {}
 	train.doors.clear()
 	for load in train.loads.values():
-		for what in ["jumps", "from", "walks", "leaves"]:
+		for what in ["jumps", "from", "walks", "leaves", "hangs"]:
 			load.erase(what)
 	_forget_wait(train)
 	# One that waited for this train goes on, and does not keep it in memory.
@@ -210,6 +217,22 @@ func remove(train: Train) -> void:
 	_let_go(train)
 	if crashes:
 		_claim_anew()
+
+func end_stop(train: Train) -> void:
+	train.stops_for = 0
+	# Another one can sleep in the shed in which this one is parked.
+	if not sleeper_in(train.served):
+		layout.guarded.erase(train.served)
+
+func is_asleep(train: Train) -> bool:
+	return train.stops_for > 0 and layout.pieces[train.served].kind == "shed"
+
+## The one that sleeps in this shed, or null.
+func sleeper_in(id: int) -> Train:
+	for train in all:
+		if train.served == id and is_asleep(train):
+			return train
+	return null
 
 ## The train goes back the way it came, with the wagons ahead or with the engine ahead again. No car turns around.
 func reverse(train: Train) -> void:
@@ -269,6 +292,11 @@ func _unhook(train: Train, wagon: int) -> void:
 	if train.engine == Stock.WESTERN and train.ordinary() == train.wagons and has_usual_wagons(train):
 		train.kinds.clear()
 	_leave_behind(train)
+	# Anybody can lift that piece from now on.
+	if not _is_under(train, train.served):
+		end_stop(train)
+	if train.due and not _is_under(train, train.due.id):
+		train.due = {}
 
 ## The last wagon before the caboose becomes one of the next kind. From then on, a new wagon is like that one.
 func change_wagon(train: Train) -> void:
@@ -305,6 +333,12 @@ func _turn_if_still(train: Train) -> void:
 		train.turns = false
 		train.waits = 0
 		_forget_wait(train)
+		if is_asleep(train):
+			_guard(train)
+
+## Another train may come into its shed only from behind, where the line stops it.
+func _guard(train: Train) -> void:
+	layout.guarded[train.served] = signi(_way_on(train, train.served).y)
 
 func _forget_wait(train: Train) -> void:
 	train.held_by = null
@@ -667,15 +701,16 @@ func _drive(train: Train, delta: float) -> void:
 	if train.served != head and train.stops_for == 0:
 		train.served = 0
 	if not train.goes:
-		train.stops_for = 0
+		end_stop(train)
 		train.is_in_line = false
 		# One that is parked at a platform leaves at once when someone starts it.
-		if train.speed == 0 and _is_station(head):
+		if train.speed == 0 and _has_platform(head):
 			train.served = head
 	if train.stops_for > 0:
 		train.stops_for = maxf(0, train.stops_for - delta)
 		if train.stops_for > 0:
 			return
+		end_stop(train)
 	# One that was stopped does not turn round by itself.
 	if train.waits > 0 and (not train.goes or train.is_at_gate and not layout.is_closed(layout.next(_joint_ahead(train)))):
 		train.waits = 0
@@ -692,9 +727,12 @@ func _drive(train: Train, delta: float) -> void:
 				train.gave_way = _times_given
 			_forget_wait(train)
 		return
+	_come_to_crane(train, head)
 	var to_middle := _to_middle_of_table(train)
 	var drives := (train.goes or to_middle < INF) and not train.turns
 	var goal: float = Feel.SPEEDS[train.pace] if drives else 0.0
+	if _is_washed(train):
+		goal = minf(goal, Feel.WASH_SPEED)
 	train.speed = move_toward(train.speed, goal, delta * (Feel.SPEED_UP if goal > train.speed else Feel.BRAKE))
 	_turn_if_still(train)
 	if train.speed == 0:
@@ -712,10 +750,12 @@ func _drive(train: Train, delta: float) -> void:
 	# The front can come onto a switch in this step, before the train claims it.
 	if not crashes and to_platform == INF and way.pieces and not _is_under(train, way.pieces[0].x):
 		layout.set_way(way.pieces[0])
-	var room := minf(_room(train, way) if to_platform == INF else to_platform, minf(to_middle, to_line))
+	var room := minf(_room(train, way) if to_platform == INF else to_platform, minf(train.due.get("left", INF), minf(to_middle, to_line)))
 	train.speed = minf(train.speed, sqrt(2 * Feel.BRAKE * room) + Feel.CREEP)
 	var step := minf(room, train.speed * delta)
 	train.gone += step * train.way
+	if train.due:
+		train.due.left -= step
 	if train.way > 0:
 		_forward(train, step)
 	else:
@@ -730,8 +770,16 @@ func _drive(train: Train, delta: float) -> void:
 		train.speed = 0
 		if to_platform - step < 0.0001:
 			_forget_wait(train)
-			train.stops_for = Feel.STATION_STOP
+			train.stops_for = _stop_time(head)
 			train.served = head
+			if is_asleep(train):
+				_guard(train)
+		elif train.due:
+			# Also where the way ends before the wagon is there.
+			_forget_wait(train)
+			train.stops_for = Feel.STATION_STOP
+			train.served = train.due.id
+			train.due = {}
 		elif to_middle == INF and not _is_left_free(way.end.x):
 			train.held_by = way.by if way.by or not way.end.x else _taker(way.end.x, train)
 			train.is_at_switch = not crashes and train.held_by != null and _is_at_switch(train, way.end.x)
@@ -740,14 +788,53 @@ func _drive(train: Train, delta: float) -> void:
 				train.waits = Feel.WAIT_AT_GATE if train.is_at_gate else Feel.WAIT_FOR_TRAIN if way.end.x or way.by else Feel.TURN_BACK_AFTER
 		_turn_if_still(train)
 
-func _is_station(id: int) -> bool:
-	return layout.pieces[id].kind == "station"
+func _has_platform(id: int) -> bool:
+	return layout.pieces[id].kind in ["station", "shed"]
+
+func _stop_time(id: int) -> float:
+	return Feel.SHED_SLEEP if layout.pieces[id].kind == "shed" else Feel.STATION_STOP
+
+func _is_washed(train: Train) -> bool:
+	return train.track.any(func(entry): return layout.pieces[entry.x].kind == "wash")
+
+## How far a train still goes until its end has left the last wash below it.
+func _slow_for(train: Train) -> float:
+	var under := train.track.duplicate()
+	if train.way < 0:
+		under.reverse()
+	var found := 0.0
+	var ahead := _to_joint(train)
+	for entry in under:
+		if layout.pieces[entry.x].kind == "wash":
+			found = maxf(found, ahead + train.length())
+		ahead -= _length(entry)
+	return found
+
+## The seconds that a train gains because it comes into a wash faster than it may drive there, and brakes only then.
+static func _gain_by_braking(speed: float) -> float:
+	return pow(maxf(0, speed - Feel.WASH_SPEED), 2) / (2 * Feel.BRAKE * Feel.WASH_SPEED)
+
+## Once for each crane that its front comes to, it chooses the first of its wagons that is wanted below the hook.
+func _come_to_crane(train: Train, head: int) -> void:
+	if not train.goes or train.turns:
+		train.due = {}
+		return
+	if train.due or train.served == head or layout.pieces[head].kind != "crane":
+		return
+	train.served = head
+	var to_hook := _to_joint(train) - layout.length(head) / 2
+	for i in train.wagons:
+		var wagon := i + 1 if train.way > 0 else train.wagons - i
+		var left: float = to_hook + (CARS[wagon] if train.way > 0 else train.length() - CARS[wagon])
+		if left >= 0 and wants_wagon.call(head, train, wagon):
+			train.due = {"id": head, "left": left}
+			return
 
 ## How far a train still goes until it stops at the platform below its front, or INF if it does not stop there. A short train stands in
 ## the middle.
 func _to_platform(train: Train) -> float:
 	var id := _head(train).x
-	if not train.goes or train.turns or train.served == id or not _is_station(id):
+	if not train.goes or train.turns or train.served == id or not _has_platform(id):
 		return INF
 	return maxf(0, _to_joint(train) - maxf(Feel.PLATFORM_END, (layout.length(id) - train.length()) / 2))
 
@@ -772,11 +859,11 @@ func _comes_toward(other: Train, train: Train) -> bool:
 	var over := _way_on(other, entry.x)
 	return over != Vector2i.ZERO and layout.far_joint(over) == layout.far_joint(_back(entry))
 
-## With crashes on, the train ahead on the same way that is at a station or in a line there, and how far this one may go behind it.
+## With crashes on, the train ahead on the same way that is at a station, in a shed, below a crane, in a wash or in a line there, and how far this one may go behind it.
 ## Nothing else makes one wait then.
 func _line_ahead(train: Train) -> Dictionary:
 	var found := {"room": INF, "by": null}
-	var others := all.filter(func(other): return other != train and (other.is_in_line or other.track.any(func(entry): return _is_station(entry.x))))
+	var others := all.filter(func(other): return other != train and (other.is_in_line or other.track.any(func(entry): return layout.pieces[entry.x].kind in Kinds.HOLDS_UP)))
 	if others.is_empty():
 		return found
 	var entry := _head(train) if train.way > 0 else _back(_head(train))
@@ -796,7 +883,9 @@ func _line_ahead(train: Train) -> Dictionary:
 		for other in others:
 			if not other.track.any(func(on): return on.x == entry.x) or layout.far_joint(_way_on(other, entry.x)) != joint:
 				continue
-			var apart := room + (_length(entry) - _from_tail(other) if _way_of_tail(other) == entry else 0.0)
+			# A shed is for one train, also where a short one leaves room in it.
+			var has_room: bool = _way_of_tail(other) == entry and layout.pieces[entry.x].kind != "shed"
+			var apart := room + (_length(entry) - _from_tail(other) if has_room else 0.0)
 			if apart < found.room:
 				found = {"room": apart, "by": other}
 		room += _length(entry)
@@ -876,19 +965,32 @@ func arrivals() -> Dictionary:
 		if train.is_in_line and _time_in_line(train) < INF:
 			stands = _time_in_line(train)
 		if stands == 0 and _to_platform(train) < INF:
-			stands = Feel.STATION_STOP
+			stands = _stop_time(_head(train).x)
 		var speed := maxf(train.speed, Feel.SPEEDS[train.pace])
 		var room := _to_joint(train)
-		while room / speed + stands < Feel.TRAIN_IN_SIGHT:
+		var slow := _slow_for(train)
+		var time := stands + _time_for(room, slow, speed) - (_gain_by_braking(train.speed) if slow > 0 else 0.0)
+		slow = maxf(0, slow - room)
+		while time < Feel.TRAIN_IN_SIGHT:
 			var entry := layout.next(joint)
 			if not entry.x:
 				break
-			found[entry.x] = minf(found.get(entry.x, INF), room / speed + stands)
-			if _is_station(entry.x):
-				stands += Feel.STATION_STOP
-			room += _length(entry)
+			found[entry.x] = minf(found.get(entry.x, INF), maxf(0, time))
+			# It stops at a crane only for work, so nobody can count on that.
+			if _has_platform(entry.x):
+				time += _stop_time(entry.x)
+			room = _length(entry)
+			if layout.pieces[entry.x].kind == "wash":
+				if slow == 0:
+					time -= _gain_by_braking(speed)
+				slow = room + train.length()
+			time += _time_for(room, slow, speed)
+			slow = maxf(0, slow - room)
 			joint = layout.far_joint(entry)
 	return found
+
+static func _time_for(room: float, slow: float, speed: float) -> float:
+	return minf(room, slow) / Feel.WASH_SPEED + maxf(0, room - slow) / speed
 
 ## The free way ahead, as far as the train needs it to brake: the pieces on it, the length of it, or INF if it goes on beyond that, the
 ## piece that ends it, if any, the joint before that one, and the train for which it waits before a switch that is free.

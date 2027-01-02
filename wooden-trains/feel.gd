@@ -32,7 +32,7 @@ const REACH_CLOSE := 4.0
 ## An open end this near to the finger is joined whichever way the line runs, and also by a held piece.
 const REACH_JOIN := 2.0
 ## The middle of these is so much further from their ends than that of a straight.
-const REACH_JOIN_MORE := {"bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "drawbridge": 1.0, "turntable": 1.0, "wide_curve": 1.0}
+const REACH_JOIN_MORE := {"bridge": 2.0, "long_bridge": 3.0, "station": 1.0, "crane": 1.0, "shed": 1.0, "wash": 1.0, "drawbridge": 1.0, "turntable": 1.0, "wide_curve": 1.0}
 const CLOSE_PIECES := 8
 const CLOSE_TAKE_BACK := 6
 ## No more track than this is added to close a gap.
@@ -71,6 +71,29 @@ const WAIT_FOR_TRAIN := 2.0
 const STATION_STOP := 4.0
 const PLATFORM_END := 0.2
 const KEEP_OFF_LINE := 0.3
+## A train sleeps in the shed for this time, and no train is faster than this while any part of it is in a wash.
+const SHED_SLEEP := 15.0
+const WASH_SPEED := 0.8
+## A crane takes what is this near to its mast. Its hook comes to a thing and carries it in these times, rises in between, and moves at
+## most so many things at one stop. The train leaves so soon after the last one.
+const CRANE_REACH := 2.5
+const CRANE_COMES := 1.4
+const CRANE_CARRIES := 2.2
+const CRANE_LIFTS := 0.45
+const CRANE_MOST := 4
+const CRANE_LEAVES := 0.3
+const CRANE_SPEED := 1.5
+## It leaves what it put down where it is for this time, and what a finger put down.
+const CRANE_RESTS := 30.0
+const CRANE_SPARES := 10.0
+## A finger takes the hook from this near, and the hook takes a thing this near to it once it has rested for a moment. A train waits at
+## most so long for that finger, and after it has gone, the crane waits a little before it works by itself again.
+const REACH_HOOK := 0.4
+const HOOK_RESTS := 0.25
+## How high a hook is that a finger leads, or what hangs there.
+const HOOK_UP := 0.4
+const CRANE_WAITS := 30.0
+const CRANE_IDLES := 5.0
 ## At a switch that alternates, a train that waits for another one looks again after this time whether it can go on. If the switch is
 ## free but trains keep coming from beyond it, it goes back after the longer one.
 const SWITCH_LOOKS := 0.2
@@ -255,6 +278,12 @@ const CHIMNEY_SIZE := 0.13
 ## The lamps of a level crossing blink if a train will be there within this time, looked up this often.
 const CROSSING_AHEAD := 2.5
 const CROSSING_LOOKS := 0.2
+## A shutter of a shed goes up or down in this time, and its chimney smokes this often while a train sleeps in it. A train sparkles for a
+## while after it has slept, and each car of it after it was washed. The brushes of a wash go round in this time.
+const SHUTTER_TIME := 0.35
+const NAP_PUFF_TIME := 1.6
+const SHINE_TIME := 3.0
+const BRUSH_TIME := 0.9
 
 ## Two fingers are one hand if they land within this many milliseconds and pixels (110 mm) of each other.
 const HAND_TIME := 150

@@ -77,6 +77,9 @@ case "$mode" in
         run 'Alternating passed' --headless --script res://tests/alternating.gd --quit-after 60000
         run 'Passing passed' --headless --script res://tests/passing.gd
         run 'Stations passed' --headless --script res://tests/stations.gd
+        run 'Stops passed' --headless --script res://tests/stops.gd --quit-after 60000
+        run 'Wash passed' --headless --script res://tests/wash.gd --quit-after 60000
+        run 'Cranes passed' --headless --script res://tests/cranes.gd --quit-after 60000
         run 'Loads passed' --headless --script res://tests/loads.gd
         run 'Riders passed' --headless --script res://tests/riders.gd
         run 'Stock passed' --headless --script res://tests/stock.gd --quit-after 60000
@@ -102,6 +105,7 @@ case "$mode" in
         run 'Bin pictures saved' --script res://tests/bin_pictures.gd -- "$2"
         run 'Drawer pictures saved' --script res://tests/drawer_pictures.gd -- "$2"
         run 'Job pictures saved' --script res://tests/job_pictures.gd -- "$2"
+        run 'Rail pictures saved' --script res://tests/rail_pictures.gd -- "$2"
         run 'Engine pictures saved' --script res://tests/engine_pictures.gd -- "$2"
         ;;
     apk)

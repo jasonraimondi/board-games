@@ -37,8 +37,10 @@ const STREET := 5
 const WATER := 6
 ## A boat on water, its length and width at its largest.
 const BOAT := Vector2(0.66, 0.36)
+## With crashes on, a train waits behind another one that is on one of these.
+const HOLDS_UP := ["station", "shed", "crane", "wash"]
 ## Track that is no line but a building, which cannot stand in water.
-const DRY := ["tunnel", "station", "turntable"]
+const DRY := ["tunnel", "station", "turntable", "crane", "shed", "wash"]
 ## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.
 const SHARED := {"curve": [Vector2i(1, 0), [0, 1]], "wide_curve": [Vector2i(1, 1), [RIM, RIM + 1, STREET]]}
 ## By kind of bridge, its cells that have a deck.
@@ -52,16 +54,17 @@ const TRACK_HEIGHT := 0.1
 ## Where a finger hits a raised piece: this far to the side of a bridge's track, and on others half of the size that tall() gives. This
 ## is the size of the models.
 const BRIDGE_SIDE := 0.35
-static var TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "drawbridge": Vector3(2, 0.95, 0.5), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8)}.merged(Scenery.sizes())
+static var TALL := {"tree": Vector3(0.6, 0.9, 0.6), "house": Vector3(1.7, 0.9, 0.8), "drawbridge": Vector3(2, 0.95, 0.5), "tunnel": Vector3(2, 0.95, 0.9), "station": Vector3(1.8, 0.8, 0.8),
+	"crane": Vector3(0.5, 1.3, 0.5), "shed": Vector3(2.9, 1.05, 0.95), "wash": Vector3(2.9, 1.05, 0.95)}.merged(Scenery.sizes())
 ## From the middle of a piece to that of its raised part.
-const TALL_ASIDE := {"station": Vector2(0, -0.5)}
+const TALL_ASIDE := {"station": Vector2(0, -0.5), "crane": Vector2(0, -0.5)}
 ## A tap moves a part of these, also while they are joined. The way of a turntable is the path along which its deck lies, and that of
 ## a drawbridge is 1 while it is open.
 const MOVING := ["turntable", "drawbridge"]
 ## What a finger draws. All other pieces come from a drawer, and the tight curve does too.
 const LINES := ["straight", "curve", "bend_right", "bend_left", "tight_curve"]
 ## These look the same after so many quarter turns.
-const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "road": 2, "short_right": 2, "short_left": 2}
+const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "shed": 2, "wash": 2, "road": 2, "short_right": 2, "short_left": 2}
 static var ALL := OWN.merged(Scenery.ALL)
 const OWN := {
 	"straight": {
@@ -166,6 +169,25 @@ const OWN := {
 		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
 		"paths": [[0, 1, "straight", 3.0]],
 		"middle": Vector2(1, -0.5),
+	},
+	# The mast stands in the fourth cell.
+	"crane": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, -1)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
+		"paths": [[0, 1, "straight", 3.0]],
+		"middle": Vector2(1, -0.5),
+	},
+	"shed": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
+		"paths": [[0, 1, "straight", 3.0]],
+		"middle": Vector2(1, 0),
+	},
+	"wash": {
+		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"ends": [Vector3i(0, 1, 2), Vector3i(6, 1, 0)],
+		"paths": [[0, 1, "straight", 3.0]],
+		"middle": Vector2(1, 0),
 	},
 	"bridge": {
 		"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)],

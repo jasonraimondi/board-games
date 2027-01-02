@@ -15,6 +15,8 @@ const Layout := preload("res://layout.gd")
 const Scenery := preload("res://scenery.gd")
 const Motion := preload("res://motion.gd")
 const Paint := preload("res://paint.gd")
+const Rails := preload("res://rails.gd")
+const RailsView := preload("res://rails_view.gd")
 const Shapes := preload("res://shapes.gd")
 const Sizes := preload("res://sizes.gd")
 const Stock := preload("res://stock.gd")
@@ -32,7 +34,9 @@ const PICTURE := 4
 ## Pixels of the picture of a saved table. It is cut off below the part of the screen in which a whole layout is shown, so nothing is missing.
 const SMALL := Vector2i(480, 270)
 const SMALL_HEIGHT := 236
-static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
+static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "crane", "shed", "wash", "tree", "house"] + Scenery.ALL.keys()
+## Of these only the part that stands still is drawn as a piece of the table.
+const MOVING_PARTS := ["windmill", "crane", "wash"]
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1"]
 ## The shapes of a road that turns or ends, and a level crossing.
@@ -52,8 +56,8 @@ const WAGONS_APART := 0.6
 ## How far a toy that walks leans with each step, and how high it hops.
 const SWING := 0.1
 const SWING_HOP := 0.05
-## In cells. So much nearer to the eye than the floor, nothing on it sticks out through a bin. The windmill, the tallest toy, needs 2.1.
-const BINS_NEARER := 2.2
+## In cells. So much nearer to the eye than the floor, nothing on it sticks out through a bin. The crane, the tallest toy, needs 2.46.
+const BINS_NEARER := 2.5
 ## A piece in the hand is drawn this much larger, and so is its shadow.
 const LIFTED_SIZE := 1.12
 ## The erasers slant toward the middle of the table. In a hand they are smaller, so that a piece is seen on both sides of them.
@@ -132,6 +136,9 @@ var _lifts_shown := {}
 var _sails: MultiMeshInstance3D
 ## By id, the poses of the windmills on the table.
 var _mills := {}
+## By id, the poses of the cranes, sheds and washes on the table.
+var _buildings := {}
+var _rails_view: RailsView
 ## The poses of all sails, on the table and in a hand, that were drawn last.
 var _sails_shown := []
 ## By shape of a level crossing, the ids of those that are drawn, and the ids of all that were closed when they were drawn last.
@@ -165,7 +172,7 @@ func _ready() -> void:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in Kinds.LINES or kind.begins_with("street")
 		# The grain comes from the place, so it would run over a toy that walks.
-		_track[kind] = _many(Shapes.piece("tower") if kind == "windmill" else mesh, _alive if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED + ["level"] else FLAT, kind in Scenery.WALKERS or kind in CROSSINGS)
+		_track[kind] = _many(_still_part(kind) if kind in MOVING_PARTS else mesh, _alive if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED + ["level"] else FLAT, kind in Scenery.WALKERS or kind in CROSSINGS)
 		if kind != "crossing":
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -173,7 +180,7 @@ func _ready() -> void:
 			_outline[kind] = _many(Shapes.outline(kind) if Kinds.ALL[kind].has("length") else Shapes.frame(kind), _pale, 16, STANDING)
 			_outline[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind != "crossing":
-			_held[kind] = _many(_track[kind].multimesh.mesh, _painted, 16, STANDING)
+			_held[kind] = _many(mesh if kind in ["crane", "wash"] else _track[kind].multimesh.mesh, _painted, 16, STANDING)
 	for shape in Shapes.water_shapes():
 		_track[shape] = _many(Shapes.piece(shape), _alive, 16, FLAT)
 		_track[shape].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -195,6 +202,7 @@ func _ready() -> void:
 	_wakes = _many(Shapes.wake(), _alive, 16, STANDING)
 	_wakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sails = _many(Shapes.piece("sails"), _painted, 16, STANDING)
+	_rails_view = RailsView.new(func(mesh, material): return _many(mesh, material, 16, STANDING))
 	_smoky.shader = preload("res://smoke.gdshader")
 	_smoke = _many(QuadMesh.new(), _smoky, Motion.PUFFS, STANDING)
 	_smoke.multimesh.mesh.size = Vector2(2, 2)
@@ -226,6 +234,9 @@ func _ready() -> void:
 	_add_cabinet()
 	_add_bins()
 	use(0)
+
+static func _still_part(kind: String) -> Mesh:
+	return Shapes.piece("tower") if kind == "windmill" else Rails.piece({"crane": "crane_base", "wash": "wash_frame"}[kind])
 
 func _flat(mesh: Mesh) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -375,7 +386,7 @@ func _follow_camera() -> void:
 	_bin_tray.transform = Transform3D(Basis.from_scale(Vector3.ONE * out), middle + camera.basis.z * maxf(BINS_NEARER, 2 * out))
 	sun.directional_shadow_max_distance = camera.far
 	var seen := AABB(middle - Vector3(30, 1, 30), Vector3(60, 4, 60))
-	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + [_doors, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
+	for many in _track.values() + _preview.values() + _outline.values() + _held.values() + _rolling.values() + _loads.values() + _riders.values() + _seated.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_doors, _wakes, _sails, _smoke, _marks, _trees, _tree_blobs, _car_blobs]:
 		many.multimesh.custom_aabb = seen
 	_backdrop.mesh.size = TableCamera.SCREEN / camera.cell
 	_backdrop.position.z = 0.5 - camera.far
@@ -432,6 +443,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	_show_held(hands)
 	_set_poses({"sails": _sails}, {"sails": _sails_shown})
 	_show_marks(hands)
+	var moving := _rails_view.poses(hands, _buildings)
 	_car_count = 0
 	_cars_shown.clear()
 	var poses := {}
@@ -448,6 +460,7 @@ func present(hands: Hands, with_controls := true) -> void:
 			var key := _car_key(train, i, train.color)
 			poses.get_or_add(key, []).append(_place_car(cars[i], 0.0, heights[i]))
 			angles.get_or_add(key, []).append(_wheel_angle(train.gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
+			_rails_view.show_car(hands.motion, train, i, poses[key].back())
 			if key == Vector3i(Stock.OPEN_WAGON, 0, OPEN):
 				for side in [-1, 1]:
 					var angle: float = -side * smoothstep(0, 1, train.doors.get(Vector2i(i, side), {}).get("open", 0.0)) * Stock.Bodies.DOOR_ANGLE
@@ -457,6 +470,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	_set_poses(_rolling, poses)
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
+	_set_poses(_rails_view.shapes, moving)
 	_set_poses({"door": _doors}, {"door": _doors_shown})
 	_show_loads(_loads, on_wagons[WHOLE])
 	_show_loads(_riders, on_wagons[HEAD])
@@ -509,6 +523,8 @@ func _load_pose(on: Transform3D, train: Trains.Train, place: Vector2i) -> Transf
 	elif train.kind(place.x) != Stock.FLAT:
 		var window: Vector3 = RIDER_PLACES[train.kind(place.x)]
 		pose = on * Transform3D(Basis(Vector3.UP, -side).scaled(Vector3.ONE * RIDER_SIZE), window * Vector3(1, 1, side))
+	if load.has("hangs"):
+		pose = Transform3D(pose.basis, load.hangs - Vector3(0, Kinds.tall(load.kind).y, 0))
 	var part: float = load.get("jumps", 0.0) / Feel.JUMP_TIME
 	if part > 0:
 		if load.has("from"):
@@ -593,6 +609,7 @@ func _show_track(hands: Hands) -> void:
 	_shown = now
 	var lying := []
 	_mills.clear()
+	_buildings.clear()
 	_crossings.clear()
 	_closed = [-1]
 	for id in hands.layout.pieces:
@@ -611,6 +628,8 @@ func _show_track(hands: Hands) -> void:
 				continue
 			if piece.kind == "windmill":
 				_mills[id] = _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
+			if piece.kind in RailsView.BUILDINGS:
+				_buildings[id] = _standing(piece.kind, piece.cell, piece.turn)
 			if piece.kind == "street":
 				if not _is_level(hands.layout, piece.cell, leaving):
 					lying.append(_lies(hands, id))

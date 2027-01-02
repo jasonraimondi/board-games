@@ -9,7 +9,7 @@ const Shapes := preload("res://shapes.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 60.0
 ## The pieces that lie along a line, and the cells that they take there.
-const ALONG := {"switch_left": 2, "switch_right": 2, "switch_three": 2, "cross": 1, "bridge": 5, "long_bridge": 7, "drawbridge": 3, "turntable": 3, "tunnel": 2, "road": 1, "station": 3}
+const ALONG := {"switch_left": 2, "switch_right": 2, "switch_three": 2, "cross": 1, "bridge": 5, "long_bridge": 7, "drawbridge": 3, "turntable": 3, "tunnel": 2, "road": 1, "station": 3, "crane": 3, "shed": 3, "wash": 3}
 
 var check := preload("res://tests/check.gd").new()
 
@@ -296,8 +296,8 @@ func _rides() -> void:
 				var last := hands.trains.cars(train)[1].origin
 				var jumps := 0
 				var been := {}
-				# A train stands at a station for a while.
-				for i in 720 if kind == "station" else 420:
+				# A train stands at a station for a while, sleeps in a shed and is slow in a wash.
+				for i in {"station": 720, "shed": 1380, "wash": 720}.get(kind, 420):
 					hands.trains.advance(STEP)
 					var at := hands.trains.cars(train)[1].origin
 					jumps += int(at.distance_to(last) > 2 * STEP + 0.001)

@@ -18,7 +18,7 @@ const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
-const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
+const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "crane", "shed", "wash", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
 ## Roads and water have tests of their own.
 static var KINDS := Kinds.ALL.keys().filter(func(kind): return kind not in ["street", "water"])
 static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
@@ -567,6 +567,7 @@ func _people(start: int, seen: Dictionary) -> void:
 				train.goes = true
 			hands.trains.advance(1 / 30.0)
 			hands.walkers.advance(1 / 30.0, at.values())
+			hands.work_cranes(1 / 30.0)
 			var now := _wrong(hands)
 			for i in 3:
 				wrong[i] += now[i]
@@ -632,12 +633,12 @@ func _random_table() -> Hands:
 		var others := hands.layout.loose_ends().filter(func(other): return other != end and Kinds.place_of(other).distance_to(start) < 9)
 		if others:
 			_drawn(hands, [start, start + Vector2(Kinds.STEPS[end.z]) * 2, Kinds.place_of(others.pick_random())])
-	for i in 12:
+	for i in 16:
 		_drop(hands, TRACK.pick_random(), hands.layout.spot(_track_of(hands), 0.5).origin)
 	for i in 4:
 		if hands.layout.loose_ends():
 			_drop(hands, ["wide_curve", "short_left", "short_right"].pick_random(), Kinds.place_of(hands.layout.loose_ends().pick_random()))
-	for i in 9:
+	for i in 16:
 		_drop(hands, (["tree", "house"] + Scenery.ALL.keys()).pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
 	for attempt in 200:
 		if hands.next_color() >= 0 and hands.layout.pieces:
@@ -704,6 +705,7 @@ func _traffic() -> void:
 	var wrong := [0, 0]
 	var jumps := 0
 	var longest := 0.0
+	var longest_in_line := 0.0
 	var seen := {}
 	var full := 0
 	var sets := 0
@@ -715,6 +717,7 @@ func _traffic() -> void:
 		_add(seen, _count(hands))
 		var rest_places := {}
 		var rests := {}
+		var in_line := {}
 		var last := {}
 		var ways := hands.layout.ways_version
 		for frame in roundi(MINUTES * 60 / STEP):
@@ -740,15 +743,22 @@ func _traffic() -> void:
 				var at := hands.trains.cars(train)[0].origin
 				jumps += int(last.has(train) and at.distance_to(last[train]) > 2 * STEP + 0.001)
 				last[train] = at
-				if not train.goes or not rest_places.has(train) or at.distance_to(rest_places[train]) > 0.2 or not _has_free_way(hands, train):
+				if not train.goes or hands.trains.is_asleep(train) or not rest_places.has(train) or at.distance_to(rest_places[train]) > 0.2 or not _has_free_way(hands, train):
 					rest_places[train] = at
 					rests[train] = 0.0
-				rests[train] += STEP
+					in_line[train] = 0.0
+				if train.is_in_line:
+					in_line[train] += STEP
+					rests[train] = 0.0
+				else:
+					rests[train] += STEP
 				longest = maxf(longest, rests[train])
+				longest_in_line = maxf(longest_in_line, in_line[train])
 				if train.track.any(func(entry): return hands.layout.below(entry.x).any(func(under): return hands.layout.busy.get(under, train) != train)):
 					seen["train above another"] += 1
 		sets += hands.layout.ways_version - ways
-	print("%d layouts for %d minutes, %d of them with eight trains: %s; trains set switches %d times and people %d times, and people sent %d trains back; the longest wait with a free way was %.1f s" % [LAYOUTS, MINUTES, full, seen, sets, taps, turned, longest])
+	print("%d layouts for %d minutes, %d of them with eight trains: %s; trains set switches %d times and people %d times, and people sent %d trains back; the longest wait with a free way was %.1f s, and in a line %.1f s" % [LAYOUTS, MINUTES, full, seen, sets, taps, turned, longest, longest_in_line])
 	check.same([wrong, jumps], [[0, 0], 0], "no piece and no crossing with two trains, no two trains that touch, and no jump")
 	check.yes(longest <= 10, "no train with a free way stands still for ten seconds, found %.1f" % longest)
+	check.yes(longest_in_line <= 40, "and no line behind trains that sleep one after the other stands for ever, found %.1f" % longest_in_line)
 	check.yes(full >= LAYOUTS / 2 and sets > 50 and taps > 50 and seen["train above another"] > 100 and KINDS.all(func(kind): return seen.get(kind, 0) >= 5) and seen.crossing >= 5, "with every kind, and most tables full")
