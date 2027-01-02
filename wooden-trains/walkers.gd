@@ -17,6 +17,12 @@ var layout: Layout
 var _known := []
 ## How many walked in the last frame.
 var _walking := 0
+## By id, those that the shepherd brings into a field, with herself, and those that are at a meal, with its farmer. Nobody else sends them
+## anywhere.
+var herded := {}
+var fed := {}
+## The ids of the sheep that go through no gate by themselves, because the shepherd looks after them.
+var stays := []
 
 func _init(on: Layout) -> void:
 	layout = on
@@ -89,7 +95,7 @@ func _choose(id: int, it: Layout.Walker) -> void:
 	it.is_new = false
 	it.pace = Feel.WALK
 	var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
-	var through := _through_gate(id, it)
+	var through := it.at if id in stays else _through_gate(id, it)
 	if through != it.at:
 		it.goal = through
 		it.is_on_road = false
@@ -98,7 +104,7 @@ func _choose(id: int, it: Layout.Walker) -> void:
 		var way := home + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, Feel.WALK_HOME) - it.at
 		# Whole steps, so that it ends upright.
 		var goal := it.at + way.normalized() * floorf(way.length() / Feel.WALK_STEP) * Feel.WALK_STEP
-		if it.at.distance_to(goal) >= Feel.WALK_LEAST and may_go(id, it.at, goal):
+		if it.at.distance_to(goal) >= Feel.WALK_LEAST and may_go(id, it.at, goal) and not (id in stays and layout.is_gate_between(it.at, goal)):
 			it.goal = goal
 			it.is_on_road = false
 			return
@@ -149,6 +155,24 @@ func send(id: int, goal: Vector2, pace: float) -> bool:
 	it.is_new = false
 	it.is_on_road = false
 	return true
+
+## It rests for a moment, unless it is on a road, where cars wait for it.
+func hold(id: int) -> void:
+	var it: Layout.Walker = layout.walkers[id]
+	if not layout.is_on_road(layout.pieces[id].kind, it.at):
+		halt(it, Feel.VISIT_WAITS)
+
+## Keeps one on its way along these places, and takes out those where it has been. False when it is there or cannot go on.
+func follow(id: int, route: Array[Vector2], pace: float) -> bool:
+	var it: Layout.Walker = layout.walkers[id]
+	var has_come := not route.is_empty() and it.at == route[0]
+	if has_come:
+		route.pop_front()
+	if route.is_empty():
+		return false
+	# A finger near it has stopped it, and it goes on when that has gone. After each part of the way it rests too, which looks the same.
+	var is_stopped := it.goal == it.at and it.rest > Feel.VISIT_WAITS and not has_come
+	return it.goal == route[0] or is_stopped or send(id, route[0], pace)
 
 func _is_way_open(id: int, from: Vector2, to: Vector2) -> bool:
 	var kind: String = layout.pieces[id].kind

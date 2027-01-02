@@ -8,6 +8,7 @@ const Cranes := preload("res://cranes.gd")
 const Feel := preload("res://feel.gd")
 const Fencing := preload("res://fencing.gd")
 const Flooding := preload("res://flooding.gd")
+const Herding := preload("res://herding.gd")
 const Kinds := preload("res://kinds.gd")
 const Laying := preload("res://laying.gd")
 const Layout := preload("res://layout.gd")
@@ -46,6 +47,7 @@ var visits := Visits.new(layout, walkers)
 var riders := Riders.new(layout, trains, walkers, visits)
 var cranes := Cranes.new(layout, trains)
 var woofs := Woofs.new(layout, walkers, visits)
+var herding := Herding.new(layout, walkers, visits, woofs)
 var strokes := {}
 ## By finger, the train that it holds above the table: {at, color}, and the train as it stood if it comes from the table, with the places
 ## of its cars.

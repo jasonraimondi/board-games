@@ -38,6 +38,8 @@ func advance(delta: float) -> void:
 	var her: Layout.Walker = layout.walkers[id]
 	if _rest == INF:
 		_rest = randf_range(Feel.WOOF_LEAST, Feel.WOOF_MOST)
+	if walkers.herded.has(id):
+		return
 	_rest -= delta
 	if _rest > 0:
 		if _rest < Feel.WOOF_STANDS:
@@ -50,6 +52,12 @@ func advance(delta: float) -> void:
 	var near := _near(at)
 	near.reverse()
 	_alarmed = near.map(func(animal): return [animal, Feel.WOOF_AWAY])
+
+## Once, to the sheep that she brings into a field. Nobody walks away.
+func sound_from(place: Vector2) -> void:
+	count += 1
+	at = place
+	_rest = randf_range(Feel.WOOF_LEAST, Feel.WOOF_MOST)
 
 ## The ids of the animals that hear her, the nearest one first.
 func _near(from: Vector2) -> Array:
@@ -69,11 +77,11 @@ func _turn_to_one(her: Layout.Walker, delta: float) -> void:
 
 func _send_away(animal: Array) -> void:
 	var it: Layout.Walker = layout.walkers.get(animal[0])
-	if not it or it.jumps > 0:
+	if not it or it.jumps > 0 or walkers.herded.has(animal[0]) or walkers.fed.has(animal[0]):
 		return
 	for aside in ASIDE:
 		var goal: Vector2 = it.at + (it.at - at).normalized().rotated(aside) * animal[1]
-		if walkers.send(animal[0], goal, Feel.WALK):
+		if not (animal[0] in walkers.stays and layout.is_gate_between(it.at, goal)) and walkers.send(animal[0], goal, Feel.WALK):
 			return
 	if animal[1] == Feel.WOOF_AWAY:
 		_alarmed.append([animal[0], Feel.WOOF_ASIDE])

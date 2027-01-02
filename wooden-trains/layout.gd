@@ -238,6 +238,19 @@ func is_fence_between(from: Vector2, to: Vector2) -> bool:
 				return true
 	return false
 
+## Whether the line between two places leads through an open gate or ends in one.
+func is_gate_between(from: Vector2, to: Vector2) -> bool:
+	if is_gate_open(Vector2i(to.floor())):
+		return true
+	for x in range(floori(minf(from.x, to.x)), floori(maxf(from.x, to.x)) + 1):
+		for y in range(floori(minf(from.y, to.y)), floori(maxf(from.y, to.y)) + 1):
+			if is_gate_open(Vector2i(x, y)):
+				var middle := Vector2(x, y) + Vector2(0.5, 0.5)
+				var along := Vector2.RIGHT.rotated(pieces[fence_at(Vector2i(x, y))].turn * PI / 2) / 2
+				if Geometry2D.segment_intersects_segment(from, to, middle - along, middle + along) != null:
+					return true
+	return false
+
 ## From the fence or the shut gate in this cell to the line between two places, or INF if there is none.
 func _distance_to_fence(cell: Vector2i, from: Vector2, to: Vector2) -> float:
 	var nearest := INF
