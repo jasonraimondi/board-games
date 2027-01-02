@@ -42,8 +42,11 @@ func advance(delta: float) -> void:
 		return
 	_rest -= delta
 	if _rest > 0:
-		if _rest < Feel.WOOF_STANDS:
+		if _rest < Feel.WOOF_STANDS and not walkers.fetching.has(id):
 			_turn_to_one(her, delta)
+		return
+	# Not with a ball in her mouth, but as soon as she has put it down.
+	if walkers.fetching.get(id, false):
 		return
 	_rest = randf_range(Feel.WOOF_LEAST, Feel.WOOF_MOST)
 	count += 1
@@ -77,7 +80,7 @@ func _turn_to_one(her: Layout.Walker, delta: float) -> void:
 
 func _send_away(animal: Array) -> void:
 	var it: Layout.Walker = layout.walkers.get(animal[0])
-	if not it or it.jumps > 0 or walkers.herded.has(animal[0]) or walkers.fed.has(animal[0]):
+	if not it or it.jumps > 0 or walkers.herded.has(animal[0]) or walkers.fed.has(animal[0]) or walkers.fetching.has(animal[0]):
 		return
 	for aside in ASIDE:
 		var goal: Vector2 = it.at + (it.at - at).normalized().rotated(aside) * animal[1]

@@ -110,6 +110,9 @@ func _bring_each() -> void:
 			check.same([main.hands.held.size(), main.hands.landing(main.hands.held.keys()[0]).get("kind"), main.view._outline.values().all(func(many): return many.multimesh.visible_instance_count == 0)], [1, kind, true], "a finger that pulls in the drawer takes a %s, with no landing place there" % kind)
 			_touch(MOVED, finger, _seen(Vector2(8.2, 5.4)))
 			check.same([_count(main.view._held, kind), _count(main.view._outline, kind)], [1, 1], "it is seen in the hand, with an outline where it lands")
+			if kind == "ball":
+				# A finger that does not stop would throw it.
+				_wait(200)
 			_touch(ENDED, finger, _seen(Vector2(8.2, 5.4)))
 			check.same([_lying().map(func(piece): return piece.kind), _count(main.view._track, "gate_posts" if kind == "gate" else kind)], [[kind], 1], "and it lies there")
 			var middle: Vector2 = Vector2(_lying()[0].cell) + Kinds.middle(kind, 0)

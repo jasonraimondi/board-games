@@ -33,6 +33,8 @@ class Walker:
 	## Only after it was in the way: the seconds until it has jumped aside, and where from.
 	var jumps := 0.0
 	var from := Vector2.ZERO
+	## Only of a ball: the id of the dog that has it in its mouth, or 0.
+	var carrier := 0
 
 	## On its place.
 	func hop() -> void:
@@ -272,7 +274,8 @@ func _distance_to_fence(cell: Vector2i, from: Vector2, to: Vector2) -> float:
 func is_crowded(reach: float, from: Vector2, to: Vector2, own := 0) -> bool:
 	for id in walkers:
 		var other: Walker = walkers[id]
-		if id != own and other.at.distance_to(from) < from.distance_to(to) + other.at.distance_to(other.goal) + 1:
+		# A ball gives way to all.
+		if id != own and pieces[id].kind != "ball" and other.at.distance_to(from) < from.distance_to(to) + other.at.distance_to(other.goal) + 1:
 			var nearest := Geometry2D.get_closest_points_between_segments(from, to, other.at, other.goal)
 			if nearest[0].distance_to(nearest[1]) < reach + Scenery.WALKERS[pieces[id].kind] - 0.001:
 				return true
@@ -359,6 +362,7 @@ func _owner_at(at: Vector2) -> int:
 ## The piece whose raised part a finger covers, or 0.
 func raised_at(at: Vector2) -> int:
 	var near := walkers.keys().filter(func(id): return walkers[id].at.distance_squared_to(at) < 4) if lean else []
+	near.sort_custom(func(one, other): return walkers[one].carrier > walkers[other].carrier)
 	var highest := roundi(Climb.CASTLE_TOP * 10) if find("castle") else 9
 	for step in range(highest, 0, -1) if lean else []:
 		var place: Vector2 = at + lean * step / 10.0
@@ -469,7 +473,7 @@ func stand(id: int, at: Vector2, heading: float) -> void:
 	it.at = at
 	it.goal = at
 	it.heading = heading
-	it.crowds = is_crowded(Scenery.WALKERS[pieces[id].kind], at, at, id) or not is_safe(pieces[id].kind, at)
+	it.crowds = pieces[id].kind != "ball" and is_crowded(Scenery.WALKERS[pieces[id].kind], at, at, id) or not is_safe(pieces[id].kind, at)
 	walkers[id] = it
 
 func lay_on_road(id: int, kind: String, cell: Vector2i, lane: Vector2i, along: float) -> void:

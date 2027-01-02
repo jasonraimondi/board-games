@@ -86,12 +86,16 @@ const ALL := {
 	"pond": {"cells": [Vector2i(0, 0), Vector2i(1, 0)], "ends": [], "middle": Vector2(0.5, 0), "size": Vector3(1.9, 0.1, 0.9)},
 	"barn": {"cells": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)], "ends": [], "middle": Vector2(0.5, 0.5),
 		"size": Vector3(1.8, 1.2, 1.6)},
+	"ball": {"cells": [Vector2i(0, 0)], "ends": [], "middle": Vector2.ZERO, "size": Vector3(0.3, 0.3, 0.3)},
 }
 
 ## These walk around, and take this much room around their middle whichever way they are turned: as far as the nose or the tail
 ## reaches, and less than half a cell, so that they can stand in one.
 const WALKERS := {"cow": 0.49, "horse": 0.49, "sheep": 0.43, "pig": 0.46, "dog": 0.44, "shepherd": 0.48, "duck": 0.36, "farmer": 0.25, "conductor": 0.25, "girl": 0.25,
-	"boy": 0.25, "red_haired_girl": 0.25, "grandmother": 0.25, "grandfather": 0.25, "traveler": 0.25}
+	"boy": 0.25, "red_haired_girl": 0.25, "grandmother": 0.25, "grandfather": 0.25, "traveler": 0.25, "ball": 0.15}
+## Where a dog has its mouth.
+const MOUTHS := {"shepherd": Vector3(0.4, 0.5, 0), "dog": Vector3(0.33, 0.4, 0)}
+const BALL_COLORS: Array[Color] = [Color("f3ead8"), Color("c8322c"), Color("f3ead8"), Color("2f66b0"), Color("f3ead8"), Color("f0b31f")]
 const PEOPLE := ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler"]
 ## Of a windmill. They turn, so a windmill on the table is drawn as these.
 const PARTS := ["tower", "sails"]
@@ -150,6 +154,8 @@ static func add(shape: RefCounted, kind: String) -> void:
 			_dog(shape)
 		"shepherd":
 			_shepherd(shape)
+		"ball":
+			_ball(shape)
 		"duck":
 			_duck(shape)
 		"farmer":
@@ -328,6 +334,20 @@ static func _duck(shape: RefCounted) -> void:
 	_pair(shape, Vector3(0.18, 0.375, 0.066), Vector3.ONE * 0.019, BLACK, 6)
 	shape._moves(shape.STILL)
 	_pair(shape, Vector3(-0.06, 0.17, 0.125), Vector3(0.13, 0.07, 0.035), GOLD)
+
+## Like a beach ball, with its lower end on the floor.
+static func _ball(shape: RefCounted) -> void:
+	const PARTS_AROUND := 24
+	const RINGS := 10
+	var radius: float = ALL.ball.size.y / 2
+	for ring in RINGS:
+		for part in PARTS_AROUND:
+			var corners := [[ring, part], [ring, part + 1], [ring + 1, part + 1], [ring + 1, part]].map(func(at):
+				var up: float = PI / 2 - PI * at[0] / RINGS
+				var around: float = TAU * at[1] / PARTS_AROUND
+				var out := Vector3(cos(up) * cos(around), sin(up), cos(up) * sin(around))
+				return shape._point(Vector3(0, radius, 0) + out * radius, out, BALL_COLORS[part * BALL_COLORS.size() / PARTS_AROUND] if ring else BALL_COLORS[0], Vector2(up, around) * radius))
+			shape._four(corners)
 
 ## A turned peg with a head and a foot of bare wood. What is added next moves with the head.
 static func _person(shape: RefCounted, height: float, wide: float, color: Color, eyes := BLACK, eye := 0.016) -> void:

@@ -95,7 +95,7 @@ func is_clear(one: Vector2, other: Vector2) -> bool:
 	var reach: float = Scenery.WALKERS[layout.pieces[id].kind]
 	for who in layout.walkers:
 		var at: Vector2 = layout.walkers[who].at
-		if who != id and not _with.has(who) and Geometry2D.get_closest_point_to_segment(at, one, other).distance_to(at) < reach + Scenery.WALKERS[layout.pieces[who].kind] - 0.001:
+		if who != id and not _with.has(who) and layout.pieces[who].kind != "ball" and Geometry2D.get_closest_point_to_segment(at, one, other).distance_to(at) < reach + Scenery.WALKERS[layout.pieces[who].kind] - 0.001:
 			return false
 	return true
 
@@ -117,15 +117,16 @@ func _lead_to(cell: Vector2i) -> void:
 		route.append(places[to])
 		at = to
 
-## The cells to which one of this kind can go from here without a gate, the nearest first, and no more than `most` and one.
-static func room(on: Layout, kind: String, start: Vector2i, most: int) -> Dictionary:
+## The cells to which one of this kind can go from here without a gate, or through the open ones too, the nearest
+## first, and no more than `most` and one.
+static func room(on: Layout, kind: String, start: Vector2i, most: int, through_gates := false) -> Dictionary:
 	var found := {start: true}
 	var edge: Array[Vector2i] = [start]
 	var at := 0
 	while at < edge.size():
 		for heading in Kinds.STEPS:
 			var next: Vector2i = edge[at] + heading
-			if not found.has(next) and not on.is_gate_open(next) and on.is_open(kind, Vector2(edge[at]) + Vector2(0.5, 0.5), Vector2(next) + Vector2(0.5, 0.5)):
+			if not found.has(next) and (through_gates or not on.is_gate_open(next)) and on.is_open(kind, Vector2(edge[at]) + Vector2(0.5, 0.5), Vector2(next) + Vector2(0.5, 0.5)):
 				found[next] = true
 				edge.append(next)
 				if edge.size() > most:

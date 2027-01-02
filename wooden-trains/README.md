@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches, the train wash and the musical track, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings and the gate, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches, the train wash and the musical track, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings, the gate and the ball, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - A drawer that opens, and a toy that a finger takes out of one, put the picked track, road, water or fence piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
@@ -130,7 +130,7 @@ The code is in `bins.gd`.
 - **Castle on a mountain:** one piece of five by five cells, with [a track once round it](#the-castle).
 - **Musical track:** straight track of three cells with eight colored bars that [trains and fingers play](#musical-track).
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, ball, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -183,6 +183,19 @@ The sizes are in `sizes.gd`, and only what is seen and touched has them. Each to
 - Two farmers throw their corn at two places. A toy or track on the corn ends the meal, and so does a finger that lifts the farmer before he throws. After that the animals eat without him.
 
 `herding.gd` and `feeding.gd` decide what they do, `ways.gd` finds their ways a few cells in each frame, and the numbers are in `feel.gd`. Nothing of this is saved with the table, only where all stand.
+
+## The ball
+
+**A finger throws the ball** by letting go while it moves or right after, and puts it down by stopping or slowing down first. It rolls at most ten cells, bounces off what stands in its way, and never leaves the picture or goes below the controls. An animal that it hits hops. A ball that lies still is in nobody's way: whoever walks there pushes it aside. From a road it hops away after a few seconds.
+
+**A dog brings it back.** The shepherd turns to a ball as soon as it is thrown, runs to it when it lies still, takes it in her mouth and puts it down where it was thrown. Then she stretches down and a heart pops up over her. If she cannot, another dog goes, and hops at the end. No other animal fetches, and nobody fetches a ball that was only put down. She comes close to fingers for this, which animals otherwise do not.
+
+- **What she has begun with the sheep she finishes.** Otherwise the ball comes first, also before a visit. After a ball she looks for sheep before an open gate, and only then fetches the next one. So neither a child who throws without end nor a field keeps the other waiting for long.
+- **If no way leads to the ball**, it waits. The dogs look again once the table has changed, but not within 12 seconds. They see at once that a small closed field has no way in, and go on with their day.
+- **A finger can take the ball out of her mouth,** or her with the ball, which then falls down there. She gives up after 25 seconds.
+- **It is always one of the things on the floor,** also in a mouth. A table that is saved then opens with the ball beside her, and nobody fetches it any more. A game from before refuses a table with a ball.
+
+`ball.gd` decides how it rolls and who fetches it, `herding.gd` whether the sheep come next, and the numbers are in `feel.gd`.
 
 ## Small motions
 

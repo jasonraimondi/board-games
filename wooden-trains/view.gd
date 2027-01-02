@@ -848,7 +848,7 @@ func _show_walkers(hands: Hands) -> void:
 	for id in hands.layout.walkers:
 		if not hands.fading.has(id):
 			var kind: String = hands.layout.pieces[id].kind
-			poses.get_or_add(kind, []).append(_walker_pose(hands.layout, hands.layout.walkers[id], kind))
+			poses.get_or_add(kind, []).append(_ball_pose(hands, id) if kind == "ball" else _walker_pose(hands.layout, hands.layout.walkers[id], kind))
 			steps.get_or_add(kind, []).append(_step_of(hands.layout.walkers[id]))
 	for kind in Scenery.WALKERS:
 		var now: Array = poses.get(kind, [])
@@ -1021,6 +1021,19 @@ static func _walker_pose(layout: Layout, it: Layout.Walker, kind: String) -> Tra
 		var hip := Scenery.HIP * Sizes.of(kind)
 		pose *= Transform3D(Basis.IDENTITY, hip) * Transform3D(Basis(Vector3.BACK, -_lean(it)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -hip)
 	return _sized(pose, kind)
+
+static func _ball_pose(hands: Hands, id: int) -> Transform3D:
+	var it: Layout.Walker = hands.layout.walkers[id]
+	var middle := Vector3(0, Kinds.tall("ball").y / 2, 0)
+	var place := _pose(Transform2D(0, it.at), _floor_height(hands.layout, it.at)).origin + middle
+	# A hook can have taken the dog since the ball was last looked at.
+	if hands.layout.walkers.has(it.carrier):
+		var kind: String = hands.layout.pieces[it.carrier].kind
+		place = _walker_pose(hands.layout, hands.layout.walkers[it.carrier], kind) * Scenery.MOUTHS[kind] + Vector3.RIGHT.rotated(Vector3.UP, -it.heading) * Kinds.tall("ball").x * Feel.BALL_IN_MOUTH
+	var part := it.jumps / Feel.JUMP_TIME
+	place = place.lerp(Vector3(it.from.x, middle.y, it.from.y), part) + Vector3.UP * 4 * part * (1 - part) * Feel.JUMP_HOP * 0.5
+	var turn: Basis = hands.ball.turned.get(id, Basis.IDENTITY)
+	return _sized(Transform3D(turn, place - turn * middle), "ball")
 
 ## A piece as _fill() takes it.
 static func _lies(hands: Hands, id: int) -> Array:

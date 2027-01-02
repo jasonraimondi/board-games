@@ -881,6 +881,8 @@ func _process(delta: float) -> void:
 	active.trains.advance(minf(delta, 0.05))
 	active.rescue.advance(minf(delta, 0.05), _pointers())
 	active.walkers.advance(minf(delta, 0.05), _pointers())
+	active.measure(delta)
+	active.ball.advance(minf(delta, 0.05), active.waiting())
 	active.visits.advance(minf(delta, 0.05))
 	active.herding.advance(minf(delta, 0.05), active.waiting())
 	active.feeding.advance(minf(delta, 0.05), active.waiting())
