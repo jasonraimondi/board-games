@@ -143,6 +143,7 @@ Pokémon TCG and City Driver have no pictures here, because their screens show c
 | 2027-01-02 | [<img src="wooden-trains/2027-01-02-13-night-comes.webp" width="320" alt="night comes">](wooden-trains/2027-01-02-13-night-comes.webp) | After eight minutes of play it gets dark, and windows, lamps and headlights shine. The drawers stay bright. | [`65ee769`](https://github.com/jasonraimondi/board-games/commit/65ee769) |
 | 2027-01-02 | [<img src="wooden-trains/2027-01-02-14-the-page-of-the-settings.webp" width="320" alt="the page of the settings">](wooden-trains/2027-01-02-14-the-page-of-the-settings.webp) | Night, crashes, sound and the size of the toys are on a page with four pictures. | [`f160e17`](https://github.com/jasonraimondi/board-games/commit/f160e17) |
 | 2027-01-02 | [<img src="wooden-trains/2027-01-02-15-the-musical-track.webp" width="320" alt="the musical track">](wooden-trains/2027-01-02-15-the-musical-track.webp) | A train plays the colored bars of the musical track, and a note rises from each. Fingers can play them too. | [`bbe493b`](https://github.com/jasonraimondi/board-games/commit/bbe493b) |
+| 2027-01-02 | [<img src="wooden-trains/2027-01-02-16-the-shepherd-brings-the-ball.webp" width="320" alt="the shepherd brings the ball back">](wooden-trains/2027-01-02-16-the-shepherd-brings-the-ball.webp) | A finger throws the ball, and the shepherd brings it back and bows. | [`b773ed3`](https://github.com/jasonraimondi/board-games/commit/b773ed3) |
 
 ## Hex Isle
 
