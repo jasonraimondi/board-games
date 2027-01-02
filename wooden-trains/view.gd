@@ -103,8 +103,7 @@ const LAMPS := {
 const HEADLIGHT := Vector3(0.44, 0.33, 0)
 const BEAM := Vector2(3.4, 1.15)
 const HAND_LIGHT := 2.0
-## In this frame after the start the night is drawn once, too pale to see. The first time it takes long, and here nobody plays yet.
-const TRIED_IN := 10
+## The first frame draws the night once, too pale to see. The first time takes long, and that frame is long anyway.
 const TRIED_AT := 0.001
 ## Pixels.
 const FINGER_LIGHT := 190.0
@@ -118,7 +117,7 @@ var _unsearched := []
 var _shining := ShaderMaterial.new()
 var _headlights: MultiMeshInstance3D
 var _heart_light := MeshInstance3D.new()
-var _frames := 0
+var _was_tried := false
 var sun: DirectionalLight3D
 ## 0 to 4. Each keeps the savings of the ones before it.
 var setting := 0
@@ -371,8 +370,8 @@ func find_glass() -> bool:
 
 ## From 0 by day to 1 at night. Must be called after present(). `fingers` are places on the screen.
 func show_night(level: float, hands: Hands, fingers := []) -> void:
-	_frames += 1
-	if _frames == TRIED_IN:
+	if not _was_tried:
+		_was_tried = true
 		night.present(TRIED_AT, [[Vector2.ZERO, Vector2.ONE, 0.0, 1.0, true]], camera.cell)
 		_set_poses({"headlight": _headlights}, {"headlight": [Transform3D(Basis.IDENTITY, _ground.position)]})
 		_shining.set_shader_parameter("night", TRIED_AT)

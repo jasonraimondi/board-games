@@ -26,6 +26,8 @@ func _run() -> void:
 		main = load("res://main.tscn").instantiate()
 		root.add_child(main)
 		main.set_process(false)
+		if test != _tried:
+			main._process(0)
 		test.call()
 		main.free()
 	_forget()
@@ -51,14 +53,14 @@ func _clock() -> void:
 	_play(280)
 	check.same([main.view.night.visible, main.view.night.level], [false, 0.0], "and light again")
 
-## So that the first dusk has no long frame.
+## So that neither the first dusk nor a moment of play has a long frame.
 func _tried() -> void:
 	var seen := []
 	for i in 30:
 		main._process(0.01)
 		if main.view.night.visible:
 			seen.append([i, main.view.night.level <= 0.002, main.view._headlights.visible])
-	check.same(seen, [[9, true, true]], "right after the start, one frame draws the night, too pale to see")
+	check.same(seen, [[0, true, true]], "only the first frame draws the night by day, too pale to see")
 
 func _always_day() -> void:
 	main.has_night = false
