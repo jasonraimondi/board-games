@@ -356,7 +356,7 @@ func _make_way(one: Member) -> void:
 	for id in layout.walkers:
 		var it: Layout.Walker = layout.walkers[id]
 		var room: float = Scenery.WALKERS.sheep + Scenery.WALKERS[layout.pieces[id].kind]
-		if it == one.it or it.at != it.goal or walkers.fed.has(id) or walkers.fetching.has(id) or layout.pieces[id].kind == "ball" or members.any(func(other): return other.id == id and not other.is_in):
+		if it == one.it or it.at != it.goal or walkers.fed.has(id) or walkers.fetching.has(id) or walkers.rides.has(id) or layout.pieces[id].kind == "ball" or members.any(func(other): return other.id == id and not other.is_in):
 			continue
 		if away.call(it.at) >= room:
 			continue

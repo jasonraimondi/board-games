@@ -32,6 +32,7 @@ func _run() -> void:
 	_order()
 	_only_sheep()
 	_cow_in_the_gate()
+	_waits_for_a_pony()
 	_behind_track()
 	_no_way_in()
 	_shut_in_between()
@@ -295,6 +296,23 @@ func _cow_in_the_gate() -> void:
 			it.rest = maxf(it.rest, 1.0))
 	check.yes(it.at.distance_to(GATE) > 0.9, "a cow that rests in the gate goes aside, found %.2f cells" % it.at.distance_to(GATE))
 	check.same(inside(hands), 5, "and all sheep go in")
+
+## She stands still beside a merry-go-round until that is slow enough, or looks for her way to it.
+func _waits_for_a_pony() -> void:
+	seed(3)
+	var hands := farm(FIVE)
+	Fences.tap(hands, GATE)
+	var girl := put(hands, "girl", 8.5, 6.5)
+	hands.walkers.rides[girl] = true
+	var it: Layout.Walker = hands.layout.walkers[girl]
+	var is_sent := [false]
+	play(hands, 60, func():
+		is_sent[0] = is_sent[0] or it.goal != it.at
+		if it.at == it.goal:
+			it.rest = maxf(it.rest, 1.0))
+	check.yes(not is_sent[0], "the sheep push nobody aside who goes to a merry-go-round")
+	hands.walkers.rides.clear()
+	check.yes(until(hands, func(): return it.at.distance_to(GATE) > 0.9) < 90, "but they do after that")
 
 func _behind_track() -> void:
 	seed(4)
