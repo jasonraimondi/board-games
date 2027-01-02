@@ -740,7 +740,7 @@ func _traffic() -> void:
 				var at := hands.trains.cars(train)[0].origin
 				jumps += int(last.has(train) and at.distance_to(last[train]) > 2 * STEP + 0.001)
 				last[train] = at
-				if not train.goes or not rest_places.has(train) or at.distance_to(rest_places[train]) > 0.2 or not _has_free_way(hands, train):
+				if not train.goes or hands.trains.is_asleep(train) or not rest_places.has(train) or at.distance_to(rest_places[train]) > 0.2 or not _has_free_way(hands, train):
 					rest_places[train] = at
 					rests[train] = 0.0
 				rests[train] += STEP

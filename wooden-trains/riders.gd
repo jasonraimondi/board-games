@@ -60,7 +60,7 @@ func advance(delta: float, waiting := [], touched := []) -> void:
 		if train not in trains.all or train.stops_for == 0:
 			_gaps.erase(train)
 	for train in trains.all:
-		if train.stops_for > 0:
+		if train.stops_for > 0 and layout.pieces[train.served].kind == "station":
 			_serve(train, delta, waiting, touched)
 		else:
 			for load in train.loads.values():

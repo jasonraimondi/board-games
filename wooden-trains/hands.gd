@@ -311,15 +311,21 @@ func up(finger: int, at: Vector2) -> void:
 		for piece in drop.put:
 			layout.put(piece[0], piece[1], piece[2])
 	elif _taps.has(finger) and _taps[finger][0] in trains.all:
-		_taps[finger][0].goes = not _taps[finger][0].goes
+		if trains.is_asleep(_taps[finger][0]):
+			trains.end_stop(_taps[finger][0])
+		else:
+			_taps[finger][0].goes = not _taps[finger][0].goes
 	cancel(finger)
 
-## Moves the deck of a turntable or a drawbridge, changes the way of a switch that is joined to other track, and turns any other piece
+## Wakes a train in a shed, moves the deck of a turntable or a drawbridge, changes the way of a switch that is joined to other track, and turns any other piece
 ## that is not joined.
 func _tap(id: int) -> void:
 	if layout.pieces.has(id) and layout.pieces[id].kind in Kinds.MOVING:
 		layout.wishes[id] = true
 		return
+	var sleeper := trains.sleeper_in(id)
+	if sleeper:
+		trains.end_stop(sleeper)
 	if not _may_lift(id) or layout.is_in_use(id) or layout.cars.has(id) or layout.boats.has(id):
 		return
 	if not layout.is_joined(id):

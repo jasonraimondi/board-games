@@ -71,6 +71,9 @@ const WAIT_FOR_TRAIN := 2.0
 const STATION_STOP := 4.0
 const PLATFORM_END := 0.2
 const KEEP_OFF_LINE := 0.3
+## A train sleeps in the shed for this time, and no train is faster than this while any part of it is in a wash.
+const SHED_SLEEP := 15.0
+const WASH_SPEED := 0.8
 ## At a switch that alternates, a train that waits for another one looks again after this time whether it can go on. If the switch is
 ## free but trains keep coming from beyond it, it goes back after the longer one.
 const SWITCH_LOOKS := 0.2

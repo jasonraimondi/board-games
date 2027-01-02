@@ -37,6 +37,8 @@ const STREET := 5
 const WATER := 6
 ## A boat on water, its length and width at its largest.
 const BOAT := Vector2(0.66, 0.36)
+## With crashes on, a train waits behind another one that is on one of these.
+const HOLDS_UP := ["station", "shed", "crane", "wash"]
 ## Track that is no line but a building, which cannot stand in water.
 const DRY := ["tunnel", "station", "turntable", "crane", "shed", "wash"]
 ## By kind of curve, the cell that it shares with one around it or inside it, and its layers there.

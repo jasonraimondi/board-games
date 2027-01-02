@@ -108,6 +108,8 @@ static var _poses := _all_poses()
 var pieces := {}
 ## By id, the train that has the piece. It cannot be taken.
 var busy := {}
+## By id of a shed in which a train sleeps, the sign of the way in which another one may still come to it.
+var guarded := {}
 ## The trains that lost their track. Each has its cells, and the decks that it stood on.
 var loose_trains := []
 ## By id, the Walker of each piece that walks around.
@@ -903,9 +905,11 @@ func start_move(id: int) -> void:
 func left_to_move(id: int) -> float:
 	return smoothstep(0, 1, moves[id] / Feel.MOVE_TIMES[pieces[id].kind]) if moves.has(id) else 0.0
 
-## Whether no train can go this way now, although the piece is joined: across the deck of a turntable, over an open drawbridge, or
-## where a car is on the track.
+## Whether no train can go this way now, although the piece is joined: across the deck of a turntable, over an open drawbridge, from
+## the front into a shed in which a train sleeps, or where a car is on the track.
 func is_closed(entry: Vector2i) -> bool:
+	if guarded.has(entry.x) and signi(entry.y) != guarded[entry.x]:
+		return true
 	if not entry.x or pieces[entry.x].kind not in Kinds.MOVING:
 		return entry.x > 0 and crossed.has(pieces[entry.x].cell) and track_across(pieces[entry.x].cell) == entry.x
 	var open_way := absi(entry.y) - 1 if pieces[entry.x].kind == "turntable" else 0
