@@ -6,6 +6,8 @@ extends "res://tests/herding.gd"
 const Feeding := preload("res://feeding.gd")
 const Sizes := preload("res://sizes.gd")
 const View := preload("res://view.gd")
+## The tables that must not be forgotten yet.
+var kept := []
 ## Four animals around a farmer.
 const MEAL := [["farmer", 4, 4], ["cow", 7, 4], ["horse", 6, 7], ["sheep", 2, 7], ["pig", 4, 8]]
 
@@ -27,6 +29,8 @@ func _run() -> void:
 	_fed_or_herded()
 	_woof()
 	_not_saved()
+	_cleared_meal()
+	_nothing_left()
 	_many_tables()
 	_interruptions()
 	_time()
@@ -292,6 +296,46 @@ func _not_saved() -> void:
 	var again := Saved.from_text(text)
 	check.same([again.feeding.meals, _eating(again), kinds(again)], [{}, [], kinds(hands)], "the corn is gone in a loaded table, and all are there")
 	check.yes(until(again, func(): return not again.feeding.hearts.is_empty()) < 40, "he throws again")
+
+func _cleared_meal() -> void:
+	for state in [Feeding.SEEKS, Feeding.WALKS, Feeding.THROWS, Feeding.EATS]:
+		seed(14)
+		var hands := farm(MEAL)
+		until(hands, func(): return _meals(hands).any(func(meal): return meal.state == state) and (state != Feeding.EATS or _eating(hands).size() >= 2))
+		check.yes(_meals(hands).size() == 1, "a meal is in state %d" % state)
+		hands.clear()
+		tick(hands)
+		check.same([hands.feeding.meals, hands.feeding.hearts, hands.feeding.grains().size(), hands.walkers.fed], [{}, [], 0, {}], "a table that is cleared then has no corn")
+		for toy in MEAL:
+			put(hands, toy[0], toy[1], toy[2])
+		check.yes(until(hands, func(): return not hands.feeding.hearts.is_empty()) < 40, "and a new farmer feeds on it")
+
+func _nothing_left() -> void:
+	for is_taken in [true, false]:
+		var found := range(20).map(_interrupted_search.bind(is_taken)).filter(func(guest): return guest != null)
+		var left := found.filter(func(guest): return guest.get_ref() != null).size()
+		check.same([found.size() > 5, left], [true, 0], "nothing stays in memory of an animal that looked for a way to the corn when %s, on %d tables" % ["it was taken" if is_taken else "the table was given up", found.size()])
+
+## A weak reference to the guest of a meal that ended while it looked for its way, or null. Its table is forgotten when this returns.
+func _interrupted_search(number: int, is_taken: bool) -> WeakRef:
+	seed(number)
+	var hands := farm(MEAL + [["cow", 6, 2], ["pig", 2, 2], ["sheep", 6, 9]])
+	if until(hands, func(): return _seeking(hands) > 0, 30) == INF:
+		return null
+	var id := _seeking(hands)
+	var guest: WeakRef = weakref(_meals(hands).filter(func(meal): return meal.guests.has(id))[0].guests[id])
+	if is_taken:
+		kept.append(hands)
+		hands.layout.leave(id)
+		tick(hands)
+	return guest
+
+static func _seeking(hands: Hands) -> int:
+	for meal in _meals(hands):
+		for id in meal.guests:
+			if meal.guests[id].search:
+				return id
+	return 0
 
 func _many_tables() -> void:
 	var late := []

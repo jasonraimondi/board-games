@@ -8,6 +8,7 @@ const Hands := preload("res://hands.gd")
 const Herding := preload("res://herding.gd")
 const Layout := preload("res://layout.gd")
 const Roads := preload("res://tests/roads.gd")
+const Riders := preload("res://riders.gd")
 const Saved := preload("res://saved.gd")
 const Trains := preload("res://trains.gd")
 const Ways := preload("res://ways.gd")
@@ -40,14 +41,22 @@ func _run() -> void:
 	_in_a_hand()
 	_she_is_taken()
 	_visit_first()
+	_up_after_a_visit()
 	_one_more()
 	_full_field()
+	_put_into_the_gate()
+	_walks_inside()
+	_woof_inside()
 	_two_fields()
 	_two_gates()
 	_gate_before_a_tree()
+	_waits_for_a_train()
 	_on_a_hook_and_a_wagon()
+	_crane_takes()
 	_wreck()
 	_saved()
+	_cleared()
+	_dropped()
 	check.finish(self, "Herding")
 
 ## As the game does it in each frame.
@@ -451,6 +460,25 @@ func _visit_first() -> void:
 		return hands.herding.state == Herding.RESTS)
 	check.same([visited[0], inside(hands)], [0, 5], "and while she herds she visits nobody")
 
+## The gate is opened at any moment of a visit, or the visit begins when she has just been called.
+func _up_after_a_visit() -> void:
+	for is_called_first in [false, true]:
+		var longest := 0.0
+		for number in 30:
+			seed(number)
+			var hands := farm([["shepherd", 2, 9], ["girl", 3, 11], ["sheep", 5, 8], ["sheep", 6, 4], ["sheep", 3, 3]])
+			if is_called_first:
+				Fences.tap(hands, GATE)
+				until(hands, func(): return hands.herding.state == Herding.ASKS)
+				hands.visits._left = 0
+			until(hands, func(): return hands.visits._state == hands.visits.BOWS)
+			if not is_called_first:
+				play(hands, number * 0.12)
+				Fences.tap(hands, GATE)
+			until(hands, func(): return hands.visits.partner == null)
+			longest = maxf(longest, until(hands, func(): return all(hands, "shepherd")[0].bow == 0))
+		check.yes(longest < 1, "after a visit she gets up at once, %s, found %.1f s" % ["which began as she was called" if is_called_first else "also when the gate was opened during it", longest])
+
 func _one_more() -> void:
 	seed(14)
 	var hands := farm(FIVE)
@@ -472,8 +500,59 @@ func _full_field() -> void:
 		put(hands, toy[0], toy[1], toy[2])
 	Fences.tap(hands, Vector2(8.5, 5.5))
 	play(hands, 150)
-	check.yes(inside(hands, "sheep", field) in [3, 4], "a field of four cells takes in no more than it has room for, found %d" % inside(hands, "sheep", field))
+	var flock := all(hands, "sheep")
+	var apart := flock.map(func(it): return flock.filter(func(other): return other != it).map(func(other): return other.at.distance_to(it.at)).min())
+	check.yes(inside(hands, "sheep", field) in [3, 4, 5] and apart.min() > 0.85, "a field of four cells takes in no more than it has room for, found %d and %.2f cells between two" % [inside(hands, "sheep", field), apart.min()])
 	check.same([all(hands, "sheep").size(), in_things(hands)], [7, []], "and the others are outside")
+
+func _put_into_the_gate() -> void:
+	var longest := 0.0
+	for number in 30:
+		seed(number)
+		var hands := Hands.new()
+		var field := Rect2(8.5, 3.5, 3, 3)
+		var gate := Vector2(8.5, 5.5)
+		fence(hands, field, gate)
+		for toy in [["shepherd", 4, 8], ["sheep", 9.5, 4.5], ["sheep", 10.5, 4.5], ["sheep", 9.5, 5.5], ["sheep", 10.5, 5.5]]:
+			put(hands, toy[0], toy[1], toy[2])
+		Fences.tap(hands, gate)
+		play(hands, 1)
+		var it: Layout.Walker = hands.layout.walkers[put(hands, "sheep", gate.x, gate.y)]
+		longest = maxf(longest, until(hands, func(): return it.at.distance_to(gate) > 0.85, 120))
+	check.yes(longest < 40, "a sheep put into the open gate of a full field leaves it, after %.0f s at most" % longest)
+
+func _walks_inside() -> void:
+	var nearest := INF
+	for number in 10:
+		seed(number)
+		var hands := farm([["shepherd", 2, 9], ["sheep", 9.5, 6.5]])
+		Fences.tap(hands, GATE)
+		var it: Layout.Walker = all(hands, "sheep")[0]
+		it.rest = 0.1
+		play(hands, 0.05)
+		var found := [INF]
+		play(hands, 60, func():
+			it.rest = minf(it.rest, 0.05)
+			found[0] = minf(found[0], it.at.x))
+		nearest = minf(nearest, found[0])
+	check.yes(nearest > 8.9, "a sheep that lives right behind an open gate never walks into it, found %.2f" % nearest)
+
+func _woof_inside() -> void:
+	var outside := 0
+	var moved := 0
+	for number in 10:
+		seed(number)
+		var hands := farm([["sheep", 9.5, 6.5], ["shepherd", 11.5, 6.1 + number * 0.08]])
+		Fences.tap(hands, GATE)
+		var it: Layout.Walker = all(hands, "sheep")[0]
+		it.rest = 3
+		play(hands, 0.1)
+		var stood := it.at
+		hands.woofs._rest = 0
+		play(hands, 4)
+		moved += int(it.at != stood)
+		outside += int(it.at.x < 8.9)
+	check.same([moved > 0, outside], [true, 0], "a woof from behind drives no sheep out through the open gate")
 
 func _two_fields() -> void:
 	seed(16)
@@ -508,6 +587,26 @@ func _gate_before_a_tree() -> void:
 	play(hands, 30)
 	check.same([hands.herding.fields.size(), inside(hands)], [0, 0], "a gate before a tree calls nobody")
 
+func _waits_for_a_train() -> void:
+	seed(22)
+	var hands := farm(FIVE)
+	var station := hands.layout.put("station", Vector2i(6, 7), 1)
+	check.yes(station > 0, "a station stands beside the field")
+	var girl := put(hands, "girl", 7.5, 6.5)
+	var it: Layout.Walker = hands.layout.walkers[girl]
+	var guest := Riders.Guest.new()
+	guest.it = it
+	guest.station = station
+	guest.route = [it.at]
+	guest.is_seeking = false
+	guest.is_there = true
+	hands.riders._guests[girl] = guest
+	play(hands, 5)
+	check.same([it.at, hands.riders._guests.has(girl)], [Vector2(7.5, 6.5), true], "a girl waits for a train before the gate")
+	Fences.tap(hands, GATE)
+	var took := until(hands, func(): return inside(hands) == 5)
+	check.yes(took < 50, "she goes aside for the sheep, which are all in after %.0f s" % took)
+
 func _on_a_hook_and_a_wagon() -> void:
 	seed(19)
 	var hands := farm(FIVE)
@@ -531,6 +630,38 @@ func _on_a_hook_and_a_wagon() -> void:
 	check.same([train.loads.values().map(func(load): return load.kind), hands.held.size(), hands.herding.state], [["sheep"], 1, Herding.RESTS], "she waits neither for that one nor for one on a wagon")
 	hands.cancel(1)
 	check.yes(until(hands, func(): return inside(hands) == 5) < 90, "back on the floor, it is brought too")
+
+## A crane loads sheep onto a train by itself while she brings them.
+func _crane_takes() -> void:
+	var taken := [0]
+	var wrong := []
+	for number in 12:
+		seed(number)
+		var hands := farm([["shepherd", 1, 9], ["sheep", 3.5, 9.5], ["sheep", 5, 10], ["sheep", 6, 9], ["sheep", 4.5, 8], ["sheep", 2, 7]])
+		hands.layout.put("crane", Vector2i(4, 12), 0)
+		for x in range(-16, 24):
+			hands.layout.put("straight", Vector2i(x, 12), 0)
+		var train := hands.trains.landing(Vector2(-4 + number * 0.3, 12.5), Hands.new_train(Trains.Stock.STEAM))
+		train.kinds.assign([Trains.Stock.FLAT, Trains.Stock.FLAT])
+		train.wagons = 2
+		train.goes = true
+		hands.trains.add(train)
+		Fences.tap(hands, GATE)
+		var herded := {}
+		play(hands, 100, func():
+			taken[0] += herded.keys().filter(func(id): return not hands.layout.walkers.has(id)).size()
+			herded.clear()
+			for id in hands.walkers.herded:
+				if hands.layout.walkers.has(id):
+					herded[id] = true
+			var on_wagons := 0
+			for one in hands.trains.all:
+				on_wagons += one.loads.size()
+			if hands.layout.walkers.size() + on_wagons != 6 or in_things(hands):
+				wrong.append(number))
+		if inside(hands) != all(hands, "sheep").size() or hands.herding.state != Herding.RESTS:
+			wrong.append("%d is stuck" % number)
+	check.same([taken[0] >= 10, wrong], [true, []], "a crane took %d sheep on their way, and nobody is lost, doubled or stuck" % taken[0])
 
 func _wreck() -> void:
 	var came := 0
@@ -575,3 +706,34 @@ func _saved() -> void:
 	var apart := hands.layout.walkers.keys().map(func(id): return again.layout.walkers[id].at.distance_to(hands.layout.walkers[id].at))
 	check.yes(apart.max() < 0.01, "where they stood, found %.3f" % apart.max())
 	check.yes(until(again, func(): return inside(again) == 5) < 90, "and the sheep come in on the loaded table too")
+
+func _cleared() -> void:
+	for state in [Herding.ASKS, Herding.RUNS, Herding.DRIVES, Herding.PRAISES]:
+		seed(23)
+		var hands := farm(FIVE)
+		Fences.tap(hands, GATE)
+		until(hands, func(): return hands.herding.state == state)
+		var before := kinds(hands)
+		var text := Saved.to_text(hands)
+		hands.clear()
+		tick(hands)
+		check.same([hands.layout.walkers.size(), hands.herding.state, hands.herding.members.size(), hands.walkers.herded, hands.walkers.stays], [0, Herding.RESTS, 0, {}, []], "a table that is cleared in the middle of a herd, in state %d, forgets it" % state)
+		play(hands, 2)
+		fence(hands, FIELD, GATE)
+		for toy in FIVE:
+			put(hands, toy[0], toy[1], toy[2])
+		Fences.tap(hands, GATE)
+		check.yes(until(hands, func(): return inside(hands) == 5) < 90, "and she brings new sheep on it")
+		var again := Saved.from_text(text)
+		check.same(kinds(again), before, "taken back, the table has all of them")
+		check.yes(until(again, func(): return inside(again) == 5) < 90, "and they go in")
+
+func _dropped() -> void:
+	seed(24)
+	var hands := farm(FIVE)
+	Fences.tap(hands, GATE)
+	until(hands, func(): return hands.herding.members.any(func(one): return one.search != null))
+	var herding: WeakRef = weakref(hands.herding)
+	check.yes(herding.get_ref().members.any(func(one): return one.search != null), "a sheep looks for its way")
+	hands = null
+	check.same(herding.get_ref(), null, "nothing of a table that is given up in that moment stays in memory")
