@@ -38,6 +38,7 @@ func _run() -> void:
 	_two_hooks()
 	_hook_is_cancelled()
 	_hook_without_crane()
+	_hook_of_a_lifted_crane()
 	_fingers_on_the_screen()
 	tables.map(func(hands): hands.trains.clear())
 	check.finish(self, "Cranes")
@@ -556,6 +557,26 @@ func _hook_without_crane() -> void:
 	hands.move(1, Vector2(22.5, -2.5))
 	hands.up(1, Vector2(22.5, -2.5))
 	check.same([hands.held, _toys(hands)], [{}, ["cow"]], "a cow on the hook of a crane that someone takes away is put down like any toy")
+
+## One finger lifts the crane while another one leads its hook, both in the same frame.
+func _hook_of_a_lifted_crane() -> void:
+	var hands := Hands.new()
+	tables.append(hands)
+	hands.layout.put("crane", Vector2i(20, 0), 0)
+	_put(hands, "cow", ABOVE)
+	_play(hands, 0.1)
+	hands.down(2, Vector2(20.4, 0.5))
+	_lead(hands, 1, Vector2(21.5, -2.5))
+	_play(hands, 0.5)
+	check.same(hands.held.has(1), true, "a cow hangs on the hook")
+	hands.hold(2, Vector2(20.4, 0.5))
+	check.same(hands.held[2].piece.kind, "crane", "another finger lifts the crane")
+	hands.move(1, Vector2(22.5, -2.5))
+	check.same(hands.held[1].at, Vector2(22.5, -2.5), "the cow goes on with its finger")
+	_play(hands, 0.5)
+	hands.up(1, Vector2(22.5, -2.5))
+	hands.up(2, Vector2(20.4, 0.5))
+	check.same([hands.held, _toys(hands)], [{}, ["cow"]], "and both are put down")
 
 ## Two people at the table: each leads the hook of a crane, one into a drawer and one over a bin.
 func _fingers_on_the_screen() -> void:

@@ -140,7 +140,8 @@ func _lead(finger: int, at: Vector2) -> void:
 		if at.distance_to(it.from) <= Feel.START:
 			return
 		_take_over(finger)
-	if cranes.all.has(it.crane):
+	# Another finger can have lifted the crane since the last frame.
+	if cranes.all.has(it.crane) and layout.pieces.has(it.crane):
 		at = cranes.point(it.crane, at, held[finger].piece.kind if held.has(finger) else "")
 	if held.has(finger):
 		held[finger].at = at
