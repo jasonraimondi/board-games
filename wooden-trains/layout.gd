@@ -22,6 +22,8 @@ class Walker:
 	var pace := Feel.WALK
 	## How far it is stretched down to play, from 0 to 1. Only the shepherd does.
 	var bow := 0.0
+	## For how many seconds it has eaten, or 0 if it does not.
+	var eats := 0.0
 	## Whether it was put down too near to another one.
 	var crowds := false
 	## Whether it rests on a road, and for how many seconds it has not come away from there.

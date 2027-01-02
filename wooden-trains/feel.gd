@@ -271,6 +271,37 @@ const HERD_FOLLOWS := 0.25
 const HERD_TRAIL := 16
 const HERD_PRAISES := 2.5
 
+## A farmer feeds animals that are this near. He looks for them this often, and rests after a meal for a time between the last two.
+const FEED_NEAR := 6.0
+const FEED_LOOKS := 0.5
+const FEED_LEAST := 8.0
+const FEED_MOST := 16.0
+## He gives up if he is not there after this time. He throws the corn this far, in cells, with room for a cow before him.
+const FEED_WALKS := 15.0
+const THROW_LEAST := 1.5
+const THROW_MOST := 3.0
+## Nobody eats or throws this near to an open gate.
+const FEED_FROM_GATE := 1.8
+## It flies for this time and lies in a circle with this radius, and no other corn is as near as CORN_APART.
+const CORN_FLIES := 0.6
+const CORN_WIDTH := 0.5
+const CORN_APART := 3.0
+## Animals that are this near run to it, and stand this far from its middle, so that four of the largest have room side by side.
+const CORN_CALLS := 6.0
+const CORN_PACE := 1.2
+const CORN_AROUND := 0.72
+## One that cannot go on tries it again after this time, and so many times.
+const CORN_RETRY := 0.3
+const CORN_TRIES := 24
+## An animal is full after EAT_TIME and hungry again after a time between the last two. A meal ends after MEAL_TIME at the latest.
+const EAT_TIME := 4.0
+const MEAL_TIME := 20.0
+const HUNGRY_LEAST := 40.0
+const HUNGRY_MOST := 70.0
+const SMALL_HEART_TIME := 2.0
+## An animal that eats leans down by this angle, and nods by a part of it.
+const NOD := 0.16
+
 ## Cars on a road drive this fast, and keep this far apart. With much less, two would touch in a right turn.
 const CAR_SPEED := 1.2
 const CAR_SPEED_UP := 2.5

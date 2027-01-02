@@ -32,12 +32,12 @@ func present(hands: Hands, eye: Basis) -> void:
 	if visible:
 		var height := 0.78 * Sizes.of("shepherd").y + ABOVE + RISE * age / Feel.HEART_TIME
 		var turn := eye * Basis(Vector3.BACK, 0.16 * sin(age * 5))
-		transform = Transform3D(turn.scaled_local(Vector3.ONE * maxf(0.01, _size(age))), Vector3(her.at.x, height, her.at.y))
+		transform = Transform3D(turn.scaled_local(Vector3.ONE * maxf(0.01, size_at(age, Feel.HEART_TIME))), Vector3(her.at.x, height, her.at.y))
 
 ## Pops up a little too large, and shrinks at the end.
-static func _size(age: float) -> float:
+static func size_at(age: float, time: float) -> float:
 	var part := minf(1, age / POP) - 1
-	return (1 + 2.7 * part ** 3 + 1.7 * part ** 2) * clampf((Feel.HEART_TIME - age) / FADE, 0, 1)
+	return (1 + 2.7 * part ** 3 + 1.7 * part ** 2) * clampf((time - age) / FADE, 0, 1)
 
 static func _edge(part: float) -> Vector2:
 	var angle := part * TAU
