@@ -67,7 +67,7 @@ The water piece lies below the road piece in both racks. It is picked and put aw
 
 | Over the water | What a boat does |
 |---|---|
-| Bridge and long bridge | It sails below the deck at any time |
+| Bridge and long bridge | It sails below the deck at any time. Below a long one it goes only straight across, between the wooden posts. Where a shore leaves no room for that, it keeps out, and hops aside if the bridge is laid over it |
 | Drawbridge | It passes only while someone has opened it, and nobody can close it on a boat |
 | Straight track, a straight road, or up to six of them side by side | They swing up for it, when no train and no car is near, and close again before one comes |
 | Curves, switches, crossings, and corners and junctions of roads | It turns round |

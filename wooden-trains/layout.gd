@@ -727,12 +727,26 @@ func shores(cell: Vector2i) -> Vector2i:
 			found.y |= 1 << heading
 	return found
 
-## Whether a boat can go here in every direction: on water below nothing, or only below the deck of a bridge.
+## Along x or y (0 or 1), the way between the posts of the long bridge above this cell, or -1 if there is none.
+func between_posts(cell: Vector2i) -> int:
+	var id := owner(Vector3i(cell.x, cell.y, Kinds.DECK))
+	return 1 - pieces[id].turn % 2 if pieces.has(id) and pieces[id].kind == "long_bridge" else -1
+
+## Whether the posts of a long bridge shut a boat in here, or leave it no room to turn round where a shore pushes it aside.
+func _is_shut_in(cell: Vector2i) -> bool:
+	var axis := between_posts(cell)
+	if axis < 0:
+		return false
+	var step := Vector2i(1 - axis, axis)
+	return not (water_at(cell + step) or water_at(cell - step)) or berth(cell) != Vector2(cell) + Vector2(0.5, 0.5)
+
+## Whether a boat can lie here: on water below nothing, or only below the deck of a bridge. Below a long one it sails only between
+## the posts.
 func is_sea(cell: Vector2i) -> bool:
 	if not water_at(cell):
 		return false
 	var deck := owner(Vector3i(cell.x, cell.y, Kinds.DECK))
-	return GROUND.all(func(layer): return owner(Vector3i(cell.x, cell.y, layer)) in [0, deck]) and not loose_trains.any(func(train): return train.cells.has(cell))
+	return GROUND.all(func(layer): return owner(Vector3i(cell.x, cell.y, layer)) in [0, deck]) and not loose_trains.any(func(train): return train.cells.has(cell)) and not _is_shut_in(cell)
 
 ## Whether water goes on below one straight piece of track, one straight road or an end of one, or a drawbridge, along x or y (0 or 1),
 ## or -1.

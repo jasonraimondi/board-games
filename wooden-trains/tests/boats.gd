@@ -25,6 +25,7 @@ var _hulls := {}
 ## The next of KINDS that _boat() launches.
 var _next := 0
 var _waters := {}
+var _posts := _posts_of_long_bridge()
 
 func _init() -> void:
 	seed(11)
@@ -40,6 +41,8 @@ func _init() -> void:
 	_cars_first()
 	_drawbridge()
 	_open_bridges()
+	_between_posts()
+	_long_bridge_over_boats()
 	_hands()
 	_many_fingers()
 	_erase()
@@ -104,6 +107,30 @@ func _touching(layout: Layout) -> int:
 				found += 1
 	return found
 
+## The posts of a long bridge where they stand on the ground, seen from above, by how far along it they are.
+func _posts_of_long_bridge() -> Dictionary:
+	var found := {}
+	var drawn: PackedVector3Array = Shapes.piece("long_bridge").surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for number in Kinds.DECKS.long_bridge.slice(1):
+		var points := PackedVector2Array()
+		for point in drawn:
+			if absf(point.x + 0.5 - number) < 0.2 and point.y < 0.3:
+				points.append(Vector2(point.x + 0.5 - number, point.z))
+		found[number] = Geometry2D.convex_hull(points)
+	return found
+
+## How often a boat is in a post.
+func _in_posts(layout: Layout) -> int:
+	var found := 0
+	for piece in layout.pieces.values():
+		if piece.kind != "long_bridge":
+			continue
+		for number in _posts:
+			var place := Kinds.spot(piece.kind, piece.cell, piece.turn, number)
+			found += layout.boats.values().filter(func(boat):
+				return boat.jumps == 0 and boat.at.distance_to(place.origin) < 1 and Geometry2D.intersect_polygons(_outline(layout, boat), place * (_posts[number] as PackedVector2Array))).size()
+	return found
+
 ## What is above a boat at a bridge that is not up.
 func _below_shut(layout: Layout) -> int:
 	return layout.boats.values().filter(func(boat):
@@ -126,7 +153,7 @@ static func _is_on(hands: Hands, cell: Vector2i) -> bool:
 ## What went wrong in some time, and how it went.
 func _watch(hands: Hands, frames: int, act := Callable()) -> Dictionary:
 	var layout := hands.layout
-	var found := {"touch": 0, "ashore": 0, "leaps": 0, "caught": 0, "shut": 0, "longest": 0.0, "cells": {}, "opened": 0}
+	var found := {"touch": 0, "ashore": 0, "leaps": 0, "caught": 0, "shut": 0, "posts": 0, "longest": 0.0, "cells": {}, "opened": 0}
 	var stood := {}
 	var last := {}
 	for frame in frames:
@@ -140,6 +167,7 @@ func _watch(hands: Hands, frames: int, act := Callable()) -> Dictionary:
 		found.opened += layout.lifts.keys().filter(func(cell): return not lifts.has(cell)).size()
 		found.touch += _touching(layout)
 		found.shut += _below_shut(layout)
+		found.posts += _in_posts(layout)
 		for id in last.keys():
 			if not layout.boats.has(id):
 				last.erase(id)
@@ -157,7 +185,7 @@ func _watch(hands: Hands, frames: int, act := Callable()) -> Dictionary:
 	return found
 
 func _went_well(found: Dictionary, longest: float, what: String) -> void:
-	check.same([found.touch, found.ashore, found.leaps, found.caught, found.shut], [0, 0, 0, 0, 0], "%s: no boat touches another, leaves the water, leaps, holds a bridge open or sails through a shut one" % what)
+	check.same([found.touch, found.ashore, found.leaps, found.caught, found.shut, found.posts], [0, 0, 0, 0, 0, 0], "%s: no boat touches another, leaves the water, leaps, holds a bridge open or sails through a shut one or a post" % what)
 	check.yes(found.longest < longest, "%s: none waits for more than %d seconds (%.1f)" % [what, longest, found.longest])
 
 func _flood(hands: Hands, rows: Array) -> Hands:
@@ -545,6 +573,53 @@ func _open_bridges() -> void:
 		var found := _watch(hands, 4 * MINUTE)
 		_went_well(found, 25, kind)
 		check.yes(found.cells.has(Vector2i(middle, 5)), "a boat passes below a %s" % kind)
+
+## Wide water below long bridges: each with its turn, its cells, and the corners of the lake.
+func _between_posts() -> void:
+	for it in [
+		["a long bridge over a lake", [[0, 0, 1]], [-1, -1, 7, 3]],
+		["a long bridge along y", [[1, 1, 0]], [-1, -1, 3, 7]],
+		["two long bridges side by side", [[0, 0, 1], [0, 0, 2]], [-1, -1, 7, 4]],
+		["a lake as wide as the deck", [[0, 0, 1]], [2, 0, 4, 2]],
+		["a long bridge over the edge of a lake", [[0, 0, 0]], [2, 0, 4, 2]],
+		["a long bridge over two corners of lakes", [[0, 0, 0]], [3, 0, 6, 2]],
+	]:
+		var hands := Hands.new()
+		var area: Array = it[2]
+		for bridge in it[1]:
+			check.yes(hands.layout.put("long_bridge", Vector2i(bridge[1], bridge[2]), bridge[0]) > 0, it[0])
+		_flood(hands, range(area[1], area[3] + 1).map(func(y): return [[area[0], y], [area[2], y]]))
+		var seas := hands.layout.pieces.values().filter(func(piece): return piece.kind == "water" and hands.layout.is_sea(piece.cell)).map(func(piece): return piece.cell)
+		for i in 3:
+			var open: Array = seas.filter(hands.layout.has_room_for_boat)
+			var cell: Vector2i = open[open.size() * i / 3]
+			_boat(hands, cell.x, cell.y)
+		var found := _watch(hands, 10 * MINUTE)
+		_went_well(found, 40, it[0])
+		check.same(seas.filter(func(cell): return not found.cells.has(cell)), [], "%s: boats come to all open water" % it[0])
+
+## The bridge comes down at many moments, over boats that sail in every direction or lie still.
+func _long_bridge_over_boats() -> void:
+	var bad := {"posts": 0, "touch": 0, "ashore": 0, "leaps": 0, "lost": 0}
+	for i in 120:
+		var hands := _flood(Hands.new(), range(0, 5).map(func(y): return [[0, y], [6, y]]))
+		for place in [[1, 1], [3, 2], [5, 3]]:
+			_boat(hands, place[0], place[1])
+		for frame in 60 + i * 7:
+			_advance(hands)
+		hands.layout.put("long_bridge", Vector2i(0, 2) if i % 2 else Vector2i(3, -1), (i + 1) % 2)
+		var found := _watch(hands, 300)
+		for what in ["posts", "touch", "ashore", "leaps"]:
+			bad[what] += found[what]
+		bad.lost += 3 - hands.layout.boats.size()
+	check.same(bad, {"posts": 0, "touch": 0, "ashore": 0, "leaps": 0, "lost": 0}, "a long bridge that is laid over boats leaves none in a post")
+	for x in 3:
+		var hands := _flood(Hands.new(), [[[0, 0], [9, 0]]])
+		var boat := _boat(hands, 2 + x, 0)
+		hands.layout.put("long_bridge", Vector2i.ZERO, 0)
+		var found := _watch(hands, 2 * MINUTE)
+		_went_well(found, 30, "a long bridge along a river")
+		check.yes(boat.at.x > 7, "a boat that it would shut in hops out")
 
 func _hands() -> void:
 	var hands := _lake_table()
