@@ -253,6 +253,9 @@ func _forget() -> void:
 			layout.guarded.erase(id)
 	_closed = []
 	trains.held = null
+	# Or what stayed on the floor would hop onto this train after its next crash, wherever that is.
+	if _train in trains.all:
+		_train.spilled = {}
 	_wreck = null
 	_train = null
 	cars.clear()

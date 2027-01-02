@@ -22,6 +22,8 @@ class Walker:
 	var pace := Feel.WALK
 	## How far it is stretched down to play, from 0 to 1. Only the shepherd does.
 	var bow := 0.0
+	## For how many seconds it has eaten, or 0 if it does not.
+	var eats := 0.0
 	## Whether it was put down too near to another one.
 	var crowds := false
 	## Whether it rests on a road, and for how many seconds it has not come away from there.
@@ -236,6 +238,19 @@ func is_fence_between(from: Vector2, to: Vector2) -> bool:
 		for y in range(floori(minf(from.y, to.y)), floori(maxf(from.y, to.y)) + 1):
 			if _distance_to_fence(Vector2i(x, y), from, to) < 0.001:
 				return true
+	return false
+
+## Whether the line between two places leads through an open gate or ends in one.
+func is_gate_between(from: Vector2, to: Vector2) -> bool:
+	if is_gate_open(Vector2i(to.floor())):
+		return true
+	for x in range(floori(minf(from.x, to.x)), floori(maxf(from.x, to.x)) + 1):
+		for y in range(floori(minf(from.y, to.y)), floori(maxf(from.y, to.y)) + 1):
+			if is_gate_open(Vector2i(x, y)):
+				var middle := Vector2(x, y) + Vector2(0.5, 0.5)
+				var along := Vector2.RIGHT.rotated(pieces[fence_at(Vector2i(x, y))].turn * PI / 2) / 2
+				if Geometry2D.segment_intersects_segment(from, to, middle - along, middle + along) != null:
+					return true
 	return false
 
 ## From the fence or the shut gate in this cell to the line between two places, or INF if there is none.

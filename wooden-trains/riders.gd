@@ -215,6 +215,10 @@ func _go(id: int, guest: Guest, delta: float, waiting: Array) -> void:
 	elif guest.is_seeking:
 		_find_way(id, guest)
 	elif guest.is_there:
+		if guest.it.goal != guest.it.at:
+			# The sheep of a herd have sent it aside.
+			_give_up(id)
+			return
 		if guest.it.at != guest.route.back():
 			_seek(guest)
 			return

@@ -75,6 +75,11 @@ const BUCKET := Vector3(-0.22, 0.1, 0.18)
 const ABOVE_BUCKET := 0.6
 const BUCKET_ROOM := 0.72
 const BUCKET_LARGER := 1.5
+## Corn is yellow for all animals, and its grains are larger than in nature, so that they are seen. The hearts over the animals have this
+## part of the size of that over the shepherd.
+const CORN := Color("ffc21f")
+const GRAIN_RADIUS := 0.055
+const SMALL_HEART := 0.55
 
 var camera := TableCamera.new()
 var sun: DirectionalLight3D
@@ -155,6 +160,8 @@ var _sails_shown := []
 var _crossings := {}
 var _closed := []
 var _heart := Heart.new()
+var _small_hearts: MultiMeshInstance3D
+var _grains: MultiMeshInstance3D
 var _smoke: MultiMeshInstance3D
 var _smoke_of: Motion
 var _puffs_shown := 0
@@ -218,6 +225,9 @@ func _ready() -> void:
 	_smoke = _many(QuadMesh.new(), _smoky, Motion.PUFFS, STANDING)
 	_smoke.multimesh.mesh.size = Vector2(2, 2)
 	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_small_hearts = _many(_heart.mesh, _heart.material_override, 16, STANDING)
+	_grains = _many(_grain(), null, 32, STANDING)
+	_grains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_heart.layers = STANDING
 	add_child(_heart)
 	var plain := Shapes.painted()
@@ -448,6 +458,7 @@ func present(hands: Hands, with_controls := true) -> void:
 	_show_track(hands)
 	_show_walkers(hands)
 	_heart.present(hands, camera.basis)
+	_show_feeding(hands)
 	_show_drivers(hands)
 	_show_boats(hands)
 	_show_bridges(hands.layout)
@@ -718,6 +729,31 @@ func _show_walkers(hands: Hands) -> void:
 			_set_poses({kind: _track[kind]}, poses)
 			_set_extras(_track[kind], steps.get(kind, []))
 
+func _show_feeding(hands: Hands) -> void:
+	var grains := hands.feeding.grains().map(func(at): return Transform3D(Basis.IDENTITY, at + Vector3(0, GRAIN_RADIUS * 0.7, 0)))
+	var hearts := hands.feeding.hearts.map(func(heart):
+		var size := maxf(0.01, SMALL_HEART * Heart.size_at(heart.age, Feel.SMALL_HEART_TIME))
+		return Transform3D(camera.basis.scaled_local(Vector3.ONE * size), _small_heart_at(heart)))
+	for shown in [[_grains, grains], [_small_hearts, hearts]]:
+		if shown[1] or shown[0].visible:
+			_set_poses({"": shown[0]}, {"": shown[1]})
+
+static func _small_heart_at(heart: Dictionary) -> Vector3:
+	var height: float = Scenery.ALL[heart.kind].size.y * Sizes.of(heart.kind).y
+	return Vector3(heart.it.at.x, height + 0.2 + 0.1 * heart.age, heart.it.at.y)
+
+static func _grain() -> SphereMesh:
+	var grain := SphereMesh.new()
+	grain.radius = GRAIN_RADIUS
+	grain.height = GRAIN_RADIUS * 1.5
+	grain.radial_segments = 8
+	grain.rings = 4
+	var corn := StandardMaterial3D.new()
+	corn.albedo_color = CORN
+	corn.roughness = 0.5
+	grain.material = corn
+	return grain
+
 func _show_drivers(hands: Hands) -> void:
 	var poses := {}
 	var angles := {}
@@ -851,6 +887,8 @@ static func _walker_pose(layout: Layout, it: Layout.Walker, kind: String) -> Tra
 	var part := it.jumps / Feel.JUMP_TIME
 	var pose := _pose(Transform2D(it.heading, it.at.lerp(it.from, part)), _floor_height(layout, it.at) + absf(swing) * SWING_HOP * Sizes.of(kind).y + 4 * part * (1 - part) * Feel.JUMP_HOP)
 	pose.basis *= Basis(Vector3.BACK if kind in Scenery.FOUR_LEGS else Vector3.RIGHT, swing * SWING)
+	if it.eats > 0:
+		pose.basis *= Basis(Vector3.BACK, -Feel.NOD * minf(1, it.eats * 4) * (1 + 0.6 * sin(it.eats * 9)))
 	if it.bow > 0:
 		var hip := Scenery.HIP * Sizes.of(kind)
 		pose *= Transform3D(Basis.IDENTITY, hip) * Transform3D(Basis(Vector3.BACK, -_lean(it)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -hip)

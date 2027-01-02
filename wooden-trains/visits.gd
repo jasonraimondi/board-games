@@ -60,6 +60,9 @@ func advance(delta: float) -> void:
 	if not her:
 		return
 	_left -= delta
+	if walkers.herded.has(id):
+		_leave(Feel.VISIT_NEXT)
+		return
 	if _state != STROLLS and _is_disturbed():
 		_leave(Feel.VISIT_AGAIN)
 	if _state != STROLLS:
@@ -124,7 +127,7 @@ func _look_around() -> void:
 		var kind: String = layout.pieces[id].kind
 		var it: Layout.Walker = layout.walkers[id]
 		var away := it.at.distance_to(_her.at)
-		if away > Feel.VISIT_NEAR or kind not in Scenery.PEOPLE and kind != "dog":
+		if walkers.fed.has(id) or away > Feel.VISIT_NEAR or kind not in Scenery.PEOPLE and kind != "dog":
 			continue
 		if kind == "dog" and not _again.has(id):
 			_again[id] = _clock + randf_range(Feel.PLAY_FIRST_LEAST, Feel.PLAY_FIRST_MOST)

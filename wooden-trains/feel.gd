@@ -233,6 +233,75 @@ const BOW_LASTS := 3.2
 const BOW := 0.65
 const HEART_TIME := 2.6
 
+## The search for a way tries so many cells in each frame, and none further away than WAY_FAR. Each part of a way is at most WAY_STRAIGHT
+## long. Someone who stands in the way counts as much as a way around of this length.
+const WAY_CELLS := 3
+const WAY_FAR := 24.0
+const WAY_STRAIGHT := 2.6
+const WAY_AROUND := 4.0
+## The largest field whose open gate calls the shepherd, in cells, how near to it the sheep must be, and how many she brings at once. More
+## would stand in each other's way.
+const FIELD_MOST := 150
+const HERD_NEAR := 16.0
+const HERD_MOST := 8
+## She looks for sheep so long after a gate has opened, then this often, and again so long after a herd.
+const HERD_FIRST := 1.0
+const HERD_LOOKS := 0.5
+const HERD_NEXT := 3.0
+## If not all ways are found in this time, she begins with the sheep that have one.
+const HERD_ASKS := 3.0
+## She has this long to run behind them, and the sheep this long to walk in.
+const HERD_RUNS := 12.0
+const HERD_TIME := 60.0
+## The first sheep sets off so long after the woof, and each after the one before it.
+const HERD_STARTS := 0.3
+const HERD_APART := 1.1
+const HERD_PACE := 1.1
+## One that cannot go on tries it again after this time. After so many tries in a row it is left alone for HERD_BLOCKED, like one that has
+## no way at all.
+const HERD_RETRY := 0.4
+const HERD_TRIES := 35
+const HERD_BLOCKED := 12.0
+## She follows this far behind the last sheep, and stays so far before the gate. She looks this often where to go, among so many of the
+## last places of that sheep.
+const HERD_BEHIND := 1.1
+const HERD_BEFORE_GATE := 1.4
+const HERD_FOLLOW_PACE := 1.54
+const HERD_FOLLOWS := 0.25
+const HERD_TRAIL := 16
+const HERD_PRAISES := 2.5
+
+## A farmer feeds animals that are this near. He looks for them this often, and rests after a meal for a time between the last two.
+const FEED_NEAR := 6.0
+const FEED_LOOKS := 0.5
+const FEED_LEAST := 8.0
+const FEED_MOST := 16.0
+## He gives up if he is not there after this time. He throws the corn this far, in cells, with room for a cow before him.
+const FEED_WALKS := 15.0
+const THROW_LEAST := 1.5
+const THROW_MOST := 3.0
+## Nobody eats or throws this near to an open gate.
+const FEED_FROM_GATE := 1.8
+## It flies for this time and lies in a circle with this radius, and no other corn is as near as CORN_APART.
+const CORN_FLIES := 0.6
+const CORN_WIDTH := 0.5
+const CORN_APART := 3.0
+## Animals that are this near run to it, and stand this far from its middle, so that four of the largest have room side by side.
+const CORN_CALLS := 6.0
+const CORN_PACE := 1.2
+const CORN_AROUND := 0.72
+## One that cannot go on tries it again after this time, and so many times.
+const CORN_RETRY := 0.3
+const CORN_TRIES := 24
+## An animal is full after EAT_TIME and hungry again after a time between the last two. A meal ends after MEAL_TIME at the latest.
+const EAT_TIME := 4.0
+const MEAL_TIME := 20.0
+const HUNGRY_LEAST := 40.0
+const HUNGRY_MOST := 70.0
+const SMALL_HEART_TIME := 2.0
+## An animal that eats leans down by this angle, and nods by a part of it.
+const NOD := 0.16
+
 ## Cars on a road drive this fast, and keep this far apart. With much less, two would touch in a right turn.
 const CAR_SPEED := 1.2
 const CAR_SPEED_UP := 2.5
