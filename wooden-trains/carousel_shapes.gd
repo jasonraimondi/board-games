@@ -32,7 +32,7 @@ static func add(shape: RefCounted, name: String) -> void:
 	match name:
 		"carousel":
 			for i in SEATS:
-				_pony(shape, PONIES[i % 3], seat(i, 0.0, 0.0))
+				_pony(shape, PONIES[i / 2], seat(i, 0.0, 0.0))
 		"carousel_ponies":
 			for i in PONIES.size():
 				_pony(shape, PONIES[i], seat(i * 2, 0.0, 0.0))

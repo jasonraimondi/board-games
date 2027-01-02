@@ -8,6 +8,7 @@ const Fixture := preload("res://tests/board_fixture.gd")
 const Hands := preload("res://hands.gd")
 const Layout := preload("res://layout.gd")
 const Saved := preload("res://saved.gd")
+const Shapes := preload("res://shapes.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 60.0
 const FRAME := 16
@@ -733,10 +734,24 @@ func _touches() -> void:
 	_frame([_contact(40, ENDED, around(0))])
 	check.same(heads(hands), {"carousel": 1}, "and it goes back")
 
+## By seat, the color of the pony there in this mesh. Its body has the most corners of one color.
+static func _pony_colors(mesh: Mesh, seats: Array) -> Array:
+	var corners: Array = mesh.surface_get_arrays(0)
+	return seats.map(func(seat):
+		var middle := Vector2.from_angle(seat * TAU / 6) * 0.63
+		var counts := {}
+		for i in corners[Mesh.ARRAY_VERTEX].size():
+			var at: Vector3 = corners[Mesh.ARRAY_VERTEX][i]
+			if absf(at.y - 0.33) < 0.04 and Vector2(at.x, at.z).distance_to(middle) < 0.2:
+				var color: String = corners[Mesh.ARRAY_COLOR][i].to_html(false)
+				counts[color] = counts.get(color, 0) + 1
+		return counts.keys().reduce(func(best, other): return other if counts[other] > counts[best] else best))
+
 ## The deck and both groups of ponies are drawn on the table, also of a table that only waits to be seen.
 func _drawn() -> void:
 	var shapes: Dictionary = main.view._rails_view.shapes
 	_frame()
 	check.same([shapes.carousel_deck.multimesh.visible_instance_count, shapes.carousel_ponies.multimesh.visible_instance_count, main.view._track.carousel.multimesh.visible_instance_count], [1, 2, 1], "a base, a deck and two times three ponies are drawn")
+	check.same([_pony_colors(Shapes.piece("carousel_ponies"), [0, 2, 4]), _pony_colors(Shapes.piece("carousel"), range(6))], [["c8322c", "2f66b0", "f0b31f"], ["c8322c", "c8322c", "2f66b0", "2f66b0", "f0b31f", "f0b31f"]], "the ponies have the same colors in a hand, where the second of each group is the next one")
 	var fresh := Saved.from_text(Saved.to_text(main.hands))
 	check.yes(fresh.carousel.all.is_empty() and main.view._rails_view.poses(fresh, main.view._buildings, Basis.IDENTITY).has("carousel_deck"), "also in the picture of a saved table")
