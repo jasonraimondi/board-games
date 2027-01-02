@@ -95,7 +95,8 @@ func _choose(id: int, it: Layout.Walker) -> void:
 	it.is_new = false
 	it.pace = Feel.WALK
 	var home := Vector2(layout.pieces[id].cell) + Vector2(0.5, 0.5)
-	var through := it.at if id in stays else _through_gate(id, it)
+	var remains := _remains(id, it)
+	var through := it.at if remains else _through_gate(id, it)
 	if through != it.at:
 		it.goal = through
 		it.is_on_road = false
@@ -104,7 +105,7 @@ func _choose(id: int, it: Layout.Walker) -> void:
 		var way := home + Vector2.from_angle(randf_range(0, TAU)) * randf_range(0, Feel.WALK_HOME) - it.at
 		# Whole steps, so that it ends upright.
 		var goal := it.at + way.normalized() * floorf(way.length() / Feel.WALK_STEP) * Feel.WALK_STEP
-		if it.at.distance_to(goal) >= Feel.WALK_LEAST and may_go(id, it.at, goal) and not (id in stays and layout.is_gate_between(it.at, goal)):
+		if it.at.distance_to(goal) >= Feel.WALK_LEAST and may_go(id, it.at, goal) and not (remains and layout.is_gate_between(it.at, goal)):
 			it.goal = goal
 			it.is_on_road = false
 			return
@@ -116,6 +117,11 @@ func _choose(id: int, it: Layout.Walker) -> void:
 		it.goal = turned
 		return
 	_stop(id, it, randf_range(Feel.REST_LEAST, Feel.REST_MOST))
+
+## Whether it goes through no gate by itself. One that stands where the gate would shut must get out of it.
+func _remains(id: int, it: Layout.Walker) -> bool:
+	var cell := Vector2i(it.at.floor())
+	return id in stays and not (layout.is_gate_open(cell) and it.at.distance_to(Vector2(cell) + Vector2(0.5, 0.5)) < Scenery.WALKERS.sheep)
 
 ## Where one goes that is near an open gate: to the place before it, and from there to the other side, which is its new home. Or its own
 ## place, if it goes elsewhere.
