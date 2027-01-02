@@ -707,6 +707,10 @@ func _no_room() -> void:
 	empty.place = 1
 	Saved.go_on_with(2, empty, null)
 	check.same([_lengths()[1], Saved.read().layout.pieces.size()], [1, 2], "an empty floor leaves its place as it was")
+	DirAccess.remove_absolute(_in_place(4))
+	var floor := _row(12)
+	floor.place = 3
+	check.same([Saved.go_on_with(2, floor, null).trouble, FileAccess.get_file_as_string(_in_place(3)) == bad["an unknown kind"], _lengths().get(4)], [Saved.NO_TROUBLE, true, 12], "a table whose place has a file that cannot be read goes into a free one when another is continued")
 
 func _thrown_away() -> void:
 	_forget()

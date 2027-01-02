@@ -37,7 +37,7 @@ func _run() -> void:
 	Sound.path = "user://tables-test.cfg"
 	Saved.day = "2027-01-31"
 	board.bound = true
-	for test in [_page, _old_file, _save, _go_on, _days, _without_a_place, _empty_floor, _erased_by_hand, _clear, _no_room, _no_room_for_the_floor, _unreadable, _throw_away, _slip, _pull_from_beside_a_bin, _bring_back, _cancelled, _settings, _menu, _stands_still, _random]:
+	for test in [_page, _old_file, _save, _go_on, _days, _without_a_place, _empty_floor, _erased_by_hand, _clear, _no_room, _no_room_for_the_floor, _unreadable, _throw_away, _slip, _pull_from_beside_a_bin, _bring_back, _bring_back_beside_the_floor, _cancelled, _settings, _menu, _stands_still, _random]:
 		_forget()
 		DirAccess.make_dir_absolute(Saved.folder())
 		test.call()
@@ -466,6 +466,25 @@ func _bring_back() -> void:
 	_tap(MIDDLES[1])
 	_tap(ARROW)
 	check.same([_saved(), main.hands.place], [{1: 2, 2: 2, 3: 3, 4: 2}, 2], "if its place is taken, it goes to the first free one")
+
+## Cleared, thrown away and taken back from the shelf, a table has its place again, but no file there.
+func _bring_back_beside_the_floor() -> void:
+	_store(_row(2, 1), Saved.path)
+	_store(_row(2), _in_place(1))
+	_open()
+	_menu_button("clear")
+	_page_open()
+	_wait(400)
+	_pull([MIDDLES[0], BIN])
+	_tap(CROSS)
+	main._press("take back")
+	_add(1)
+	_page_open()
+	check.same([main.hands.place, _saved()], [1, {}], "the table on the floor has a place without a file")
+	_tap(ARROW)
+	check.same([main.hands.place, _saved()], [1, {2: 2}], "what comes back does not go into that place")
+	_tap(MIDDLES[1])
+	check.same([main.hands.place, _saved()], [2, {1: 3, 2: 2}], "so both are there once the floor is saved")
 
 func _cancelled() -> void:
 	_store(_row(1, 1), Saved.path)
