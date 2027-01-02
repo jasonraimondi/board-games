@@ -186,12 +186,12 @@ The sizes are in `sizes.gd`, and only what is seen and touched has them. Each to
 
 ## The ball
 
-**A finger throws the ball** by letting go while it moves, and puts it down by stopping first. It rolls at most ten cells, bounces off what stands in its way, and never leaves the picture or goes below the controls. An animal that it hits hops. A ball that lies still is in nobody's way: whoever walks there pushes it aside. From a road it hops away after a few seconds.
+**A finger throws the ball** by letting go while it moves or right after, and puts it down by stopping or slowing down first. It rolls at most ten cells, bounces off what stands in its way, and never leaves the picture or goes below the controls. An animal that it hits hops. A ball that lies still is in nobody's way: whoever walks there pushes it aside. From a road it hops away after a few seconds.
 
 **A dog brings it back.** The shepherd turns to a ball as soon as it is thrown, runs to it when it lies still, takes it in her mouth and puts it down where it was thrown. Then she stretches down and a heart pops up over her. If she cannot, another dog goes, and hops at the end. No other animal fetches, and nobody fetches a ball that was only put down. She comes close to fingers for this, which animals otherwise do not.
 
 - **What she has begun with the sheep she finishes.** Otherwise the ball comes first, also before a visit. After a ball she looks for sheep before an open gate, and only then fetches the next one. So neither a child who throws without end nor a field keeps the other waiting for long.
-- **If no way leads to the ball**, it waits. The dogs look again once the table has changed, but not within 12 seconds.
+- **If no way leads to the ball**, it waits. The dogs look again once the table has changed, but not within 12 seconds. They see at once that a small closed field has no way in, and go on with their day.
 - **A finger can take the ball out of her mouth,** or her with the ball, which then falls down there. She gives up after 25 seconds.
 - **It is always one of the things on the floor,** also in a mouth. A table that is saved then opens with the ball beside her, and nobody fetches it any more. A game from before refuses a table with a ball.
 

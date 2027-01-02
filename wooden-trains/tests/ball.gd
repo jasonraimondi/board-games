@@ -11,6 +11,7 @@ const Layout := preload("res://layout.gd")
 const Saved := preload("res://saved.gd")
 const Sizes := preload("res://sizes.gd")
 const Trains := preload("res://trains.gd")
+const View := preload("res://view.gd")
 const STEP := 1 / 60.0
 const FRAME := 16
 ## With a gate in its left side.
@@ -45,6 +46,10 @@ func _run() -> void:
 	_while_she_herds()
 	_while_she_asks()
 	_no_way()
+	_gate_opens_soon()
+	_gate_opens_while_she_looks()
+	_many_without_a_way()
+	_still_before_it_lifts()
 	_a_field()
 	_place_is_built_over()
 	_two_balls()
@@ -66,6 +71,8 @@ func _run() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	_touches()
+	_slow_push()
+	_hook_takes_the_dog()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
 	check.finish(self, "Ball")
@@ -359,6 +366,67 @@ func _no_way() -> void:
 	_open(hands)
 	check.yes(until(hands, func(): return not hands.ball.thrown.has(id)) < 25, "when the gate opens, she fetches it")
 	check.yes(hands.layout.walkers.has(shepherd) and _is_in(hands, id), "and puts it down in the field")
+
+func _gate_opens_soon() -> void:
+	for after in [1, 5, 11]:
+		var hands := Hands.new()
+		_field(hands, false)
+		animal(hands, "shepherd", Vector2(2.5, 4.5))
+		var id := throw(hands, Vector2(11.5, 6.5), Vector2(2.5, 0))
+		check.yes(until(hands, func(): return hands.ball._blocked.size() > 0, 20) < 4, "she soon sees that no way leads into a small field")
+		until(hands, func(): return false, after)
+		_open(hands)
+		check.yes(until(hands, func(): return is_back(hands, id)) < 30, "a gate that opens %d seconds after she gave up is enough" % after)
+
+## This field is so large that she has to look for a way.
+func _gate_opens_while_she_looks() -> void:
+	var hands := Hands.new()
+	Fences.draw(hands, [Vector2(8.5, -4.5), Vector2(24.5, -4.5), Vector2(24.5, 9.5), Vector2(8.5, 9.5), Vector2(8.5, -4.5)])
+	Fences.bring(hands, GATE)
+	animal(hands, "shepherd", Vector2(5.5, 6.5))
+	var id := throw(hands, Vector2(12.5, 6.5), Vector2(2.5, 0))
+	check.yes(until(hands, func(): return hands.ball.errands.any(func(errand): return errand.search != null and errand.search._closed.size() > 60), 20) < 20, "she looks for a way into a large field")
+	_open(hands)
+	check.yes(until(hands, func(): return is_back(hands, id), 90) < 60, "a gate that opens meanwhile is not forgotten")
+
+func _many_without_a_way() -> void:
+	var hands := Hands.new()
+	_field(hands, false)
+	var shepherd := animal(hands, "shepherd", Vector2(2.5, 4.5))
+	animal(hands, "cow", Vector2(5.5, 10.5))
+	for cell in [Vector2i(10, 5), Vector2i(12, 5), Vector2i(10, 7), Vector2i(13, 7)]:
+		var id := hands.layout.put("ball", cell, 0)
+		hands.ball.thrown[id] = Vector2(3.5, 4.5)
+	var busy := 0
+	var way := 0.0
+	for i in 120 * 60:
+		if i % (15 * 60) == 0:
+			hands.layout.put("tree", Vector2i(-10, i / (15 * 60)), 0)
+		var at := place(hands, shepherd)
+		tick(hands)
+		way += at.distance_to(place(hands, shepherd))
+		busy += int(not hands.ball.errands.is_empty())
+	check.yes(busy < 360 and way > 10, "with four balls where no way leads, the shepherd goes on with her day, busy in %d of 7200 frames, and walks %.1f cells" % [busy, way])
+
+func _let_go(places: Array) -> bool:
+	var hands := Hands.new()
+	hands.bring(1, "ball", places[0])
+	for at in places:
+		hands.move(1, at)
+		tick(hands)
+	hands.up(1, places[-1])
+	return not hands.ball.thrown.is_empty()
+
+func _still_before_it_lifts() -> void:
+	var quick := range(20).map(func(i): return Vector2(i * 4.0 / 60, 0.5))
+	for still in [0, 2, 5, 8]:
+		check.same(_let_go(quick + range(still).map(func(_i): return quick[-1])), still < 8, "whether a quick finger throws that is still for %d frames before it lifts" % still)
+	# Board can report a finger in every second frame only.
+	check.same(_let_go(range(40).map(func(i): return Vector2(i / 2 * 2 * 1.6 / 60, 0.5))), false, "a slow finger that is seen in every second frame puts the ball down")
+	# Five cells in 0.6 seconds, as a hand moves that wants to stop there.
+	var gentle := range(37).map(func(i): return Vector2(5 * (10 * (i / 36.0) ** 3 - 15 * (i / 36.0) ** 4 + 6 * (i / 36.0) ** 5), 0.5))
+	for still in [0, 2, 5]:
+		check.same(_let_go(gentle + range(still).map(func(_i): return gentle[-1])), false, "a hand that slows down puts it down, also if it lifts after %d frames" % still)
 
 ## Thrown out of a field whose gate is open, and into it.
 func _a_field() -> void:
@@ -664,3 +732,56 @@ func _touches() -> void:
 	_frame([[2, 3, at.x + 160, at.y]])
 	check.same([main.hands.ball.thrown.size(), of(main.hands, "ball").size()], [0, 1], "a finger that stops before it lifts puts it down")
 	check.yes(layout.walkers.has(shepherd), "the shepherd is there")
+
+## On a bare table, a finger moves a ball that lies there by so many pixels in each frame, and lifts. Returns whether that throws it, and how
+## far it then is.
+func _push(pixels: float, frames: int) -> Array:
+	main.hands.clear()
+	main.view.camera.look_at_floor(Vector2(6, 5), 104)
+	var id := animal(main.hands, "ball", Vector2(5.5, 6.5))
+	_frame()
+	var at: Vector2 = main.view.camera.ground_to_screen(Vector2(5.5, 6.5))
+	_frame([[3, 1, at.x, at.y]])
+	for i in frames:
+		at.x += pixels
+		_frame([[3, 2, at.x, at.y]])
+	_frame([[3, 3, at.x, at.y]])
+	id = of(main.hands, "ball")[0]
+	var is_thrown: bool = main.hands.ball.thrown.has(id)
+	for i in 300:
+		_frame()
+	return [is_thrown, place(main.hands, id).x - 5.5]
+
+func _slow_push() -> void:
+	for push in [[1, 38], [1, 42], [1.2, 32], [2, 20]]:
+		var found := _push(push[0], push[1])
+		check.yes(not found[0] and found[1] < 0.9, "a push of %d frames with %.1f pixels in each puts the ball down, thrown %s, %.2f cells away" % [push[1], push[0], found[0], found[1]])
+	for push in [[20, 4], [20, 10], [20, 16], [6, 13]]:
+		var found := _push(push[0], push[1])
+		check.yes(found[0] and found[1] > 2, "a quick one of %d frames with %d pixels in each throws it, %.2f cells away" % [push[1], push[0], found[1]])
+
+## The hook that a finger leads comes to rest right behind the head of a dog that brings a ball.
+func _hook_takes_the_dog() -> void:
+	main.hands.clear()
+	var hands: Hands = main.hands
+	hands.layout.put("crane", Vector2i(5, 5), 0)
+	var dog := animal(hands, "dog", Vector2(3.5, 2.5))
+	var id := animal(hands, "ball", Vector2(5.1, 2.5))
+	hands.ball.thrown[id] = Vector2(10.5, 2.5)
+	_frame()
+	var crane: RefCounted = hands.cranes.all.values()[0]
+	hands.down(1, crane.at - Layout.lean * crane.up)
+	hands.move(1, Vector2(6.5, 2.5))
+	for i in 600:
+		_frame()
+		if hands.layout.walkers[id].carrier == dog and hands.layout.walkers[id].jumps == 0:
+			break
+	crane.at = place(hands, dog)
+	crane.rests = Feel.HOOK_RESTS
+	_frame()
+	check.yes(hands.held.has(1) and hands.held[1].piece.kind == "dog", "the hook takes it")
+	check.same([hands.layout.walkers.has(dog), View._ball_pose(hands, id).origin.x > 3], [false, true], "and the ball is drawn in that very frame")
+	_frame()
+	check.same([hands.layout.walkers[id].carrier, hands.ball.errands.size()], [0, 0], "then it falls down")
+	hands.cancel(1)
+	check.same([of(hands, "dog").size(), of(hands, "ball").size()], [1, 1], "and both are still there")
