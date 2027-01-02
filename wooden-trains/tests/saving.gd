@@ -404,7 +404,7 @@ static func _turn(piece: Dictionary) -> int:
 ## Written by games whose fences had no corners. The last one is of the last such game, with fences in all four turns, in rows and at
 ## right angles, near houses and with animals beside them.
 func _tables_with_old_fences() -> void:
-	for it in [["full-table-f16b131", 2], ["table-0a849a4", 1], ["table-18ff237", 4], ["table-3498c14", 4], ["table-f541bd6", 1], ["table-fe38ab3", 4], ["table-0833138", 15]]:
+	for it in [["full-table-f16b131", 2], ["table-0a849a4", 1], ["table-18ff237", 4], ["table-3498c14", 4], ["table-f541bd6", 1], ["table-fe38ab3", 4], ["fences-0833138", 15]]:
 		var text := FileAccess.get_file_as_string("res://tests/%s.json" % it[0])
 		var written: Dictionary = JSON.parse_string(text)
 		var hands := _read(text)
