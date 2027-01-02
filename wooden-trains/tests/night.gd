@@ -115,7 +115,7 @@ func _by_day() -> void:
 	check.same([_seen(), main.view.night._picture.render_target_update_mode], [0, SubViewport.UPDATE_DISABLED], "and in the next morning nothing again")
 
 func _shines() -> void:
-	for piece in [["castle", 2, 8, 0], ["house", 12, 2, 0], ["crane", 10, 8, 0], ["shed", 14, 8, 0], ["wash", 18, 8, 0], ["end_stop", 21, 8, 0], ["tree", 1, 1, 0]]:
+	for piece in [["castle", 2, 8, 0], ["house", 12, 2, 0], ["crane", 10, 8, 0], ["shed", 14, 8, 0], ["wash", 18, 8, 0], ["end_stop", 21, 8, 0], ["tree", 1, 1, 0], ["shepherd", 20, 3, 0]]:
 		check.yes(main.hands.layout.put(piece[0], Vector2i(piece[1], piece[2]), piece[3]) > 0, "a %s fits" % piece[0])
 	main.hands.cranes.advance(0.01)
 	main.day_time = Night.DAY + Night.DUSK
@@ -131,6 +131,11 @@ func _shines() -> void:
 		var on_screen: Vector2 = view.camera.ground_to_screen(place[1])
 		check.yes(view.night._map.lamps.any(func(lamp): return lamp[0].distance_to(on_screen) < lamp[1].x and lamp[3] >= 0.5), "a lamp shines at the %s" % place[0])
 	check.yes(not view.night._map.lamps.any(func(lamp): return lamp[0].distance_to(view.camera.ground_to_screen(Vector2(1.5, 1.5))) < lamp[1].x), "and none at the tree")
+	var shepherd: RefCounted = main.hands.layout.walkers[main.hands.layout.find("shepherd")]
+	for at in [Vector2(20.5, 3.5), Vector2(17, 4)]:
+		shepherd.at = at
+		view.show_night(1, main.hands)
+		check.yes(view.night._map.lamps.any(func(lamp): return lamp[0].distance_to(view.camera.ground_to_screen(at)) < 20 and lamp[3] >= 0.3), "a light goes with the shepherd to %s" % at)
 
 func _beams() -> int:
 	return main.view.night._map.lamps.filter(func(lamp): return lamp[4]).size()

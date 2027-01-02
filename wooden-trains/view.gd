@@ -397,6 +397,10 @@ func _lamps(hands: Hands, fingers: Array) -> Array:
 		for lamp in LAMPS.get(piece.kind, []):
 			var middle: Vector2 = Vector2(piece.cell) + _origin(piece.kind, piece.turn)
 			add.call(middle + lamp[0].rotated(piece.turn * PI / 2), lamp[1], lamp[2], lamp[3])
+	# The shepherd is black, and could not be found on the dark floor.
+	var shepherd := hands.layout.find("shepherd")
+	if shepherd:
+		add.call(hands.layout.walkers[shepherd].at, 0.1, 0.8, 0.5)
 	var rows := [[hands.rescue.cars, hands.rescue.heights]] if hands.rescue.cars else []
 	for train in hands.trains.all + hands.trains.loose:
 		if train.tumbles == 0 and not hands.rescue.in_air(train):
