@@ -424,6 +424,13 @@ func _fences_and_gates() -> void:
 	check.same(hands.layout.is_gate_open(Vector2i(4, 2)), true, "and whether the gate is open")
 	var again: Array = JSON.parse_string(Saved.to_text(hands)).pieces
 	check.same(again.map(func(piece): return [piece.kind, int(piece.turn), int(piece.get("way", -1))]), [["fence", 2, 3], ["fence", 0, -1], ["gate", 0, 1], ["fence", 2, 4]], "and is written like that")
+	hands = _read(file.call('{"id":1,"kind":"fence","cell":[2,2],"turn":2,"way":11},{"id":2,"kind":"gate","cell":[3,2],"turn":0},{"id":3,"kind":"fence","cell":[4,2],"turn":2,"way":6},{"id":4,"kind":"gate","cell":[2,3],"turn":1}'))
+	for id in [2, 4]:
+		hands.held[id] = {"id": id, "piece": hands.layout.lift(id)}
+	again = JSON.parse_string(Saved.to_text(hands)).pieces.filter(func(piece): return piece.kind == "fence")
+	check.same(again.map(func(piece): return [int(piece.turn), int(piece.get("way", -1))]), [[2, 11], [2, 6]], "the joint and the corner beside two gates in hands are written as they were")
+	check.same([hands.layout.fence_arms(Vector2i(2, 2)), hands.layout.fence_arms(Vector2i(4, 2))], [10, 2], "but have no arms there on the table")
+	hands.held.clear()
 	for wrong in ['"turn":0,"way":0', '"turn":2,"way":0', '"turn":2,"way":16', '"turn":0,"way":2.5', '"turn":1,"way":5', '"turn":2,"way":10']:
 		check.same(Saved.from_text(file.call('{"id":1,"kind":"fence","cell":[2,2],%s}' % wrong)), null, "no fence has %s" % wrong)
 	check.same(Saved.from_text(file.call('{"id":1,"kind":"gate","cell":[2,2],"turn":0,"way":2}')), null, "and no gate a third way")

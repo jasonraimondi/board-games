@@ -191,6 +191,15 @@ static func _place_in(found: Dictionary) -> int:
 	var place := _whole([found.get("place")], 1)
 	return place[0] if place and place[0] in range(1, PLACES + 1) else 0
 
+## Gives the fences beside a gate that is in a hand the arms that they had before it was lifted.
+static func _join_as_before(layout: Layout, gate: Dictionary, pieces: Dictionary) -> void:
+	for heading in 4:
+		var other: Vector2i = gate.cell + Kinds.STEPS[heading]
+		var back := 1 << (heading + 2) % 4
+		if gate.get("joined", 0) & 1 << heading and layout.fence_at(other) and layout.takes_fence(other, back) and pieces[layout.fence_at(other)].kind == "fence":
+			var fence: Dictionary = pieces[layout.fence_at(other)]
+			pieces[layout.fence_at(other)] = fence.merged({"way": fence.way | back, "turn": Kinds.fence_turn(fence.way | back)}, true)
+
 ## What is in a hand counts as lying in its old place. `saved` is the day, for a table in a place.
 static func to_text(hands: Hands, place := hands.place, saved := "") -> String:
 	var pieces := hands.layout.pieces.duplicate()
@@ -198,6 +207,7 @@ static func to_text(hands: Hands, place := hands.place, saved := "") -> String:
 	# The old place of a car can be taken by now. Then it lies beside all others, so it comes after them.
 	for it in in_hands.filter(func(it): return it.piece.kind not in Scenery.DRIVERS) + in_hands.filter(func(it): return it.piece.kind in Scenery.DRIVERS):
 		pieces[it.id] = it.piece
+		_join_as_before(hands.layout, it.piece, pieces)
 	var taken := {}
 	var trains: Array = hands.trains.all + hands.trains.loose
 	# Where trains can crash, two of them can share a piece.
