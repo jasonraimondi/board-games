@@ -242,6 +242,8 @@ func _roads_and_track() -> void:
 	_rail(hands, 5)
 	draw(hands, RING)
 	check.same(_through(hands), wanted, "and a fence goes through a road and track")
+	draw_track(hands, [Vector2(4.5, 0.5), Vector2(4.5, 4.4)])
+	check.same(hands.layout.pieces[hands.layout.through_fence(Vector2i(4, 2))].kind, "straight", "a finger draws track through it")
 	hands.erase(hands.layout.owner_of(Vector2i(5, 2)))
 	check.same([hands.layout.fence_at(Vector2i(5, 2)), hands.layout.street_at(Vector2i(5, 2)) > 0], [0, true], "an eraser takes the fence before the road")
 	hands.take_back()
@@ -264,6 +266,12 @@ func _roads_and_track() -> void:
 	check.yes(not deck.is_empty(), "there is room below a bridge")
 	draw(hands, [Vector2(deck[0]) + Vector2(-1.5, 0.5), Vector2(deck[0]) + Vector2(2.5, 0.5)])
 	check.same([hands.layout.fence_arms(deck[0]), hands.layout.through_fence(deck[0])], [5, 0], "a fence goes below a bridge, without a gate")
+
+static func draw_track(hands: Hands, points: Array) -> void:
+	hands.down(6, points[0])
+	for point in points.slice(1):
+		hands.move(6, point)
+	hands.up(6, points.back())
 
 static func _pave(hands: Hands, points: Array) -> void:
 	hands.down(5, points[0], Vector2(-99, -99), true, "road")

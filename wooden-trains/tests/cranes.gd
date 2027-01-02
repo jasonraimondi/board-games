@@ -132,7 +132,7 @@ func _every_kind() -> void:
 		check.same([_kinds_on(table[1]), _toys(table[0])], [[], [kind]], "and the next one unloads it")
 
 func _what_it_leaves() -> void:
-	for kind in ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler", "shepherd", "tree", "round_tree", "bush"]:
+	for kind in ["farmer", "conductor", "girl", "boy", "red_haired_girl", "grandmother", "grandfather", "traveler", "shepherd", "tree", "round_tree", "bush", "fence", "gate"]:
 		var table := _table([FLAT])
 		_put(table[0], kind, ABOVE)
 		check.same([_stands(table[0], table[1], 14), _kinds_on(table[1])], [0.0, []], "a crane leaves a %s where it is" % kind)
@@ -226,12 +226,13 @@ func _longest_first() -> void:
 	check.same(_kinds_on(table[1]), ["sheep"], "what has lain longest goes first")
 
 func _no_place_on_the_floor() -> void:
-	var table := _table([FLAT])
-	for x in range(17, 27):
-		for y in range(-5, 5):
-			table[0].layout.put("water", Vector2i(x, y), 0)
-	table[0].trains.put_on(table[1], Vector2i(1, 0), {"kind": "cow"})
-	check.same([_stands(table[0], table[1], 14), _kinds_on(table[1])], [0.0, ["cow"]], "where all is water, a cow stays on its wagon")
+	for kind in ["water", "fence"]:
+		var table := _table([FLAT])
+		for x in range(17, 27):
+			for y in range(-5, 5):
+				table[0].layout.put(kind, Vector2i(x, y), 0)
+		table[0].trains.put_on(table[1], Vector2i(1, 0), {"kind": "cow"})
+		check.same([_stands(table[0], table[1], 14), _kinds_on(table[1])], [0.0, ["cow"]], "where all is %s, a cow stays on its wagon" % kind)
 
 func _short_track() -> void:
 	var hands := Hands.new()
