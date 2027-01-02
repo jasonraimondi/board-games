@@ -194,8 +194,6 @@ func _sit(bird: Bird, flock: Flock, delta: float, is_changed: bool, is_its_turn:
 	var scare := _scare(bird.at, bird.perch == FLOOR)
 	if scare != Vector2.INF:
 		_fly_up(bird, flock, scare)
-	elif _on_floor(bird.at).distance_to(flock.home) > Feel.BIRD_ROAMS + 1:
-		_set_out(bird, _in_the_air(flock.home))
 	elif (bird.rest < 0 or bird.hidden > Feel.BIRD_HIDDEN) and _searches < Feel.BIRD_SEARCHES:
 		_searches += 1
 		bird.hidden = 0
