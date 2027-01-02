@@ -42,8 +42,6 @@ var fields := {}
 var _her := 0
 ## What lay on the table when the fields were found.
 var _known := []
-## The fields and the sheep for which the times in `_again` hold.
-var _asked_for := []
 ## By id, when that one is asked again.
 var _again := {}
 var _clock := 0.0
@@ -69,15 +67,10 @@ func advance(delta: float, waiting := []) -> void:
 	if now != _known:
 		_known = now.duplicate(true)
 		_find_fields()
+		_again.clear()
 	var her := Visits.shepherd(layout)
 	var flock := layout.walkers.keys().filter(func(id): return layout.pieces[id].kind == "sheep") if fields and her else []
 	walkers.stays = flock
-	var asked_for := [fields.keys(), flock.map(func(id): return layout.walkers[id].get_instance_id())]
-	if asked_for != _asked_for:
-		_asked_for = asked_for
-		_again.clear()
-		if state == RESTS:
-			_left = minf(_left, Feel.HERD_FIRST)
 	if state != RESTS and (_her != her or not fields.has(gate)):
 		_rest(Feel.HERD_FIRST)
 	members = members.filter(func(one): return layout.walkers.get(one.id) == one.it)
@@ -295,6 +288,8 @@ func _praise(delta: float) -> void:
 
 func _lead(one: Member, delta: float, waiting: Array) -> void:
 	one.waits -= delta
+	if one.id in waiting:
+		walkers.hold(one.id)
 	if one.it.jumps > 0 or one.id in waiting:
 		one.route.clear()
 		return
