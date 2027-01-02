@@ -1026,7 +1026,8 @@ static func _ball_pose(hands: Hands, id: int) -> Transform3D:
 	var it: Layout.Walker = hands.layout.walkers[id]
 	var middle := Vector3(0, Kinds.tall("ball").y / 2, 0)
 	var place := _pose(Transform2D(0, it.at), _floor_height(hands.layout, it.at)).origin + middle
-	if it.carrier:
+	# A hook can have taken the dog since the ball was last looked at.
+	if hands.layout.walkers.has(it.carrier):
 		var kind: String = hands.layout.pieces[it.carrier].kind
 		place = _walker_pose(hands.layout, hands.layout.walkers[it.carrier], kind) * Scenery.MOUTHS[kind] + Vector3.RIGHT.rotated(Vector3.UP, -it.heading) * Kinds.tall("ball").x * Feel.BALL_IN_MOUTH
 	var part := it.jumps / Feel.JUMP_TIME
