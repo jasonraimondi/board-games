@@ -1,9 +1,10 @@
 extends RefCounted
 
-## The shapes of the crane, the engine shed and the train wash, and of what moves in them. One unit is one cell. All three lie along +x from
-## the middle of their first cell.
+## The shapes of the crane, the engine shed and the train wash, of what moves in them, and of the rescue train. One unit is one cell. The
+## three pieces lie along +x from the middle of their first cell.
 
 const Shapes := preload("res://shapes.gd")
+const Stock := preload("res://stock.gd")
 const NIGHT := Color("2d4468")
 const MOON := Color("ffd95a")
 const TEAL := Color("3d8580")
@@ -12,6 +13,8 @@ const WASH_PALE := Color("8fd3ea")
 const PINK := Color("e0467f")
 const SUNNY := Color("f0b31f")
 const SUDS := Color("f4fafc")
+const ORANGE := Color("e2691c")
+const BLUE_LIGHT := Color("4aa3ff")
 ## The foot of the mast, and the height of the arm on which the hook runs.
 const MAST := Vector3(1, 0, -1)
 const ARM_HEIGHT := 1.42
@@ -27,6 +30,9 @@ const SHUTTER_TOP := 0.84
 const BRUSHES: Array[Vector3] = [Vector3(0.35, 0, -0.37), Vector3(0.35, 0, 0.37), Vector3(1.65, 0, -0.37), Vector3(1.65, 0, 0.37)]
 ## Where the boards of the tray end.
 const WASH_ENDS := Vector2(-0.48, 2.48)
+## The foot and the tip of the crane on the rescue train, along it and up. It is stretched along to where its hook is.
+const JIB_FOOT := Vector2(0.06, 0.45)
+const JIB_TIP := Vector2(1.3, 1.25)
 
 static func piece(name: String) -> ArrayMesh:
 	match name:
@@ -64,6 +70,14 @@ static func piece(name: String) -> ArrayMesh:
 			return _foam(0.56)
 		"wash_foam_low":
 			return _foam(0.3)
+		"rescue_engine":
+			return _rescue_engine()
+		"rescue_wagon":
+			return _rescue_wagon()
+		"rescue_cab":
+			return _rescue_cab()
+		"rescue_jib":
+			return _rescue_jib()
 	return _sparkle()
 
 static func _with_track(kind: String) -> Shapes:
@@ -308,6 +322,45 @@ static func _foam(height: float) -> ArrayMesh:
 		var along := -0.37 + 0.74 * fposmod(i * 0.618, 1)
 		var side := -1 if i % 2 else 1
 		shape._ball(Vector3(along, height + 0.06 * sin(i * 2.3), side * (0.1 + 0.07 * fposmod(i * 0.37, 1))), 0.026 + 0.024 * fposmod(i * 0.73, 1), SUDS, Shapes.STILL, 7)
+	return shape._finish()
+
+static func _rescue_engine() -> ArrayMesh:
+	var shape := Stock._shape(Stock.TANK_ENGINE, ORANGE)
+	shape._coat = Shapes.PAINT
+	for side in [-1, 1]:
+		for i in 3:
+			shape._box(Vector3(-0.03 + i * 0.08, 0.36, side * 0.177), Vector3(0.035, 0.2, 0.004), Shapes.CREAM, 0, Basis(Vector3.BACK, -0.5))
+	shape._ball(Vector3(-0.2, 0.71, 0), 0.06, BLUE_LIGHT, Shapes.LAMP)
+	return shape._finish()
+
+static func _rescue_wagon() -> ArrayMesh:
+	var shape := Stock._shape(Stock.FLAT, ORANGE)
+	shape._coat = Shapes.BARE
+	shape._turned([Vector2(0, 0.35), Vector2(0.15, 0.35), Vector2(0.16, 0.33), Vector2(0.16, 0.28)], Transform3D.IDENTITY, Shapes.WOOD)
+	return shape._finish()
+
+## What turns on that wagon, with its crane along +x.
+static func _rescue_cab() -> ArrayMesh:
+	var shape := Shapes.new()
+	shape._coat = Shapes.WORN
+	shape._box(Vector3(-0.08, 0.47, 0), Vector3(0.34, 0.24, 0.28), ORANGE, 0.03)
+	shape._coat = Shapes.PAINT
+	shape._box(Vector3(-0.08, 0.61, 0), Vector3(0.38, 0.04, 0.32), Shapes.CREAM, 0.015)
+	for side in [-1, 1]:
+		shape._box(Vector3(-0.06, 0.5, side * 0.142), Vector3(0.18, 0.1, 0.004), Shapes.GLASS, 0)
+	return shape._finish()
+
+static func _rescue_jib() -> ArrayMesh:
+	var shape := Shapes.new()
+	shape._coat = Shapes.PAINT
+	var turn := Basis(Vector3.BACK, (JIB_TIP - JIB_FOOT).angle())
+	var middle := (JIB_FOOT + JIB_TIP) / 2
+	for side in [-1, 1]:
+		shape._box(Vector3(middle.x, middle.y, side * 0.05), Vector3(JIB_TIP.distance_to(JIB_FOOT) + 0.08, 0.06, 0.035), Shapes.CREAM, 0.01, turn)
+	for part in [0.2, 0.5, 0.8]:
+		var at := JIB_FOOT.lerp(JIB_TIP, part)
+		shape._box(Vector3(at.x, at.y, 0), Vector3(0.09, 0.062, 0.137), Shapes.RED, 0, turn)
+	shape._turned([Vector2(0, 0.045), Vector2(0.05, 0.045), Vector2(0.05, -0.045), Vector2(0, -0.045)], Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(JIB_TIP.x, JIB_TIP.y, 0)), Shapes.DARK)
 	return shape._finish()
 
 ## A small star that lies toward the eye.

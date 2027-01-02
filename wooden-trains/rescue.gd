@@ -31,6 +31,8 @@ var heard := []
 ## Its engine and its wagon as they stand now, and the heights below their axles. Both are empty while it is not there.
 var cars: Array[Transform2D] = []
 var heights: Array[Vector2] = []
+## How far it is from where it works.
+var away := 0.0
 ## Where its hook is, with the height.
 var hook := Vector3.ZERO
 ## By wreck, the seconds until it looks for a place for that one.
@@ -168,7 +170,8 @@ static func _length() -> float:
 	return Trains.CARS[WAGONS] + Trains.CAR / 2
 
 ## Puts its two cars this far from where it works, with the engine away from the wreck.
-func _stand(away: float) -> void:
+func _stand(now: float) -> void:
+	away = now
 	var it := Trains.Train.new()
 	it.wagons = WAGONS
 	it.at = _edge + Feel.RESCUE_GAP + _length() + away

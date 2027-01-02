@@ -27,6 +27,8 @@ const RIDER_SIZE := 0.5
 const RIDER_PLACES := {Stock.COACH: Vector3(0.085, 0.42, 0.18), Stock.SALON: Vector3(0, 0.42, 0.175), Stock.BULLET_COACH: Vector3(0.085, 0.42, 0.18),
 	Stock.ELECTRIC_COACH: Vector3(0.085, 0.42, 0.18)}
 enum {WHOLE, HEAD, SEATED}
+## The shapes of the two cars of the rescue train, from its engine.
+const RESCUE_CARS := ["rescue_engine", "rescue_wagon"]
 const OPEN := 1
 const FLAT := 1
 const STANDING := Cabinet.LAYER
@@ -225,6 +227,8 @@ func _ready() -> void:
 	var open := Vector3i(Stock.OPEN_WAGON, 0, OPEN)
 	_car_meshes[open] = Stock.without_doors()
 	_rolling[open] = _many(_car_meshes[open], _alive, 16, STANDING, true)
+	for name in RESCUE_CARS:
+		_rolling[name] = _many(Rails.piece(name), _alive, 16, STANDING, true)
 	_doors = _many(Stock.door(), _alive, 16, STANDING)
 	_trees = _many(Shapes.tree(), _lying, 40, STANDING)
 	_tree_blobs = _blobs(40, FLAT)
@@ -456,9 +460,10 @@ func present(hands: Hands, with_controls := true) -> void:
 			continue
 		var cars := hands.trains.cars(train)
 		var heights := hands.trains.heights(train)
+		var in_air := hands.rescue.in_air(train)
 		for i in cars.size():
 			var key := _car_key(train, i, train.color)
-			poses.get_or_add(key, []).append(_place_car(cars[i], 0.0, heights[i]))
+			poses.get_or_add(key, []).append(_place_car(in_air[i][0], in_air[i][2], in_air[i][1]) if in_air else _place_car(cars[i], 0.0, heights[i]))
 			angles.get_or_add(key, []).append(_wheel_angle(train.gone + i * WAGONS_APART, Shapes.WHEEL_RADIUS))
 			_rails_view.show_car(hands.motion, train, i, poses[key].back())
 			if key == Vector3i(Stock.OPEN_WAGON, 0, OPEN):
@@ -467,6 +472,9 @@ func present(hands: Hands, with_controls := true) -> void:
 					_doors_shown.append(poses[key].back() * Transform3D(Basis(Vector3.UP, angle), Stock.Bodies.hinge(side)))
 			for place in train.places_on(i):
 				on_wagons[_rides_as(train, place)].get_or_add(train.loads[place].kind, []).append(_load_pose(poses[key].back(), train, place))
+	for i in hands.rescue.cars.size():
+		poses[RESCUE_CARS[i]] = [_place_car(hands.rescue.cars[i], 0.0, hands.rescue.heights[i])]
+		angles[RESCUE_CARS[i]] = [_wheel_angle(hands.rescue.away, Shapes.WHEEL_RADIUS)]
 	_set_poses(_rolling, poses)
 	for key in angles:
 		_set_extras(_rolling[key], angles[key])
