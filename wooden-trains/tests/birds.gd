@@ -243,6 +243,10 @@ func _scared() -> void:
 	hands.trains.add(train)
 	_for(hands, 1)
 	check.same(_sitting(hands).size(), 6, "a train that stands scares nobody")
+	var beside := _one_on_the_floor(hands)
+	beside.at = Vector3(12.5, 0, 6.4)
+	beside.rest = 99
+	_before.clear()
 	train.goes = true
 	var nearest := INF
 	var flew := false
@@ -252,6 +256,7 @@ func _scared() -> void:
 		for car in hands.trains.cars(train):
 			for bird in _sitting(hands):
 				nearest = minf(nearest, car.origin.distance_to(_flat(bird.at)))
+	check.yes(beside.flies or beside.at != Vector3(12.5, 0, 6.4), "the one beside the track has gone")
 	check.yes(flew and nearest > 0.7, "but one that drives does, and comes no nearer than %.2f to one that sits" % nearest)
 	_nothing_wrong("a scare")
 
@@ -297,6 +302,9 @@ func _moves() -> void:
 		hands.move(1, Vector2(1.5, 1.5).lerp(Vector2(16.5, 7.5), i / 119.0))
 		_tick(hands)
 	check.yes(birds.all(func(bird): return _flat(bird.at).distance_to(Vector2(1.5, 1.5)) < 7), "they wait where it was")
+	_until(hands, func(): return _sitting(hands).size() == 6)
+	for bird in birds:
+		bird.rest = 99
 	hands.up(1, Vector2(16.5, 7.5))
 	_tick(hands)
 	check.same(hands.birds.all(), birds, "the same six belong to it where it is put down")
