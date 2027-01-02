@@ -89,13 +89,14 @@ func advance(delta: float, waiting := []) -> void:
 			_praise(delta)
 	_name_herded()
 
-## While nobody knows yet whether any sheep has a way in, all do what they like.
+## While nobody knows yet whether any sheep has a way in, all do what they like. She ends a visit first and gets up, which is not done while
+## she herds.
 func _name_herded() -> void:
 	walkers.herded.clear()
 	for one in members:
 		if state != ASKS or one.route:
 			walkers.herded[one.id] = true
-	if state > ASKS or walkers.herded and not visits.partner:
+	if state > ASKS or walkers.herded and not visits.partner and layout.walkers[_her].bow == 0:
 		walkers.herded[_her] = true
 
 func _rest(pause: float) -> void:
