@@ -697,11 +697,40 @@ func _mix() -> void:
 		var peak := linear_to_db(maxf(all.peak.x, all.peak.y))
 		print("Eight trains at %d: left %.1f, right %.1f, peak %.1f dBFS" % [x, linear_to_db(all.rms.x), linear_to_db(all.rms.y), peak])
 		check.yes(peak < -22.4 and maxf(all.rms.x, all.rms.y) < db_to_linear(-35.5), "eight trains at once are no louder than the one rolling was, with a peak of -22.5 and a level of -35.9 dB")
+	await _everything()
 	main.sound.toggle()
 	var off: Dictionary = await _record(0.5)
 	check.same(off.peak, Vector2.ZERO, "with the sound off nothing comes out")
 	main.sound.toggle()
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+
+## Eight trains roll, and all other sounds play at their full level, two whistles and all eight bars among them, so that their highest points
+## come together.
+func _everything() -> void:
+	var before := AudioEffectCapture.new()
+	before.buffer_length = 5
+	AudioServer.add_bus_effect(0, before, 0)
+	var after: AudioEffectCapture = AudioServer.get_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+	var others: Array = main.sound.get_children().filter(func(player): return player not in main.sound.rolls)
+	check.same(others.size(), 16, "there are seven sounds, a second whistle and eight bars")
+	before.clear_buffer()
+	after.clear_buffer()
+	for player in others:
+		main.sound._aim(player, main.view.camera.middle, 1)
+		player.play(maxf(0, _peak_time(player.stream) - 0.001 * player.pitch_scale))
+	var until := after.get_pushed_frames() + 48000
+	while after.get_pushed_frames() < until:
+		await process_frame
+	var peaks := [before, after].map(func(capture): return Array(capture.get_buffer(capture.get_frames_available())).map(func(frame): return maxf(absf(frame.x), absf(frame.y))).max())
+	print("All sounds at once: peak %.1f dBFS before the limiter, %.1f dBFS after it" % peaks.map(linear_to_db))
+	check.yes(peaks[0] > 1 and peaks[1] < 1, "all sounds at once would clip, and the limiter keeps them below that, found %s" % [peaks])
+	for player in others:
+		player.stop()
+	AudioServer.remove_bus_effect(0, 0)
+
+func _peak_time(stream: AudioStreamWAV) -> float:
+	var samples := range(stream.data.size() / 2).map(func(i): return stream.data.decode_s16(i * 2))
+	return float(samples.find(samples.max())) / stream.mix_rate
 
 ## Nobody can listen here, so the files are measured.
 func _waves() -> void:
