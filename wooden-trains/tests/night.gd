@@ -136,6 +136,10 @@ func _shines() -> void:
 		shepherd.at = at
 		view.show_night(1, main.hands)
 		check.yes(view.night._map.lamps.any(func(lamp): return lamp[0].distance_to(view.camera.ground_to_screen(at)) < 20 and lamp[3] >= 0.3), "a light goes with the shepherd to %s" % at)
+	main.hands.bring(1, "castle", Vector2(8, 3))
+	view.present(main.hands)
+	view.show_night(1, main.hands)
+	check.yes(view._glows.has(view._held.castle) and view._glows[view._held.castle].visible, "the windows of a castle in a hand shine")
 
 func _beams() -> int:
 	return main.view.night._map.lamps.filter(func(lamp): return lamp[4]).size()

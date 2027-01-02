@@ -339,7 +339,7 @@ func _blobs(most: int, layer: int) -> MultiMeshInstance3D:
 func _add_lights() -> void:
 	camera.add_child(night)
 	_shining.shader = preload("res://glow.gdshader")
-	_unsearched = _track.values() + _rolling.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_small_hearts]
+	_unsearched = _held.values() + _track.values() + _rolling.values() + _drivers.values() + _boats.values() + _rails_view.shapes.values() + [_small_hearts]
 	var ball := Shapes.new()
 	ball._ball(Vector3.ZERO, 0.055, Color("fff3c4"), Shapes.STILL, 8)
 	_headlights = _glow_of(ball._finish())
