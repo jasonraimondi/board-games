@@ -27,6 +27,8 @@ const NEW_WAGONS := {
 ## By engine, the color that it takes first if that is free, as numbered in Trains.COLORS.
 const BEST_COLORS := {Trains.Stock.EXPRESS: 0, Trains.Stock.WESTERN: 6, Trains.Stock.BULLET: 3, Trains.Stock.ELECTRIC: 2}
 
+## The number of the place among the saved tables that this table has, or 0.
+var place := 0
 var layout := Layout.new()
 var trains := Trains.new(layout)
 var walkers := Walkers.new(layout)
@@ -390,6 +392,7 @@ func drop() -> void:
 
 func clear() -> void:
 	drop()
+	place = 0
 	trains.clear()
 	layout.clear()
 	erased.clear()

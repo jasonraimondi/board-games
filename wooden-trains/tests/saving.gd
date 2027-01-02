@@ -34,6 +34,15 @@ func _init() -> void:
 	_table_before_the_open_wagon()
 	_table_before_the_ten_vehicles()
 	_random_tables()
+	_places()
+	_places_of_old_tables()
+	_bad_places()
+	_killed_while_saving()
+	_killed_while_switching()
+	_killed_while_throwing_away()
+	_no_room()
+	_thrown_away()
+	_what_counts_as_a_change()
 	_forget()
 	check.finish(self, "Saving")
 
@@ -43,6 +52,9 @@ func _bad_path() -> String:
 func _forget() -> void:
 	for file in [Saved.path, Saved.path + ".new", _bad_path()]:
 		DirAccess.remove_absolute(file)
+	for file in _files():
+		DirAccess.remove_absolute(Saved.folder() + "/" + file)
+	DirAccess.remove_absolute(Saved.folder())
 
 func _store(text: String, path := Saved.path) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -139,9 +151,9 @@ func _crash() -> void:
 	# A full disk takes a text without a word and leaves an empty or a short file.
 	for it in [["", false], [LOOP.left(-1), false], [LOOP, true]]:
 		_store(it[0], Saved.path + ".new")
-		check.same(Saved.is_written(Saved.path + ".new", LOOP), it[1], "a file with %d of %d letters is %s" % [it[0].length(), LOOP.length(), "whole" if it[1] else "not whole"])
+		check.same(Saved.is_written(Saved.path + ".new", LOOP.to_utf8_buffer()), it[1], "a file with %d of %d letters is %s" % [it[0].length(), LOOP.length(), "whole" if it[1] else "not whole"])
 	_forget()
-	check.same(Saved.is_written(Saved.path, LOOP), false, "and one that is not there neither")
+	check.same(Saved.is_written(Saved.path, LOOP.to_utf8_buffer()), false, "and one that is not there neither")
 
 ## What lies and stands on the table, from its places alone: every piece with its cells, and every train with its cars.
 func _seen(hands: Hands) -> Dictionary:
@@ -510,3 +522,227 @@ func _wander() -> Array:
 		angle += randf_range(-0.5, 0.5)
 		at += Vector2.from_angle(angle) * 0.5
 	return points
+
+func _files() -> Array:
+	return Array(DirAccess.get_files_at(Saved.folder())) if DirAccess.dir_exists_absolute(Saved.folder()) else []
+
+## Every file with its bytes.
+func _disk() -> Dictionary:
+	var found := {}
+	for file in _files().map(func(name): return Saved.folder() + "/" + name) + [Saved.path]:
+		if FileAccess.file_exists(file):
+			found[file.get_file()] = FileAccess.get_file_as_bytes(file)
+	return found
+
+func _put_back(disk: Dictionary) -> void:
+	_forget()
+	DirAccess.make_dir_absolute(Saved.folder())
+	for name in disk:
+		var file := FileAccess.open((Saved.path.get_base_dir() if name == Saved.path.get_file() else Saved.folder() + "/").path_join(name), FileAccess.WRITE)
+		file.store_buffer(disk[name])
+		file.close()
+
+func _old(name: String) -> String:
+	return FileAccess.get_file_as_string("res://tests/table-%s.json" % name)
+
+func _in_place(place: int) -> String:
+	return "%s/%d.json" % [Saved.folder(), place]
+
+func _row(length: int, y := 0) -> Hands:
+	var hands := Hands.new()
+	for x in length:
+		hands.layout.put("straight", Vector2i(x, y), 0)
+	return hands
+
+func _lengths() -> Dictionary:
+	var found := {}
+	for place in range(1, 10):
+		if FileAccess.file_exists(_in_place(place)):
+			var hands := Saved.table_in(place)
+			found[place] = hands.layout.pieces.size() if hands else -1
+	return found
+
+func _picture(color: Color) -> Image:
+	var made := Image.create(480, 236, false, Image.FORMAT_RGB8)
+	made.fill(color)
+	return made
+
+func _places() -> void:
+	_forget()
+	Saved.day = "2027-01-31"
+	var hands := _row(3)
+	check.same([Saved.free_place(hands), Saved.save_in(1, hands, _picture(Color.RED)), _files(), _lengths()], [1, true, ["1.jpg", "1.json"], {1: 3}], "a table and its picture go into the first place")
+	check.same([Saved.day_of(1), Saved.picture_in(1).get_size(), JSON.parse_string(FileAccess.get_file_as_string(_in_place(1))).place], ["2027-01-31", Vector2i(480, 236), 1.0], "with the day and its place")
+	hands.place = 1
+	check.same([Saved.write(hands), Saved.read().place, FileAccess.get_file_as_string(Saved.path).contains("saved")], [true, 1, false], "the table on the floor knows its place after a restart")
+	check.same([Saved.free_place(hands), Saved.free_place(Hands.new())], [2, 2], "the next one is free")
+	DirAccess.remove_absolute(_in_place(1))
+	check.same(Saved.free_place(hands), 2, "the place of the table on the floor is not free, also without its file")
+	Saved.day = "2027-02-14"
+	Saved.save_in(1, hands, null)
+	check.same([Saved.day_of(1), _files()], ["2027-02-14", ["1.json"]], "a table that is saved again has the new day, and without a new picture not the old one")
+	Saved.day = ""
+	Saved.save_in(5, hands, null)
+	check.same(Saved.day_of(5), Time.get_date_string_from_system(), "the day is that of the clock")
+	_store(_old("d18bcc8"), _in_place(4))
+	check.same([Saved.day_of(4), Saved.table_in(4).place, Saved.table_in(4).trains.all.size() + Saved.table_in(4).trains.loose.size()], ["", 4, 8], "a file without a day and a place opens too")
+	_store('{"saved": 7, "place": 9, ' + _old("d18bcc8").right(-1), _in_place(4))
+	check.same([Saved.day_of(4), Saved.table_in(4).place], ["", 4], "a day that is none counts as none, and the name of the file says the place")
+	hands.clear()
+	check.same(hands.place, 0, "a cleared table has no place")
+
+## All that a file says about a table, apart from its place. An angle may differ in its last digits.
+func _rounded(hands: Hands) -> Variant:
+	return _round(JSON.parse_string(Saved.to_text(hands, 0)))
+
+func _round(value: Variant) -> Variant:
+	if value is Array:
+		return value.map(_round)
+	if value is Dictionary:
+		var found := {}
+		for key in value:
+			found[key] = _round(value[key])
+		return found
+	return snappedf(value, 0.001) if value is float else value
+
+func _places_of_old_tables() -> void:
+	for name in ["073bded", "0a849a4", "18ff237", "1ec1f6d", "3214462", "3498c14", "4a7c467", "4c15113", "a3dd48c", "d18bcc8", "f16b131", "f541bd6", "fe38ab3"]:
+		_forget()
+		DirAccess.make_dir_absolute(Saved.folder())
+		_store(_old(name), _in_place(2))
+		var table := Saved.from_text(_old(name))
+		var found := Saved.go_on_with(2, Hands.new(), null)
+		check.same([found.trouble, found.hands.place, _files()], [Saved.NO_TROUBLE, 2, ["2.json"]], "table %s is continued from an empty floor" % name)
+		check.same(_rounded(Saved.read()), _rounded(table), "and is the same on the floor")
+		Saved.save_in(2, Saved.read(), null)
+		check.same(_rounded(Saved.table_in(2)), _rounded(table), "and when it is saved again")
+
+func _bad_places() -> void:
+	for place in ["0", "10", "2.5", '"x"', "-1", "null", "[1]"]:
+		var hands := Saved.from_text(LOOP.replace('"format": 1', '"format": 1, "place": ' + place))
+		check.same([hands.place, hands.layout.pieces.size()], [0, 4], "a table with the place %s has none" % place)
+	check.same(Saved.from_text(LOOP.replace('"format": 1', '"format": 1, "place": 9')).place, 9, "but 9 is one")
+
+## Runs something again and again, each time with one more of these files that cannot be written or replaced, as if the app had been killed there,
+## and looks at the disk after that.
+func _stopped_at(before: Dictionary, blocked: Array, act: Callable, look: Callable) -> void:
+	for file in blocked:
+		_put_back(before)
+		DirAccess.make_dir_recursive_absolute(file + "/full")
+		act.call()
+		DirAccess.remove_absolute(file + "/full")
+		DirAccess.remove_absolute(file)
+		look.call("stopped at " + file.get_file())
+
+func _killed_while_saving() -> void:
+	_forget()
+	DirAccess.make_dir_absolute(Saved.folder())
+	Saved.save_in(1, _row(3), _picture(Color.RED))
+	var before := _disk()
+	_stopped_at(before, [_in_place(1) + ".new", Saved.folder() + "/1.jpg.new"], func(): Saved.save_in(1, _row(5), _picture(Color.BLUE)), func(when):
+		check.same(_disk(), before, "a save in a place is %s, and the place is as before" % when))
+	# Killed between the two files, or with a file half written.
+	_store(LOOP.left(40), _in_place(1) + ".new")
+	check.same([_lengths(), Saved.free_place(Hands.new())], [{1: 3}, 2], "half a file is no table")
+	check.same([Saved.save_in(1, _row(5), _picture(Color.BLUE)), _lengths(), _files()], [true, {1: 5}, ["1.jpg", "1.json"]], "and the next save works")
+	DirAccess.copy_absolute(Saved.folder() + "/1.jpg", Saved.folder() + "/2.jpg")
+	check.same([Saved.is_taken(2), Saved.free_place(Hands.new())], [false, 2], "a picture alone takes no place")
+
+func _killed_while_switching() -> void:
+	for own in [0, 1]:
+		_forget()
+		DirAccess.make_dir_absolute(Saved.folder())
+		Saved.save_in(1, _row(3), null)
+		Saved.save_in(2, _row(4), null)
+		var floor := _row(6)
+		floor.place = own
+		Saved.write(floor)
+		var before := _disk()
+		var target := 1 if own else 3
+		_stopped_at(before, [Saved.path + ".new", _in_place(target) + ".new", "%s/%d.jpg.new" % [Saved.folder(), target]], func():
+			check.same(Saved.go_on_with(2, Saved.read(), _picture(Color.RED)).trouble, Saved.NO_ROOM, "a switch that cannot be written says so"), func(when):
+			check.same(_disk(), before, "a switch from place %d is %s, and nothing has changed" % [own, when]))
+		# The last step is the one that changes the floor.
+		_put_back(before)
+		check.same(Saved.go_on_with(2, Saved.read(), null).trouble, Saved.NO_TROUBLE, "then it works")
+		var after := _lengths()
+		check.same([Saved.read().layout.pieces.size(), Saved.read().place, after], [4, 2, {1: 6, 2: 4} if own else {1: 3, 2: 4, 3: 6}], "the other table is on the floor, and the one before in its place")
+		_store(before[Saved.path.get_file()].get_string_from_utf8())
+		check.same([Saved.read().layout.pieces.size(), Saved.read().place, _lengths()], [6, own, after], "killed just before the end, the old table is on the floor, and none is lost")
+
+func _killed_while_throwing_away() -> void:
+	_forget()
+	for place in [1, 2, 3]:
+		Saved.save_in(place, _row(place), _picture(Color.RED))
+	Saved.throw_away(1)
+	var before := _disk()
+	# After the first step, and after the second.
+	DirAccess.remove_absolute(Saved.folder() + "/thrown.jpg")
+	check.same([_lengths(), Saved.bring_back(Hands.new()), _lengths(), Saved.picture_in(1)], [{2: 2, 3: 3}, true, {1: 1, 2: 2, 3: 3}, null], "the one thrown away before comes back without its picture")
+	_put_back(before)
+	DirAccess.remove_absolute(Saved.folder() + "/thrown.jpg")
+	DirAccess.rename_absolute(_in_place(3), Saved.folder() + "/thrown.json")
+	check.same([_lengths(), Saved.bring_back(Hands.new()), _lengths(), Saved.picture_in(3) != null], [{2: 2}, true, {2: 2, 3: 3}, true], "one whose picture was left behind comes back to it")
+	_put_back(before)
+	DirAccess.rename_absolute(Saved.folder() + "/thrown.json", _in_place(1))
+	check.same([_lengths(), Saved.place_to_bring_back(Hands.new()), Saved.picture_in(1)], [{1: 1, 2: 2, 3: 3}, 0, null], "killed while it comes back, it is there, and only its picture is not")
+
+func _no_room() -> void:
+	_forget()
+	for place in range(1, 10):
+		Saved.save_in(place, _row(place), null)
+	Saved.write(_row(12))
+	var before := _disk()
+	check.same([Saved.free_place(Hands.new()), Saved.go_on_with(2, Saved.read(), null).trouble, _disk() == before], [0, Saved.NO_PLACE, true], "with nine tables, one without a place cannot be left")
+	var bad := {"half a file": _old("d18bcc8").left(500), "a newer format": LOOP.replace('"format": 1', '"format": 2'), "an unknown kind": LOOP.replace('"kind": "curve", "cell": [3, 5]', '"kind": "rocket", "cell": [3, 5]')}
+	for what in bad:
+		_store(bad[what], _in_place(3))
+		before = _disk()
+		check.same([Saved.go_on_with(3, Saved.read(), null).trouble, _disk() == before, FileAccess.file_exists(_bad_path())], [Saved.UNREADABLE, true, false], "%s in a place stays as it is" % what)
+		var floor := Saved.read()
+		floor.place = 3
+		Saved.check_place(floor)
+		check.same(floor.place, 0, "and the table on the floor does not go over it")
+	var empty := Hands.new()
+	empty.place = 1
+	Saved.go_on_with(2, empty, null)
+	check.same([_lengths()[1], Saved.read().layout.pieces.size()], [1, 2], "an empty floor leaves its place as it was")
+
+func _thrown_away() -> void:
+	_forget()
+	check.same([Saved.place_to_bring_back(Hands.new()), Saved.bring_back(Hands.new())], [0, false], "at first nothing can come back")
+	for place in range(1, 10):
+		Saved.save_in(place, _row(place), _picture(Color.RED))
+	check.same([Saved.throw_away(3), Saved.is_taken(3), Saved.place_to_bring_back(Hands.new())], [true, false, 3], "one is thrown away")
+	Saved.save_in(3, _row(11), null)
+	check.same(Saved.place_to_bring_back(Hands.new()), 0, "it cannot come back while all places are taken")
+	Saved.throw_away(3)
+	check.same([Saved.bring_back(Hands.new()), _lengths()[3]], [true, 11], "only the last one does")
+	Saved.throw_away(3)
+	Saved.save_in(3, _row(12), null)
+	DirAccess.remove_absolute(_in_place(7))
+	check.same([Saved.bring_back(Hands.new()), _lengths()[3], _lengths()[7], Saved.picture_in(7)], [true, 12, 11, null], "if its place is taken, it goes to the first free one, without the picture of another table")
+	_store("{", _in_place(5))
+	check.same([Saved.throw_away(5), Saved.bring_back(Hands.new()), FileAccess.get_file_as_string(_in_place(5))], [true, true, "{"], "one that cannot be read can be thrown away, and comes back as it was")
+
+func _what_counts_as_a_change() -> void:
+	_forget()
+	var hands := Saved.from_text(_old("d18bcc8"))
+	check.same(Saved.is_as_saved(hands), false, "a table without a place is not saved")
+	Saved.save_in(1, hands, null)
+	hands.place = 1
+	check.same(Saved.is_as_saved(hands), true, "one that was just saved is")
+	for train in hands.trains.all:
+		train.goes = true
+	for i in 1200:
+		hands.trains.advance(1 / 60.0)
+		hands.walkers.advance(1 / 60.0, [])
+		hands.riders.advance(1 / 60.0, [], [])
+		hands.cars.advance(1 / 60.0, [])
+		hands.boats.advance(1 / 60.0, [])
+	check.same(Saved.is_as_saved(hands), true, "also after 20 seconds in which all that can move has moved")
+	hands.trains.add_wagon(hands.trains.all[0])
+	check.same(Saved.is_as_saved(hands), false, "one more wagon is a change")
+	hands = Saved.table_in(1)
+	hands.layout.put("tree", Vector2i(40, 40), 0)
+	check.same(Saved.is_as_saved(hands), false, "and so is a tree")

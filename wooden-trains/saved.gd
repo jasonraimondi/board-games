@@ -1,6 +1,7 @@
 extends RefCounted
 
-## The table as a file that a person can read and write.
+## Tables as files that a person can read and write: the one on the floor, and those in the nine places of the page of saved tables. A place
+## is taken if its table is there. Its picture can be missing.
 
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -12,8 +13,14 @@ const Trains := preload("res://trains.gd")
 const FORMAT := 1
 ## Joints are half cells in 32 bits, so no cell may lie further out.
 const FAR := 1 << 29
+const PLACES := 9
+const PICTURE_QUALITY := 0.9
+## What can keep a table from being saved, continued or thrown away.
+enum {NO_TROUBLE, NO_ROOM, NO_PLACE, UNREADABLE}
 
 static var path := "user://table.json"
+## The day for tables that are saved now, as 2027-01-31. Empty for that of the clock.
+static var day := ""
 
 ## A file that is not a whole table is put aside, and the table is empty.
 static func read() -> Hands:
@@ -25,22 +32,167 @@ static func read() -> Hands:
 	DirAccess.rename_absolute(path, path.get_basename() + ".bad.json")
 	return Hands.new()
 
-## The app can be killed at any time, so the old file stays whole until the new one is. Returns whether the table is in the file.
+## Returns whether the table is in the file.
 static func write(hands: Hands) -> bool:
-	var text := to_text(hands)
-	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
-	if not file:
+	return _stage(path, to_text(hands).to_utf8_buffer()) and _put_in_place(path)
+
+## The app can be killed at any time, so the old file stays whole until the new one is.
+static func _stage(file: String, bytes: PackedByteArray) -> bool:
+	var made := FileAccess.open(file + ".new", FileAccess.WRITE)
+	if not made:
 		return false
-	file.store_string(text)
-	file.close()
-	return is_written(path + ".new", text) and DirAccess.rename_absolute(path + ".new", path) == OK
+	made.store_buffer(bytes)
+	made.close()
+	if is_written(file + ".new", bytes):
+		return true
+	DirAccess.remove_absolute(file + ".new")
+	return false
+
+static func _put_in_place(file: String) -> bool:
+	return DirAccess.rename_absolute(file + ".new", file) == OK
 
 ## Storing on a full disk reports no error, so only reading back shows what the file has.
-static func is_written(file: String, text: String) -> bool:
-	return FileAccess.get_file_as_string(file) == text
+static func is_written(file: String, bytes: PackedByteArray) -> bool:
+	return FileAccess.get_file_as_bytes(file) == bytes
 
-## What is in a hand counts as lying in its old place.
-static func to_text(hands: Hands) -> String:
+static func today() -> String:
+	return day if day else Time.get_date_string_from_system()
+
+static func folder() -> String:
+	return path.get_basename() + "s"
+
+static func _file(name: Variant, ending := "json") -> String:
+	return "%s/%s.%s" % [folder(), name, ending]
+
+static func is_taken(place: int) -> bool:
+	return FileAccess.file_exists(_file(place))
+
+## The first place without a table, apart from that of the table on the floor, or 0.
+static func free_place(hands: Hands) -> int:
+	for place in range(1, PLACES + 1):
+		if place != hands.place and not is_taken(place):
+			return place
+	return 0
+
+## Returns null if there is no whole table.
+static func table_in(place: int) -> Hands:
+	var hands := from_text(FileAccess.get_file_as_string(_file(place))) if is_taken(place) else null
+	if hands:
+		hands.place = place
+	return hands
+
+## The day on which the table in this place was saved, or "" if its file does not say.
+static func day_of(place: int) -> String:
+	var saved: Variant = _look_in(_file(place)).get("saved")
+	return saved if saved is String else ""
+
+## Returns null if there is none.
+static func picture_in(place: int) -> Image:
+	var bytes := FileAccess.get_file_as_bytes(_file(place, "jpg")) if FileAccess.file_exists(_file(place, "jpg")) else PackedByteArray()
+	var picture := Image.new()
+	return picture if bytes and picture.load_jpg_from_buffer(bytes) == OK else null
+
+static func is_empty(hands: Hands) -> bool:
+	return not (hands.layout.pieces or hands.trains.all or hands.trains.loose or hands.carried.values().any(func(it): return it.has("train")) or hands.held.values().any(func(it): return it.id))
+
+## Must be asked before the table on the floor is saved in its place. An empty one would take the place of the last one there, and a file
+## that cannot be read may be a table for a newer game.
+static func check_place(hands: Hands) -> void:
+	if is_empty(hands) or is_taken(hands.place) and not table_in(hands.place):
+		hands.place = 0
+
+## The picture can be null. Either all of it is saved, or the place is as it was.
+static func save_in(place: int, hands: Hands, picture: Image) -> bool:
+	DirAccess.make_dir_recursive_absolute(folder())
+	if not _stage(_file(place), to_text(hands, place, today()).to_utf8_buffer()):
+		return false
+	if not picture:
+		DirAccess.remove_absolute(_file(place, "jpg"))
+	elif not (_stage(_file(place, "jpg"), picture.save_jpg_to_buffer(PICTURE_QUALITY)) and _put_in_place(_file(place, "jpg"))):
+		DirAccess.remove_absolute(_file(place) + ".new")
+		return false
+	return _put_in_place(_file(place))
+
+## Saves the table on the floor in its place, or the first free one, and makes the one in `place` the table on the floor. Its file changes
+## last and at once, so that both tables are there whenever the app is killed. Returns {trouble}, and the new {hands} if there is none.
+static func go_on_with(place: int, hands: Hands, picture: Image) -> Dictionary:
+	var wanted := table_in(place)
+	if not wanted:
+		return {"trouble": UNREADABLE}
+	check_place(hands)
+	var own := hands.place if hands.place else free_place(hands)
+	if not is_empty(hands) and not own:
+		return {"trouble": NO_PLACE}
+	if not _stage(path, to_text(wanted).to_utf8_buffer()):
+		return {"trouble": NO_ROOM}
+	if not is_empty(hands) and not save_in(own, hands, picture):
+		DirAccess.remove_absolute(path + ".new")
+		return {"trouble": NO_ROOM}
+	return {"trouble": NO_TROUBLE, "hands": wanted} if _put_in_place(path) else {"trouble": NO_ROOM}
+
+## Only the last one that was thrown away can come back.
+static func throw_away(place: int) -> bool:
+	# Without its own picture, it must not show that of the one before it.
+	DirAccess.remove_absolute(_file("thrown", "jpg"))
+	if DirAccess.rename_absolute(_file(place), _file("thrown")) != OK:
+		return false
+	DirAccess.rename_absolute(_file(place, "jpg"), _file("thrown", "jpg"))
+	return true
+
+## Where the last one that was thrown away would go: to its old place, or the first free one. 0 if there is none.
+static func place_to_bring_back(hands: Hands) -> int:
+	if not FileAccess.file_exists(_file("thrown")):
+		return 0
+	var old := _place_in(_look_in(_file("thrown")))
+	return old if old and old != hands.place and not is_taken(old) else free_place(hands)
+
+static func bring_back(hands: Hands) -> bool:
+	var place := place_to_bring_back(hands)
+	if not place:
+		return false
+	# One that was left when the app was killed in the middle of a throw is that of the thrown table, if it is in its old place.
+	if FileAccess.file_exists(_file("thrown", "jpg")) or place != _place_in(_look_in(_file("thrown"))):
+		DirAccess.remove_absolute(_file(place, "jpg"))
+	if DirAccess.rename_absolute(_file("thrown"), _file(place)) != OK:
+		return false
+	DirAccess.rename_absolute(_file("thrown", "jpg"), _file(place, "jpg"))
+	return true
+
+## Whether people have changed nothing since the table was saved in its place. What moves by itself does not count.
+static func is_as_saved(hands: Hands) -> bool:
+	var saved := table_in(hands.place) if hands.place else null
+	return saved != null and _without_motion(saved) == _without_motion(hands)
+
+static func _without_motion(hands: Hands) -> Array:
+	var found := []
+	for piece in hands.layout.pieces.values():
+		if _moves_by_itself(piece.kind):
+			found.append(piece.kind)
+		else:
+			found.append("%s %s %d %d %s" % [piece.kind, piece.cell, piece.turn, 0 if Kinds.is_switch(piece.kind) else piece.get("way", 0), piece.get("alternates", false)])
+	for train in hands.trains.all + hands.trains.loose:
+		found.append("train %d %d %d %s" % [train.color, train.engine, train.pace, range(train.wagons).map(func(i): return train.kind(i + 1))])
+		for place in train.loads:
+			var kind: String = train.loads[place].kind
+			found.append(kind if _moves_by_itself(kind) else "%s on %d at %s" % [kind, train.color, place])
+	found.sort()
+	return found
+
+## Also from the floor onto a train, and back.
+static func _moves_by_itself(kind: String) -> bool:
+	return Scenery.WALKERS.has(kind) or kind in Scenery.DRIVERS or kind in Scenery.BOATS
+
+## What a file says, also if the table in it is not whole.
+static func _look_in(file: String) -> Dictionary:
+	var json := JSON.new()
+	return json.data if json.parse(FileAccess.get_file_as_string(file)) == OK and json.data is Dictionary else {}
+
+static func _place_in(found: Dictionary) -> int:
+	var place := _whole([found.get("place")], 1)
+	return place[0] if place and place[0] in range(1, PLACES + 1) else 0
+
+## What is in a hand counts as lying in its old place. `saved` is the day, for a table in a place.
+static func to_text(hands: Hands, place := hands.place, saved := "") -> String:
 	var pieces := hands.layout.pieces.duplicate()
 	var in_hands := hands.held.values().filter(func(it): return it.id)
 	# The old place of a car can be taken by now. Then it lies beside all others, so it comes after them.
@@ -75,6 +227,8 @@ static func to_text(hands: Hands) -> String:
 		"trains": trains.map(_describe),
 	}
 	table.merge({"shared": true} if is_shared else {})
+	table.merge({"place": place} if place else {})
+	table.merge({"saved": saved} if saved else {})
 	return JSON.stringify(table, "", false, true)
 
 ## What rides on a train in a hand whose place is gone. It stands on the floor near that.
@@ -145,6 +299,7 @@ static func from_text(text: String) -> Hands:
 	if _whole([found.get("format")], 1) != [FORMAT] or found.get("pieces") is not Array or found.get("trains") is not Array:
 		return null
 	var hands := Hands.new()
+	hands.place = _place_in(found)
 	var taken := {}
 	# A car may have driven onto a road that is younger than itself, and a boat onto such water.
 	var drives := func(piece: Variant) -> bool: return piece is Dictionary and (piece.has("from") or piece.get("kind") is String and piece.kind in Scenery.BOATS)
