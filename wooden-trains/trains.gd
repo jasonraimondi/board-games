@@ -220,7 +220,9 @@ func remove(train: Train) -> void:
 
 func end_stop(train: Train) -> void:
 	train.stops_for = 0
-	layout.guarded.erase(train.served)
+	# Another one can sleep in the shed in which this one is parked.
+	if not sleeper_in(train.served):
+		layout.guarded.erase(train.served)
 
 func is_asleep(train: Train) -> bool:
 	return train.stops_for > 0 and layout.pieces[train.served].kind == "shed"
@@ -326,7 +328,7 @@ func _turn_if_still(train: Train) -> void:
 		train.turns = false
 		train.waits = 0
 		_forget_wait(train)
-		if layout.guarded.has(train.served):
+		if is_asleep(train):
 			_guard(train)
 
 ## Another train may come into its shed only from behind, where the line stops it.
@@ -876,7 +878,9 @@ func _line_ahead(train: Train) -> Dictionary:
 		for other in others:
 			if not other.track.any(func(on): return on.x == entry.x) or layout.far_joint(_way_on(other, entry.x)) != joint:
 				continue
-			var apart := room + (_length(entry) - _from_tail(other) if _way_of_tail(other) == entry else 0.0)
+			# A shed is for one train, also where a short one leaves room in it.
+			var has_room: bool = _way_of_tail(other) == entry and layout.pieces[entry.x].kind != "shed"
+			var apart := room + (_length(entry) - _from_tail(other) if has_room else 0.0)
 			if apart < found.room:
 				found = {"room": apart, "by": other}
 		room += _length(entry)

@@ -16,6 +16,8 @@ func _run() -> void:
 	_shutters()
 	_another_one()
 	_one_with_crashes_leaves_last()
+	_short_ones_behind()
+	_parked_beside_a_sleeper()
 	_turned_round_asleep()
 	_shed_is_lifted()
 	_sleeper_is_lifted()
@@ -167,6 +169,48 @@ func _one_with_crashes_leaves_last() -> void:
 	var other := _train(hands, Vector2(12, 0.5))
 	_drive_on(hands, 16)
 	check.same([first.stops_for > 0, _until(hands, func(): return other.stops_for > 10) < 10, hands.trains.crashes_version], [false, true, 0], "then the next one comes in and sleeps")
+
+## Short trains that leave room for another one in the shed, which follows them from near or far.
+func _short_ones_behind() -> void:
+	for crashes in [false, true]:
+		for wagons in [0, 1]:
+			for apart in [1.2, 4.0]:
+				for pace in [1, 2, 3]:
+					var hands := _line_with("shed")
+					hands.trains.let_crash(crashes)
+					var first := _train(hands, Vector2(15.5, 0.5), wagons, pace)
+					var other := _train(hands, Vector2(_ends(hands, first).x - apart - 0.41, 0.5), 0, pace)
+					_until(hands, func(): return first.stops_for > 0)
+					var farthest := -INF
+					while first.stops_for > 0:
+						hands.trains.advance(STEP)
+						farthest = maxf(farthest, _ends(hands, other).y)
+					var what := "an engine at step %d that began %s behind a train with %d wagons, crashes %s" % [pace, apart, wagons, crashes]
+					check.yes(farthest > 19 and farthest <= 20, "%s waits right before the shed, at %.2f" % [what, farthest])
+					check.yes(_until(hands, func(): return other.stops_for > 10) < 10, what + " comes in next")
+					check.same([other.way * signf(hands.trains.cars(other)[0].x.x), hands.trains.crashes_version], [1.0, 0], what + " does not turn back or crash")
+
+## An engine that is parked in the shed, nose to nose with one that sleeps there, neither opens the shed nor turns its closed end round.
+func _parked_beside_a_sleeper() -> void:
+	for reversals in 3:
+		var hands := _line_with("shed")
+		hands.trains.let_crash(true)
+		var parked := _train(hands, Vector2(22.5, 0.5), 0, 2, -1)
+		parked.goes = false
+		var sleeper := _train(hands, Vector2(15.5, 0.5), 0)
+		_until(hands, func(): return sleeper.stops_for > 0)
+		_drive_on(hands, 0.5)
+		for i in reversals:
+			hands.trains.reverse(parked)
+		var shed := hands.layout.owner_of(Vector2i(20, 0))
+		_drive_on(hands, 0.5)
+		check.same([hands.layout.is_closed(Vector2i(shed, 1)), hands.layout.is_closed(Vector2i(shed, -1))], [false, true], "the shed stays shut at the front beside a parked engine that was turned round %d times" % reversals)
+		var third := _train(hands, Vector2(28.5, 0.5), 0, 2, -1)
+		var nearest := INF
+		while sleeper.stops_for > 0:
+			hands.trains.advance(STEP)
+			nearest = minf(nearest, _ends(hands, third).x)
+		check.same([nearest >= 23, hands.trains.crashes_version], [true, 0], "and a third one stays outside, at %.2f" % nearest)
 
 func _turned_round_asleep() -> void:
 	for crashes in [false, true]:
