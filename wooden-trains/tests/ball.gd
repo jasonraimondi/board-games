@@ -424,6 +424,17 @@ func _saved_at_any_time() -> void:
 				break
 		tick(hands)
 	check.yes(carried > 3, "a table was saved with the ball in her mouth")
+	hands.erase(id)
+	id = throw(hands, Vector2(1.5, 0.5), Vector2(4, 1))
+	until(hands, func(): return hands.layout.walkers[id].carrier != 0)
+	var before := Saved.to_text(hands)
+	hands.clear()
+	tick(hands)
+	check.same([_heads(hands), hands.ball.busy(), hands.ball.errands.size()], [{}, [], 0], "a table that is cleared while she brings the ball is empty")
+	check.same(_heads(Saved.from_text(before)), {"shepherd": 1, "cow": 1, "ball": 1}, "and the one from before has all of them")
+	animal(hands, "shepherd", Vector2(4.5, 2.5))
+	id = throw(hands, Vector2(1.5, 0.5), Vector2(4, 1))
+	check.yes(until(hands, func(): return is_back(hands, id)) < 30, "on the empty one she brings the next ball")
 
 func _taken_from_her() -> void:
 	for how in ["ball", "dog", "erase", "erase ball", "train"]:
