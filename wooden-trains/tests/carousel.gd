@@ -219,8 +219,34 @@ func _busy_ones() -> void:
 		asked = asked or hands.carousel._guests.has(boy)
 	check.yes(not asked and not hands.layout.walkers.has(boy), "he gets on the train and not on a pony")
 
+## A table with a station below the merry-go-round and a train that comes there again and again.
+static func _put_station(hands: Hands) -> void:
+	for x in range(-6, 24):
+		if x not in [6, 7, 8]:
+			hands.layout.put("straight", Vector2i(x, 9), 0)
+	hands.layout.put("station", Vector2i(6, 9), 0)
+	var train := hands.trains.landing(Vector2(-3, 9.5))
+	train.color = 1
+	train.engine = Trains.Stock.STEAM
+	train.kinds.assign([Trains.Stock.COACH, Trains.Stock.COACH])
+	train.wagons = 2
+	hands.trains.add(train)
+	train.goes = true
+
 ## Neither the shepherd nor a train takes anybody who rides or is on the way.
 func _left_alone() -> void:
+	var at_station := _two_ride()
+	_put_station(at_station[0])
+	var both := 0
+	var called := false
+	for i in 1200:
+		tick(at_station[0])
+		for id in [at_station[2], at_station[3]]:
+			if at_station[0].walkers.rides.has(id):
+				both += 1
+				called = called or at_station[0].riders.is_going(id)
+	check.same([both > 500, called], [true, false], "a train calls nobody who rides or is on the way to a pony")
+	check.yes(until(at_station[0], func(): return at_station[0].riders.is_going(at_station[2]) or at_station[0].riders.is_going(at_station[3]), 60) < 60, "but one of them after the ride")
 	var all := _two_ride()
 	var hands: Hands = all[0]
 	stand(hands, "shepherd", Vector2(3.5, 6.5))
