@@ -69,6 +69,7 @@ case "$mode" in
         run 'Visits passed' --headless --script res://tests/visits.gd --quit-after 60000
         run 'Sound passed' --headless --script res://tests/sound.gd
         run 'Crashes passed' --headless --script res://tests/crashes.gd --quit-after 60000
+        run 'Rescue passed' --headless --script res://tests/rescue.gd --quit-after 60000
         run 'Joined passed' --headless --script res://tests/joined.gd --quit-after 60000
         run 'Roads passed' --headless --script res://tests/roads.gd --quit-after 60000
         run 'Water passed' --headless --script res://tests/water.gd

@@ -47,7 +47,7 @@ func soonest(cell: Vector2i) -> Vector2:
 
 ## Whether something is on it now, or an animal is on its way there. It is in use before that, as soon as a train has claimed it.
 func is_used(cell: Vector2i) -> bool:
-	if trains.stands_on(layout.over_water(cell)):
+	if trains.stands_on(layout.over_water(cell)) or layout.is_barred(layout.over_water(cell)):
 		return true
 	if not layout.street_at(cell):
 		return false

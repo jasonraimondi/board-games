@@ -81,6 +81,10 @@ class Train:
 	## How far it has driven, less after it went back, for the picture alone.
 	var gone := 0.0
 	var fell_from: Array[Transform2D] = []
+	## Whether it fell in a crash, and not because someone took its track. Then `spilled` has, by its place on the wagons, each thing that
+	## fell onto the floor, as set_down() gives it.
+	var has_crashed := false
+	var spilled := {}
 	var fell_heights: Array[Vector2] = []
 
 	## The kind of its engine, which is car 0, or of a wagon.
@@ -126,6 +130,8 @@ var crashes := false
 ## Changes with every crash.
 var crashes_version := 0
 var _times_given := 0
+## The one that the rescue train has just put back. It stands still until the track around it is open again.
+var held: Train = null
 ## Whether a crane wants this wagon of a train below its hook.
 var wants_wagon := func(_crane: int, _train: Train, _wagon: int) -> bool: return false
 ## Gives the part of the floor that is seen, empty if all of it is, and the places on it that something on the screen covers.
@@ -139,6 +145,7 @@ func clear() -> void:
 	all.map(_forget_wait)
 	all.clear()
 	loose.clear()
+	held = null
 	layout.busy.clear()
 	layout.guarded.clear()
 
@@ -161,17 +168,19 @@ func landing(at: Vector2, like := Train.new()) -> Train:
 					nearest = distance
 					best = Vector2i(id, path + 1)
 					along = here
-	if best == Vector2i.ZERO:
-		return null
+	return null if best == Vector2i.ZERO else landing_on(best, along, like)
+
+## The same with its middle at this place of a piece, which is given with the way on it.
+func landing_on(entry: Vector2i, along: float, like: Train) -> Train:
 	var train := Train.new()
 	train.wagons = like.wagons
 	train.pace = like.pace
 	train.engine = like.engine
 	train.kinds = like.kinds.duplicate()
 	train.loads = like.loads.duplicate()
-	train.track = [best]
+	train.track = [entry]
 	# In the middle of a turntable, a train stands completely on the deck.
-	train.at = layout.length(best.x) / 2 if layout.pieces[best.x].kind == "turntable" else along
+	train.at = layout.length(entry.x) / 2 if layout.pieces[entry.x].kind == "turntable" else along
 	_extend_back(train)
 	_forward(train, train.length() / 2 + maxf(0, train.length() / 2 - _covered(train)))
 	return train if _has_room(train) else null
@@ -241,7 +250,7 @@ func reverse(train: Train) -> void:
 
 ## The pieces under the train with one more wagon at its end, or nothing if there is no room for one.
 func _longer(train: Train) -> Array[Vector2i]:
-	if train not in all or train.wagons == MOST_WAGONS or layout.moves.has(train.track[0].x):
+	if train not in all or train == held or train.wagons == MOST_WAGONS or layout.moves.has(train.track[0].x):
 		return []
 	var longer := Train.new()
 	longer.track = train.track.duplicate()
@@ -383,14 +392,20 @@ func take_off(train: Train, place: Vector2i) -> Dictionary:
 	train.loads.erase(place)
 	return thing
 
-## Puts all that rides on these wagons onto the floor, near the places of the cars.
-func set_down(train: Train, wagons := range(1, train.wagons + 1), places := cars(train)) -> void:
+## Puts all that rides on these wagons onto the floor, near the places of the cars. Returns by place the `id`, `cell` and `turn` of each,
+## without those who rode by themselves.
+func set_down(train: Train, wagons := range(1, train.wagons + 1), places := cars(train)) -> Dictionary:
+	var laid := {}
 	for place in train.loads.keys():
 		if place.x in wagons:
-			lay_near(take_off(train, place).kind, places[place.x])
+			var load := take_off(train, place)
+			var id := lay_near(load.kind, places[place.x])
+			if not load.get("rides", false):
+				laid[place] = {"id": id, "cell": layout.pieces[id].cell, "turn": layout.pieces[id].turn}
 	for door in train.doors.keys():
 		if door.x in wagons:
 			train.doors.erase(door)
+	return laid
 
 ## Puts a small thing onto the free floor that is nearest to this place, and returns its id.
 func lay_near(kind: String, at: Transform2D) -> int:
@@ -557,13 +572,16 @@ func advance(delta: float) -> void:
 		if not crashes:
 			_claim(train)
 	if crashes:
-		_throw_off(_touching())
+		var crashed := _touching()
+		_throw_off(crashed)
+		for train in crashed:
+			train.has_crashed = true
 		_claim_anew()
 
 ## A train that drives onto the deck stops on it, turns with it and drives on. One that stands on it only in part goes onto it first.
 ## Below one that is longer than the deck, it turns only once the train has driven off.
 func _turn_table(id: int) -> void:
-	if layout.moves.has(id):
+	if layout.moves.has(id) or layout.is_barred(id):
 		return
 	var on := _trains_on(id)
 	if on.is_empty():
@@ -668,7 +686,7 @@ func _throw_off(trains: Array[Train]) -> void:
 			taken[cell] = true
 		loose.append(train)
 	for train in trains:
-		set_down(train, range(1, train.wagons + 1), train.fell_from)
+		train.spilled.merge(set_down(train, range(1, train.wagons + 1), train.fell_from), true)
 
 ## The free cell for a car that falls here, or Vector2i.MAX if none is seen nearby. A car fits into a cell whichever way it is turned.
 ## `known` keeps for the next car which cells are free.
@@ -694,7 +712,7 @@ func _nearest_room(from: Vector2, taken: Dictionary, known: Dictionary, covered:
 	return found
 
 func _drive(train: Train, delta: float) -> void:
-	if layout.moves.has(train.track[0].x):
+	if train == held or layout.moves.has(train.track[0].x):
 		return
 	var head := _head(train).x
 	# One that is turned round during its stop still stands at that platform.

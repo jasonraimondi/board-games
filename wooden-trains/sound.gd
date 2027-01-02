@@ -155,6 +155,7 @@ func _changes(hands: Hands) -> Array:
 	if hands.woofs.count != _woofs:
 		_woofs = hands.woofs.count
 		heard.append(["woof", hands.woofs.at])
+	heard.append_array(hands.rescue.heard)
 	var held := _holding
 	_holding = {}
 	for in_hand in [hands.held, hands.carried]:
