@@ -204,17 +204,17 @@ func _places() -> void:
 	check.same(range(6).map(func(number): return Drawers.drawer_size(number)), [424, 424, 324, 424, 424, 424].map(func(wide): return Vector2(wide, 424)), "no drawer is wider than 424")
 	check.yes(Rect2(1824, 16, 80, 80).grow(7).intersects(Drawers.rack(1)) == false, "the button for Board's settings stays free")
 
-## Lists that are twice as long, apart from those of the four fullest drawers, and ten trains, need no other code.
+## Lists that are twice as long, apart from those of the five fullest drawers, and ten trains, need no other code.
 func _twice_as_many() -> void:
 	var tools := Drawers.TOOLS
 	var chests := Drawers.DRAWERS
 	var wide := Drawers.WIDE
 	var colors: Array = main.view.Shapes.TRAIN_COLORS
-	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer not in [chests[BIG], chests[ALIVE], chests[RIDES], chests[VEHICLES]] else drawer)
+	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer not in [chests[TRACK], chests[BIG], chests[ALIVE], chests[RIDES], chests[VEHICLES]] else drawer)
 	Drawers.WIDE = wide + wide.map(func(toy): return toy + "'")
 	_check_places("twice as many toys")
-	var size := Drawers.drawer_size(TRACK)
-	check.yes(size.x > 424 and 124 + size.x < Follow.EYES[0].position.x, "a drawer with twice as many toys is wider, and leaves the middle of the table free, found %s" % size)
+	var size := Drawers.drawer_size(GARDEN)
+	check.yes(size.x > 324 and 124 + size.x < Follow.EYES[0].position.x, "a drawer with twice as many toys is wider, and leaves the middle of the table free, found %s" % size)
 	Drawers.DRAWERS = chests + [chests[0]]
 	_check_places("one more drawer")
 	Drawers.DRAWERS = chests

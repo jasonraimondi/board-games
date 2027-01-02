@@ -50,6 +50,7 @@ func _run() -> void:
 	_rests()
 	_on_or_off()
 	_places()
+	_bars()
 	_two_whistles()
 	_walked_away()
 	_wanders()
@@ -446,6 +447,45 @@ func _places() -> void:
 		check.yes(main.sound.players.bump.playing, "a bump is heard")
 		_near(_side(_ears(main.sound.players.bump)), wanted, "on the %s" % name)
 
+## The musical track has a player for each of its bars.
+func _bars() -> void:
+	_open()
+	var chimes: int = main.hands.layout.put("chimes", Vector2i(0, 14), 0)
+	check.yes(chimes > 0, "a musical track lies on the table")
+	_look(Vector2(1.5, 14.5), Vector2(960, 540))
+	_wait(1000)
+	var playing := func(): return range(8).filter(func(bar): return main.sound.bars[bar].playing)
+	check.same(playing.call(), [], "it is silent by itself")
+	check.same(main.sound.bars.map(func(player): return snappedf(player.pitch_scale, 0.001)), [1.0, 1.122, 1.26, 1.498, 1.682, 2.0, 2.245, 2.52], "its notes rise")
+	var touch := func(bar: int): main.hands.chimes.heard.append({"bar": bar, "at": Vector2(1.5, 14.5), "level": 1.0})
+	var listen := func(): main.sound.follow(main.hands, FRAME / 1000.0, true, null)
+	touch.call(2)
+	touch.call(5)
+	listen.call()
+	check.same(playing.call(), [2, 5], "two bars ring at once")
+	_near(linear_to_db(main.sound.bars[2].volume_linear * 0.5), 0.0, "at their full level in the middle")
+	main.hands.chimes.heard.clear()
+	main.sound.bars[2].stop()
+	touch.call(2)
+	listen.call()
+	check.same(playing.call(), [5], "the same one does not begin again at once")
+	for i in 7:
+		main.hands.chimes.heard.clear()
+		listen.call()
+	main.hands.chimes.heard.append({"bar": 2, "at": Vector2(1.5, 14.5), "level": 0.5})
+	listen.call()
+	check.same(playing.call(), [2, 5], "but a moment later")
+	_near(linear_to_db(main.sound.bars[2].volume_linear / main.sound.bars[5].volume_linear), -6.0, "a wagon is softer")
+	_press_sound()
+	check.same(playing.call(), [], "sound off ends them")
+	touch.call(3)
+	listen.call()
+	check.same(playing.call(), [], "and lets none begin")
+	_press_sound()
+	main.hands.chimes.heard.clear()
+	listen.call()
+	check.same(playing.call(), [], "nor is one played late when it is on again")
+
 func _two_whistles() -> void:
 	_open_full()
 	var trains: Array = main.hands.trains.all
@@ -668,7 +708,7 @@ func _waves() -> void:
 	var peaks := {}
 	var loudest := {}
 	var waves := {}
-	for sound in Sound.SOUNDS.keys() + ["roll"]:
+	for sound in Sound.SOUNDS.keys() + ["bar", "roll"]:
 		var stream := AudioStreamWAV.load_from_file("res://sounds/%s.wav" % sound)
 		var samples := PackedFloat32Array()
 		for i in stream.data.size() / 2:
@@ -692,7 +732,9 @@ func _waves() -> void:
 			var longest: float = {"horn": 2.2, "bell": 3.9}.get(sound, 0.8)
 			check.yes(stream.get_length() > 0.04 and stream.get_length() < longest, "%s is not longer than %.1f s" % [sound, longest])
 			check.yes(peaks[sound] >= peaks.get("roll", 0.0), "%s is not below the rolling" % sound)
-	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn - peaks.bell - peaks.woof < 1, "all sounds at once without the horn, the bell and the woof, with two whistles, do not clip")
+	check.yes(peaks.values().reduce(func(sum, peak): return sum + peak) + peaks.whistle - peaks.horn - peaks.bell - peaks.woof - peaks.bar < 1, "all sounds at once without the horn, the bell, the woof and the bars, with two whistles, do not clip")
+	check.yes(peaks.roll + 2 * peaks.whistle + peaks.click + 8 * peaks.bar < 1, "nor do all eight bars over a train that starts and rolls")
+	check.yes(linear_to_db(loudest.bar / loudest.whistle) < -3 and loudest.bar > loudest.roll, "a bar is softer than the whistle and louder than the rolling")
 	check.yes(peaks.roll + 2 * peaks.whistle + peaks.click + peaks.horn + peaks.bell < 1, "nor do the horn and the bell over trains that start and roll")
 	check.yes(peaks.roll + 2 * peaks.whistle + peaks.click + peaks.knock + peaks.woof < 1, "nor does the woof over a train that starts and a toy that is put down")
 	check.yes(linear_to_db(loudest.woof / loudest.horn) < -3 and loudest.woof > 2 * loudest.roll, "the woof is softer than the horn and louder than the rolling")
