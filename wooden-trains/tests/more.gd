@@ -13,7 +13,8 @@ const TableCamera := preload("res://table_camera.gd")
 const Traffic := preload("res://tests/traffic.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 60.0
-const LAYOUTS := 40
+## So many that each kind of toy comes often enough, whatever the seed.
+const LAYOUTS := 80
 const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
@@ -698,6 +699,11 @@ func _has_free_way(hands: Hands, train: Trains.Train) -> bool:
 		var entry := hands.layout.next(joint)
 		return entry.x > 0 and not hands.trains._is_taken(entry.x, train) and not hands.layout.is_closed(entry))
 
+## The way over a castle is long, so a train stands there for some time until the one ahead has driven off it.
+func _waits_for_castle(hands: Hands, train: Trains.Train) -> bool:
+	var ahead := hands.layout.next(hands.trains._joint_ahead(train)).x
+	return ahead > 0 and hands.layout.pieces[ahead].kind == "castle" and hands.trains._is_left_free(ahead)
+
 func _traffic() -> void:
 	seed(39)
 	var people := RandomNumberGenerator.new()
@@ -743,7 +749,7 @@ func _traffic() -> void:
 				var at := hands.trains.cars(train)[0].origin
 				jumps += int(last.has(train) and at.distance_to(last[train]) > 2 * STEP + 0.001)
 				last[train] = at
-				if not train.goes or hands.trains.is_asleep(train) or not rest_places.has(train) or at.distance_to(rest_places[train]) > 0.2 or not _has_free_way(hands, train):
+				if not train.goes or hands.trains.is_asleep(train) or not rest_places.has(train) or at.distance_to(rest_places[train]) > 0.2 or not _has_free_way(hands, train) or _waits_for_castle(hands, train):
 					rest_places[train] = at
 					rests[train] = 0.0
 					in_line[train] = 0.0
