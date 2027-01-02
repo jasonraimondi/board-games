@@ -15,6 +15,9 @@ extends RefCounted
 ## A street is a cell of road for cars. Its way has a bit for each side, by heading, where it goes on. Its turn says where it lies: 0
 ## or 1 only along x or y, so that track can cross it, and 2 with a corner or a junction. STREET keeps the wide curve and other
 ## streets out. The road crossing leaves only the ground across it free, which nothing but a street can use alone.
+## A fence has a bit for each side, as a street has. Its turn is 0 or 1 if it runs only along x or y, and then it takes only the layers along
+## itself, so that a road or a straight can go through, and 2 if it ends, turns or branches. A gate lies as a straight fence does. Both
+## have the layer FENCE, which keeps a second one out.
 ## Water has a layer of its own, WATER, so that track and roads can lie over it. All that must stand on dry floor has that layer too.
 
 const Scenery := preload("res://scenery.gd")
@@ -35,6 +38,12 @@ const DECK := 2
 const RIM := 3
 const STREET := 5
 const WATER := 6
+const FENCE := 7
+const FENCES := ["fence", "gate"]
+## By kind, half of the walls that a fence joins, and of a station its platform.
+const WALLS := {"house": Vector2(0.78, 0.33), "barn": Vector2(0.76, 0.62), "windmill": Vector2(0.3, 0.3), "station": Vector2(1.46, 0.55)}
+## From the middle of a station to that of its platform.
+const PLATFORM_ASIDE := Vector2(0, -0.38)
 ## A boat on water, its length and width at its largest.
 const BOAT := Vector2(0.66, 0.36)
 ## With crashes on, a train waits behind another one that is on one of these.
@@ -64,7 +73,7 @@ const MOVING := ["turntable", "drawbridge"]
 ## What a finger draws. All other pieces come from a drawer, and the tight curve does too.
 const LINES := ["straight", "curve", "bend_right", "bend_left", "tight_curve"]
 ## These look the same after so many quarter turns.
-const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "shed": 2, "wash": 2, "road": 2, "short_right": 2, "short_left": 2}
+const SAME_AFTER := {"cross": 1, "turntable": 1, "bridge": 2, "long_bridge": 2, "drawbridge": 2, "tunnel": 2, "shed": 2, "wash": 2, "road": 2, "short_right": 2, "short_left": 2, "gate": 2}
 static var ALL := OWN.merged(Scenery.ALL)
 const OWN := {
 	"straight": {
@@ -258,13 +267,17 @@ static func _all_entries() -> Dictionary:
 			return ways[0] if ways.size() == 1 else 0)
 	return all
 
-## How many ways a switch, a moving piece or a street can be set to, and 1 for other pieces.
+## How many ways a switch, a moving piece, a street, a fence or a gate can be set to, and 1 for other pieces.
 static func ways(kind: String) -> int:
-	return 16 if kind == "street" else 2 if kind in MOVING else paths[kind].size() if 0 in entries[kind] else 1
+	return 16 if kind in ["street", "fence"] else 2 if kind == "gate" or kind in MOVING else paths[kind].size() if 0 in entries[kind] else 1
 
 ## The turn of a street with these arms.
 static func street_turn(arms: int) -> int:
 	return 0 if arms in [1, 4, 5] else 1 if arms in [2, 8, 10] else 2
+
+## The turn of a fence with these arms.
+static func fence_turn(arms: int) -> int:
+	return 0 if arms == 5 else 1 if arms == 10 else 2
 
 static func is_deck(kind: String, number: int) -> bool:
 	return DECKS.has(kind) and number in DECKS[kind]
@@ -291,6 +304,10 @@ static func layers(kind: String, cell: Vector2i, turn: int) -> Array[Vector3i]:
 			continue
 		if kind in ["street", "road"]:
 			for layer in [[0, STREET], [1, STREET], [0, 1, STREET], [0, 1, STREET]][turn] if kind == "street" else along + [RIM + 1 - turn % 2]:
+				found.append(Vector3i(all[i].x, all[i].y, layer))
+			continue
+		if kind in FENCES:
+			for layer in ([0, 1, RIM, RIM + 1] if kind == "fence" and turn > 1 else along) + [FENCE]:
 				found.append(Vector3i(all[i].x, all[i].y, layer))
 			continue
 		var is_shared: bool = SHARED.has(kind) and ALL[kind].cells[i] == SHARED[kind][0]
@@ -371,6 +388,8 @@ static func tall(kind: String) -> Vector3:
 
 ## Whether a raised part of a piece is at this place and height.
 static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
+	if piece.kind == "fence":
+		return up <= tall("fence").y and _is_on_fence(piece.way, place - Vector2(piece.cell) - Vector2(0.5, 0.5))
 	var from_middle := (place - Vector2(piece.cell) - middle(piece.kind, piece.turn)).rotated(-piece.turn * PI / 2)
 	if TALL.has(piece.kind) and (piece.kind != "drawbridge" or piece.way):
 		var size := tall(piece.kind)
@@ -380,3 +399,9 @@ static func is_raised_at(piece: Dictionary, place: Vector2, up: float) -> bool:
 		return false
 	var half: float = ALL[piece.kind].length / 2
 	return up <= height(piece.kind, from_middle.x + half) + TRACK_HEIGHT and (up >= BRIDGE_HEIGHT or absf(from_middle.x) > half - RAMP)
+
+static func _is_on_fence(arms: int, from_middle: Vector2) -> bool:
+	var half := tall("fence").z / 2
+	return range(4).any(func(heading):
+		var along := from_middle.dot(STEPS[heading])
+		return arms & 1 << heading and along >= -half and along <= 0.5 and absf(from_middle.cross(STEPS[heading])) <= half)

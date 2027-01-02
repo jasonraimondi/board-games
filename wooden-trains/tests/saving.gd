@@ -33,6 +33,8 @@ func _init() -> void:
 	_table_before_the_cabooses()
 	_table_before_the_open_wagon()
 	_table_before_the_ten_vehicles()
+	_tables_with_old_fences()
+	_fences_and_gates()
 	_trains_in_the_shed_and_the_wash()
 	_random_tables()
 	_places()
@@ -287,7 +289,7 @@ func _table_before_the_moving_pieces() -> void:
 	check.same([kinds.size(), written.pieces.size(), hands.layout.pieces.size()], [32, 180, 180], "a table of fe38ab3 loads with every kind")
 	check.same(written.pieces.filter(func(piece):
 		var found: Dictionary = hands.layout.pieces[int(piece.id)]
-		var is_same: bool = [found.kind, found.cell, found.turn, found.get("way", 0)] == [piece.kind, Vector2i(piece.cell[0], piece.cell[1]), int(piece.turn), int(piece.get("way", 0))]
+		var is_same: bool = [found.kind, found.cell, found.turn, 0 if piece.kind == "fence" else found.get("way", 0)] == [piece.kind, Vector2i(piece.cell[0], piece.cell[1]), _turn(piece), int(piece.get("way", 0))]
 		return not is_same or piece.has("at") and hands.layout.walkers[int(piece.id)].at.distance_to(Vector2(piece.at[0], piece.at[1])) > 0.001), [], "each piece lies as it did, and each animal stands where it was")
 	check.same([hands.trains.all.map(func(train): return [train.color, train.way, train.track[0]]), hands.trains.loose.map(func(train): return train.color)],
 		[[[0, 1, Vector2i(157, 1)], [1, -1, Vector2i(169, 1)], [3, 1, Vector2i(173, 1)]], [2]], "with its trains")
@@ -307,6 +309,8 @@ func _table_before_the_turns() -> void:
 	check.same([hands.layout.pieces.keys().filter(func(id): return hands.layout.across(id)).size(), hands.trains.all.size(), hands.trains.loose.size()], [138, 4, 1], "with its crossings and its trains")
 	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
 	# Turning degrees into an angle and back changes the last digits.
+	for piece in written.pieces:
+		piece.turn = float(_turn(piece))
 	for piece in written.pieces + again.pieces:
 		if piece.has("heading"):
 			piece.heading = snappedf(piece.heading, 0.001)
@@ -393,6 +397,37 @@ func _table_before_the_ten_vehicles() -> void:
 	again.pieces.sort_custom(func(one, other): return one.id < other.id)
 	check.same(again, written, "and all is saved as it was")
 
+## In older files, a straight fence has one of four turns. Two of them look the same, and only 0 and 1 are left.
+static func _turn(piece: Dictionary) -> int:
+	return int(piece.turn) % 2 if piece.kind == "fence" else int(piece.turn)
+
+## Written by games whose fences had no corners. The last one is of the last such game, with fences in all four turns, in rows and at
+## right angles, near houses and with animals beside them.
+func _tables_with_old_fences() -> void:
+	for it in [["full-table-f16b131", 2], ["table-0a849a4", 1], ["table-18ff237", 4], ["table-3498c14", 4], ["table-f541bd6", 1], ["table-fe38ab3", 4], ["table-0833138", 15]]:
+		var text := FileAccess.get_file_as_string("res://tests/%s.json" % it[0])
+		var written: Dictionary = JSON.parse_string(text)
+		var hands := _read(text)
+		check.same(hands.layout.pieces.size(), written.pieces.size(), "%s loads with all its pieces" % it[0])
+		var is_fence := func(piece): return piece.kind == "fence"
+		var again: Array = JSON.parse_string(Saved.to_text(hands)).pieces.filter(is_fence)
+		var wanted: Array = written.pieces.filter(is_fence)
+		check.same([wanted.size(), again.size()], [it[1], it[1]], "with its fences")
+		for piece in wanted:
+			piece.turn = {0.0: 0.0, 1.0: 1.0, 2.0: 0.0, 3.0: 1.0}[piece.turn]
+		check.same(again, wanted, "which are written without a way, and have turn 0 and 1 in the place of 2 and 3")
+
+func _fences_and_gates() -> void:
+	var file := func(pieces: String) -> String: return '{"format":1,"pieces":[%s],"trains":[]}' % pieces
+	var hands := _read(file.call('{"id":1,"kind":"fence","cell":[2,2],"turn":2,"way":3},{"id":2,"kind":"fence","cell":[3,2],"turn":0},{"id":3,"kind":"gate","cell":[4,2],"turn":0,"way":1},{"id":4,"kind":"fence","cell":[5,2],"turn":2,"way":4}'))
+	check.same(range(2, 6).map(func(x): return hands.layout.fence_arms(Vector2i(x, 2))), [3, 5, 5, 4], "a file has the arms of a corner, a straight, a gate and an end")
+	check.same(hands.layout.is_gate_open(Vector2i(4, 2)), true, "and whether the gate is open")
+	var again: Array = JSON.parse_string(Saved.to_text(hands)).pieces
+	check.same(again.map(func(piece): return [piece.kind, int(piece.turn), int(piece.get("way", -1))]), [["fence", 2, 3], ["fence", 0, -1], ["gate", 0, 1], ["fence", 2, 4]], "and is written like that")
+	for wrong in ['"turn":0,"way":0', '"turn":2,"way":0', '"turn":2,"way":16', '"turn":0,"way":2.5', '"turn":1,"way":5', '"turn":2,"way":10']:
+		check.same(Saved.from_text(file.call('{"id":1,"kind":"fence","cell":[2,2],%s}' % wrong)), null, "no fence has %s" % wrong)
+	check.same(Saved.from_text(file.call('{"id":1,"kind":"gate","cell":[2,2],"turn":0,"way":2}')), null, "and no gate a third way")
+
 ## Written by the last game without roads, with all its kinds in every turn and way, and toy cars beside its road crossings.
 func _table_before_the_roads() -> void:
 	var text := FileAccess.get_file_as_string("res://tests/table-18ff237.json")
@@ -403,6 +438,8 @@ func _table_before_the_roads() -> void:
 		kinds[piece.kind] = true
 	check.same([kinds.size(), written.pieces.size(), hands.layout.pieces.size(), hands.layout.cars.size(), hands.trains.all.size()], [39, 210, 210, 0, 3], "a table of 18ff237 loads with every kind, and its cars stand")
 	var again: Dictionary = JSON.parse_string(Saved.to_text(hands))
+	for piece in written.pieces:
+		piece.turn = float(_turn(piece))
 	for piece in written.pieces + again.pieces:
 		if piece.has("heading"):
 			piece.heading = snappedf(piece.heading, 0.001)
@@ -422,7 +459,7 @@ func _table_before_the_small_toys() -> void:
 			return not layout.cars[id].place().origin.is_equal_approx(Lanes.spot(Vector2i(piece.cell[0], piece.cell[1]), int(piece.from), int(piece.turn), piece.along).origin)
 		if piece.has("at"):
 			return found.kind != piece.kind or layout.walkers[id].at.distance_to(Vector2(piece.at[0], piece.at[1])) > 0.001
-		return [found.kind, found.cell, found.turn] != [piece.kind, Vector2i(piece.cell[0], piece.cell[1]), int(piece.turn)]), [], "and each stands or drives where it was")
+		return [found.kind, found.cell, found.turn] != [piece.kind, Vector2i(piece.cell[0], piece.cell[1]), _turn(piece)]), [], "and each stands or drives where it was")
 	hands.walkers.advance(0.0)
 	check.same(layout.walkers.values().filter(func(it): return it.jumps > 0).size(), 0, "nobody has to jump aside")
 

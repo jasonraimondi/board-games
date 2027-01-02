@@ -212,7 +212,9 @@ static func to_text(hands: Hands, place := hands.place, saved := "") -> String:
 		"format": FORMAT,
 		"pieces": pieces.keys().map(func(id):
 			var found := {"id": id, "kind": pieces[id].kind, "cell": _pair(pieces[id].cell), "turn": pieces[id].turn}
-			found.merge({"way": pieces[id].way} if pieces[id].has("way") else {})
+			# As before fences had corners. That a straight one has no way also lets an older game read it.
+			var is_plain: bool = pieces[id].kind == "fence" and pieces[id].way in [5, 10]
+			found.merge({"way": pieces[id].way} if pieces[id].has("way") and not is_plain else {})
 			found.merge({"alternates": true} if pieces[id].get("alternates", false) else {})
 			if hands.layout.walkers.has(id):
 				var it: Layout.Walker = hands.layout.walkers[id]
@@ -321,6 +323,8 @@ static func _lay(hands: Hands, found: Variant) -> bool:
 	if found.get("alternates", false) is not bool or found.get("alternates", false) and not Kinds.is_switch(found.kind):
 		return false
 	if found.kind == "street" and numbers[1] != Kinds.street_turn(way[0]):
+		return false
+	if found.kind == "fence" and found.has("way") and (way[0] == 0 or numbers[1] != Kinds.fence_turn(way[0])):
 		return false
 	if hands.is_out(found.kind):
 		return true

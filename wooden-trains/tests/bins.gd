@@ -148,7 +148,7 @@ func _come_and_go() -> void:
 func _taps() -> void:
 	_line(3, 13)
 	main.hands.trains.add(main.hands.trains.landing(Vector2(7.5, 5.5)))
-	var tree := _put("fence", Vector2i(7, 8))
+	var tree := _put("gate", Vector2i(7, 8))
 	var switch := _put("switch_left", Vector2i(13, 5))
 	for at in [_seen(Vector2(7.5, 8.5)), _seen(Vector2(7.5, 5.5), 0.33), _seen(Vector2(13.6, 5.5)), Fixture.slot(main.drawers, "tree"), Fixture.slot(main.drawers, "steam"), Drawers.front(0, 1).get_center()]:
 		var finger := _down(at)
@@ -162,7 +162,7 @@ func _taps() -> void:
 
 func _each_kind() -> void:
 	for kind in Kinds.ALL:
-		if kind in ["street", "water"]:
+		if kind in ["street", "water", "fence"]:
 			continue
 		for bin in 2:
 			main._press("clear")
@@ -262,7 +262,7 @@ func _two_people() -> void:
 	# The pink one from the tests before would lie over the third place.
 	Fixture.shut(main.drawers)
 	for x in [4, 8, 12]:
-		_put("fence", Vector2i(x, 4))
+		_put("gate", Vector2i(x, 4))
 	var fingers := [4, 8, 12].map(func(x): return _lift(_seen(Vector2(x + 0.5, 4.5))))
 	_touch(MOVED, fingers[0], _bin())
 	_touch(MOVED, fingers[1], _bin(1))
@@ -274,7 +274,7 @@ func _two_people() -> void:
 	check.same([_shown(), main.hands.held.keys()], [[0, 1], [_hand(fingers[2])]], "two pieces at one bin go one by one")
 	_touch(MOVED, fingers[2], FREE)
 	_touch(ENDED, fingers[2], FREE)
-	check.same([_shown(), _kinds()], [[], ["fence"]], "the last hand decides otherwise, and the bins go")
+	check.same([_shown(), _kinds()], [[], ["gate"]], "the last hand decides otherwise, and the bins go")
 
 func _finger_decides() -> void:
 	var middle: Vector2 = main.view.camera.middle
@@ -314,11 +314,11 @@ func _picked_up_below() -> void:
 	var cell := Vector2i(main.view.camera.screen_to_ground(_bin(1)).floor())
 	var at := _seen(Vector2(cell) + Vector2(0.5, 0.5))
 	check.yes(Bins.PLACES[1].has_point(at), "a cell in the corner of the screen")
-	_put("fence", cell)
+	_put("gate", cell)
 	var finger := _lift(at)
 	check.same([_shown(), main.hands.over_bin], [[0], {}], "no bin comes up below a finger that lifts a toy there")
 	_touch(ENDED, finger, at)
-	check.same([_kinds(), main.hands.layout.pieces.values()[0].cell], [["fence"], cell], "so that nobody throws it away by accident")
+	check.same([_kinds(), main.hands.layout.pieces.values()[0].cell], [["gate"], cell], "so that nobody throws it away by accident")
 	finger = _lift(at)
 	_touch(MOVED, finger, FREE)
 	check.same(_shown(), [0, 1], "it comes once the finger has left the corner")
@@ -328,11 +328,11 @@ func _picked_up_below() -> void:
 	check.same(_kinds(), [], "and takes the toy")
 
 func _out_and_down_in_one_frame() -> void:
-	_put("fence", Vector2i(7, 5))
+	_put("gate", Vector2i(7, 5))
 	var finger := _lift(_seen(Vector2(7.5, 5.5)))
 	_touch(MOVED, finger, _bin())
 	_frame([[finger, ENDED, FREE.x, FREE.y]])
-	check.same(_kinds(), ["fence"], "a finger that has just left the bin lays its toy on the table")
+	check.same(_kinds(), ["gate"], "a finger that has just left the bin lays its toy on the table")
 	finger = _lift(_seen(Vector2(main.hands.layout.pieces.values()[0].cell) + Vector2(0.5, 0.5)))
 	_touch(MOVED, finger, FREE)
 	_frame([[finger, ENDED, _bin().x, _bin().y]])
@@ -340,7 +340,7 @@ func _out_and_down_in_one_frame() -> void:
 
 func _ends() -> void:
 	_line(3, 13)
-	_put("fence", Vector2i(7, 8))
+	_put("gate", Vector2i(7, 8))
 	var before: Array = main.hands.layout.pieces.values().duplicate(true)
 	var finger := _lift(_seen(Vector2(7.5, 8.5)))
 	_touch(MOVED, finger, _bin())
@@ -370,7 +370,7 @@ func _take_back() -> void:
 	check.same([main.hands.layout.pieces.size(), main._button_at(arrow)], [8, "shelf"], "and then the one before")
 
 func _drawer_still_works() -> void:
-	_put("fence", Vector2i(7, 5))
+	_put("gate", Vector2i(7, 5))
 	var finger := _lift(_seen(Vector2(7.5, 5.5)))
 	var box: Vector2 = Drawers.front(1, 1).get_center()
 	_touch(MOVED, finger, box)
@@ -420,7 +420,7 @@ func _every_scale() -> void:
 
 func _exit() -> void:
 	main.needs_exit = true
-	_put("fence", Vector2i(7, 5))
+	_put("gate", Vector2i(7, 5))
 	var finger := _lift(_seen(Vector2(7.5, 5.5)))
 	check.same([_shown(), main._button_at(main.EXIT.get_center())], [[0, 1], "exit"], "both bins come up beside Exit")
 	_touch(ENDED, finger, _seen(Vector2(7.5, 5.5)))

@@ -96,7 +96,7 @@ func _drawers() -> void:
 		var slots := Drawers.slots(0)
 		check.yes(slots[pair[0]].grow(1).intersects(slots[pair[1]]), "%s and %s lie side by side" % pair)
 	var all := _all_toys()
-	var drawn_only := ["straight", "curve", "bend_right", "bend_left", "street", "water"]
+	var drawn_only := ["straight", "curve", "bend_right", "bend_left", "street", "water", "fence"]
 	check.same(Kinds.ALL.keys().filter(func(kind): return all.count(kind) != (0 if kind in drawn_only else 1)), [], "every piece that nobody can draw, and the tight curve, lies in the drawers once")
 
 static func _all_toys() -> Array:
@@ -111,7 +111,7 @@ func _bring_each() -> void:
 			_touch(MOVED, finger, _seen(Vector2(8.2, 5.4)))
 			check.same([_count(main.view._held, kind), _count(main.view._outline, kind)], [1, 1], "it is seen in the hand, with an outline where it lands")
 			_touch(ENDED, finger, _seen(Vector2(8.2, 5.4)))
-			check.same([_lying().map(func(piece): return piece.kind), _count(main.view._track, kind)], [[kind], 1], "and it lies there")
+			check.same([_lying().map(func(piece): return piece.kind), _count(main.view._track, "gate_posts" if kind == "gate" else kind)], [[kind], 1], "and it lies there")
 			var middle: Vector2 = Vector2(_lying()[0].cell) + Kinds.middle(kind, 0)
 			check.yes(middle.distance_to(Vector2(8.2, 5.4)) <= 0.75, "below the finger, found %s" % middle)
 			finger = _down(_seen(middle))

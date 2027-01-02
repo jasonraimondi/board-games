@@ -48,7 +48,8 @@ func _run() -> void:
 	main.now = func(): return clock
 	root.add_child(main)
 	main.set_process(false)
-	for kind in Scenery.ALL:
+	# A fence is drawn and never carried.
+	for kind in Scenery.ALL.keys().filter(func(it): return it != "fence"):
 		_touch_it(kind)
 	_sizes()
 	_one_of_each()

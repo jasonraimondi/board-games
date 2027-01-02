@@ -4,6 +4,7 @@ extends SceneTree
 
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
+const Fences := preload("res://tests/fences.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -115,7 +116,7 @@ func _calm() -> void:
 func _taken(hands: Hands) -> Dictionary:
 	var found := {}
 	for piece in hands.layout.pieces.values():
-		if piece.kind not in KINDS:
+		if piece.kind not in KINDS + Kinds.FENCES:
 			for cell in Kinds.cells(piece.kind, piece.cell, piece.turn):
 				found[cell] = piece.kind
 	return found
@@ -136,6 +137,7 @@ func _faults(hands: Hands, taken: Dictionary) -> Array:
 				var cell := Vector2i(at.floor()) + Vector2i(x, y)
 				if taken.has(cell) and not (kind == "duck" and taken[cell] == "pond") and at.distance_to(at.clamp(cell, cell + Vector2i.ONE)) < REACH[kind]:
 					found[0] += 1
+		found[0] += int(Fences.away(hands.layout, at) < REACH[kind])
 		for car in cars:
 			if at.distance_to(car[0]) < 1:
 				var body := PackedVector2Array(range(16).map(func(corner): return at + Vector2.from_angle(corner * TAU / 16) * REACH[kind]))

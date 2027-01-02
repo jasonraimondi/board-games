@@ -40,13 +40,14 @@ static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "st
 ## Of these only the part that stands still is drawn as a piece of the table.
 const MOVING_PARTS := ["windmill", "crane", "wash"]
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
-const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1"]
+const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1", "gate 1"]
 ## The shapes of a road that turns or ends, and a level crossing.
 static var ROAD_SHAPES := Shapes.STREETS.keys().slice(1) + ["level"]
+static var FENCE_SHAPES := Shapes.FENCES.keys().slice(1)
 ## What lies on water, or between it and what goes over it.
 static var OVER_WATER := ["waves", "railing"] + Kinds.ALL.keys().filter(func(kind): return Kinds.paths[kind] and not _spans_water(kind)).map(func(kind): return "planks " + kind)
-## A turntable and a drawbridge on the table are drawn as these.
-const PARTS := ["tray", "deck", "banks", "banks 1", "leaf", "arm"]
+## A turntable, a drawbridge and a gate on the table are drawn as these, and the rails from a fence to a wall.
+const PARTS := ["tray", "deck", "banks", "banks 1", "leaf", "arm", "gate_posts", "fence_link"]
 ## So long that it is pressed together above a bin, or its shape could not be seen.
 const PRESSED := {"bridge": Vector3(0.4, 1, 1), "long_bridge": Vector3(0.34, 1, 1)}
 const LIFTED := 0.4
@@ -170,11 +171,11 @@ func _ready() -> void:
 	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ground)
 	add_child(_bin_tray)
-	for kind in Kinds.ALL.keys() + OTHER_SHAPES + ROAD_SHAPES:
+	for kind in Kinds.ALL.keys() + OTHER_SHAPES + ROAD_SHAPES + FENCE_SHAPES:
 		var mesh := Shapes.piece(kind)
 		var is_line: bool = kind in Kinds.LINES or kind.begins_with("street")
 		# The grain comes from the place, so it would run over a toy that walks.
-		_track[kind] = _many(_still_part(kind) if kind in MOVING_PARTS else mesh, _alive if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED + ["level"] else FLAT, kind in Scenery.WALKERS or kind in CROSSINGS)
+		_track[kind] = _many(_still_part(kind) if kind in MOVING_PARTS else mesh, _alive if kind in Scenery.WALKERS else _lying, 256 if is_line else 16, STANDING if kind in RAISED + ["level"] + FENCE_SHAPES else FLAT, kind in Scenery.WALKERS or kind in CROSSINGS)
 		if kind != "crossing":
 			_preview[kind] = _many(mesh, _pale, 16, STANDING)
 			_preview[kind].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -634,6 +635,9 @@ func _show_track(hands: Hands) -> void:
 				for part in Shapes.parts(piece.kind, piece.way, hands.layout.left_to_move(id)):
 					lying.append([part[0], piece.cell, piece.turn, pose * part[1]])
 				continue
+			if piece.kind in Kinds.FENCES:
+				lying.append_array(_fence_parts(hands, id))
+				continue
 			if piece.kind == "windmill":
 				_mills[id] = _pose(Transform2D(piece.turn * PI / 2, Vector2(piece.cell) + Vector2(0.5, 0.5)))
 			if piece.kind in RailsView.BUILDINGS:
@@ -660,6 +664,11 @@ func _show_track(hands: Hands) -> void:
 	_walkers_shown.clear()
 	_fill(_preview, coming)
 	_refresh_picture()
+
+## A gate in a fence, or one that is there because a road or track goes through, has its leaves apart from these.
+static func _fence_parts(hands: Hands, id: int) -> Array:
+	var piece: Dictionary = hands.layout.pieces[id]
+	return [["gate_posts", piece.cell, piece.turn] if piece.kind == "gate" or hands.layout.through_fence(piece.cell) else _lies(hands, id)]
 
 static func _spans_water(kind: String) -> bool:
 	return Kinds.DECKS.has(kind) or kind == "drawbridge" or kind in Kinds.DRY
@@ -823,6 +832,9 @@ static func _lies(hands: Hands, id: int) -> Array:
 	if piece.kind == "water":
 		var water := Shapes.water_of(hands.layout.shores(piece.cell))
 		return [water[0], piece.cell, water[1]]
+	if piece.kind == "fence":
+		var fence := Shapes.fence_of(piece.way)
+		return [fence[0], piece.cell, fence[1]]
 	var found := [_shape_of(piece), piece.cell, piece.turn]
 	if hands.layout.boats.has(id):
 		found.append(boat_pose(hands.layout.boats[id], hands.layout.pieces[id].kind))

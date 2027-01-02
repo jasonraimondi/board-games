@@ -6,6 +6,7 @@ extends SceneTree
 const Bins := preload("res://bins.gd")
 const Eraser := preload("res://eraser.gd")
 const Feel := preload("res://feel.gd")
+const Fences := preload("res://tests/fences.gd")
 const Fixture := preload("res://tests/board_fixture.gd")
 const Hands := preload("res://hands.gd")
 const Kinds := preload("res://kinds.gd")
@@ -282,7 +283,7 @@ func _busy_table() -> void:
 		for id in layout.walkers if i % 3 == 0 else []:
 			var it: Layout.Walker = layout.walkers[id]
 			var kind: String = layout.pieces[id].kind
-			wrong[1] += int(_is_over(hands, it, kind, Kinds.ALL.keys().filter(func(below): return below != "street" and not (kind == "duck" and below == "pond"))))
+			wrong[1] += int(_is_over(hands, it, kind, Kinds.ALL.keys().filter(func(below): return below not in ["street"] + Kinds.FENCES and not (kind == "duck" and below == "pond"))) or Fences.away(layout, it.at) < REACH[kind])
 			for other in layout.walkers:
 				wrong[2] += int(other < id and it.at.distance_to(layout.walkers[other].at) < REACH[kind] + REACH[layout.pieces[other].kind])
 			for car in layout.cars.values():
@@ -386,7 +387,7 @@ func _lifted() -> void:
 		her = _her(main.hands)
 		check.same([main.hands.held.size(), her.bow, her.at], [0, 0.0, Vector2(6.5, 8.5)], "and puts her down, where she stands")
 		var plays := false
-		for i in 800:
+		for i in 2400:
 			_frame()
 			plays = plays or her.bow == 1
 		check.yes(plays, "and then she visits the girl again")

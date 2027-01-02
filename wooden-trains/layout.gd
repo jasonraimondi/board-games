@@ -163,6 +163,8 @@ static func _all_poses() -> Dictionary:
 func owner_of(cell: Vector2i) -> int:
 	if is_bridged(cell):
 		return owner(Vector3i(cell.x, cell.y, Kinds.DECK))
+	if fence_at(cell):
+		return fence_at(cell)
 	var all := owners_of(cell)
 	# Track lies on top of a road, and both on top of water.
 	for below in [water_at(cell), street_at(cell)]:
@@ -173,15 +175,15 @@ func owner_of(cell: Vector2i) -> int:
 func owner(layer: Vector3i) -> int:
 	return _owners.get(layer, 0)
 
-## Whether an animal has room here and all the way to another place: on bare floor or a road, not where a train lies, and a duck also
-## on a pond.
+## Whether an animal has room here and all the way to another place: on bare floor or a road, not where a train lies or too near to a
+## fence, and a duck also on a pond.
 func is_open(kind: String, from: Vector2, to := from) -> bool:
 	var reach: float = Scenery.WALKERS[kind]
 	var first := Vector2i((from.min(to) - Vector2.ONE * reach).floor())
 	var last := Vector2i((from.max(to) + Vector2.ONE * reach).floor())
 	for x in range(first.x, last.x + 1):
 		for y in range(first.y, last.y + 1):
-			if _keeps_out(kind, Vector2i(x, y)) and _distance_to_cell(Vector2(x, y), from, to) < reach:
+			if _keeps_out(kind, Vector2i(x, y)) and _distance_to_cell(Vector2(x, y), from, to) < reach or _distance_to_fence(Vector2i(x, y), from, to) < reach:
 				return false
 	return kind != "duck" or not _is_sailed(reach, from, to)
 
@@ -214,7 +216,7 @@ func _keeps_out(kind: String, cell: Vector2i) -> bool:
 	for layer in GROUND:
 		var id := owner(Vector3i(cell.x, cell.y, layer))
 		var below: String = pieces[id].kind if pieces.has(id) else ""
-		if id and below != "street" and not (kind == "duck" and below == "pond"):
+		if id and below not in ["street"] + Kinds.FENCES and not (kind == "duck" and below == "pond"):
 			return true
 	if lifts.has(cell) or water_at(cell) and not street_at(cell) and kind != "duck":
 		return true
@@ -227,6 +229,19 @@ static func _distance_to_cell(corner: Vector2, from: Vector2, to: Vector2) -> fl
 	for i in 4 if from != to else 0:
 		var points := Geometry2D.get_closest_points_between_segments(from, to, corners[i], corners[i - 1])
 		nearest = minf(nearest, points[0].distance_to(points[1]))
+	return nearest
+
+## From the fence or the shut gate in this cell to the line between two places, or INF if there is none.
+func _distance_to_fence(cell: Vector2i, from: Vector2, to: Vector2) -> float:
+	var nearest := INF
+	var arms := fence_arms(cell)
+	if not arms or is_gate_open(cell):
+		return nearest
+	var middle := Vector2(cell) + Vector2(0.5, 0.5)
+	for heading in 4:
+		if arms & 1 << heading:
+			var points := Geometry2D.get_closest_points_between_segments(from, to, middle, middle + Vector2(Kinds.STEPS[heading]) / 2)
+			nearest = minf(nearest, points[0].distance_to(points[1]))
 	return nearest
 
 ## Whether something that reaches this far from its middle would touch an animal on its way from one place to another, or one that
@@ -288,12 +303,12 @@ func _under_deck(cell: Vector2i) -> int:
 	var found := owner(Vector3i(cell.x, cell.y, 1 - bridge.turn % 2))
 	return found if pieces.has(found) else 0
 
-## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them. On bare floor or a road, a
-## finger beside an animal takes it too.
+## The piece that a finger covers at this place on the floor. Raised parts hide what is behind them. On bare floor, a road or in the cell
+## of a fence, a finger beside an animal takes it too.
 func piece_at(at: Vector2) -> int:
 	var raised := raised_at(at)
 	var id := raised if raised else _owner_at(at)
-	if not raised and (not id or street_at(Vector2i(at.floor())) or pieces[id].kind == "water"):
+	if not raised and (not id or street_at(Vector2i(at.floor())) or pieces[id].kind in ["water"] + Kinds.FENCES):
 		var toy := _car_beside(at)
 		if not toy:
 			toy = _boat_beside(at)
@@ -374,6 +389,9 @@ func _walker_beside(at: Vector2, nearest: float) -> int:
 
 ## Returns the id of the new piece, or 0 if it does not fit.
 func put(kind: String, cell: Vector2i, turn: int, id := _last_id + 1, way := 0) -> int:
+	if kind in Kinds.FENCES and (kind == "gate" or not way):
+		turn %= 2
+		way = way if kind == "gate" else 5 << turn
 	return _put(kind, cell, turn, id, way) if fits(kind, cell, turn) else 0
 
 func _put(kind: String, cell: Vector2i, turn: int, id: int, way: int) -> int:
@@ -598,6 +616,10 @@ func lay(piece: Dictionary, id := _last_id + 1) -> int:
 			var other: Vector2i = piece.cell + Kinds.STEPS[heading]
 			if piece.way & 1 << heading and street_at(other) and takes_arm(other, (heading + 2) % 4):
 				join_street(piece.cell, heading)
+	if laid and piece.kind in Kinds.FENCES:
+		for heading in 4:
+			if piece.get("joined", 15) & fence_arms(piece.cell) & 1 << heading:
+				_point_back(piece.cell, heading)
 	return laid
 
 ## `own` is a piece whose layers count as free.
@@ -675,6 +697,12 @@ func lift(id: int) -> Dictionary:
 		for heading in 4:
 			if has_arm(piece.cell, heading):
 				_drop_arm(piece.cell + Kinds.STEPS[heading], (heading + 2) % 4)
+	if piece.kind in Kinds.FENCES:
+		# If it comes back to its place, it joins what it was joined to, and nothing else.
+		piece.joined = joined_fences(piece.cell)
+		for heading in 4:
+			if piece.joined & 1 << heading:
+				_drop_fence_arm(piece.cell + Kinds.STEPS[heading], (heading + 2) % 4)
 	if walkers.has(id):
 		piece.cell = Vector2i(walkers[id].at.floor())
 		piece.turn = posmod(roundi(walkers[id].heading / (PI / 2)), 4)
@@ -708,6 +736,82 @@ func release(piece: Dictionary, id: int) -> void:
 func street_at(cell: Vector2i) -> int:
 	var id := owner(Vector3i(cell.x, cell.y, Kinds.STREET))
 	return id if pieces.has(id) and pieces[id].kind == "street" else 0
+
+func fence_at(cell: Vector2i) -> int:
+	var id := owner(Vector3i(cell.x, cell.y, Kinds.FENCE))
+	return id if pieces.has(id) else 0
+
+## The sides, as bits, toward which a fence or a gate in this cell goes.
+func fence_arms(cell: Vector2i) -> int:
+	var id := fence_at(cell)
+	return 0 if not id else pieces[id].way if pieces[id].kind == "fence" else 5 << pieces[id].turn
+
+func is_gate_open(cell: Vector2i) -> bool:
+	var id := fence_at(cell)
+	return id > 0 and pieces[id].kind == "gate" and pieces[id].way == 1
+
+## The sides, as bits, on which the fence here and that in the next cell go toward each other.
+func joined_fences(cell: Vector2i) -> int:
+	var found := 0
+	for heading in 4:
+		if fence_arms(cell) & 1 << heading and fence_arms(cell + Kinds.STEPS[heading]) & 1 << (heading + 2) % 4:
+			found |= 1 << heading
+	return found
+
+## Whether a fence can go toward these sides here, besides those toward which it goes already.
+func takes_fence(cell: Vector2i, arms: int) -> bool:
+	var id := fence_at(cell)
+	arms |= fence_arms(cell)
+	if id and pieces[id].kind == "gate":
+		return arms == fence_arms(cell)
+	return fits("fence", cell, Kinds.fence_turn(arms), id)
+
+func add_fence(cell: Vector2i, arms: int) -> void:
+	_set_fence(cell, fence_arms(cell) | arms)
+
+## Takes up these arms of a fence, and all of it if no other is left. Its neighbors stay as they are.
+func cut_fence(cell: Vector2i, arms: int) -> void:
+	var id := fence_at(cell)
+	if not id or pieces[id].kind == "gate":
+		return
+	var left := fence_arms(cell) & ~arms
+	if left == 0:
+		var piece: Dictionary = pieces[id]
+		pieces.erase(id)
+		release(piece, id)
+	elif fits("fence", cell, Kinds.fence_turn(left), id):
+		_set_fence(cell, left)
+
+func _set_fence(cell: Vector2i, arms: int) -> void:
+	var id := fence_at(cell)
+	if not id:
+		_put("fence", cell, Kinds.fence_turn(arms), _last_id + 1, arms)
+	elif pieces[id].kind == "fence" and pieces[id].way != arms:
+		release(pieces[id], id)
+		pieces[id].way = arms
+		pieces[id].turn = Kinds.fence_turn(arms)
+		for layer in Kinds.layers("fence", cell, pieces[id].turn):
+			_owners[layer] = id
+
+## Lets the fence on this side of a cell go toward it.
+func _point_back(cell: Vector2i, heading: int) -> void:
+	var other: Vector2i = cell + Kinds.STEPS[heading]
+	if fence_at(other) and takes_fence(other, 1 << (heading + 2) % 4):
+		add_fence(other, 1 << (heading + 2) % 4)
+
+## The neighbor on this side has gone. A fence that also goes the other way stays as long as its cell, and the last arm stays too.
+func _drop_fence_arm(cell: Vector2i, heading: int) -> void:
+	var left := fence_arms(cell) & ~(1 << heading)
+	if left and not left & 1 << (heading + 2) % 4:
+		_set_fence(cell, left)
+
+## The road or track that goes through the straight fence or the gate in this cell, or 0. Below a bridge, a fence has no gate.
+func through_fence(cell: Vector2i) -> int:
+	var id := fence_at(cell)
+	if not id or pieces[id].turn > 1 or is_bridged(cell):
+		return 0
+	var found := owner(Vector3i(cell.x, cell.y, 1 - pieces[id].turn))
+	return found if pieces.has(found) else 0
 
 func water_at(cell: Vector2i) -> int:
 	var id := owner(Vector3i(cell.x, cell.y, Kinds.WATER))

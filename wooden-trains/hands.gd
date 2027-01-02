@@ -148,9 +148,9 @@ func _lead(finger: int, at: Vector2) -> void:
 	if held.has(finger):
 		held[finger].at = at
 
-## Roads and water are drawn and erased, but never carried.
+## Roads, water and fences are drawn and erased, but never carried.
 func _may_lift(id: int) -> bool:
-	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water"]
+	return layout.pieces.has(id) and layout.pieces[id].kind not in ["street", "water", "fence"]
 
 ## Whether the finger went down on bare floor or water and does not draw.
 func is_on_floor(finger: int) -> bool:
