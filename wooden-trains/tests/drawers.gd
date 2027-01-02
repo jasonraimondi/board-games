@@ -201,20 +201,20 @@ func _places() -> void:
 	check.same(Drawers.slots(VEHICLES), wanted, "and its 13 toys lie in four columns")
 	for toy in wanted:
 		check.same(range(6).filter(func(number): return Drawers.slots(number).has(toy)), [VEHICLES], "the %s is in one drawer" % toy)
-	check.same(range(6).map(func(number): return Drawers.drawer_size(number)), [324, 324, 324, 424, 424, 424].map(func(wide): return Vector2(wide, 424)), "no drawer is wider than 424")
+	check.same(range(6).map(func(number): return Drawers.drawer_size(number)), [424, 424, 324, 424, 424, 424].map(func(wide): return Vector2(wide, 424)), "no drawer is wider than 424")
 	check.yes(Rect2(1824, 16, 80, 80).grow(7).intersects(Drawers.rack(1)) == false, "the button for Board's settings stays free")
 
-## Lists that are twice as long, apart from those of the three fullest drawers, and ten trains, need no other code.
+## Lists that are twice as long, apart from those of the four fullest drawers, and ten trains, need no other code.
 func _twice_as_many() -> void:
 	var tools := Drawers.TOOLS
 	var chests := Drawers.DRAWERS
 	var wide := Drawers.WIDE
 	var colors: Array = main.view.Shapes.TRAIN_COLORS
-	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer not in [chests[ALIVE], chests[RIDES], chests[VEHICLES]] else drawer)
+	Drawers.DRAWERS = chests.map(func(drawer): return drawer.merged({"toys": drawer.toys + drawer.toys.map(func(toy): return toy + "'")}, true) if drawer not in [chests[BIG], chests[ALIVE], chests[RIDES], chests[VEHICLES]] else drawer)
 	Drawers.WIDE = wide + wide.map(func(toy): return toy + "'")
 	_check_places("twice as many toys")
-	var size := Drawers.drawer_size(BIG)
-	check.yes(size.x > 324 and 124 + size.x < Follow.EYES[0].position.x, "a drawer with twice as many toys is wider, and leaves the middle of the table free, found %s" % size)
+	var size := Drawers.drawer_size(TRACK)
+	check.yes(size.x > 424 and 124 + size.x < Follow.EYES[0].position.x, "a drawer with twice as many toys is wider, and leaves the middle of the table free, found %s" % size)
 	Drawers.DRAWERS = chests + [chests[0]]
 	_check_places("one more drawer")
 	Drawers.DRAWERS = chests
@@ -617,6 +617,6 @@ func _another_app() -> void:
 
 ## A line goes on below an open drawer only as far as it can be seen.
 func _gliding() -> void:
-	var left := main._room(Vector2(460, 700), Vector2.LEFT) as float
+	var left := main._room(Vector2(560, 700), Vector2.LEFT) as float
 	_press(0, TRACK)
-	check.same([left, main._room(Vector2(460, 700), Vector2.LEFT), main._room(Vector2(460, 300), Vector2.LEFT)], [396.0, 68.0, 396.0], "beside an open drawer, the floor begins to move at its edge, and elsewhere at the chest")
+	check.same([left, main._room(Vector2(560, 700), Vector2.LEFT), main._room(Vector2(560, 300), Vector2.LEFT)], [496.0, 68.0, 496.0], "beside an open drawer, the floor begins to move at its edge, and elsewhere at the chest")

@@ -32,7 +32,7 @@ const PICTURE := 4
 ## Pixels of the picture of a saved table. It is cut off below the part of the screen in which a whole layout is shown, so nothing is missing.
 const SMALL := Vector2i(480, 270)
 const SMALL_HEIGHT := 236
-static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "tree", "house"] + Scenery.ALL.keys()
+static var RAISED := ["bridge", "long_bridge", "end_stop", "tunnel", "road", "station", "crane", "shed", "wash", "tree", "house"] + Scenery.ALL.keys()
 ## Shapes that are no kind of their own: two straights that cross, and switches that are set to another way than their first.
 const OTHER_SHAPES := ["crossing", "switch_right 1", "switch_left 1", "switch_y 1", "switch_three 1", "switch_three 2", "turntable 1", "drawbridge 1"]
 ## The shapes of a road that turns or ends, and a level crossing.

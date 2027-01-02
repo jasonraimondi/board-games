@@ -18,7 +18,7 @@ const MINUTES := 3
 const TABLES := 500
 const EVENTS := 20000
 const FIELD := Vector2(16, 11)
-const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
+const TRACK := ["cross", "switch_left", "switch_right", "switch_y", "switch_three", "bridge", "long_bridge", "drawbridge", "turntable", "tunnel", "road", "station", "crane", "shed", "wash", "end_stop", "tight_curve", "wide_curve", "short_left", "short_right"]
 ## Roads and water have tests of their own.
 static var KINDS := Kinds.ALL.keys().filter(func(kind): return kind not in ["street", "water"])
 static var TOYS := TRACK + ["tree", "house"] + Scenery.ALL.keys()
@@ -632,12 +632,12 @@ func _random_table() -> Hands:
 		var others := hands.layout.loose_ends().filter(func(other): return other != end and Kinds.place_of(other).distance_to(start) < 9)
 		if others:
 			_drawn(hands, [start, start + Vector2(Kinds.STEPS[end.z]) * 2, Kinds.place_of(others.pick_random())])
-	for i in 12:
+	for i in 16:
 		_drop(hands, TRACK.pick_random(), hands.layout.spot(_track_of(hands), 0.5).origin)
 	for i in 4:
 		if hands.layout.loose_ends():
 			_drop(hands, ["wide_curve", "short_left", "short_right"].pick_random(), Kinds.place_of(hands.layout.loose_ends().pick_random()))
-	for i in 9:
+	for i in 16:
 		_drop(hands, (["tree", "house"] + Scenery.ALL.keys()).pick_random(), Vector2(randf_range(0, 18), randf_range(0, 13)))
 	for attempt in 200:
 		if hands.next_color() >= 0 and hands.layout.pieces:

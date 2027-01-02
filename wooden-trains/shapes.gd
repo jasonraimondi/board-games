@@ -293,6 +293,8 @@ static func piece(name: String) -> ArrayMesh:
 			return railing()
 		"station":
 			return station()
+		"crane", "shed", "wash":
+			return load("res://rails.gd").piece(name)
 		"switch_right", "switch_left", "switch_y", "switch_three":
 			return _switch(kind, int(name.get_slice(" ", 1)) if " " in name else 0)
 	return track(kind)
