@@ -208,6 +208,18 @@ Each car lands on the nearest free floor, and with a fast train in the crash up 
 
 When crashes are turned off while two trains share a piece of track, the first one stays, and the other tumbles off.
 
+**A rescue train comes for a wreck** that nobody has touched for 20 seconds after a crash. A small orange engine and a wagon with a crane appear in a puff of smoke on the nearest track with room, at most 8 cells away, and roll up to three cells to the wreck. The crane lifts the first car onto the track, the others hop after it, and the rescue train goes away in smoke again. About 30 seconds after the crash the train stands there, parked and in the same order, and a tap starts it.
+
+- It comes only with crashes on, and only for a crash. A train whose track someone took away stays where it is. If crashes are turned off during a rescue, it is finished, and no new one begins.
+- A finger on the wreck comes first: the 20 seconds begin again when it lifts, and a rescue that has begun stands still while it is there. Someone who takes the wreck has it, and the rescue train goes.
+- The track where it works is closed. Other trains wait before it as before an open drawbridge, also with crashes on, cars wait at a crossing there, and a turntable or a low bridge stays as it is. The track opens 5 seconds after the first lift at the earliest, and not before the rescue train has gone. Until then the train that is back does not drive either.
+- An open drawbridge and a turntable that lies across are the end of the track for it, and it changes no switch. If there is no room, it looks again every 2 seconds.
+- If someone takes the track below it, it goes. What it has lifted stays on the track, and for a wreck that still lies there it comes again after 20 seconds.
+- Cargo that still is where it fell goes back onto its wagon. People who got on by themselves stay on the floor.
+- It is none of the eight trains, has no button and is not saved. Nobody comes for a wreck on a table that was opened again.
+
+`rescue.gd` has its rules, `rails.gd` its meshes, `rails_view.gd` its crane, and the numbers are in `feel.gd`.
+
 The code is in `trains.gd`. A saved table with `"shared": true` has trains that share a piece.
 
 ## Stations and what rides
@@ -322,6 +334,8 @@ No table is lost if the app is killed or the disk is full. Each file is written 
 | A finger comes down on the bell | a deep brass bell, four strokes that ring on, 3.8 seconds |
 | A train hits the end of the track | a bump |
 | Trains crash | a knock |
+| The rescue train comes | a short wooden whistle |
+| It puts a car on the track | a knock |
 | The shepherd woofs, every 30 to 60 seconds | one low, friendly woof, softer than the horn |
 | Trains drive | a quiet rolling for each train, higher for a fast one and lower for a slow one. Eight together are as loud as the file `roll.wav` by itself |
 

@@ -114,6 +114,26 @@ const TUMBLE_TURN := 0.35
 const THROW := 1.2
 ## It lands within this many cells if there is room that people see, and otherwise wherever there is room.
 const REACH_SEEN := 12
+## The rescue train comes for a wreck that no finger was near for this time, and a finger is near within so many cells of a car. It looks
+## again after RESCUE_LOOKS if there is no free track within RESCUE_REACH cells.
+const RESCUE_WAITS := 20.0
+const RESCUE_SHY := 1.2
+const RESCUE_LOOKS := 2.0
+const RESCUE_REACH := 8.0
+## It rolls at most this far to the wreck, at this speed, and stops with this much room between them. It stands in its smoke for a
+## moment before it rolls.
+const RESCUE_ROLL := 3.0
+const RESCUE_SPEED := 1.5
+const RESCUE_GAP := 0.3
+const RESCUE_SMOKE := 0.4
+## Its crane puts the first car back in this time. The others hop after it, each so much later than the one before.
+const RESCUE_LIFTS := 2.6
+const RESCUE_HOPS := 0.5
+const RESCUE_NEXT := 0.3
+## No train comes onto that track for at least this time after the lift, or one that waits there would crash into the train at once.
+const RESCUE_KEEPS := 5.0
+## The hook reaches this far from the middle of its wagon.
+const RESCUE_ARM := 2.0
 
 ## A finger that stays on a piece of track for this many milliseconds, within REST_WIDTH, lifts it.
 const HOLD_TIME := 350
@@ -273,6 +293,7 @@ const SAILS_TIME := 7.0
 const PUFF_STEP := 0.5
 const PUFF_SIZE := 0.17
 const DIESEL_PUFF_SIZE := 0.08
+const CLOUD_SIZE := 0.24
 const CHIMNEY_TIME := 0.8
 const CHIMNEY_SIZE := 0.13
 ## The lamps of a level crossing blink if a train will be there within this time, looked up this often.

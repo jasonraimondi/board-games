@@ -1,17 +1,18 @@
 extends RefCounted
 
 ## Draws what moves of the cranes, sheds and washes on the table: arms and hooks, shutters and the moon of a shed in which a train sleeps,
-## brushes, drops, bubbles, foam and sparkles. Nothing of it is a toy that can be touched or saved.
+## brushes, drops, bubbles, foam and sparkles, and the crane on the rescue train. Nothing of it is a toy that can be touched or saved.
 
 const Cranes := preload("res://cranes.gd")
 const Feel := preload("res://feel.gd")
 const Hands := preload("res://hands.gd")
 const Motion := preload("res://motion.gd")
 const Rails := preload("res://rails.gd")
+const Rescue := preload("res://rescue.gd")
 const Shapes := preload("res://shapes.gd")
 const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
-const PARTS := ["crane_arm", "crane_trolley", "crane_rope", "crane_hook", "shed_shutter", "wash_brush_pink", "wash_brush_yellow"]
+const PARTS := ["crane_arm", "crane_trolley", "crane_rope", "crane_hook", "shed_shutter", "wash_brush_pink", "wash_brush_yellow", "rescue_cab", "rescue_jib"]
 const BUILDINGS := ["crane", "shed", "wash"]
 ## These cast no shadow and need no light.
 const LIGHTS := ["shed_moon", "wash_drop", "wash_foam_high", "wash_foam_low", "sparkle"]
@@ -52,6 +53,8 @@ func poses(hands: Hands, pieces: Dictionary) -> Dictionary:
 					_show_wash(hands.motion, id, pieces[id])
 				"crane":
 					_show_crane(hands.cranes.all.get(id), hands.cranes.mast(id))
+	if hands.rescue.cars:
+		_show_rescue_crane(hands.rescue)
 	return _poses
 
 func _add(name: String, pose: Transform3D) -> void:
@@ -90,6 +93,18 @@ func _show_crane(crane: Cranes.Crane, mast: Vector2) -> void:
 	_add("crane_trolley", Transform3D(turn, Vector3(crane.at.x, 0, crane.at.y)))
 	_add("crane_rope", Transform3D(Basis.from_scale(Vector3(1, Rails.ARM_HEIGHT - crane.up, 1)), Vector3(crane.at.x, crane.up, crane.at.y)))
 	_add("crane_hook", Transform3D(turn, Vector3(crane.at.x, crane.up, crane.at.y)))
+
+## On a ramp it stands upright.
+func _show_rescue_crane(rescue: Rescue) -> void:
+	var middle := rescue.cars[Rescue.WAGONS].origin
+	var foot := Vector3(middle.x, (rescue.heights[Rescue.WAGONS].x + rescue.heights[Rescue.WAGONS].y) / 2, middle.y)
+	var out := Vector2(rescue.hook.x, rescue.hook.z) - middle
+	var turn := Basis(Vector3.UP, -out.angle())
+	var longer := (out.length() - Rails.JIB_FOOT.x) / (Rails.JIB_TIP.x - Rails.JIB_FOOT.x)
+	_add("rescue_cab", Transform3D(turn, foot))
+	_add("rescue_jib", Transform3D(turn * Basis.from_scale(Vector3(longer, 1, 1)), foot + turn * Vector3(Rails.JIB_FOOT.x * (1 - longer), 0, 0)))
+	_add("crane_rope", Transform3D(Basis.from_scale(Vector3(1, foot.y + Rails.JIB_TIP.y - rescue.hook.y, 1)), rescue.hook))
+	_add("crane_hook", Transform3D(turn, rescue.hook))
 
 ## What is on a car besides its load. `on` is its pose.
 func show_car(motion: Motion, train: Trains.Train, car: int, on: Transform3D) -> void:

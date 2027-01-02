@@ -108,7 +108,8 @@ static var _poses := _all_poses()
 var pieces := {}
 ## By id, the train that has the piece. It cannot be taken.
 var busy := {}
-## By id of a shed in which a train sleeps, the sign of the way in which another one may still come to it.
+## By id of a shed in which a train sleeps, the sign of the way in which another one may still come to it. It is 0, for none, by id of each
+## piece that is closed for the rescue train.
 var guarded := {}
 ## The trains that lost their track. Each has its cells, and the decks that it stood on.
 var loose_trains := []
@@ -905,10 +906,14 @@ func start_move(id: int) -> void:
 func left_to_move(id: int) -> float:
 	return smoothstep(0, 1, moves[id] / Feel.MOVE_TIMES[pieces[id].kind]) if moves.has(id) else 0.0
 
+## Whether this piece, or one that it crosses, is closed for the rescue train.
+func is_barred(id: int) -> bool:
+	return guarded.get(id, 1) == 0 or not guarded.is_empty() and pieces.has(id) and guarded.get(across(id), 1) == 0
+
 ## Whether no train can go this way now, although the piece is joined: across the deck of a turntable, over an open drawbridge, from
-## the front into a shed in which a train sleeps, or where a car is on the track.
+## the front into a shed in which a train sleeps, where the rescue train works, or where a car is on the track.
 func is_closed(entry: Vector2i) -> bool:
-	if guarded.has(entry.x) and signi(entry.y) != guarded[entry.x]:
+	if guarded.has(entry.x) and signi(entry.y) != guarded[entry.x] or is_barred(entry.x):
 		return true
 	if not entry.x or pieces[entry.x].kind not in Kinds.MOVING:
 		return entry.x > 0 and crossed.has(pieces[entry.x].cell) and track_across(pieces[entry.x].cell) == entry.x
@@ -1009,9 +1014,9 @@ func clear() -> void:
 	for id in pieces.keys():
 		take(id)
 
-## Whether a train stands on the piece or has claimed it.
+## Whether a train stands on the piece or has claimed it, also the rescue train.
 func is_in_use(id: int) -> bool:
-	return busy.has(id) or has_loose_train(id)
+	return busy.has(id) or is_barred(id) or has_loose_train(id)
 
 ## Whether a train that lost its track stands on the piece. One that stood on a bridge which is gone stands on the floor.
 func has_loose_train(id: int) -> bool:

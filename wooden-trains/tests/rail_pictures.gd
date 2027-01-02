@@ -4,6 +4,7 @@ extends SceneTree
 
 const Pictures := preload("res://tests/pictures.gd")
 const Saved := preload("res://saved.gd")
+const Sound := preload("res://sound.gd")
 const Stock := preload("res://stock.gd")
 const Trains := preload("res://trains.gd")
 const STEP := 1 / 60.0

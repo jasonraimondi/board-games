@@ -806,6 +806,7 @@ func _process(delta: float) -> void:
 	var active := speed.hands if speed else hands
 	# A long frame must not throw a train across the table.
 	active.trains.advance(minf(delta, 0.05))
+	active.rescue.advance(minf(delta, 0.05), _pointers())
 	active.walkers.advance(minf(delta, 0.05), _pointers())
 	active.visits.advance(minf(delta, 0.05))
 	active.riders.advance(minf(delta, 0.05), active.waiting(), active.touched_places())

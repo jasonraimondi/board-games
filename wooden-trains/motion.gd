@@ -12,6 +12,8 @@ const Sizes := preload("res://sizes.gd")
 const Trains := preload("res://trains.gd")
 const PUFFS := 256
 const KNOCKS := 4
+## The puffs around each car of the rescue train when it comes or goes.
+const CLOUD := 10
 ## The smoke of neighbors does not come at the same time.
 const APART := 0.618
 
@@ -73,6 +75,12 @@ func advance(delta: float) -> void:
 func knock(at: Vector2) -> void:
 	knocks.remove_at(0)
 	knocks.append(Vector3(at.x, at.y, clock))
+
+## Smoke in which a car comes or goes, on track at this height.
+func cloud(at: Vector2, height: float) -> void:
+	for i in CLOUD:
+		var aside := Vector2.from_angle(i * TAU * APART) * 0.12 * sqrt(i)
+		_puff(Vector3(at.x + aside.x, height + 0.15 + 0.1 * (i % 4), at.y + aside.y), Feel.CLOUD_SIZE)
 
 func _puff(at: Vector3, size: float) -> void:
 	var puff := {"at": at, "size": size, "clock": clock}
