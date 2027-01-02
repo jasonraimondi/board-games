@@ -475,10 +475,14 @@ func _floor_moved() -> void:
 ## While the floor follows a train, a finger counts from where it landed on the screen. Returns whether it still is there, and
 ## otherwise puts what it began on the floor that is there now.
 func _rests_while_following(finger: int) -> bool:
-	if not follow.train or not landed.has(finger) or hands.has_toy(finger):
+	if not follow.train or not landed.has(finger) or hands.has_toy(finger) or hands.carousel.fingers.has(finger):
 		return false
+	var is_still: bool = places[finger].distance_to(landed[finger].at) <= Feel.REST_WIDTH
+	# On a merry-go-round a finger goes along with that, and not with the screen.
+	if is_still or hands.is_on_carousel(finger):
+		return is_still
 	var from := view.camera.screen_to_ground(landed[finger].at)
-	if places[finger].distance_to(landed[finger].at) <= Feel.REST_WIDTH or view.camera.screen_to_ground(places[finger]).distance_to(from) <= Feel.START:
+	if view.camera.screen_to_ground(places[finger]).distance_to(from) <= Feel.START:
 		return true
 	hands.floor_moved(finger, from)
 	return false

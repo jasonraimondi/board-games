@@ -64,6 +64,7 @@ func _run() -> void:
 	main.set_process(false)
 	_touches()
 	_first_goes_inward()
+	_follows_a_train()
 	_drawn()
 	main.free()
 	DirAccess.remove_absolute(Saved.path)
@@ -798,6 +799,51 @@ func _first_goes_inward() -> void:
 		hands.layout.take(hands.layout.find("girl"))
 		for i in 600:
 			_frame()
+
+func _follows_a_train() -> void:
+	var hands: Hands = main.hands
+	for x in range(-10, 40):
+		hands.layout.put("straight", Vector2i(x, 8), 0)
+	var train := hands.trains.landing(Vector2(3, 8.5))
+	train.color = 1
+	train.engine = Trains.Stock.STEAM
+	hands.trains.add(train)
+	main._press_follow(1)
+	var id: int = hands.carousel.all.keys()[0]
+	for i in 90:
+		_frame()
+	var start: float = hands.carousel.angles[id]
+	for i in 41:
+		_frame([_contact(61, BEGAN if i == 0 else MOVED, around(1.0 - absf(i - 20) * 0.05))])
+	# All but the first 0.35 cells.
+	var back := angle_difference(start, hands.carousel.angles[id])
+	check.yes(absf(back + 0.44) < 0.05, "a finger that goes and comes back to where it landed brings the deck back, found %.2f" % back)
+	_frame([_contact(61, ENDED, around(0))])
+	for goes in [false, true]:
+		for i in 90:
+			_frame()
+		train.goes = goes
+		var middle: Vector2 = main.view.camera.middle
+		for it in [[1, 0.0], [-1, 0.0], [1, 3.9], [-1, 2.4]]:
+			var way: int = it[0]
+			var turned := 0.0
+			var angle: float = hands.carousel.angles[id]
+			for i in 60:
+				_frame([_contact(60, BEGAN if i == 0 else MOVED, around(it[1] + way * i * 0.05))])
+				turned += angle_difference(angle, hands.carousel.angles[id]) * way
+				angle = hands.carousel.angles[id]
+			check.yes(turned > 2 and turned < 3, "train goes %s: the deck turns as far as the finger, found %.2f" % [goes, turned])
+			if not goes:
+				for i in 60:
+					_frame()
+				check.yes(absf(angle_difference(angle, hands.carousel.angles[id])) < 0.001, "and stands still with it")
+			_frame([_contact(60, ENDED, around(it[1] + way * 59 * 0.05))])
+			check.same([main.follow.train, hands.held], [train, {}], "the floor still follows the train")
+		check.same(main.view.camera.middle != middle, goes, "which moves the floor if it drives")
+	main._deselect()
+	hands.clear()
+	put(hands)
+	_frame()
 
 ## By seat, the color of the pony there in this mesh. Its body has the most corners of one color.
 static func _pony_colors(mesh: Mesh, seats: Array) -> Array:
