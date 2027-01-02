@@ -289,7 +289,7 @@ In a file, a train has `loads` if something rides on it, each with its `seat` un
 Its eight bars are a scale of five tones that rises from the red bar to the pink one, so whatever rings together sounds well. Bars are 0.375 cells apart, also from one piece to the next, so the beat stays even over several pieces.
 
 - **A train plays each bar that the middle of a car comes over**, the engine at full level and each wagon half as loud. From the red end the scale goes up, and from the pink end it goes down, so a turned piece plays the other way round. A faster train plays faster. A train that stands, or that a finger puts onto the bars, rings nothing. The rescue train plays too.
-- **A finger rings the bar that it comes down on, and each bar that it strokes over**, however fast. It does not play while it holds a toy, draws, erases or moves the floor.
+- **A finger rings the bar that it comes down on, and each bar that it strokes over**, however fast. It does not play while it holds a toy, draws, erases or moves the floor. Two fingers that both come down on musical track play, and do not slide or zoom the floor as they do elsewhere.
 - **A piece that is joined to nothing** can be played and taken: a stroke along the bars plays, a stroke across them takes the piece, and so does any way after a short rest. A tap rings the bar and turns the piece.
 
 `chimes.gd` decides which bar rings, `rails.gd` has the meshes, `rails_view.gd` the bars that dip and the notes that rise, and `sound.gd` plays the one file `bar.wav` at eight pitches. A table is saved with the piece and nothing else about it. A game from before refuses such a table.

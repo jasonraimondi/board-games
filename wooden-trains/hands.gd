@@ -164,7 +164,11 @@ func _may_lift(id: int) -> bool:
 
 ## Whether a finger on the table does nothing else, so that it can play on a musical track.
 func is_idle(finger: int) -> bool:
-	return not (held.has(finger) or carried.has(finger) or _hooks.has(finger) or _taps.has(finger) or strokes.has(finger) and strokes[finger].is_drawing)
+	return not (held.has(finger) or carried.has(finger) or _hooks.has(finger) or _taps.has(finger) or strokes.has(finger))
+
+## Whether a finger that goes down here is on a musical track, and not on what stands on it. `raised` is as in down().
+func plays_at(at: Vector2, raised: Vector2) -> bool:
+	return chimes.has_point(at) and not trains.train_at(raised) and not cranes.hook_at(at)
 
 ## Whether the finger went down on bare floor or water and does not draw.
 func is_on_floor(finger: int) -> bool:

@@ -279,11 +279,73 @@ func _touches() -> void:
 	var pieces: int = layout.pieces.size()
 	check.same(_go([_seen(Vector2(3, 2.5)), _seen(Vector2(6, 5.5)), _seen(Vector2(7.5, 5.5))]), [], "nor one that slides the floor")
 	check.same(layout.pieces.size(), pieces, "which changes nothing")
+	_fast()
+	_draws_from_a_bar()
+	_hand_or_players()
+	_floor_moves_below()
+
+## Board can report that a finger lifts before the game has drawn a frame with it.
+func _fast() -> void:
+	var left := _seen(Vector2(5.19, 5.5))
+	var right := _seen(Vector2(7.81, 5.5))
+	var found := _frame([[1, 1, left.x, left.y]])
+	board.report([[1, 2, right.x, right.y], [1, 3, right.x, right.y]])
+	found.append_array(_frame())
+	check.same(found + _frame(), UP, "a stroke that ends in the second frame plays all bars")
+	board.report([[1, 1, left.x, left.y], [1, 3, left.x, left.y]])
+	check.same([_frame(), _frame()], [[0], []], "a tap within one frame rings its bar")
+	var loose: int = main.hands.layout.put("chimes", Vector2i(5, 1), 0)
+	var bar := _seen(Vector2(7.81, 1.5))
+	board.report([[1, 1, bar.x, bar.y], [1, 3, bar.x, bar.y]])
+	check.same([_frame(), main.hands.layout.pieces[loose].turn], [[7], 1], "also on a loose one, which it turns")
+	main.hands.layout.take(loose)
+	_wait(500)
+
+func _draws_from_a_bar() -> void:
+	main.drawers.picked = "track"
+	check.same(_go([_seen(Vector2(6.3, 5.5)), _seen(Vector2(6.3, 8.5))]), [], "a finger that draws from a bar rings none")
+	main.drawers.picked = ""
+
+## Two fingers come down soon after each other and move along. All that rings, and whether the floor has moved.
+func _pair(from: Vector2, to: Vector2) -> Array:
 	var start: Vector2 = main.view.camera.middle
-	var first := _seen(Vector2(5.19, 5.5))
-	var second := _seen(Vector2(7.06, 5.5))
-	var found := _frame([[1, 1, first.x, first.y], [2, 1, second.x, second.y]])
-	for i in 30:
-		found.append_array(_frame([[1, 2, first.x + i * 8, first.y], [2, 2, second.x + i * 8, second.y]]))
-	_frame([[1, 3, first.x + 232, first.y], [2, 3, second.x + 232, second.y]])
-	check.same([found, main.view.camera.middle.distance_to(start) > 1], [[0, 5], true], "a hand that moves the floor rings the two bars on which it came down, and no more")
+	var size: float = main.view.camera.cell
+	var first := _seen(from)
+	var second := _seen(to)
+	var found := _frame([[1, 1, first.x, first.y]])
+	for i in 4:
+		found.append_array(_frame())
+	found.append_array(_frame([[2, 1, second.x, second.y]]))
+	for i in range(1, 11):
+		found.append_array(_frame([[1, 2, first.x - i * 2, first.y], [2, 2, second.x + i * 2, second.y]]))
+	found.append_array(_frame([[1, 3, first.x - 20, first.y]]))
+	found.append_array(_frame([[2, 3, second.x + 20, second.y]]))
+	var has_moved: bool = main.view.camera.middle != start or main.view.camera.cell != size
+	main.view.camera.look_at_floor(start, size)
+	_wait(500)
+	return [found, has_moved]
+
+func _wait(time: int) -> void:
+	for i in time / FRAME:
+		_frame()
+
+func _hand_or_players() -> void:
+	check.same(_pair(Vector2(5.9375, 5.5), Vector2(7.0625, 5.5)), [[2, 5], false], "two fingers that come down on bars play, and the floor stays")
+	check.same(_pair(Vector2(5.9375, 7.5), Vector2(7.0625, 5.5)), [[], true], "one on a bar and one on the floor are a hand, which rings nothing")
+	check.same(_pair(Vector2(7.0625, 5.5), Vector2(5.9375, 7.5)), [[5], true], "but for the bar on which its first finger came down before the other one")
+	main.drawers.picked = "track"
+	check.same(_pair(Vector2(5.9375, 5.5), Vector2(7.0625, 5.5)), [[2, 5], false], "two fingers on bars play also while the track piece is picked")
+	main.drawers.picked = ""
+
+func _floor_moves_below() -> void:
+	var start: Vector2 = main.view.camera.middle
+	var bar := _seen(Vector2(7.81, 5.5))
+	var hand := [_seen(Vector2(3, 8.5)), _seen(Vector2(5, 8.5))]
+	_frame([[1, 1, hand[0].x, hand[0].y], [2, 1, hand[1].x, hand[1].y]])
+	_wait(200)
+	var found := _frame([[3, 1, bar.x, bar.y]])
+	for i in range(1, 16):
+		found.append_array(_frame([[1, 2, hand[0].x + i * 12, hand[0].y], [2, 2, hand[1].x + i * 12, hand[1].y], [3, 2, bar.x + i % 2, bar.y]]))
+	found.append_array(_frame([[3, 3, bar.x, bar.y]]))
+	_frame([[1, 3, hand[0].x + 180, hand[0].y], [2, 3, hand[1].x + 180, hand[1].y]])
+	check.same([found, main.view.camera.middle.distance_to(start) > 1.5], [[7], true], "a finger that rests on a bar while the floor moves below it rings no other one")
