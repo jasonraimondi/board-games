@@ -17,7 +17,7 @@ To end the game, touch Board's settings button at the top right, then Quit. Only
 
 ## The chests of drawers
 
-Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches, the train wash and the musical track, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings, the gate and the ball, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
+Both short sides of the table have the same controls. At the top is a rack with the tools: a piece of track, a piece of road, a pool of water, a piece of fence and the eraser. Below it is a chest with six painted drawers: yellow has curves, switches, the train wash and the musical track, red has bridges, the station, the crane, the engine shed and other large track pieces, green has plants, buildings, the gate, the ball and the birdhouse, pink has animals and people, blue has all seven engines, and purple has the eight vehicles for roads and the five boats.
 
 - A tap on a front opens its drawer, and another tap closes it. An open drawer shows all its toys at once. A finger that leaves the place of a toy takes it out, and a tap takes nothing.
 - A drawer that opens, and a toy that a finger takes out of one, put the picked track, road, water or fence piece away. Closing a drawer changes nothing about it, and the piece can be picked again while drawers are open.
@@ -130,7 +130,7 @@ The code is in `bins.gd`.
 - **Castle on a mountain:** one piece of five by five cells, with [a track once round it](#the-castle).
 - **Musical track:** straight track of three cells with eight colored bars that [trains and fingers play](#musical-track).
 - **End stop:** a train stops at its beam and goes back.
-- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, ball, round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
+- **Beside the track:** tree, house, cow, horse, sheep, pig, dog, shepherd, duck, farmer, conductor, girl, boy, girl with red hair, grandmother, grandfather, woman with a suitcase, barn, windmill, pond, gate, ball, [birdhouse](#the-birdhouse), round tree and bush, in the green and the pink drawer, and all that drives on a road or sails, in the purple one. A tap turns one. The animals and people walk around. The sails of a windmill turn, once in seven seconds, and stand still in a hand (`mills.gd`).
 
 Only one train at a time goes over a cross or a crossing, unless crashes are on.
 
@@ -196,6 +196,17 @@ The sizes are in `sizes.gd`, and only what is seen and touched has them. Each to
 - **It is always one of the things on the floor,** also in a mouth. A table that is saved then opens with the ball beside her, and nobody fetches it any more. A game from before refuses a table with a ball.
 
 `ball.gd` decides how it rolls and who fetches it, `herding.gd` whether the sheep come next, and the numbers are in `feel.gd`.
+
+## The birdhouse
+
+**Six small birds live with each birdhouse.** They sit on it, on trees and on the roofs of houses, barns, stations and sheds within five cells, peck on the floor, and change places every now and then. A finger, a train that drives, a dog that walks or the horn close to them makes them fly up, and they settle where it is quiet.
+
+- **They are in nobody's way.** Nothing stops for a bird, no finger can take one, and whoever walks toward one on the floor makes it fly up. In the air they are above all toys and below the bins.
+- **They follow their birdhouse.** While a finger holds it, they stay where it was, and then they fly to its new place. When it goes into a bin or is erased, they fly off over the nearest side of the picture, and if it is taken back, they come again. New ones come flying in as well.
+- **They stay in sight.** None lands below a control, and one that an open drawer covers looks for another place after about three seconds. If there is no free place, they stay in the air near the birdhouse until there is one.
+- **No file has the birds,** only the birdhouse. A table that is opened has all six of each at once. A game from before refuses a table with a birdhouse.
+
+`birds.gd` decides where they sit and when they fly, `birds_view.gd` draws them, and the numbers are in `feel.gd`. To let them sit on another toy, add its places to `PERCHES`.
 
 ## Small motions
 
