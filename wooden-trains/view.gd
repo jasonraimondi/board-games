@@ -732,12 +732,15 @@ func _show_walkers(hands: Hands) -> void:
 func _show_feeding(hands: Hands) -> void:
 	var grains := hands.feeding.grains().map(func(at): return Transform3D(Basis.IDENTITY, at + Vector3(0, GRAIN_RADIUS * 0.7, 0)))
 	var hearts := hands.feeding.hearts.map(func(heart):
-		var height: float = Scenery.ALL[heart.kind].size.y * Sizes.of(heart.kind).y + 0.2 + 0.1 * heart.age
 		var size := maxf(0.01, SMALL_HEART * Heart.size_at(heart.age, Feel.SMALL_HEART_TIME))
-		return Transform3D(camera.basis.scaled_local(Vector3.ONE * size), Vector3(heart.it.at.x, height, heart.it.at.y)))
+		return Transform3D(camera.basis.scaled_local(Vector3.ONE * size), _small_heart_at(heart)))
 	for shown in [[_grains, grains], [_small_hearts, hearts]]:
 		if shown[1] or shown[0].visible:
 			_set_poses({"": shown[0]}, {"": shown[1]})
+
+static func _small_heart_at(heart: Dictionary) -> Vector3:
+	var height: float = Scenery.ALL[heart.kind].size.y * Sizes.of(heart.kind).y
+	return Vector3(heart.it.at.x, height + 0.2 + 0.1 * heart.age, heart.it.at.y)
 
 static func _grain() -> SphereMesh:
 	var grain := SphereMesh.new()

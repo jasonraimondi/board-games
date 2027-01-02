@@ -66,6 +66,8 @@ case "$mode" in
         run 'Bins passed' --headless --script res://tests/bins.gd --quit-after 60000
         run 'Walking passed' --headless --script res://tests/walking.gd --quit-after 60000
         run 'Shepherd passed' --headless --script res://tests/shepherd.gd
+        run 'Herding passed' --headless --script res://tests/herding.gd
+        run 'Feeding passed' --headless --script res://tests/feeding.gd
         run 'Visits passed' --headless --script res://tests/visits.gd --quit-after 60000
         run 'Sound passed' --headless --script res://tests/sound.gd
         run 'Crashes passed' --headless --script res://tests/crashes.gd --quit-after 60000
@@ -105,6 +107,7 @@ case "$mode" in
         run 'Scenery pictures saved' --script res://tests/scenery_pictures.gd -- "$2"
         run 'Stock pictures saved' --script res://tests/stock_pictures.gd -- "$2"
         run 'Visit pictures saved' --script res://tests/visit_pictures.gd -- "$2"
+        run 'Farm pictures saved' --script res://tests/farm_pictures.gd -- "$2"
         run 'Bin pictures saved' --script res://tests/bin_pictures.gd -- "$2"
         run 'Drawer pictures saved' --script res://tests/drawer_pictures.gd -- "$2"
         run 'Job pictures saved' --script res://tests/job_pictures.gd -- "$2"
